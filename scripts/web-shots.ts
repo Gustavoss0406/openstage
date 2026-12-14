@@ -71,6 +71,21 @@ try {
       omg(["new", "orbit", "--template", "three"]);
       mkdirSync(path.join(work, "orbit/.tibum/media/generated"), { recursive: true });
       copyFileSync(path.join(root, "plugins/blender/templates/three/models/hero.glb"), path.join(work, "orbit/.tibum/media/generated/hero.glb"));
+      // And parameters to tune, one of each kind.
+      omg(["params", "setup"], path.join(work, "orbit"));
+      writeFileSync(
+        path.join(work, "orbit/params.json"),
+        `${JSON.stringify({
+          version: 1,
+          params: {
+            speed: { value: 6, min: 1, max: 15, step: 0.5, label: "Player speed", description: "How fast the player moves, in metres a second.", group: "Player", live: true },
+            jump: { value: true, label: "Can jump", group: "Player", live: true },
+            coins: { value: 12, min: 1, max: 40, step: 1, label: "Coins", description: "How many coins the level starts with.", group: "Level" },
+            sky: { value: "#1b2333", label: "Sky colour", group: "Level", live: true },
+            mode: { value: "normal", options: ["easy", "normal", "hard"], label: "Difficulty", group: "Level" },
+          },
+        })}\n`,
+      );
     }
     if (process.env.OMG_SHOTS_MAKER === "1") {
       // A TapTap Maker project as the old app moves one over: no web page, the Maker binding's config.

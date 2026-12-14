@@ -83,6 +83,24 @@ number is everyone's at once, and `2: type {{1:#code}}` types what player
 every page saw the same room. Don't install Playwright or open browsers of
 your own for this.
 
+## Tuning and the scene
+
+People tune and arrange the game in Tibum's panels without asking you, so
+make the game easy to tune:
+
+- Parameters: `omg params setup`, then define in `params.json` what a person
+  would tune (speeds, sizes, counts, colours, difficulty), named in their
+  words. Read them in the game with `await tibumParams.ready` and
+  `tibumParams.get(name, fallback)`; mark one `"live": true` only when the
+  game takes a new value as it runs (`tibumParams.on(name, …)`). The setup
+  command prints the format; `omg params list` shows what the panel shows.
+- A three.js game: name the objects a person may move (`object.name`), since
+  the scene editor keeps placements by name in `scene.json`. Models put in
+  with the editor (`omg scene add`) are loaded for you: find them with
+  `scene.getObjectByName(name)` after `await __tibumScene.objectsReady()`.
+  `omg scene list` shows both; never overwrite `scene.json` or `params.json`
+  wholesale, change them through `omg scene` and `omg params`.
+
 ## Online play, saves and leaderboards
 
 Never write a server or networking of your own for a game. Tibum's game

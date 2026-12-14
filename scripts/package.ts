@@ -92,6 +92,7 @@ chmodSync(path.join(root, `lib/omg/node${exe}`), 0o755);
 cpSync(path.join(repo, "packages/engine/src/project/templates"), path.join(engine, "templates"), { recursive: true });
 // The scene editor the preview serves (preview/module.ts reads it beside itself, which in the package is the bundle).
 copyFileSync(path.join(repo, "packages/engine/src/preview/scene-editor.js"), path.join(engine, "scene-editor.js"));
+copyFileSync(path.join(repo, "packages/engine/src/params/tibum-params.js"), path.join(engine, "tibum-params.js"));
 cpSync(path.join(repo, "packages/engine/src/project/examples"), path.join(engine, "examples"), { recursive: true });
 const released = new Set(marketPlugins(path.join(repo, "plugins")));
 cpSync(path.join(repo, "plugins"), path.join(engine, "plugins"), { recursive: true, filter: (from) => !released.has(path.relative(path.join(repo, "plugins"), from).split(path.sep)[0]!) });

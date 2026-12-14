@@ -609,3 +609,27 @@ behaviour described in `research/07-wanaka-editor-agente.md`, never its code.
 - **Temporary files aren't changes.** The preview's watcher ignores `*.tmp`:
   an atomic write's temporary file showed up beside `scene.json` and reloaded
   the game under the editor; the rename onto the real file is reported anyway.
+
+## Games are tuned by parameters the game declares
+
+A person tunes a game in the Parameters panel beside it, as in Wanaka's
+"Game parameters", rebuilt from its behaviour (`research/08-wanaka-glb-notes.md`).
+
+- **Declared by the game, in data.** `params.json` beside the game's page names
+  each value with its kind (a number with a range, a switch, a choice, a
+  `#rrggbb` colour, text), a label, a description, a group, and whether the game
+  takes it live. The agent writes it; the panel only changes values, through
+  `omg params set` and `reset`, checked against the kind and range, so a slider
+  can't put the game somewhere its maker didn't allow. The value the game was
+  made with is kept beside a changed one, for going back.
+- **Read through a small runtime, for every kind of game.** `tibum-params.js`
+  (a classic script, as `tibum-scene.js`) reads `params.json` and gives
+  `tibumParams.get`, `on` and `ready`; it ships with the game, so a published
+  game plays with the values it was tuned to. It isn't tied to three.js: a
+  canvas or Phaser game is tuned the same way.
+- **Live or on restart.** A live value goes to the running game through the
+  preview bridge at once and is kept a moment after the last move, without
+  reloading; any other value is kept and the game starts again. The game says
+  which, since only it knows whether it reads the value once.
+- **One side panel at a time.** The Parameters panel and the scene editor share
+  the space beside the game.

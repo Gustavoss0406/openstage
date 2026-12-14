@@ -841,6 +841,25 @@ writeFileSync("dist/index.html", "<h1>single</h1>");
     }
   }, 30_000);
 
+  test("preview bridge says a game takes parameters and hands it the panel's live values", async () => {
+    writeFileSync(path.join(game, "tibum-params.js"), readFileSync(path.join(import.meta.dirname, "../packages/engine/src/params/tibum-params.js"), "utf8"));
+    writeFileSync(path.join(game, "params.json"), JSON.stringify({ version: 1, params: { speed: { value: 4, live: true } } }));
+    writeFileSync(path.join(game, "index.html"), `<!doctype html><script src="tibum-params.js"></script><script>tibumParams.on("speed", (value) => (window.__heard = value));</script>`);
+    const preview = (await client().run("preview", {})).data as { url: string };
+    const browser = await launchBrowser();
+    try {
+      const page = await browser.newPage();
+      await page.addInitScript(`window.__messages = []; window.__omgHost = { post(msg) { window.__messages.push(msg.tibum); } };`);
+      await page.goto(preview.url, { waitUntil: "load" });
+      await page.waitForFunction(`window.__messages.includes("params-available")`);
+      expect(await page.evaluate(`tibumParams.ready.then(() => tibumParams.get("speed"))`)).toBe(4);
+      await page.evaluate(`dispatchEvent(new CustomEvent("omg-host", { detail: { tibum: "params", values: { speed: 9 } } }))`);
+      expect(await page.evaluate(`[window.__heard, tibumParams.get("speed")]`)).toEqual([9, 9]);
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+
   test("preview bridge reports record-failed on captureStream error and records AudioContexts created after start", async () => {
     writeFileSync(
       path.join(game, "index.html"),

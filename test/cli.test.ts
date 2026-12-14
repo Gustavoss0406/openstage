@@ -621,6 +621,35 @@ describe("with the engine", () => {
     const page = readFileSync(path.join(home, "phaser-game/index.html"), "utf8");
     expect(page.split("tibum-scene.js").length).toBe(2);
     expect(page.indexOf("tibum-scene.js")).toBeLessThan(page.indexOf("game.js"));
+    // A game tuned by parameters: params.json defines them, omg params changes them within their kind and range, and
+    // the game reads them through tibum-params.js.
+    expect(phaser("params", "list").stdout).toBe("No parameters yet.\nThis game has no parameters yet: `omg params setup`.");
+    expect(phaser("params", "setup").stdout).toContain("tibum-params.js (loaded by index.html) and params.json.");
+    expect(readFileSync(path.join(home, "phaser-game/index.html"), "utf8").indexOf("tibum-params.js")).toBeLessThan(readFileSync(path.join(home, "phaser-game/index.html"), "utf8").indexOf("game.js"));
+    writeFileSync(
+      path.join(home, "phaser-game/params.json"),
+      JSON.stringify({
+        version: 1,
+        params: {
+          speed: { value: 4, min: 1, max: 10, step: 0.5, label: "Player speed", group: "Player", live: true },
+          theme: { value: "day", options: ["day", "night"] },
+          tint: { value: "#336699" },
+          shadows: { value: true },
+          broken: { value: 3, min: 5, max: 1 },
+        },
+      }),
+    );
+    expect(phaser("params", "list").stdout).toBe('Player / speed = 4 (1–10)  live  Player speed\ntheme = "day" (day | night)  on restart\ntint = "#336699"  on restart\nshadows = true  on restart\nCan\'t show broken: min must be under max.');
+    expect(phaser("params", "set", "speed", "7.5").stdout).toBe("speed = 7.5.");
+    expect(phaser("params", "set", "speed", "12")).toMatchObject({ code: 2, stderr: expect.stringContaining("speed goes from 1 to 10") });
+    expect(phaser("params", "set", "theme", "dusk")).toMatchObject({ code: 2, stderr: expect.stringContaining("theme takes one of day, night") });
+    expect(phaser("params", "set", "tint", "#FF8800").stdout).toBe('tint = "#ff8800" (on the game\'s next start).');
+    expect(phaser("params", "set", "broken", "4")).toMatchObject({ code: 2, stderr: expect.stringContaining("min must be under max") });
+    writeFileSync(path.join(home, "phaser-game/game.js"), `${readFileSync(path.join(home, "phaser-game/game.js"), "utf8")}\nawait tibumParams.ready;\nwindow.__TIBUM_PLAYTEST__ = () => ({ speed: tibumParams.get("speed", 0), tint: tibumParams.get("tint"), missing: tibumParams.get("missing", "fallback") });\n`);
+    expect(phaser("play", "--settle", "300").stdout).toContain('Game state: {"speed":7.5,"tint":"#ff8800","missing":"fallback"}');
+    expect(phaser("params", "reset", "speed").stdout).toBe("Reset speed.");
+    expect(phaser("params", "list").stdout).toContain("tint = \"#ff8800\"  on restart, made with \"#336699\"");
+    expect(phaser("params", "list").stdout).toContain("Player / speed = 4 (1–10)  live  Player speed");
     expect(run({ home, cwd: path.join(home, "phaser-game") }, ["sdk", "setup"])).toMatchObject({ code: 0, stdout: expect.stringContaining("Added the game SDK: tibum/client.js") });
     expect(readFileSync(path.join(home, "phaser-game/manifest.json"), "utf8")).toBe("{}\n");
     // The preview names this computer's game service in the manifest; the file stays as it was.

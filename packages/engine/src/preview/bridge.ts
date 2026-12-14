@@ -229,6 +229,8 @@ export const BRIDGE = `(() => {
   let editorLoading;
   const runtime = () => window.__tibumScene;
   window.addEventListener("load", () => {
+    // A game tuned by parameters (tibum-params.js) takes the panel's live values.
+    if (window.tibumParams) tell({ type: "params-available" });
     const scene = runtime();
     // A three.js game without the runtime can be given it (omg scene setup).
     if (!scene) return window.__THREE__ && tell({ type: "scene-setup" });
@@ -256,6 +258,7 @@ export const BRIDGE = `(() => {
   const asked = (data) => {
     if (!data) return;
     if (data.tibum === "scene") editScene(data);
+    if (data.tibum === "params" && window.tibumParams && typeof window.tibumParams.set === "function") window.tibumParams.set(data.values);
     if (data.tibum === "pick") setPicking(data.active === true);
     if (data.tibum === "record") {
       if (data.action === "start") startRecording();

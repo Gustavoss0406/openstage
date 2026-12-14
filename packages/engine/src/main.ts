@@ -17,6 +17,7 @@ import { canvasModule } from "./canvas/module.ts";
 import { chatModule } from "./chat/module.ts";
 import { fakeDriver } from "./chat/fake.ts";
 import { imageModule } from "./image/module.ts";
+import { paramsModule } from "./params/module.ts";
 import { sceneModule } from "./scene/module.ts";
 import { generateModule } from "./generate/module.ts";
 import { pluginsModule } from "./plugins/module.ts";
@@ -81,7 +82,7 @@ async function main(): Promise<void> {
       ...(path.resolve(home) === path.join(os.homedir(), ".tibum") ? { firstPort: DEFAULT_PORT } : {}),
       idleTimeoutMs: idleMinutes > 0 ? idleMinutes * 60_000 : undefined,
       testEntries,
-      modules: [projectModule(), previewModule(), imageModule(), sceneModule(), shareModule(), canvasModule(), pluginsModule(), skillsModule(), githubModule(), providersModule(), mcpModule(), searchModule(), browserModule(), generateModule(), chatModule({ drivers: { ...(testEntries ? { fake: fakeDriver } : {}), pi: piDriver(), claude: claudeDriver(), codex: codexDriver() }, more: pluginAgents })],
+      modules: [projectModule(), previewModule(), imageModule(), sceneModule(), paramsModule(), shareModule(), canvasModule(), pluginsModule(), skillsModule(), githubModule(), providersModule(), mcpModule(), searchModule(), browserModule(), generateModule(), chatModule({ drivers: { ...(testEntries ? { fake: fakeDriver } : {}), pi: piDriver(), claude: claudeDriver(), codex: codexDriver() }, more: pluginAgents })],
     });
     running = engine;
     process.stdout.write(`omg engine listening on ${engine.url} (home ${home})\n`);

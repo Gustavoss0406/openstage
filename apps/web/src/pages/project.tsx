@@ -8,6 +8,7 @@ import { navigate } from "../app.tsx";
 import { BrandLogo } from "../brand/brand-logo.tsx";
 import { GameRecordStatus, useGameRecording } from "../game-recording.tsx";
 import { gameLink } from "../native-game.tsx";
+import { GameParamsButton, useGameParams } from "../game-params.tsx";
 import { SceneEditButton, useSceneEditor } from "../scene-editor.tsx";
 import { engine, fileUrl, isHistoricalEvent, isLocal, onEvents, onNewEvents, onResync, pageSettled, pluginTitle, type Project as ProjectInfo, projectClient, projectDisplayName, useGenerating } from "../engine.ts";
 import { previewErrorFile } from "../paths.ts";
@@ -489,6 +490,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
   // agent is working or preview hasn't built). Every `omg play` run refreshes the Playtest panel at once.
   /** Whether a preview change is the scene editor's own, which the game shown under it needn't reload for. */
   const sceneOwnChange = useRef<(files: readonly string[]) => boolean>(() => false);
+  const paramsOwnChange = useRef<(files: readonly string[]) => boolean>(() => false);
   useEffect(() => {
     let working = false;
     let pendingPreview = false;
@@ -517,7 +519,8 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
         working = data.status === "working" || data.status === "waiting";
         if (!working && pendingPreview) reloadPreview();
       } else if (event.type === "preview.changed") {
-        if (sceneOwnChange.current((event.data as { files?: string[] }).files ?? [])) return;
+        const changed = (event.data as { files?: string[] }).files ?? [];
+        if (sceneOwnChange.current(changed) || paramsOwnChange.current(changed)) return;
         if (working) pendingPreview = true;
         else reloadPreview();
       }
@@ -666,6 +669,13 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
   const sceneFailed = useCallback((message: string) => toast({ title: t("scene.problem"), description: message, tone: "danger" }), [toast]);
   const sceneEditor = useSceneEditor({ root: project.root, game, client, working: chat.status === "working" || chat.status === "waiting", reload: () => void loadPreview(), onFailed: sceneFailed });
   sceneOwnChange.current = sceneEditor.ownChange;
+  const paramsFailed = useCallback((message: string) => toast({ title: t("params.problem"), description: message, tone: "danger" }), [toast]);
+  const gameParams = useGameParams({ game, client, reload: () => void loadPreview(), onFailed: paramsFailed, onAsk: (text) => prefillChat(text) });
+  paramsOwnChange.current = gameParams.ownChange;
+  // The scene editor and the Parameters panel share the game's side: one at a time.
+  useEffect(() => {
+    if (sceneEditor.editing) gameParams.close();
+  }, [sceneEditor.editing, gameParams.close]);
   // Picking an element and editing the scene both take the game's clicks: one at a time.
   useEffect(() => {
     if (sceneEditor.editing) setPicking(false);
@@ -776,7 +786,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
         onFix={askToFix}
         frame={gameFrame}
         picking={picking}
-        side={sceneEditor.side}
+        side={sceneEditor.side ?? gameParams.side}
         {...(makerPage ? { onMaker: () => show(`plugin:${makerPage.plugin}:${makerPage.id}`) } : {})}
       />
     ),
@@ -872,6 +882,15 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
       <div className="preview-controls">
         <GameRecordStatus recording={recording} />
         <SceneEditButton editor={sceneEditor} />
+        <GameParamsButton
+          params={{
+            ...gameParams,
+            toggle: () => {
+              if (!gameParams.open && sceneEditor.editing) sceneEditor.toggle();
+              gameParams.toggle();
+            },
+          }}
+        />
         <IconButton size="sm" className="preview-pick-button" label={picking ? t("game.stopPicking") : t("game.pickElement")} active={picking} disabled={(!pickable && !picking) || sceneEditor.editing} onClick={() => setPicking((now) => !now)}>
           <MousePointer2 size="md" />
         </IconButton>

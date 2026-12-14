@@ -18,7 +18,6 @@ import { gameContents } from "../share/pack.ts";
 export const RUNTIME = "tibum-scene.js";
 export const SCENE_FILE = "scene.json";
 const RUNTIME_SOURCE = path.join(TEMPLATES, "three", RUNTIME);
-const RUNTIME_TAG = `<script src="${RUNTIME}"></script>`;
 const MAX_PATH = 500;
 const MAX_NODES = 5000;
 const MAX_OBJECTS = 500;
@@ -117,7 +116,30 @@ export async function readScene(root: string) {
   };
 }
 
-const relative = (root: string, file: string) => path.relative(root, file).split(path.sep).join("/");
+export const relative = (root: string, file: string) => path.relative(root, file).split(path.sep).join("/");
+
+/**
+ * Copies one of Tibum's game runtimes (a classic script) into the game where its index.html loads files from, and
+ * loads it from there before the game's first script; running it again updates the copy. Returns where it went.
+ */
+export async function installRuntime(root: string, source: string): Promise<{ folder: string; runtime: string }> {
+  const name = path.basename(source);
+  const tag = `<script src="${name}"></script>`;
+  const { folder, page } = await scenePlaces(root);
+  if (!(await exists(page))) throw new EngineError("invalid_input", `This game has no index.html to load ${name} from.`);
+  await mkdir(folder, { recursive: true });
+  await copyFile(source, path.join(folder, name));
+  const html = await readFile(page, "utf8");
+  if (!html.includes(name)) {
+    // Before the first script, so it is there before the game starts; at the end of head otherwise.
+    const at = html.search(/<script\b/i);
+    const head = html.search(/<\/head>/i);
+    const where = at >= 0 ? at : head;
+    if (where < 0) throw new EngineError("invalid_input", `index.html has no <head> or <script> to put ${tag} before; add it by hand, before the game's scripts.`);
+    await writeFile(page, `${html.slice(0, where)}${tag}\n    ${html.slice(where)}`);
+  }
+  return { folder, runtime: path.join(folder, name) };
+}
 const digest = async (file: string) => createHash("sha256").update(await readFile(file)).digest("hex");
 
 /**
@@ -188,24 +210,11 @@ export function sceneModule(): EngineModule {
         input: Type.Object({}),
         async run(_input, context) {
           const root = await projectRoot(context.cwd ?? process.cwd());
-          const { folder, page } = await scenePlaces(root);
-          if (!(await exists(page))) throw new EngineError("invalid_input", "This game has no index.html to load the scene runtime from.");
-          await mkdir(folder, { recursive: true });
-          await copyFile(RUNTIME_SOURCE, path.join(folder, RUNTIME));
+          // Before the game's modules, so it is there when three.js makes the scene.
+          const { folder } = await installRuntime(root, RUNTIME_SOURCE);
           const file = path.join(folder, SCENE_FILE);
           const made = !(await exists(file));
           if (made) await writeStoredAsync(file, { version: 1, nodes: {} });
-          const html = await readFile(page, "utf8");
-          let linked = html.includes(RUNTIME);
-          if (!linked) {
-            // Before the first script, so it is there when three.js makes the scene; at the end of head otherwise.
-            const at = html.search(/<script\b/i);
-            const head = html.search(/<\/head>/i);
-            const where = at >= 0 ? at : head;
-            if (where < 0) throw new EngineError("invalid_input", `index.html has no <head> or <script> to put ${RUNTIME_TAG} before; add it by hand, before the game's scripts.`);
-            await writeFile(page, `${html.slice(0, where)}${RUNTIME_TAG}\n    ${html.slice(where)}`);
-            linked = true;
-          }
           return {
             text: [
               `The scene editor can edit this game: ${relative(root, path.join(folder, RUNTIME))} (loaded by index.html) and ${relative(root, file)}${made ? "" : " (kept)"}.`,
