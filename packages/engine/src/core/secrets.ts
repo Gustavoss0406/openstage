@@ -2,7 +2,7 @@
 // can read. One item per engine home, so a test or second home never sees another's.
 //
 // OMG_KEYCHAIN chooses: unset for the system's (macOS Keychain through `security`, Linux Secret Service through
-// `secret-tool`), `file` for the file only, `secret-tool` for Secret Service anywhere, or the path of a macOS
+// `secret-tool`, on Windows a file sealed for the Windows user with DPAPI), `file` for the plain file only, `dpapi` for the sealed file, `secret-tool` for Secret Service anywhere, or the path of a macOS
 // keychain file. Tests and experiments use `file` or a keychain they made; never the person's login keychain.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
@@ -143,13 +143,56 @@ class SecretToolStore implements Store {
   }
 }
 
-function systemStore(account: string): Store | undefined {
+/** The DPAPI calls, through Windows PowerShell (every Windows 10 and 11 has it); bytes in and out as base64 on stdin and stdout. */
+const DPAPI = (call: "Protect" | "Unprotect") =>
+  "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security; " +
+  "$bytes=[Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()); " +
+  `[Console]::Out.Write([Convert]::ToBase64String([Security.Cryptography.ProtectedData]::${call}($bytes,$null,'CurrentUser')))`;
+
+/**
+ * Windows: the value sealed with DPAPI for this Windows user, in a file beside the plain one. Other users of the
+ * computer, and anyone who copies the file elsewhere, can't open it. The value goes through stdin, never a command line.
+ */
+class DpapiStore implements Store {
+  readonly label = "a file sealed for your Windows user";
+  readonly #file: FileStore;
+
+  constructor(file: string) {
+    this.#file = new FileStore(file);
+  }
+
+  #call(call: "Protect" | "Unprotect", base64: string): string {
+    const result = run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", DPAPI(call)], base64);
+    if (result.status !== 0) throw new Locked(result.stderr.trim() || `powershell exited ${result.status ?? result.signal}`);
+    return result.stdout.trim();
+  }
+
+  read() {
+    const sealed = this.#file.read();
+    if (sealed === undefined) return undefined;
+    return Buffer.from(this.#call("Unprotect", sealed.trim()), "base64").toString("utf8");
+  }
+
+  write(value: string) {
+    const sealed = this.#call("Protect", Buffer.from(value, "utf8").toString("base64"));
+    if (!sealed) throw new Unusable("DPAPI returned nothing.");
+    this.#file.write(sealed);
+  }
+
+  delete() {
+    this.#file.delete();
+  }
+}
+
+function systemStore(account: string, sealedFile: string): Store | undefined {
   const chosen = process.env.OMG_KEYCHAIN;
   if (chosen === "file") return undefined;
   if (chosen === "secret-tool") return new SecretToolStore(account);
+  if (chosen === "dpapi") return new DpapiStore(sealedFile);
   if (chosen) return new KeychainStore(account, chosen);
   if (process.platform === "darwin") return new KeychainStore(account);
   if (process.platform === "linux") return new SecretToolStore(account);
+  if (process.platform === "win32") return new DpapiStore(sealedFile);
   return undefined;
 }
 
@@ -166,7 +209,7 @@ export class Secret {
 
   /** `item` names a second secret of the same home (the plugins' keys), kept apart from the sign-in. */
   constructor(home: string, file: string, item?: string) {
-    this.#system = systemStore(`${path.resolve(home)}${item ? `#${item}` : ""}`);
+    this.#system = systemStore(`${path.resolve(home)}${item ? `#${item}` : ""}`, path.join(home, `${file}.sealed`));
     this.#file = new FileStore(path.join(home, file));
     this.#where = this.#system?.label ?? this.#file.label;
   }

@@ -238,7 +238,7 @@ describe("account", () => {
     }
   });
 
-  // Windows keeps the session in the file for now (M40 task 3), and its files have no Unix modes.
+  // Windows files have no Unix modes; there the session is sealed with DPAPI (below).
   test.skipIf(windows)("with no keychain that works, the session falls back to the private file", async () => {
     process.env.OMG_KEYCHAIN = process.platform === "darwin" ? path.join(home, "missing", "none.keychain-db") : "secret-tool";
     // A secret-tool that can't reach a keyring, as without a desktop session.
@@ -279,6 +279,31 @@ describe("account", () => {
     expect(args).not.toMatch(/access-\d|refresh-\d/);
     await client().run("account_logout", {});
     expect(existsSync(kept)).toBe(false);
+  });
+
+  test.skipIf(windows)("on Windows the session is sealed for the user with DPAPI through Windows PowerShell, by stdin", async () => {
+    // A stand-in powershell.exe: "seals" by marking the base64 it is given and writes down its arguments.
+    const bin = path.join(home, "bin");
+    mkdirSync(bin);
+    const calls = path.join(home, "powershell.args");
+    writeFileSync(path.join(bin, "powershell.exe"), `#!/bin/sh\necho "$*" >> "${calls}"\ninput=$(cat)\ncase "$*" in\n  *Unprotect*) printf %s "\${input#SEALED:}" ;;\n  *) printf SEALED:%s "$input" ;;\nesac\n`);
+    chmodSync(path.join(bin, "powershell.exe"), 0o755);
+    process.env.PATH = `${bin}:${previous.path}`;
+    process.env.OMG_KEYCHAIN = "dpapi";
+    await engine.close();
+    engine = await start();
+    await client().run("account_login", { with: "pat@example.com", code: "123456" });
+    expect((await client().run("account_whoami", {})).data).toMatchObject({ signedIn: true, keptIn: "a file sealed for your Windows user" });
+    const sealed = readFileSync(path.join(home, "account.json.sealed"), "utf8");
+    expect(sealed).toMatch(/^SEALED:/);
+    expect(sealed).not.toMatch(/access-\d|refresh-\d/);
+    expect(existsSync(path.join(home, "account.json"))).toBe(false);
+    expect(readFileSync(calls, "utf8")).not.toMatch(/access-\d|refresh-\d/);
+    await engine.close();
+    engine = await start();
+    expect(await account.accessToken()).toBe("access-1");
+    await client().run("account_logout", {});
+    expect(existsSync(path.join(home, "account.json.sealed"))).toBe(false);
   });
 
   test("cloud profile syncs on sign-in, rename survives token refresh, and validation matches cloud contract", async () => {

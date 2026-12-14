@@ -44,6 +44,10 @@ Measured cold-start medians and binary sizes: Rust CLI 1.6 ms / 0.8 MB; Go 3 ms 
 
 ## Engine core
 
+### On Windows, secrets are sealed with DPAPI for the Windows user (2026-12-14)
+
+Windows has no `security` or `secret-tool`, so secrets used to sit in a plain file, guarded only by folder permissions. Now they go into `<file>.sealed`, encrypted with DPAPI (`CurrentUser`) through Windows PowerShell, which every Windows 10 and 11 has: no new dependency, and the value goes through stdin, never a command line. Without PowerShell the plain file still serves. `OMG_KEYCHAIN=dpapi` chooses it anywhere, which the tests use with a stand-in.
+
 ### Every call is a job; non-waiting calls return a job ID (2026-12-04)
 
 Jobs outlive individual HTTP requests (providers may already be billing), and only explicit cancellation stops them. `--wait 0` exits `0` once started; timing out while still running exits `5`. Both `omg job wait|get|cancel` and MCP's `job_wait` (`job_ids`) accept multiple IDs in a single wait so waiting on three generated images takes one agent tool call. Entries receive their own job ID so `status`, `stop`, and `update` count only *other* active jobs.
