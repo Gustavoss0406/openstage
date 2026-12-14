@@ -1,70 +1,37 @@
-import { useId } from "react";
+// Tibum's symbol, "the dive": a cube tumbling into ripples, with two droplets of splash (research/01-branding.md §4.7).
+// Drawn in a 64-unit square and scaled to the 280-unit one other drawings place it in. The desktop's icons
+// (apps/desktop/icons) are rendered from the same shapes by scripts/icons.ts.
 import type { AppIcon } from "../appearance.ts";
 
-const TILE_FILL: Record<AppIcon, string> = { blue: "#2563EB", black: "#11151D" };
-const TILE_STROKE: Record<AppIcon, string> = { blue: "rgba(255,255,255,0.16)", black: "rgba(255,255,255,0.12)" };
-const BODY_PATH =
-  "M94.436 59C103.87 59 113.072 61.9271 120.773 67.377L126.168 71.1953C130.359 74.1608 135.366 75.7529 140.499 75.7529C145.634 75.7529 150.641 74.161 154.831 71.1953L160.227 67.377C167.927 61.9271 177.129 59 186.562 59H193.146C197.491 59 201.88 59.2743 205.975 60.7266C231.589 69.8111 249.208 103.021 247.934 178.353C247.677 193.53 244.125 210.306 230.431 216.854C226.163 218.895 221.16 220.25 215.462 220.25C208.626 220.25 203.196 218.301 199.005 215.555C189.181 209.115 181.982 198.361 171.554 192.954C165.276 189.699 158.308 188 151.238 188H129.761C122.691 188 115.723 189.699 109.446 192.954C99.018 198.361 91.8189 209.113 81.9946 215.555C77.8039 218.301 72.3737 220.25 65.5366 220.25C59.8388 220.25 54.8353 218.895 50.5678 216.854C36.8732 210.306 33.3216 193.53 33.0649 178.353C31.7905 103.022 49.4091 69.8111 75.0229 60.7266C79.1179 59.2743 83.5071 59 87.852 59H94.436Z";
+const TILE_FILL: Record<AppIcon, string> = { black: "#0B1016", blue: "#12395A" };
+const TILE_STROKE: Record<AppIcon, string> = { black: "rgba(255,255,255,0.10)", blue: "rgba(255,255,255,0.14)" };
 
-/** The Tibum brand mark; always uses the classic black tile unless `variant` specifies another (e.g. desktop icon picker). */
+/** The Tibum brand mark; the dark tile unless `variant` names another (the desktop icon picker). */
 export function BrandLogo({ size = 24, variant = "black" }: { size?: number; variant?: AppIcon }) {
-  const gradient = useId();
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 280 280"
-      fill="none"
-      aria-hidden="true"
-      className="brand-logo"
-    >
-      <BrandLogoArt gradient={gradient} variant={variant} />
+    <svg width={size} height={size} viewBox="0 0 280 280" fill="none" aria-hidden="true" className="brand-logo">
+      <BrandLogoArt variant={variant} />
     </svg>
   );
 }
 
-/**
- * The icon's shapes in a 280-unit square, for drawing it inside another SVG
- * such as an exported image. `gradient` must be unique in that SVG.
- */
-export function BrandLogoArt({ gradient, variant = "black" }: { gradient: string; variant?: AppIcon }) {
+/** The icon's shapes in a 280-unit square, for drawing it inside another SVG such as an exported image. */
+export function BrandLogoArt({ variant = "black" }: { variant?: AppIcon }) {
   return (
-    <>
-      <rect width="280" height="280" rx="64" fill={TILE_FILL[variant]} />
-      <rect x="4" y="4" width="272" height="272" rx="60" stroke={TILE_STROKE[variant]} strokeWidth="8" />
-      <path d={BODY_PATH} fill={`url(#${gradient})`} />
-      <circle cx="94.2234" cy="120.375" r="11.9928" fill="#111318" />
-      <circle cx="94.2234" cy="120.375" r="4.4343" fill="#2B2E34" />
-      <rect
-        x="182.758"
-        y="100.219"
-        width="11.892"
-        height="36.7846"
-        rx="5.946"
-        fill="#111318"
-      />
-      <rect
-        x="170.312"
-        y="112.665"
-        width="36.784"
-        height="11.892"
-        rx="5.946"
-        fill="#111318"
-      />
-      <defs>
-        <linearGradient
-          id={gradient}
-          x1="141.5"
-          y1="64.5404"
-          x2="140.499"
-          y2="220.25"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#FFFFFF" />
-          <stop offset="0.4423" stopColor="#FCFDFF" />
-          <stop offset="1" stopColor="#EDF1FC" />
-        </linearGradient>
-      </defs>
-    </>
+    <g transform="scale(4.375)">
+      <rect width="64" height="64" rx="14" fill={TILE_FILL[variant]} />
+      <rect x="0.5" y="0.5" width="63" height="63" rx="13.5" stroke={TILE_STROKE[variant]} />
+      <g transform="rotate(-12 32 23)">
+        <polygon points="32,8 45,15.5 32,23 19,15.5" fill="#1FD6C4" />
+        <polygon points="19,15.5 32,23 32,38 19,30.5" fill="#0F8A86" />
+        <polygon points="45,15.5 45,30.5 32,38 32,23" fill="#17B3A5" />
+      </g>
+      <g stroke="#1FD6C4" strokeWidth="3" strokeLinecap="round" fill="none">
+        <path d="M8 48A24 6 0 0 0 56 48M8 48A24 6 0 0 1 25 42.26M56 48A24 6 0 0 0 39 42.26" />
+        <path d="M18 48A14 3.5 0 0 0 46 48M18 48A14 3.5 0 0 1 25 44.97M46 48A14 3.5 0 0 0 39 44.97" opacity="0.6" />
+      </g>
+      <circle cx="13" cy="38" r="2.6" fill="#FFC542" />
+      <circle cx="52" cy="35" r="2.2" fill="#FFC542" />
+    </g>
   );
 }

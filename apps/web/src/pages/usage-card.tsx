@@ -269,7 +269,7 @@ function Strip({ colors, weeks, yearActiveDays, tokens, range, period, width, he
 function Logo({ x, y, size }: { x: number; y: number; size: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${size / 280})`}>
-      <BrandLogoArt gradient="usage-card-logo" />
+      <BrandLogoArt />
     </g>
   );
 }

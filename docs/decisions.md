@@ -539,3 +539,13 @@ nothing new decides what a page shows. The first two levels suggest Simple. The
 mode can change any time in Settings › General. Theme and palette left the first
 run: they are in Settings › Appearance and a beginner doesn't need them to start.
 NVIDIA and Z.ai keys also reach Pi directly, as `NVIDIA_API_KEY` and `ZAI_API_KEY`.
+
+## Tibum's symbol replaces the gamepad
+
+The mark is "the dive" (a cube tumbling into ripples, two yellow droplets),
+drawn in a 64-unit square in `apps/web/src/brand/brand-logo.tsx`, one-colour in
+`brand/mark.svg`, and for the desktop in `apps/desktop/icons/icon.svg`.
+`node scripts/icons.ts` renders the PNG, .ico and tray files from those with the
+browser the engine already ships, so no image tool joins the build; run it after
+changing a drawing and commit what it writes. The blue app-icon choice keeps its
+name and becomes a deep blue tile.
