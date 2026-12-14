@@ -557,3 +557,31 @@ Controls that are on, the canvas selection and links take Tibum's Água
 On light surfaces it darkens to `#0C9E92` for fills and `#0A7A71` for links,
 which keeps link text above WCAG AA (5.2:1 on white). Buttons stay ink, so the
 accent still means "on" or "selected" rather than "press me".
+
+## The scene editor edits the running game, and keeps the edits beside the code
+
+Editing a three.js game's scene works on the game itself, in the preview, not on a
+copy in another viewport: what is edited is what runs. Clean-room, from the
+behaviour described in `research/07-wanaka-editor-agente.md`, never its code.
+
+- **Reaching the scene.** three.js announces each `Scene` and `WebGLRenderer` it
+  makes to `window.__THREE_DEVTOOLS__`. `tibum-scene.js`, a small classic script
+  the game loads before its modules, listens there, so any three.js game works,
+  one the agent wrote included, bundled or not, with no convention to keep.
+- **Where edits go.** In `scene.json` beside the code, by node path (names from
+  the scene down, `Name[2]` for a repeated or unnamed sibling): position,
+  rotation in degrees, scale, visibility. The runtime applies them before the
+  first frame that shows a node, after the game's own setup, so the agent's code
+  and the person's placement never overwrite each other. A node the game moves
+  every frame starts where it was placed. An edit whose node no longer exists is
+  kept and listed, never dropped silently. The runtime and `scene.json` ship with
+  the game, so a published or exported game looks as it did in the editor.
+- **The editor.** Only in the preview: the bridge loads it on demand. It pauses
+  the game's frames and clock (timestamps resume where they stopped), renders the
+  game's scene with an orbit camera, picks objects, and draws the selection and
+  the move, rotate and scale handles on a canvas of its own with the engine's
+  three.js, so it never touches the game's renderer or its three.js version.
+- **Who edits.** One at a time: while an agent's turn runs, the editor is read
+  only; edits go through the catalog (`omg scene set`), as an agent's would.
+- **What the agent sees.** `omg play` reports the scene tree of a game that has
+  the runtime, and `omg scene` lists and changes the edits.

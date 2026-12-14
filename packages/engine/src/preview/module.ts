@@ -368,7 +368,7 @@ export function previewModule(): EngineModule {
         name: "play",
         command: ["play"],
         summary: "Playtest the game in a headless browser: act like a player, get screenshots and errors",
-        description: `Opens the project's preview in headless Chromium (or WebKit with --engine webkit to check Safari/iOS/macOS desktop issues), runs the steps in order, and reports screenshots (the last one is taken at the end), page errors, console errors and warnings, failed loads, and what the game exposes as window.__TIBUM_PLAYTEST__ (a function, or an object with snapshot()). Look at the screenshots. ${STEP_HELP} ${PLAYERS_HELP} The SDK's room client then reports each page's room, and the report says whether they agree.`,
+        description: `Opens the project's preview in headless Chromium (or WebKit with --engine webkit to check Safari/iOS/macOS desktop issues), runs the steps in order, and reports screenshots (the last one is taken at the end), page errors, console errors and warnings, failed loads, what the game exposes as window.__TIBUM_PLAYTEST__ (a function, or an object with snapshot()), and a three.js game's scene (each node's path, position, rotation and scale) when it loads tibum-scene.js. Look at the screenshots. ${STEP_HELP} ${PLAYERS_HELP} The SDK's room client then reports each page's room, and the report says whether they agree.`,
         risk: "write",
         scope: "project",
         input: Type.Object({
@@ -460,9 +460,28 @@ function describeReport(report: PlayReport): string[] {
     ...section("Console", report.console),
     ...(report.rooms ? [`Rooms: ${report.rooms}`] : []),
     ...(report.state === undefined ? [] : report.players ? (report.state as unknown[]).map((state, at) => `Player ${at + 1}'s state: ${clip(JSON.stringify(state) ?? "none")}`) : [`Game state: ${JSON.stringify(report.state)}`]),
+    ...describeScene(report),
     ...describeDiagnostics(report),
     ...(report.video ? [`Recording: ${report.video}`] : report.noVideo ? [`No recording: ${report.noVideo}.`] : []),
   ];
+}
+
+/** The scene's nodes as lines, the first 40: where each is, and what isn't as made (turned, scaled, hidden). */
+function describeScene(report: PlayReport): string[] {
+  const nodes = report.scene ?? [];
+  if (!nodes.length) return [];
+  const numbers = (values: number[]) => values.map((value) => +value.toFixed(2)).join(", ");
+  const lines = nodes.slice(0, 40).map((node) =>
+    [
+      `${node.path} (${node.type}) at ${numbers(node.position)}`,
+      node.rotation.some((value) => Math.abs(value) > 0.01) && `turned ${numbers(node.rotation)}°`,
+      node.scale.some((value) => Math.abs(value - 1) > 0.001) && `scaled ${numbers(node.scale)}`,
+      !node.visible && "hidden",
+    ]
+      .filter(Boolean)
+      .join(", "),
+  );
+  return [`Scene (${nodes.length} nodes${nodes.length > 40 ? ", the first 40; --json has the rest" : ""}; move them with omg scene set):`, ...lines.map((line) => `  ${line}`)];
 }
 
 function describeDiagnostics(report: PlayReport): string[] {

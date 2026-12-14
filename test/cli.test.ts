@@ -564,7 +564,7 @@ describe("with the engine", () => {
     expect(inDuel("multiplayer", "test")).toMatchObject({ code: 1, stderr: expect.stringContaining("server/rules.test.js: 1 passed, 1 failed.\nok - fine\nFAILED - broken: no") });
   });
 
-  test("omg templates lists the starts; omg new --template copies one with its library; its preview has the local game service", async () => {
+  test("omg templates lists the starts; omg new --template copies one with its library; its preview has the local game service; omg scene places a game's nodes", async () => {
     expect(omg("templates").stdout).toMatch(/^canvas +Canvas 2D \(default\) .+\nphaser +Phaser .+\nthree +Three\.js .+$/);
     const made = omg("new", "phaser-game", "--template", "phaser", "--json");
     expect(made.code).toBe(0);
@@ -572,6 +572,31 @@ describe("with the engine", () => {
     expect(readFileSync(path.join(home, "phaser-game/vendor/phaser.js"), "utf8")).toContain("Phaser");
     expect(readFileSync(path.join(home, "phaser-game/index.html"), "utf8")).toContain("<title>phaser-game</title>");
     expect(existsSync(path.join(home, "phaser-game/template.json"))).toBe(false);
+    // A three.js game starts editable in the scene editor; another game gets the runtime from omg scene setup.
+    expect(omg("new", "orbit", "--template", "three").code).toBe(0);
+    const inOrbit = (...args: string[]) => run({ home, cwd: path.join(home, "orbit") }, args);
+    expect(readFileSync(path.join(home, "orbit/index.html"), "utf8")).toContain('<script src="tibum-scene.js"></script>');
+    expect(inOrbit("scene", "list")).toMatchObject({ code: 0, stdout: "No placements yet." });
+    expect(inOrbit("scene", "set", "Player", "--position", "3,0.5,-2", "--rotation", "0,90,0")).toMatchObject({ code: 0, stdout: "Placed Player." });
+    expect(inOrbit("scene", "set", "Grid", "--no-visible").code).toBe(0);
+    expect(inOrbit("scene", "set", "Grid", "--scale", "2,2")).toMatchObject({ code: 2, stderr: expect.stringContaining("scale") });
+    expect(inOrbit("scene", "list").stdout).toBe("Player  position 3, 0.5, -2  rotation 0, 90, 0°\nGrid  hidden");
+    // The game shows them, and the playtest reports the scene as it ran: the player put where the editor said.
+    const played = inOrbit("play", "--settle", "300");
+    expect(played).toMatchObject({ code: 0, stdout: expect.stringContaining("Player (Mesh) at 3, 0.5, -2, turned 0, 90, 0°") });
+    expect(played.stdout).toContain("Grid (GridHelper) at 0, 0, 0, hidden");
+    expect(JSON.parse(readFileSync(path.join(home, "orbit/scene.json"), "utf8"))).toEqual({ version: 1, nodes: { Player: { position: [3, 0.5, -2], rotation: [0, 90, 0] }, Grid: { visible: false } } });
+    expect(inOrbit("scene", "reset", "Grid", "Nowhere").stdout).toBe("Reset Grid.");
+    writeFileSync(path.join(home, "orbit/scene.json"), "{ not json");
+    expect(inOrbit("scene", "set", "Player", "--visible")).toMatchObject({ code: 1, stderr: expect.stringContaining("scene.json is from another version of Tibum or damaged") });
+    expect(readFileSync(path.join(home, "orbit/scene.json"), "utf8")).toBe("{ not json");
+    const phaser = (...args: string[]) => run({ home, cwd: path.join(home, "phaser-game") }, args);
+    expect(phaser("scene", "set", "Hero", "--position", "1,2,3").stdout).toContain("run `omg scene setup`");
+    expect(phaser("scene", "setup").stdout).toContain("tibum-scene.js (loaded by index.html) and scene.json (kept)");
+    expect(phaser("scene", "setup").code).toBe(0);
+    const page = readFileSync(path.join(home, "phaser-game/index.html"), "utf8");
+    expect(page.split("tibum-scene.js").length).toBe(2);
+    expect(page.indexOf("tibum-scene.js")).toBeLessThan(page.indexOf("game.js"));
     expect(run({ home, cwd: path.join(home, "phaser-game") }, ["sdk", "setup"])).toMatchObject({ code: 0, stdout: expect.stringContaining("Added the game SDK: tibum/client.js") });
     expect(readFileSync(path.join(home, "phaser-game/manifest.json"), "utf8")).toBe("{}\n");
     // The preview names this computer's game service in the manifest; the file stays as it was.

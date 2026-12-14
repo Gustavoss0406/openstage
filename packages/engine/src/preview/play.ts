@@ -125,6 +125,18 @@ export interface PlayOptions {
   progress(message: string): void;
 }
 
+/** One node of a game's scene, where it is in its parent's space; rotation in degrees. */
+export interface SceneNode {
+  path: string;
+  type: string;
+  position: number[];
+  rotation: number[];
+  scale: number[];
+  visible: boolean;
+}
+/** The scene's nodes a report keeps, parents first. */
+const MAX_SCENE_NODES = 500;
+
 export interface PlayReport {
   title: string;
   /** Set when played in a non-default engine (e.g. WebKit). */
@@ -135,6 +147,8 @@ export interface PlayReport {
   failedRequests: string[];
   /** What the game put in `window.__TIBUM_PLAYTEST__`, if anything; with several players, each one's, in order. */
   state?: unknown;
+  /** A three.js game's scene as it ended, from its scene runtime (tibum-scene.js): every node, parents first. */
+  scene?: SceneNode[];
   /** With several players: how many, and whether their pages saw the same room (from the SDK's snapshot). */
   players?: number;
   rooms?: string;
@@ -336,6 +350,24 @@ export async function play(options: PlayOptions): Promise<PlayReport> {
       const rooms = compareRooms(states);
       if (rooms) report.rooms = rooms;
     } else if (states[0] !== undefined) report.state = states[0];
+    const scene = await withTimeout(
+      pages[0]!.evaluate((most) => {
+        type Node = { path: string; type: string; position: number[]; rotation: number[]; scale: number[]; visible: boolean; children: Node[] };
+        const runtime = (globalThis as unknown as { __tibumScene?: { tree(): Node[] } }).__tibumScene;
+        if (!runtime) return undefined;
+        const nodes: Omit<Node, "children">[] = [];
+        const queue = [...runtime.tree()];
+        while (queue.length && nodes.length < most) {
+          const { children, ...node } = queue.shift()!;
+          nodes.push(node);
+          queue.push(...children);
+        }
+        return nodes;
+      }, MAX_SCENE_NODES),
+      READ_TIMEOUT_MS,
+      "reading the scene",
+    ).catch(() => undefined);
+    if (scene?.length) report.scene = scene;
     if (engine === "webkit") {
       const diagnostics = await readDiagnostics(pages[0]!);
       if (diagnostics) report.diagnostics = diagnostics;

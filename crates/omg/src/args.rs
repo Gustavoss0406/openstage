@@ -214,11 +214,17 @@ pub fn parse(entry: &Entry, args: &[String], source: &dyn Source) -> Result<Valu
                 };
                 input.insert(name.clone(), value);
             }
-            Kind::Array(_) => {
-                let value = convert(kind, &flag, &take_value("a value")?)?;
+            Kind::Array(item) => {
+                let raw = take_value("a value")?;
+                // Numbers may come together, as coordinates are written: `--position 1,0.5,-2`.
+                let values = if matches!(**item, Kind::Number | Kind::Integer) && raw.contains(',') {
+                    raw.split(',').map(|part| convert(kind, &flag, part.trim())).collect::<Result<Vec<_>, _>>()?
+                } else {
+                    vec![convert(kind, &flag, &raw)?]
+                };
                 match input.entry(name.clone()).or_insert_with(|| Value::Array(Vec::new())) {
-                    Value::Array(items) => items.push(value),
-                    other => *other = Value::Array(vec![value]),
+                    Value::Array(items) => items.extend(values),
+                    other => *other = Value::Array(values),
                 }
             }
             Kind::Complex => {
@@ -330,6 +336,7 @@ mod tests {
                     "loud": { "type": "boolean" },
                     "tone": { "anyOf": [{ "type": "string", "const": "calm" }, { "type": "string", "const": "happy" }] },
                     "tags": { "type": "array", "items": { "type": "string" } },
+                    "point": { "type": "array", "items": { "type": "number" } },
                     "options": { "type": "object", "properties": { "prefix": { "type": "string" } } },
                     "aspectRatio": { "type": "string" }
                 }
@@ -346,6 +353,9 @@ mod tests {
     fn positional_flags_and_types() {
         let input = run(&["hi", "--times", "3", "--ratio=0.5", "--loud", "--tone", "calm", "--tags", "a", "--tags=b", "--aspect-ratio", "16:9"]).unwrap();
         assert_eq!(input, json!({ "times": 3, "ratio": 0.5, "loud": true, "tone": "calm", "tags": ["a", "b"], "aspectRatio": "16:9", "message": "hi" }));
+        // Numbers may come together, comma-separated; text keeps its commas.
+        assert_eq!(run(&["x", "--point", "1, 0.5,-2", "--point", "3", "--tags", "a,b"]).unwrap(), json!({ "message": "x", "point": [1.0, 0.5, -2.0, 3.0], "tags": ["a,b"] }));
+        assert!(run(&["x", "--point", "1,two"]).unwrap_err().message.contains("a number"));
     }
 
     #[test]

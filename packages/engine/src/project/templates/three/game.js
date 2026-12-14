@@ -2,6 +2,8 @@
 // WASD, or hold and drag on a touch screen, and collect the spheres. Replace it with the real game; three.js docs:
 // https://threejs.org/docs. For models (.glb), GLTFLoader is in vendor/addons:
 // import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+// Objects with a name can be placed in Tibum's scene editor and keep their place by that name (scene.json); give the
+// ones people may want to move a name.
 import * as THREE from "three";
 
 const ARENA = 12;
@@ -19,19 +21,25 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x333344, 1.2));
 const sun = new THREE.DirectionalLight(0xffffff, 2);
 sun.position.set(6, 12, 4);
 sun.castShadow = true;
+sun.name = "Sun";
 Object.assign(sun.shadow.camera, { left: -ARENA, right: ARENA, top: ARENA, bottom: -ARENA });
 scene.add(sun);
 
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(ARENA * 2, ARENA * 2), new THREE.MeshStandardMaterial({ color: 0x2a2f3a }));
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
-scene.add(ground, new THREE.GridHelper(ARENA * 2, ARENA * 2, 0x3d4454, 0x3d4454));
+ground.name = "Ground";
+const grid = new THREE.GridHelper(ARENA * 2, ARENA * 2, 0x3d4454, 0x3d4454);
+grid.name = "Grid";
+scene.add(ground, grid);
 
 const player = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x4fc3f7 }));
 player.position.y = 0.5;
 player.castShadow = true;
+player.name = "Player";
 const dot = new THREE.Mesh(new THREE.SphereGeometry(0.35, 24, 16), new THREE.MeshStandardMaterial({ color: 0xf5c542, emissive: 0x553300 }));
 dot.castShadow = true;
+dot.name = "Coin";
 scene.add(player, dot);
 
 let score = 0;
