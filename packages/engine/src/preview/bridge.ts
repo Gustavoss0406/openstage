@@ -5,6 +5,10 @@
 // while the person plays, when asked: the largest canvas and the game's Web Audio, a
 // piece each second to the page, which saves them. In the desktop shell the game is a view of its own, not a frame
 // (apps/desktop/src/game_view.rs): the shell gives it __omgHost to tell the page, and passes the page's asks as omg-host.
+export const BRIDGE_PATH = "/__tibum/bridge.js";
+/** The scene editor, and the engine's three.js it draws with: served by the preview beside the bridge. */
+export const SCENE_EDITOR_PATH = "/__tibum/scene-editor.js";
+export const EDITOR_THREE_PATH = "/__tibum/three/";
 export const BRIDGE = `(() => {
   const host = window.__omgHost;
   if (window.__omgBridge || window.__omgPlaytest || (window.parent === window && !host)) return;
@@ -219,8 +223,39 @@ export const BRIDGE = `(() => {
     document.documentElement.style.cursor = active ? "crosshair" : "";
     if (!active) showOutline(undefined);
   };
+  // The scene editor (scene-editor.js), loaded when the page asks: a three.js game with the scene runtime can be
+  // edited; the page hears so once the game has drawn a frame.
+  let editor;
+  let editorLoading;
+  const runtime = () => window.__tibumScene;
+  window.addEventListener("load", () => {
+    const scene = runtime();
+    // A three.js game without the runtime can be given it (omg scene setup).
+    if (!scene) return window.__THREE__ && tell({ type: "scene-setup" });
+    const stop = scene.onFrame(() => {
+      stop();
+      tell({ type: "scene-available" });
+    });
+  });
+  const editScene = (data) => {
+    if (data.action === "start") {
+      if (editor || editorLoading) return;
+      editorLoading = import(new URL("${SCENE_EDITOR_PATH}", location.origin).href)
+        .then((module) => {
+          const started = module.start(tell, runtime(), data.words);
+          if (started.failed) tell({ type: "scene-failed", reason: started.failed });
+          else editor = started;
+        })
+        .catch((error) => tell({ type: "scene-failed", reason: String((error && error.message) || error) }))
+        .finally(() => (editorLoading = undefined));
+    } else if (data.action === "stop") {
+      if (editor) editor.stop();
+      editor = undefined;
+    } else if (editor) editor.handle(data);
+  };
   const asked = (data) => {
     if (!data) return;
+    if (data.tibum === "scene") editScene(data);
     if (data.tibum === "pick") setPicking(data.active === true);
     if (data.tibum === "record") {
       if (data.action === "start") startRecording();
@@ -248,5 +283,5 @@ export const BRIDGE = `(() => {
   tell({ type: "bridge" });
 })();
 `;
-export const BRIDGE_PATH = "/__tibum/bridge.js";
+
 export const BRIDGE_TAG = `<script src="${BRIDGE_PATH}"></script>`;

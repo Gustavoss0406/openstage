@@ -2,7 +2,7 @@
 // `omg play` or a phone (later) can open the game. One server per project. A game a plugin builds for the web
 // (project/web.ts) is served from its build, made first when the project changed.
 import { existsSync, type FSWatcher, watch } from "node:fs";
-import { realpath } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import path from "node:path";
 import { Type } from "typebox";
@@ -20,7 +20,35 @@ import { DEFAULT_EXAMPLES_URL, exampleCatalog, exampleFolder } from "../project/
 import { projectRoot } from "../project/module.ts";
 import { ensurePlayable } from "../project/web.ts";
 import { listPlaytests, MAX_PLAYERS, parseSteps, play, PLAYERS_HELP, type PlayReport, STEP_HELP } from "./play.ts";
-import { BRIDGE, BRIDGE_PATH, BRIDGE_TAG } from "./bridge.ts";
+import { BRIDGE, BRIDGE_PATH, BRIDGE_TAG, EDITOR_THREE_PATH, SCENE_EDITOR_PATH } from "./bridge.ts";
+import { libraryFile } from "../project/templates.ts";
+
+/** What the scene editor imports, by the path it asks for under EDITOR_THREE_PATH: the engine's own three.js. */
+const EDITOR_THREE: Record<string, string> = {
+  "three.module.js": "three/build/three.module.js",
+  "three.core.js": "three/build/three.core.js",
+  "addons/controls/OrbitControls.js": "three/examples/jsm/controls/OrbitControls.js",
+  "addons/controls/TransformControls.js": "three/examples/jsm/controls/TransformControls.js",
+};
+const editorFiles = new Map<string, Promise<string | undefined>>();
+/**
+ * The scene editor or one of its three.js files, read once. The add-ons import "three", which in a game's page is the
+ * game's own (its import map): they get the engine's, so the editor never shares the game's three.js.
+ */
+function editorFile(pathname: string): Promise<string | undefined> | undefined {
+  const spec = pathname === SCENE_EDITOR_PATH ? "" : pathname.startsWith(EDITOR_THREE_PATH) ? EDITOR_THREE[pathname.slice(EDITOR_THREE_PATH.length)] : undefined;
+  if (spec === undefined) return undefined;
+  let file = editorFiles.get(pathname);
+  if (!file) {
+    file = (async () => {
+      const source = spec ? await libraryFile(spec) : path.join(import.meta.dirname, "scene-editor.js");
+      const text = source && (await readFile(source, "utf8").catch(() => undefined));
+      return text?.replace(/from\s*(["'])three\1/g, `from "${EDITOR_THREE_PATH}three.module.js"`);
+    })();
+    editorFiles.set(pathname, file);
+  }
+  return file;
+}
 
 export interface Preview {
   url: string;
@@ -209,6 +237,19 @@ export class Previews {
       if (bridge && pathname === BRIDGE_PATH) {
         response.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" });
         response.end(BRIDGE);
+        return;
+      }
+      const editor = bridge && pathname ? editorFile(pathname) : undefined;
+      if (editor) {
+        void editor.then((text) => {
+          if (text === undefined) {
+            response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+            response.end("This installation has no scene editor.");
+            return;
+          }
+          response.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache" });
+          response.end(text);
+        });
         return;
       }
       const manifest = isStatic ? undefined : this.#manifest;

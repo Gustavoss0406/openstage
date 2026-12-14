@@ -8,6 +8,7 @@ import { navigate } from "../app.tsx";
 import { BrandLogo } from "../brand/brand-logo.tsx";
 import { GameRecordStatus, useGameRecording } from "../game-recording.tsx";
 import { gameLink } from "../native-game.tsx";
+import { SceneEditButton, useSceneEditor } from "../scene-editor.tsx";
 import { engine, fileUrl, isHistoricalEvent, isLocal, onEvents, onNewEvents, onResync, pageSettled, pluginTitle, type Project as ProjectInfo, projectClient, projectDisplayName, useGenerating } from "../engine.ts";
 import { previewErrorFile } from "../paths.ts";
 import { t, wordsIn } from "../i18n.ts";
@@ -486,6 +487,8 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
   // The game follows its files: reloaded a moment after they change, or, while an agent is at work, once its turn
   // ends. Assets and files refresh immediately on `project.changed` (including `.tibum/media/` and even while an
   // agent is working or preview hasn't built). Every `omg play` run refreshes the Playtest panel at once.
+  /** Whether a preview change is the scene editor's own, which the game shown under it needn't reload for. */
+  const sceneOwnChange = useRef<(files: readonly string[]) => boolean>(() => false);
   useEffect(() => {
     let working = false;
     let pendingPreview = false;
@@ -514,6 +517,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
         working = data.status === "working" || data.status === "waiting";
         if (!working && pendingPreview) reloadPreview();
       } else if (event.type === "preview.changed") {
+        if (sceneOwnChange.current((event.data as { files?: string[] }).files ?? [])) return;
         if (working) pendingPreview = true;
         else reloadPreview();
       }
@@ -659,6 +663,13 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
   // The Design panel, as Tibum's: a document the next message carries whole, text picked in it quoted into the box,
   // and "Save style as Skill" asked from the canvas, which the box puts on the next message.
   const toast = useToast();
+  const sceneFailed = useCallback((message: string) => toast({ title: t("scene.problem"), description: message, tone: "danger" }), [toast]);
+  const sceneEditor = useSceneEditor({ game, client, working: chat.status === "working" || chat.status === "waiting", reload: () => void loadPreview(), onFailed: sceneFailed });
+  sceneOwnChange.current = sceneEditor.ownChange;
+  // Picking an element and editing the scene both take the game's clicks: one at a time.
+  useEffect(() => {
+    if (sceneEditor.editing) setPicking(false);
+  }, [sceneEditor.editing]);
   const [quote, setQuote] = useState<{ text: string; at: number }>();
   const [attached, setAttached] = useState<{ id: number; item: ChatDropItem }>();
   const attachSeq = useRef(0);
@@ -765,6 +776,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
         onFix={askToFix}
         frame={gameFrame}
         picking={picking}
+        side={sceneEditor.side}
         {...(makerPage ? { onMaker: () => show(`plugin:${makerPage.plugin}:${makerPage.id}`) } : {})}
       />
     ),
@@ -859,7 +871,8 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
     game: (
       <div className="preview-controls">
         <GameRecordStatus recording={recording} />
-        <IconButton size="sm" className="preview-pick-button" label={picking ? t("game.stopPicking") : t("game.pickElement")} active={picking} disabled={!pickable && !picking} onClick={() => setPicking((now) => !now)}>
+        <SceneEditButton editor={sceneEditor} />
+        <IconButton size="sm" className="preview-pick-button" label={picking ? t("game.stopPicking") : t("game.pickElement")} active={picking} disabled={(!pickable && !picking) || sceneEditor.editing} onClick={() => setPicking((now) => !now)}>
           <MousePointer2 size="md" />
         </IconButton>
         <IconButton size="sm" label={t("game.playtest")} onClick={askPlaytest}>

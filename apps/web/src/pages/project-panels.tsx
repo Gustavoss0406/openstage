@@ -45,6 +45,7 @@ export function GamePanel({
   onFix,
   frame,
   picking,
+  side,
   onMaker,
 }: {
   title: string;
@@ -60,6 +61,8 @@ export function GamePanel({
   onFix: (what: "start" | "crash", error: string) => void;
   frame: RefObject<HTMLIFrameElement | null>;
   picking: boolean;
+  /** Beside the game, inside the panel (the scene editor's): the desktop's game view keeps clear of it. */
+  side?: ReactNode;
   onMaker?: () => void;
 }) {
   // As Tibum's empty preview: where the game will be, and how to get one. A TapTap Maker game runs in Maker's own
@@ -103,11 +106,14 @@ export function GamePanel({
   return (
     <section className="viewer-pane coding-workspace" aria-label={t("panels.game")}>
       <div className="coding-workspace-preview-panel">
-        <div className="viewer-stage viewer-stage-fit">
-          {/* A device's size, smaller where the panel is: the game sees the size it really gets. */}
-          <div className="preview-frame-wrap" style={GAME_SIZES[size] ? { maxWidth: GAME_SIZES[size][0], maxHeight: GAME_SIZES[size][1] } : undefined}>
-            {preview && (nativeGame() ? <NativeGamePreview url={preview} reload={reloads} title={title} /> : <iframe ref={frame} key={reloads} className="preview-frame" src={preview} title={title} allow="autoplay; fullscreen; gamepad; clipboard-write" />)}
+        <div className="game-stage-row">
+          <div className="viewer-stage viewer-stage-fit">
+            {/* A device's size, smaller where the panel is: the game sees the size it really gets. */}
+            <div className="preview-frame-wrap" style={GAME_SIZES[size] ? { maxWidth: GAME_SIZES[size][0], maxHeight: GAME_SIZES[size][1] } : undefined}>
+              {preview && (nativeGame() ? <NativeGamePreview url={preview} reload={reloads} title={title} /> : <iframe ref={frame} key={reloads} className="preview-frame" src={preview} title={title} allow="autoplay; fullscreen; gamepad; clipboard-write" />)}
+            </div>
           </div>
+          {side}
         </div>
         {picking ? (
           <span className="preview-pick-hint" role="status">

@@ -6245,3 +6245,362 @@ a:not(:where(.markdown-content, .assistant-message, .user-message, .skill-markdo
 .onboarding-row-actions .provider-key-link {
   white-space: nowrap;
 }
+
+/* The scene editor beside the game (scene-editor.tsx): the game and the side share the panel's row. */
+.game-stage-row {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-stage-row > .viewer-stage {
+  min-width: 0;
+}
+
+.scene-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 296px;
+  min-height: 0;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.scene-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.scene-side-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.scene-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.scene-tool-group {
+  display: inline-flex;
+  gap: 2px;
+  margin-right: var(--space-1);
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--color-fill);
+}
+
+.scene-tools-spacer {
+  flex: 1;
+}
+
+.scene-space {
+  min-width: 52px;
+  height: 26px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.scene-space:hover {
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+
+.scene-locked {
+  margin: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+  color: var(--color-text);
+  line-height: 1.4;
+}
+
+.scene-side-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3);
+  color: var(--color-text-secondary);
+}
+
+.scene-tree-section {
+  display: flex;
+  flex: 1 1 45%;
+  flex-direction: column;
+  min-height: 120px;
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.scene-tree-search {
+  padding: var(--space-2);
+}
+
+.scene-tree {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--space-1) var(--space-2);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.scene-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  padding-right: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+}
+
+.scene-tree-row:hover {
+  background: var(--color-hover);
+}
+
+.scene-tree-row.is-selected {
+  background: var(--color-accent-soft);
+  box-shadow: inset 2px 0 0 var(--color-accent);
+}
+
+.scene-tree-row.is-hidden .scene-tree-name {
+  opacity: 0.5;
+}
+
+.scene-tree-twisty {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
+.scene-tree-name {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.scene-tree-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scene-tree-name em {
+  color: var(--color-text-secondary);
+  font-style: normal;
+}
+
+.scene-tree-name small {
+  flex: none;
+  color: var(--color-text-tertiary);
+  font-size: 11px;
+}
+
+.scene-tree-placed {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.scene-tree-empty {
+  padding: var(--space-3);
+  color: var(--color-text-secondary);
+}
+
+.scene-inspector {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  overflow-y: auto;
+}
+
+.scene-inspector-head {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.scene-inspector-head strong {
+  font-size: var(--text-md, 14px);
+}
+
+.scene-inspector-head code {
+  overflow: hidden;
+  color: var(--color-text-tertiary);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scene-hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.scene-inspector-empty {
+  padding: var(--space-2) 0;
+}
+
+.scene-field-row {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.scene-field-label {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.scene-triple {
+  display: grid;
+  grid-column: span 2;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.scene-number {
+  display: flex;
+  align-items: center;
+  height: 26px;
+  min-width: 0;
+  padding-left: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-app);
+}
+
+.scene-number:focus-within {
+  border-color: var(--color-accent);
+}
+
+.scene-number > span {
+  flex: none;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.scene-axis-x > span {
+  color: #e5484d;
+}
+
+.scene-axis-y > span {
+  color: #46a758;
+}
+
+.scene-axis-z > span {
+  color: #3e8bff;
+}
+
+.scene-number input {
+  width: 100%;
+  min-width: 0;
+  padding: 0 4px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: 12px/1 var(--font-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.scene-number i {
+  padding-right: 5px;
+  color: var(--color-text-tertiary);
+  font-size: 11px;
+  font-style: normal;
+}
+
+.scene-inspector-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-hairline);
+}
+
+.scene-orphans {
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-hairline);
+}
+
+.scene-orphans summary {
+  color: var(--color-warning);
+  cursor: pointer;
+}
+
+.scene-orphans ul {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scene-orphans li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.scene-orphans code {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .game-stage-row {
+    flex-direction: column;
+  }
+
+  .scene-side {
+    width: auto;
+    max-height: 46%;
+    border-top: 1px solid var(--color-border);
+    border-left: 0;
+  }
+}

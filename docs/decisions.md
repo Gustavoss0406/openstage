@@ -583,5 +583,9 @@ behaviour described in `research/07-wanaka-editor-agente.md`, never its code.
   three.js, so it never touches the game's renderer or its three.js version.
 - **Who edits.** One at a time: while an agent's turn runs, the editor is read
   only; edits go through the catalog (`omg scene set`), as an agent's would.
+  Undo and redo live in the page that made the edits and put back exactly what
+  scene.json kept before (or nothing), not just the node's numbers. The
+  preview doesn't reload for the editor's own writes to scene.json; it does for
+  everything else, and the editor comes back with the same selection.
 - **What the agent sees.** `omg play` reports the scene tree of a game that has
   the runtime, and `omg scene` lists and changes the edits.

@@ -54,6 +54,7 @@ import {
   DocumentsIcon,
   DownloadIcon,
   DownloadMinimalisticIcon,
+  EyeClosedIcon,
   EyeIcon,
   FileIcon,
   FileTextIcon,
@@ -82,8 +83,10 @@ import {
   LoginIcon,
   MagicWandIcon,
   MagicWand2Icon,
+  MagnetIcon,
   MagnifierIcon,
   MaximizeIcon,
+  MaximizeSquareMinimalisticIcon,
   MinimizeIcon,
   MinusIcon,
   MonitorIcon,
@@ -101,6 +104,8 @@ import {
   QuestionCircleIcon,
   RefreshIcon,
   RestartIcon,
+  StructureIcon,
+  TargetIcon,
   RocketIcon,
   RoutingIcon,
   ScissorsIcon,
@@ -312,6 +317,7 @@ export const Download = icon(DownloadIcon);
 export const Duplicate = icon(DocumentsIcon);
 export const ExternalLink = icon(SquareArrowRightUpIcon);
 export const Eye = icon(EyeIcon);
+export const EyeClosed = icon(EyeClosedIcon);
 export const FileCode2 = icon(CodeFileIcon);
 export const FileDocument = icon(DocumentTextIcon);
 export const FilePlain = icon(FileIcon);
@@ -347,6 +353,11 @@ export const Skill = icon(MagicWand2Icon);
 export const List = icon(HamburgerMenuIcon);
 export const LogIn = icon(LoginIcon);
 export const Maximize = icon(MaximizeIcon);
+// The scene editor's tools: snap to the grid, frame the selection, scale, the scene's tree.
+export const Magnet = icon(MagnetIcon);
+export const Target = icon(TargetIcon);
+export const ScaleSquare = icon(MaximizeSquareMinimalisticIcon);
+export const Structure = icon(StructureIcon);
 export const MessageCircle = icon(ChatRoundLineIcon);
 export const MessageSquarePlus = icon(PenNewSquareIcon);
 export const Minimize = icon(MinimizeIcon);

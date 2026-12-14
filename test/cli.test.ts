@@ -587,6 +587,15 @@ describe("with the engine", () => {
     expect(played.stdout).toContain("Grid (GridHelper) at 0, 0, 0, hidden");
     expect(JSON.parse(readFileSync(path.join(home, "orbit/scene.json"), "utf8"))).toEqual({ version: 1, nodes: { Player: { position: [3, 0.5, -2], rotation: [0, 90, 0] }, Grid: { visible: false } } });
     expect(inOrbit("scene", "reset", "Grid", "Nowhere").stdout).toBe("Reset Grid.");
+    // The preview serves the editor that runs in the game's page, with the three.js it imports, and nothing else of three.js.
+    const orbitPreview = inOrbit("preview").stdout.trim();
+    const editorScript = await (await fetch(new URL("/__tibum/scene-editor.js", orbitPreview))).text();
+    expect(editorScript).toContain('from "/__tibum/three/three.module.js"');
+    expect(editorScript).toContain("export function start(");
+    const controls = await fetch(new URL("/__tibum/three/addons/controls/TransformControls.js", orbitPreview));
+    expect(controls.status).toBe(200);
+    expect(await controls.text()).not.toMatch(/from ['"]three['"]/);
+    expect((await fetch(new URL("/__tibum/three/addons/loaders/GLTFLoader.js", orbitPreview))).status).toBe(404);
     writeFileSync(path.join(home, "orbit/scene.json"), "{ not json");
     expect(inOrbit("scene", "set", "Player", "--visible")).toMatchObject({ code: 1, stderr: expect.stringContaining("scene.json is from another version of Tibum or damaged") });
     expect(readFileSync(path.join(home, "orbit/scene.json"), "utf8")).toBe("{ not json");

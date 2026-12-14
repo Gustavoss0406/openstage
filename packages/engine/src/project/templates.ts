@@ -119,6 +119,11 @@ async function vendoredCopy(spec: string): Promise<string | undefined> {
   return undefined;
 }
 
+/** The library file `spec` (`<package>/<file>`): installed, or where a packaged engine's templates carry it. */
+export async function libraryFile(spec: string): Promise<string | undefined> {
+  return (await packageFile(spec)) ?? (await vendoredCopy(spec));
+}
+
 /** Copies the template into `root` (which exists and is empty), libraries included. */
 export async function copyTemplate(template: Template, root: string): Promise<void> {
   // Links are left out: one in a plugin's template could point anywhere on this computer.
@@ -127,7 +132,7 @@ export async function copyTemplate(template: Template, root: string): Promise<vo
     const destination = path.join(root, target);
     if (await exists(destination)) continue;
     // A packaged engine has no node_modules: its own templates carry the libraries, which a plugin's template can share.
-    const source = (await packageFile(spec)) ?? (await vendoredCopy(spec));
+    const source = await libraryFile(spec);
     if (!source) throw new EngineError("unavailable", `The ${template.name} template needs ${spec}, which this installation doesn't have.`);
     await mkdir(path.dirname(destination), { recursive: true });
     await copyFile(source, destination);
