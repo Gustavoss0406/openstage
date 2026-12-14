@@ -32,6 +32,9 @@ const NAMES = new Set([
   "tibum:chat-permission",
   "tibum:new-game-kind",
   "omg.onboarding",
+  "tibum:mode",
+  "tibum:level",
+  "tibum:goal",
 ]);
 /** One per project: its layout, the design document shown. */
 const PREFIXES = ["tibum:layout:", "design-document:"];

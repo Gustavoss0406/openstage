@@ -130,3 +130,26 @@ export function useSidebarEntries(): {
   };
   return { entries, customized: value !== "", save };
 }
+
+/** What a studio mode keeps out of the sidebar: Simple hides the pages people who are starting don't need yet. */
+const ADVANCED = ["skills", "plugins"];
+export type StudioMode = "simple" | "pro";
+
+/** Shows or hides the advanced pages for `mode`, keeping the rest of the person's order and hidden entries. */
+export async function applyStudioMode(mode: StudioMode): Promise<void> {
+  if (kept === undefined) await read();
+  const others = (kept ?? "")
+    .split(",")
+    .map((each) => each.trim())
+    .filter((each) => each && !ADVANCED.includes(each.replace(/^-/, "")));
+  const written = [...others, ...(mode === "simple" ? ADVANCED.map((id) => `-${id}`) : [])].join(",");
+  const before = kept ?? "";
+  tell(written);
+  try {
+    if (written) await engine.run("config_set", { key: KEY, value: written }, { yes: true });
+    else await engine.run("config_unset", { key: KEY }, { yes: true });
+  } catch (cause) {
+    tell(before);
+    throw cause;
+  }
+}

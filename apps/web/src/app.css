@@ -6210,3 +6210,38 @@ a:not(:where(.markdown-content, .assistant-message, .user-message, .skill-markdo
   box-shadow: 0 0 0 1.5px var(--color-surface);
   pointer-events: none;
 }
+
+/* The 3-step onboarding's text choices (level, studio mode), built on the theme tiles. */
+.onboarding-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.onboarding-choice {
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+}
+
+.onboarding-choice strong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.onboarding-choice small {
+  color: var(--color-text-secondary);
+}
+
+.onboarding-row-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.onboarding-row-actions .provider-key-link {
+  white-space: nowrap;
+}

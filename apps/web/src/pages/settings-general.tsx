@@ -29,8 +29,8 @@ import { Markdown } from "../markdown.tsx";
 import { Alert, Button, Collapsible, Input, SegmentedControl, Select, Switch, Tooltip } from "../ui/index.ts";
 import { IS_MAC, openTo, runNotifications, runSound, sendKey, setOpenTo, setRunNotifications, setRunSound, setSendKey } from "../preferences.ts";
 import { chime, ensureShellNotifications, notificationsAvailable } from "../run-alerts.ts";
-import { useChoiceValue } from "../choices.ts";
-import { type SidebarEntry, useSidebarEntries } from "../sidebar-entries.tsx";
+import { keepChoice, readChoice, useChoiceValue } from "../choices.ts";
+import { applyStudioMode, type SidebarEntry, type StudioMode, useSidebarEntries } from "../sidebar-entries.tsx";
 import { SystemThemePreview, ThemePreview } from "./theme-preview.tsx";
 import { OnboardingPup } from "./onboarding-pup.tsx";
 import { FileHistoryAutoClear } from "./file-history.tsx";
@@ -72,6 +72,16 @@ export function General() {
     { value: "en", label: LANGUAGE_NAMES.en },
     { value: "zh-CN", label: LANGUAGE_NAMES["zh-CN"] },
   ];
+  const studioMode = useChoiceValue((): StudioMode => (readChoice("tibum:mode") === "simple" ? "simple" : "pro"));
+  const changeStudioMode = async (next: StudioMode) => {
+    keepChoice("tibum:mode", next);
+    try {
+      await applyStudioMode(next);
+    } catch (cause) {
+      setModeFailed(failure(cause));
+    }
+  };
+  const [modeFailed, setModeFailed] = useState<string>();
   const folder = config.value("projects.folder");
   const local = isLocal();
   const [pickingFolder, setPickingFolder] = useState(false);
@@ -99,6 +109,18 @@ export function General() {
             value={language}
             options={languages}
             onChange={setLanguage}
+          />
+        </Row>
+        <Row title={t("onboarding.modeSetting")} description={modeFailed ?? t(`onboarding.modes.${studioMode}Hint`)}>
+          <SegmentedControl<StudioMode>
+            size="sm"
+            label={t("onboarding.modeSetting")}
+            value={studioMode}
+            onChange={(next) => void changeStudioMode(next)}
+            options={[
+              { value: "simple", label: t("onboarding.modes.simple") },
+              { value: "pro", label: t("onboarding.modes.pro") },
+            ]}
           />
         </Row>
         <Row title={t("settings.general.openTo")} compact={local} description={!local ? t("settings.general.browserHint") : undefined}>

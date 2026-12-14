@@ -527,3 +527,15 @@ Following Superpowers, `skill-creator`, and Anthropic's Skill engineering guidan
 ### Delegate permissions to each agent's native permission/sandbox mode through a unified 4-mode selector (2026-12-11)
 
 Tibum does not build a custom permission-rule engine on top of coding agents. Instead, every chat exposes one unified permission mode (`ask`, `accept-edits`, `auto`, `bypass`) via `chat_mode` / `chat.permission` that maps directly onto each agent's native approval and sandbox system (`Claude Code`: `manual` / `acceptEdits` / `auto` / `bypassPermissions`; `Codex`: `untrusted` / `on-request` / `never` with `workspace-write` vs `danger-full-access`; `ACP`: native `modes`/`configOptions[mode]`; `Pi`: live `confirmExtension` gating). Answering "always" delegates to the agent's own protocol (`updatedPermissions`, `acceptForSession`, `allow_always`) with a project-scoped fallback in engine-owned `<home>/permissions.json` (`chat_permissions`) so workspace files cannot self-grant approvals. Tibum's own MCP tools auto-bypass agent prompts because `Chats.ask` already gates `paid` and `public` catalog entries (`auto` approves `paid` while still prompting `public`; `bypass` skips all confirmations including `public`, while Plan turns never auto-approve).
+
+## First run asks who the person is, and offers Simple or Pro
+
+The first run has three steps: language and how much the person has made games
+(never, a little, in an engine, writing code) with what for; connecting AI, with
+the free keys Tibum Engine routes over listed first, each with a link to get one;
+and the studio mode. Simple hides Skills and Plugins from the sidebar through the
+existing `ui.sidebar` setting, so the person can still show them one by one and
+nothing new decides what a page shows. The first two levels suggest Simple. The
+mode can change any time in Settings › General. Theme and palette left the first
+run: they are in Settings › Appearance and a beginner doesn't need them to start.
+NVIDIA and Z.ai keys also reach Pi directly, as `NVIDIA_API_KEY` and `ZAI_API_KEY`.
