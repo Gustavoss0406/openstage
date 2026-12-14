@@ -2,13 +2,13 @@
   "name": "aseprite",
   "displayName": "Aseprite",
   "version": "0.1.0",
-  "description": {"en": "Pixel art with Aseprite: export .aseprite files as sprite sheets with frame and tag data, and edit them with Lua scripts", "zh-CN": "用 Aseprite 做像素画：把 .aseprite 文件导出成带帧和标签数据的精灵图，并用 Lua 脚本修改"},
-  "try": [{"en": "Turn the hero's .aseprite file into a sprite sheet the game can play, with each tag as an animation.", "zh-CN": "把主角的 .aseprite 文件导出成游戏能播放的精灵表，每个标签一段动画。"}],
+  "description": {"en": "Pixel art with Aseprite: export .aseprite files as sprite sheets with frame and tag data, and edit them with Lua scripts", "pt-BR": "Pixel art com Aseprite: exporta arquivos .aseprite como sprite sheets com dados de frames e tags, e edita com scripts Lua", "zh-CN": "用 Aseprite 做像素画：把 .aseprite 文件导出成带帧和标签数据的精灵图，并用 Lua 脚本修改"},
+  "try": [{"en": "Turn the hero's .aseprite file into a sprite sheet the game can play, with each tag as an animation.", "pt-BR": "Transforme o arquivo .aseprite do herói em uma sprite sheet que o jogo possa tocar, com cada tag como uma animação.", "zh-CN": "把主角的 .aseprite 文件导出成游戏能播放的精灵表，每个标签一段动画。"}],
   "icon": "assets/icon.png",
   "categories": ["art"],
   "programs": {
     "aseprite": {
-      "about": {"en": "Aseprite 1.3 or later, from aseprite.org or Steam", "zh-CN": "Aseprite 1.3 或更新版本，可从 aseprite.org 或 Steam 获取"},
+      "about": {"en": "Aseprite 1.3 or later, from aseprite.org or Steam", "pt-BR": "Aseprite 1.3 ou mais recente, de aseprite.org ou da Steam", "zh-CN": "Aseprite 1.3 或更新版本，可从 aseprite.org 或 Steam 获取"},
       "find": [
         "aseprite",
         "/Applications/Aseprite.app/Contents/MacOS/aseprite",

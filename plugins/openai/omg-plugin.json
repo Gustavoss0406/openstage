@@ -2,11 +2,11 @@
   "name": "openai",
   "displayName": "OpenAI",
   "version": "0.1.3",
-  "description": {"en": "OpenAI image generation (GPT Image), on your OpenAI API account", "zh-CN": "OpenAI 生图（GPT Image），使用你的 OpenAI API 账号"},
-  "try": [{"en": "Draw an icon for the game: the main character's face on a bright background.", "zh-CN": "给游戏画一个图标：主角的脸，明亮的背景。"}],
+  "description": {"en": "OpenAI image generation (GPT Image), on your OpenAI API account", "pt-BR": "Geração de imagens da OpenAI (GPT Image), na sua conta da API da OpenAI", "zh-CN": "OpenAI 生图（GPT Image），使用你的 OpenAI API 账号"},
+  "try": [{"en": "Draw an icon for the game: the main character's face on a bright background.", "pt-BR": "Desenhe um ícone para o jogo: o rosto do personagem principal sobre um fundo vivo.", "zh-CN": "给游戏画一个图标：主角的脸，明亮的背景。"}],
   "icon": "assets/icon.svg",
   "secrets": {
-    "apiKey": { "about": {"en": "OpenAI API key, from platform.openai.com/api-keys", "zh-CN": "OpenAI API 密钥，在 platform.openai.com/api-keys 获取"}, "hosts": ["api.openai.com"] }
+    "apiKey": { "about": {"en": "OpenAI API key, from platform.openai.com/api-keys", "pt-BR": "Chave de API da OpenAI, em platform.openai.com/api-keys", "zh-CN": "OpenAI API 密钥，在 platform.openai.com/api-keys 获取"}, "hosts": ["api.openai.com"] }
   },
   "entries": "./entries.mjs"
 }
