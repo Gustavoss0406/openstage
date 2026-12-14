@@ -11,6 +11,7 @@ export type { EngineModule, ModuleContext } from "./core/module.ts";
 export { previewModule, Previews } from "./preview/module.ts";
 export { findBrowser, findWebKit, launchBrowser } from "./preview/browser.ts";
 export { imageModule } from "./image/module.ts";
+export { characterModule } from "./character/module.ts";
 export { paramsModule } from "./params/module.ts";
 export { sceneModule } from "./scene/module.ts";
 export { canvasModule, readCanvas } from "./canvas/module.ts";

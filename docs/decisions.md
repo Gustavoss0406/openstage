@@ -633,3 +633,32 @@ A person tunes a game in the Parameters panel beside it, as in Wanaka's
   which, since only it knows whether it reads the value once.
 - **One side panel at a time.** The Parameters panel and the scene editor share
   the space beside the game.
+
+## Characters share one skeleton
+
+Characters follow the pipeline seen in Wanaka's Character Studio
+(`research/08-wanaka-glb-notes.md`), rebuilt from its behaviour: a T-pose
+reference picture, a model, an automatic rig, preset clips, and one humanoid
+profile every character and clip is put on.
+
+- **One profile, named as VRM models name it.** `tibum-humanoid-22` is the 22
+  body bones of VRM's humanoid with VRoid's `J_Bip_*` node names, facing +Z
+  with Y up, feet on the ground at the origin. Fingers aren't in it yet.
+  `omg character prepare` recognises a skeleton from a VRM humanoid or from
+  bone names as Mixamo, VRoid, Unreal, Unity, Blender and Tripo spell them
+  (the spine is whatever chain runs from the hips to the neck), renames it,
+  and puts its turn, scale and offset on one node above the model, recorded in
+  `asset.extras.tibumCharacter`, so the model's own nodes and clips stay as
+  they were and doing it again only redoes that node.
+- **Clips go through each character's T-pose.** `omg character animate`
+  retargets in the world: each frame, a source bone's turn away from its
+  T-pose is given to the same bone of the target from its own T-pose, and the
+  hips travel as far as the target's legs make it. A character resting in an
+  A-pose plays T-pose clips without baking a new rest pose into its mesh.
+- **Rigging and preset clips are a plugin's, on the person's own key.** Tripo's
+  rig check, rig and retarget (`omg tripo rig`, `omg tripo animate`), as
+  Wanaka uses Tripo. Tibum asks for Mixamo bone names, which every tool reads,
+  and keeps no copy of any provider's clip library.
+- **Replaced clips leave their bytes.** A clip replaced by `animate` stays
+  in the .glb's binary chunk unreferenced: dropping it would mean renumbering
+  every accessor the model refers to.

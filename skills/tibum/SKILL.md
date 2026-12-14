@@ -101,6 +101,28 @@ make the game easy to tune:
   `omg scene list` shows both; never overwrite `scene.json` or `params.json`
   wholesale, change them through `omg scene` and `omg params`.
 
+## Characters
+
+Every humanoid shares one skeleton (`tibum-humanoid-22`), so any character
+plays any other's clips. To make one:
+
+1. A reference picture: the whole character from the front in a strict
+   T-pose (shoulders and hips level, arms straight out at shoulder height,
+   legs straight and apart, feet forward), on a plain light grey background
+   with even studio light (`omg gen image "…"`). Ask the person for the style
+   first.
+2. A model from it: `omg gen 3d --images ref.png`.
+3. A skeleton: the Tripo plugin's `rig` command (`omg plugin add tripo`, on
+   the person's Tripo key), or a rig from Mixamo or Blender.
+4. Clips: the Tripo plugin's `animate` command with its presets (idle, walk,
+   run, jump, five a call).
+5. `omg character prepare <file.glb>`: profile bone names, facing +Z, 1.7 m
+   (`--height`), feet on the ground. `omg character check` says what a model is.
+6. More clips from any prepared character:
+   `omg character animate <hero.glb> --from <other.glb> [--clips wave]`.
+7. `omg scene add <hero.glb> --clip idle`; in code, play clips by name with an
+   `AnimationMixer`, and find bones by their `J_Bip_*` names.
+
 ## Online play, saves and leaderboards
 
 Never write a server or networking of your own for a game. Tibum's game

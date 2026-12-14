@@ -12,6 +12,8 @@ import { TAR } from "../packages/engine/src/core/process.ts";
 import { packageName } from "../packages/engine/src/update/module.ts";
 import { ENDPOINT_FILE, type Catalog, type Endpoint, type PluginEventData } from "../packages/protocol/src/index.ts";
 import { EngineClient } from "../packages/client/src/index.ts";
+import { humanoid, NAMES } from "./humanoid.ts";
+import { localOf, Matrix4, readAccessor, readGlb, Vector3 } from "../packages/engine/src/character/glb.ts";
 import { FAKE_USER, fakeCloud, fakeExamples, fakeProxy, noPluginAgents, pause, programFile, writeProgram } from "./fakes.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -602,6 +604,52 @@ describe("with the engine", () => {
     expect(inOrbit("scene", "remove", "Guard")).toMatchObject({ code: 1, stderr: expect.stringContaining("no object named Guard; it has hero") });
     expect(readdirSync(path.join(home, "orbit/models"))).toEqual(["hero.glb"]);
     expect(JSON.parse(readFileSync(path.join(home, "orbit/scene.json"), "utf8")).objects).toEqual({ hero: { model: "models/hero.glb", clip: "Walk" } });
+    // Characters share one skeleton: a Mixamo rig, backwards, in centimetres and A-posed, and a VRoid one with a clip are
+    // prepared onto the profile, the clip goes from one to the other through their T-poses, and three.js plays it.
+    const media = path.join(home, "orbit/.tibum/media");
+    writeFileSync(path.join(media, "mixamo.glb"), humanoid({ names: NAMES.mixamo, yawDegrees: 180, unit: 100, armDegrees: 45 }));
+    writeFileSync(path.join(media, "vroid.glb"), humanoid({ names: NAMES.vroid, clips: [{ name: "Armature|Wave", turns: [{ bone: "upperArm", side: "L", times: [0, 1], axis: [0, 0, 1], degrees: [0, 60] }], hips: { times: [0, 1], offsets: [[0, 0, 0], [0, 0, 0.5]] } }] }));
+    expect(inOrbit("character", "check", ".tibum/media/mixamo.glb").stdout).toBe(".tibum/media/mixamo.glb: a humanoid skeleton, 180 tall, not prepared yet: omg character prepare .tibum/media/mixamo.glb.\nBones: hips (mixamorig:Hips), spine (mixamorig:Spine), chest (mixamorig:Spine1), neck (mixamorig:Neck), head (mixamorig:Head), leftShoulder (mixamorig:LeftShoulder), leftUpperArm (mixamorig:LeftArm), leftLowerArm (mixamorig:LeftForeArm), leftHand (mixamorig:LeftHand), rightShoulder (mixamorig:RightShoulder), rightUpperArm (mixamorig:RightArm), rightLowerArm (mixamorig:RightForeArm), rightHand (mixamorig:RightHand), leftUpperLeg (mixamorig:LeftUpLeg), leftLowerLeg (mixamorig:LeftLeg), leftFoot (mixamorig:LeftFoot), leftToes (mixamorig:LeftToeBase), rightUpperLeg (mixamorig:RightUpLeg), rightLowerLeg (mixamorig:RightLeg), rightFoot (mixamorig:RightFoot), rightToes (mixamorig:RightToeBase).\nNo clips.");
+    expect(inOrbit("character", "animate", ".tibum/media/mixamo.glb", "--from", ".tibum/media/vroid.glb")).toMatchObject({ code: 2, stderr: expect.stringContaining("isn't a prepared character: run `omg character prepare .tibum/media/mixamo.glb` first") });
+    expect(inOrbit("character", "check", "game.js")).toMatchObject({ code: 2, stderr: expect.stringContaining("isn't a .glb") });
+    expect(inOrbit("character", "prepare", "models/hero.glb")).toMatchObject({ code: 2, stderr: expect.stringContaining("has no skeleton: rig it first") });
+    expect(inOrbit("character", "prepare", ".tibum/media/mixamo.glb").stdout).toBe(".tibum/media/mixamo.glb: 21 bones on tibum-humanoid-22, turned 180° to face +Z, 1.7 m tall (×0.009444), rest in an A-pose. Clips are retargeted through each character's T-pose, so it takes T-pose clips too.");
+    expect(inOrbit("character", "prepare", ".tibum/media/vroid.glb", "--height", "1.6").stdout).toBe(".tibum/media/vroid.glb: 21 bones on tibum-humanoid-22, 1.6 m tall (×0.888889), rest in a T-pose.");
+    expect(inOrbit("character", "animate", ".tibum/media/mixamo.glb", "--from", ".tibum/media/vroid.glb", "--clips", "run")).toMatchObject({ code: 1, stderr: expect.stringContaining("has no clip run; it has wave") });
+    expect(inOrbit("character", "animate", ".tibum/media/mixamo.glb", "--from", ".tibum/media/vroid.glb").stdout).toBe(".tibum/media/mixamo.glb plays wave now, from .tibum/media/vroid.glb.");
+    // The A-posed arm starts level, as the T-posed one it copies, and ends raised 60°; the hips go as far for longer legs.
+    const character = readGlb(readFileSync(path.join(media, "mixamo.glb")), "mixamo.glb");
+    const pose = (frame: number) => {
+      const { json } = character;
+      const clip = json.animations!.find((animation) => animation.name === "wave")!;
+      const world = new Map<number, InstanceType<typeof Matrix4>>();
+      const place = (node: number): InstanceType<typeof Matrix4> => {
+        if (world.has(node)) return world.get(node)!;
+        const parent = json.nodes!.findIndex((each) => each.children?.includes(node));
+        const local = localOf(json.nodes![node]!);
+        for (const channel of clip.channels.filter((each) => each.target.node === node)) {
+          const values = readAccessor(character, clip.samplers[channel.sampler]!.output);
+          if (channel.target.path === "rotation") local.rotation.fromArray(values, frame * 4);
+          else local.position.fromArray(values, frame * 3);
+        }
+        const matrix = new Matrix4().compose(local.position, local.rotation, local.scale);
+        world.set(node, parent < 0 ? matrix : place(parent).clone().multiply(matrix));
+        return world.get(node)!;
+      };
+      const at = (name: string) => new Vector3().setFromMatrixPosition(place(json.nodes!.findIndex((node) => node.name === name)));
+      const round = (vector: InstanceType<typeof Vector3>) => vector.toArray().map((value) => Math.round(value * 1000) / 1000 || 0);
+      return { arm: round(at("J_Bip_L_LowerArm").sub(at("J_Bip_L_UpperArm")).normalize()), hips: round(at("J_Bip_C_Hips")) };
+    };
+    expect(pose(0)).toEqual({ arm: [1, 0, 0], hips: [0, 0.944, 0] });
+    expect(pose(1)).toEqual({ arm: [0.5, 0.866, 0], hips: [0, 0.944, 0.472] });
+    expect(inOrbit("character", "check", ".tibum/media/mixamo.glb").stdout).toMatch(/^\.tibum\/media\/mixamo\.glb: a tibum-humanoid-22 character, 1\.7 m tall, facing \+Z, rest in an A-pose\.\nBones: hips, [^\n]*\nClips: wave \(1s\)\.$/);
+    expect(inOrbit("scene", "add", ".tibum/media/mixamo.glb", "--name", "Runner", "--clip", "wave").code).toBe(0);
+    writeFileSync(
+      path.join(home, "orbit/game.js"),
+      `${readFileSync(path.join(home, "orbit/game.js"), "utf8")}\nawait __tibumScene.objectsReady();\nconst runner = scene.getObjectByName("Runner");\nwindow.__TIBUM_PLAYTEST__ = () => ({ bones: runner.getObjectByName("J_Bip_L_UpperArm")?.type, ...__tibumScene.objectInfo(runner) });\n`,
+    );
+    expect(inOrbit("play", "--settle", "300").stdout).toContain('Game state: {"bones":"Bone","model":"models/mixamo.glb","clip":"wave","clips":["wave"]}');
+    expect(inOrbit("scene", "remove", "Runner").code).toBe(0);
     // The preview serves the editor that runs in the game's page, with the three.js it imports, and nothing else of three.js.
     const orbitPreview = inOrbit("preview").stdout.trim();
     const editorScript = await (await fetch(new URL("/__tibum/scene-editor.js", orbitPreview))).text();

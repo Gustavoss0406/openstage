@@ -60,6 +60,7 @@
       },
       "devDependencies": {
         "@types/cross-spawn": "6.0.6",
+        "@types/three": "0.187.0",
       },
     },
     "packages/game-server": {

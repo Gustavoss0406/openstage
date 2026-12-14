@@ -81,12 +81,15 @@ export function writeStored(file: string, value: unknown, mode?: number): void {
 }
 
 /** `writeStored` for a caller that can wait: the engine goes on while Windows holds the file. */
-export async function writeStoredAsync(file: string, value: unknown): Promise<void> {
+export const writeStoredAsync = (file: string, value: unknown): Promise<void> => writeAtomicAsync(file, `${JSON.stringify(value, null, 2)}\n`);
+
+/** Writes a whole file so a reader sees the old one or the new one, never part of it. */
+export async function writeAtomicAsync(file: string, data: string | Uint8Array): Promise<void> {
   await mkdir(path.dirname(file), { recursive: true });
   // A name of its own: another write of the same file may be under way.
   const temporary = `${file}.${randomBytes(4).toString("hex")}.tmp`;
   try {
-    await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`);
+    await writeFile(temporary, data);
     await replaceFile(temporary, file);
   } finally {
     await rm(temporary, { force: true });
