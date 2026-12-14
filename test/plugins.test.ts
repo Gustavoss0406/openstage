@@ -2212,7 +2212,7 @@ describe("the media plugins: fal, OpenAI, Gemini, Meshy, Tripo, Hyper3D, MiniMax
     await expect(client().run("fal_image", { prompt: "a ship" })).rejects.toMatchObject({ body: { code: "auth_required", next: "omg plugin config fal apiKey <value>" } });
     await expect(client().run("openai_image", { prompt: "a ship" })).rejects.toMatchObject({ body: { code: "auth_required", next: "omg plugin config openai apiKey <value>" } });
     for (const name of ["meshy", "tripo", "hyper3d"]) {
-      expect((await client().run("plugin_add", { source: path.resolve(`plugins/${name}`) }, { yes: true })).text).toContain(`Installed ${name} 0.1.1: ${name === "tripo" ? "3 entries" : "1 entry"}`);
+      expect((await client().run("plugin_add", { source: path.resolve(`plugins/${name}`) }, { yes: true })).text).toContain(`Installed ${name} 0.1.1: 1 entry`);
       await expect(client().run(`${name}_model`, { prompt: "a crate" })).rejects.toMatchObject({ body: { code: "auth_required", next: `omg plugin config ${name} apiKey <value>` } });
     }
     expect((await client().run("plugin_add", { source: path.resolve("plugins/minimax") }, { yes: true })).text).toContain("Installed minimax 0.1.1: 1 entry");
@@ -2225,7 +2225,7 @@ describe("the media plugins: fal, OpenAI, Gemini, Meshy, Tripo, Hyper3D, MiniMax
     await expect(client().run("openrouter_models", {})).rejects.toMatchObject({ body: { code: "auth_required", next: "omg plugin config openrouter apiKey <value>" } });
     expect((await client().run("plugin_add", { source: path.resolve("plugins/fish-audio") }, { yes: true })).text).toContain("Installed fish-audio 0.1.0: 2 entries");
     await expect(client().run("fish_audio_voices", {})).rejects.toMatchObject({ body: { code: "auth_required", next: "omg plugin config fish-audio apiKey <value>" } });
-    expect(await commands()).toEqual(expect.arrayContaining(["meshy 3d", "tripo 3d", "tripo rig", "tripo animate", "hyper3d 3d", "minimax video", "volcengine image", "volcengine video", "volcengine speak", "volcengine audio", "volcengine voices", "openrouter image", "openrouter video", "openrouter models"]));
+    expect(await commands()).toEqual(expect.arrayContaining(["meshy 3d", "tripo 3d", "hyper3d 3d", "minimax video", "volcengine image", "volcengine video", "volcengine speak", "volcengine audio", "volcengine voices", "openrouter image", "openrouter video", "openrouter models"]));
   });
 
   /** Runs an entry of a plugin's module with a host that answers like the provider, and records what was sent. */
@@ -2372,34 +2372,6 @@ describe("the media plugins: fal, OpenAI, Gemini, Meshy, Tripo, Hyper3D, MiniMax
     expect((await sent("tripo", "model", { prompt: "a crate" }, () => json({ code: 1001, message: "invalid key" }))).failed).toContain("Tripo turned the API key down");
     expect((await sent("tripo", "model", { prompt: "a crate", faces: 30_000 }, () => json({}))).failed).toBe("Tripo P1 makes 50 to 20,000 faces");
     expect((await sent("tripo", "model", {}, () => json({}))).failed).toBe("Give a prompt or a picture");
-
-    // A character: the model is uploaded, checked as riggable, rigged as a biped with Mixamo's bone names, then given presets.
-    const tasks: Record<string, unknown> = { check: { riggable: true, rig_type: "biped" }, rig: { model_url: "https://tripo-data.rg1.data.tripo3d.com/rig.glb" }, retarget: { model_url: "https://tripo-data.rg1.data.tripo3d.com/anim.glb" } };
-    const tripo = (url: string) => {
-      if (url.endsWith("/files")) return json({ code: 0, data: { file_token: "model-token" } });
-      const kind = url.match(/\/animations\/(rig-check|rig|retarget)$/)?.[1];
-      if (kind) return json({ code: 0, data: { task_id: kind === "rig-check" ? "check" : kind } });
-      const id = url.match(/\/tasks\/(\w+)$/)?.[1];
-      if (id) return json({ code: 0, data: { status: "success", output: tasks[id] } });
-      return new Response(new Uint8Array([0x67, 0x6c, 0x54, 0x46]));
-    };
-    const rigged = await sent("tripo", "rig", { model: "models/Hero Mesh.glb" }, tripo);
-    expect(rigged.failed).toBeUndefined();
-    expect(rigged.requests.map((request) => [request.url.replace("https://openapi.tripo3d.ai/v3/", ""), request.body])).toEqual([
-      ["files", { file: 1 }],
-      ["animations/rig-check", { input: "model-token" }],
-      ["tasks/check", undefined],
-      ["animations/rig", { input: "model-token", model: "v3.0-20260909", rig_type: "biped", spec: "mixamo", out_format: "glb" }],
-      ["tasks/rig", undefined],
-      ["https://tripo-data.rg1.data.tripo3d.com/rig.glb", undefined],
-    ]);
-    expect(rigged.saved[0]).toMatch(/^Hero-Mesh-rigged-\d+\.glb$/);
-    const animated = await sent("tripo", "animate", { model: "rigged.glb", clips: ["idle", "Look Around", "preset:biped:run"], inPlace: true }, tripo);
-    expect(animated.requests[1]).toEqual({ url: "https://openapi.tripo3d.ai/v3/animations/retarget", method: "POST", body: { input: "model-token", animations: ["preset:biped:idle", "preset:biped:look_around", "preset:biped:run"], out_format: "glb", animate_in_place: true } });
-    expect((animated.result as { text: string }).text).toMatch(/^Animated it with idle, look_around, run\. Next: omg character prepare rigged-animated-\d+\.glb:$/);
-    tasks.check = { riggable: true, rig_type: "quadruped" };
-    expect((await sent("tripo", "rig", { model: "dog.glb" }, tripo)).failed).toBe("Tripo sees a quadruped, not a biped; Tibum's characters are humanoids");
-    expect((await sent("tripo", "rig", { model: "hero.png" }, tripo)).failed).toBe("Tripo rigs .glb or .fbx models, not hero.png");
   });
 
   test("Hyper3D Rodin sends the pictures as a form, follows the job and downloads its GLB", async () => {

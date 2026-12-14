@@ -104,24 +104,29 @@ make the game easy to tune:
 ## Characters
 
 Every humanoid shares one skeleton (`tibum-humanoid-22`), so any character
-plays any other's clips. To make one:
+plays any other's clips. Making one is free and runs on this computer:
 
 1. A reference picture: the whole character from the front in a strict
    T-pose (shoulders and hips level, arms straight out at shoulder height,
    legs straight and apart, feet forward), on a plain light grey background
-   with even studio light (`omg gen image "…"`). Ask the person for the style
-   first.
+   with even studio light (`omg gen image "…"`). Ask the person for the style.
 2. A model from it: `omg gen 3d --images ref.png`.
-3. A skeleton: the Tripo plugin's `rig` command (`omg plugin add tripo`, on
-   the person's Tripo key), or a rig from Mixamo or Blender.
-4. Clips: the Tripo plugin's `animate` command with its presets (idle, walk,
-   run, jump, five a call).
-5. `omg character prepare <file.glb>`: profile bone names, facing +Z, 1.7 m
-   (`--height`), feet on the ground. `omg character check` says what a model is.
-6. More clips from any prepared character:
-   `omg character animate <hero.glb> --from <other.glb> [--clips wave]`.
+3. `omg character rig <model.glb>`: fits the skeleton, weights the mesh,
+   faces it +Z, 1.7 m tall (`--height`), and gives it Tibum's clips (idle,
+   walk, run, jump, wave, victory). A rig from elsewhere (Mixamo, VRoid,
+   Blender): `omg character prepare <file.glb>` instead.
+4. Look at it: `omg model look <file.glb>` draws it at rest from four sides
+   and each clip at four moments into a picture. Open the picture and check
+   it faces forward, bends at the joints and keeps its feet on the ground
+   before going on; if it faces backwards, rig again with `--facing`.
+5. `omg character check` is its card: height, sockets (hands, head, back, to
+   attach things to), its collision capsule, and each clip's meaning — loops
+   or not, and for walk and run the speed to move it at so its feet don't
+   slide. Use those numbers in the game's code.
+6. More clips: `omg character animate <hero.glb> --from <other.glb>` takes
+   another prepared character's.
 7. `omg scene add <hero.glb> --clip idle`; in code, play clips by name with an
-   `AnimationMixer`, and find bones by their `J_Bip_*` names.
+   `AnimationMixer`, and attach things to the socket bones by name.
 
 ## Online play, saves and leaderboards
 

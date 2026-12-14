@@ -655,10 +655,35 @@ profile every character and clip is put on.
   T-pose is given to the same bone of the target from its own T-pose, and the
   hips travel as far as the target's legs make it. A character resting in an
   A-pose plays T-pose clips without baking a new rest pose into its mesh.
-- **Rigging and preset clips are a plugin's, on the person's own key.** Tripo's
-  rig check, rig and retarget (`omg tripo rig`, `omg tripo animate`), as
-  Wanaka uses Tripo. Tibum asks for Mixamo bone names, which every tool reads,
-  and keeps no copy of any provider's clip library.
+- **Rigging and clips are Tibum's own, free and offline.** A Tibum release
+  is open source and costs nothing, so the pipeline mustn't hang on a paid
+  service or a library Tibum can't share. `omg character rig` fits the
+  profile's joints to the body's shape, sampled evenly over its surface (a
+  low-poly mesh's vertices are too sparse for that): legs part at the crotch,
+  arms are the long axis of what reaches out past the chest, the neck is where
+  the body narrows most above the shoulders, and the feet's toes say which
+  way it faces. Weights are bone heat (Baran and Popović, 2007) on the mesh's
+  own edges, each part of the body limited to the bones it can follow, so
+  holes, seams and loose parts don't stop it. Tibum's clips are a few curves
+  per bone on the profile, kept on the ground by placing the hips so the
+  lowest foot rests where it rests. Blender's auto-rig and provider riggers
+  were left out: one needs a large install, the others a paid key.
 - **Replaced clips leave their bytes.** A clip replaced by `animate` stays
   in the .glb's binary chunk unreferenced: dropping it would mean renumbering
   every accessor the model refers to.
+
+## Agents see and know the models they make
+
+A model is something an agent can ask about, look at and check, not only a
+file it wrote.
+
+- **A card in the model.** A prepared character carries what a game needs to
+  use it: profile, height, facing, sockets (hands, head, back) and a collision
+  capsule; each Tibum clip carries in its extras whether it loops, the speed
+  that keeps its feet from sliding, and when each foot lands.
+  `omg character check` reads the card.
+- **A picture to look at.** `omg model look` draws a .glb with three.js in the
+  playtest browser: four sides at rest, then each clip at four moments off the
+  quarters (so a short cycle inside a clip isn't caught at one point), on a
+  ground grid. An agent that reads pictures checks a rig, a facing or a clip
+  by eye and fixes what it sees, as a person would.

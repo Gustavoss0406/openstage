@@ -132,3 +132,84 @@ export function humanoid({ names, yawDegrees = 0, unit = 1, armDegrees = 0, clip
     bin,
   });
 }
+
+/**
+ * A humanoid mesh with no skeleton, as a 3D generator makes one: a torso, neck and head in one tube, arms and legs as
+ * tubes reaching into it, feet pointing forward. Standing facing +Z, then turned by `yawDegrees`, arms down by `armDegrees`.
+ */
+export function body({ yawDegrees = 0, armDegrees = 0 }: { yawDegrees?: number; armDegrees?: number } = {}): Uint8Array {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const SIDES = 10;
+  /** A tube along `from`→`to`, `rings` rings, radius by share along it, capped at both ends. */
+  const tube = (from: Vector3, to: Vector3, rings: number, radius: (share: number) => number) => {
+    const axis = to.clone().sub(from).normalize();
+    const side = Math.abs(axis.y) < 0.9 ? new Vector3(0, 1, 0).cross(axis).normalize() : new Vector3(1, 0, 0).cross(axis).normalize();
+    const other = axis.clone().cross(side);
+    const start = positions.length / 3;
+    for (let ring = 0; ring <= rings; ring++) {
+      const share = ring / rings;
+      const middle = from.clone().lerp(to, share);
+      for (let around = 0; around < SIDES; around++) {
+        const angle = (around / SIDES) * Math.PI * 2;
+        positions.push(...middle.clone().addScaledVector(side, Math.cos(angle) * radius(share)).addScaledVector(other, Math.sin(angle) * radius(share)).toArray());
+      }
+    }
+    for (let ring = 0; ring < rings; ring++)
+      for (let around = 0; around < SIDES; around++) {
+        const a = start + ring * SIDES + around;
+        const b = start + ring * SIDES + ((around + 1) % SIDES);
+        indices.push(a, a + SIDES, b, b, a + SIDES, b + SIDES);
+      }
+    for (const [ring, end] of [[0, from], [rings, to]] as const) {
+      const cap = positions.push(...end.toArray()) / 3 - 1;
+      for (let around = 0; around < SIDES; around++) indices.push(cap, start + ring * SIDES + around, start + ring * SIDES + ((around + 1) % SIDES));
+    }
+  };
+  // Torso up through the neck to the top of the head; its width by height.
+  const profile: [number, number][] = [[0.5, 0.13], [0.6, 0.15], [1.0, 0.15], [1.3, 0.17], [1.42, 0.15], [1.47, 0.06], [1.53, 0.05], [1.58, 0.1], [1.7, 0.11], [1.8, 0.03]];
+  tube(new Vector3(0, 0.5, 0), new Vector3(0, 1.8, 0), 52, (share) => {
+    const y = 0.5 + share * 1.3;
+    const next = profile.findIndex(([height]) => height >= y);
+    if (next <= 0) return profile[0]![1];
+    const [y0, r0] = profile[next - 1]!;
+    const [y1, r1] = profile[next]!;
+    return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0);
+  });
+  for (const side of [1, -1]) {
+    const down = (armDegrees * Math.PI) / 180;
+    const shoulder = new Vector3(0.12 * side, 1.4, 0);
+    tube(shoulder, shoulder.clone().add(new Vector3(Math.cos(down) * 0.6 * side, -Math.sin(down) * 0.6, 0)), 30, (share) => 0.045 - 0.01 * share);
+    tube(new Vector3(0.09 * side, 0.58, 0), new Vector3(0.09 * side, 0.06, 0), 26, () => 0.06);
+    tube(new Vector3(0.09 * side, 0.04, -0.04), new Vector3(0.09 * side, 0.04, 0.16), 8, () => 0.04);
+  }
+  const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (yawDegrees * Math.PI) / 180);
+  const turned = new Float32Array(positions.length);
+  for (let at = 0; at < positions.length; at += 3) turned.set(new Vector3(positions[at], positions[at + 1], positions[at + 2]).applyQuaternion(turn).toArray(), at);
+  const indexBytes = new Uint8Array(new Uint32Array(indices).buffer);
+  const positionBytes = new Uint8Array(turned.buffer);
+  const bin = new Uint8Array(indexBytes.byteLength + positionBytes.byteLength);
+  bin.set(positionBytes);
+  bin.set(indexBytes, positionBytes.byteLength);
+  const min = [0, 1, 2].map((axis) => Math.min(...turned.filter((_, at) => at % 3 === axis)));
+  const max = [0, 1, 2].map((axis) => Math.max(...turned.filter((_, at) => at % 3 === axis)));
+  return writeGlb({
+    json: {
+      asset: { version: "2.0", generator: "Tibum tests" },
+      scene: 0,
+      scenes: [{ nodes: [0] }],
+      nodes: [{ name: "Body", mesh: 0 }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+      accessors: [
+        { bufferView: 0, componentType: 5126, count: turned.length / 3, type: "VEC3", min, max },
+        { bufferView: 1, componentType: 5125, count: indices.length, type: "SCALAR" },
+      ],
+      bufferViews: [
+        { buffer: 0, byteOffset: 0, byteLength: positionBytes.byteLength },
+        { buffer: 0, byteOffset: positionBytes.byteLength, byteLength: indexBytes.byteLength },
+      ],
+      buffers: [{ byteLength: bin.byteLength }],
+    },
+    bin,
+  });
+}

@@ -11,38 +11,15 @@ import type { EngineModule } from "../core/module.ts";
 import { keyedLock, writeAtomicAsync } from "../core/stored.ts";
 import { projectRoot } from "../project/paths.ts";
 import { relative } from "../scene/module.ts";
+import { look, lookRows, MOMENTS } from "./look.ts";
+import { builtInMotion, CLIPS } from "./motion.ts";
+import { type Bone, BONES, PROFILE } from "./profile.ts";
+import { autoRig } from "./rig.ts";
 import { addAccessor, type Glb, type Gltf, localOf, Matrix4, parentsOf, Quaternion, readAccessor, readGlb, topDown, Vector3, writeGlb } from "./glb.ts";
 
-export const PROFILE = "tibum-humanoid-22";
 const ROOT_NAME = "tibum_character";
 const DEFAULT_HEIGHT = 1.7;
 
-/** The profile's bones and the names they get. */
-export const BONES = {
-  hips: "J_Bip_C_Hips",
-  spine: "J_Bip_C_Spine",
-  chest: "J_Bip_C_Chest",
-  upperChest: "J_Bip_C_UpperChest",
-  neck: "J_Bip_C_Neck",
-  head: "J_Bip_C_Head",
-  leftShoulder: "J_Bip_L_Shoulder",
-  leftUpperArm: "J_Bip_L_UpperArm",
-  leftLowerArm: "J_Bip_L_LowerArm",
-  leftHand: "J_Bip_L_Hand",
-  rightShoulder: "J_Bip_R_Shoulder",
-  rightUpperArm: "J_Bip_R_UpperArm",
-  rightLowerArm: "J_Bip_R_LowerArm",
-  rightHand: "J_Bip_R_Hand",
-  leftUpperLeg: "J_Bip_L_UpperLeg",
-  leftLowerLeg: "J_Bip_L_LowerLeg",
-  leftFoot: "J_Bip_L_Foot",
-  leftToes: "J_Bip_L_ToeBase",
-  rightUpperLeg: "J_Bip_R_UpperLeg",
-  rightLowerLeg: "J_Bip_R_LowerLeg",
-  rightFoot: "J_Bip_R_Foot",
-  rightToes: "J_Bip_R_ToeBase",
-} as const;
-export type Bone = keyof typeof BONES;
 const REQUIRED: Bone[] = ["hips", "spine", "head", "leftUpperArm", "leftLowerArm", "leftHand", "rightUpperArm", "rightLowerArm", "rightHand", "leftUpperLeg", "leftLowerLeg", "leftFoot", "rightUpperLeg", "rightLowerLeg", "rightFoot"];
 
 /** Each bone's next bone toward its tip and where that points in a T-pose facing +Z; the rest turn with their parent. */
@@ -283,6 +260,19 @@ export function prepare(glb: Glb, name: string, height = DEFAULT_HEIGHT) {
 const restIn = (pose: "T" | "A") => (pose === "A" ? "an A-pose" : "a T-pose");
 const round = (value: number) => Math.round(value * 1e6) / 1e6 || 0;
 
+/** A model's clips: how long each is and, when it says so, what it means to a game. */
+export const clipsOf = (json: Gltf) =>
+  (json.animations ?? []).map((animation, index) => {
+    const meaning = (animation.extras?.tibum ?? {}) as { loop?: boolean; metresPerSecond?: number; footsteps?: { left: number; right: number } };
+    return {
+      name: animation.name ?? `clip_${index + 1}`,
+      seconds: Math.round(Math.max(0, ...animation.samplers.map((sampler) => json.accessors?.[sampler.input]?.max?.[0] ?? 0)) * 100) / 100,
+      ...(meaning.loop !== undefined ? { loop: meaning.loop } : {}),
+      ...(meaning.metresPerSecond ? { metresPerSecond: meaning.metresPerSecond } : {}),
+      ...(meaning.footsteps ? { footsteps: meaning.footsteps } : {}),
+    };
+  });
+
 /** What a model is as a character: its bones on the profile, size, facing, pose and clips. */
 export function inspect(glb: Glb) {
   const { json } = glb;
@@ -290,18 +280,32 @@ export function inspect(glb: Glb) {
   const info = characterOf(json);
   const world = restWorld(json);
   const { min, max } = boundsOf(glb, world);
-  const clips = (json.animations ?? []).map((animation, index) => ({
-    name: animation.name ?? `clip_${index + 1}`,
-    seconds: round(Math.max(0, ...animation.samplers.map((sampler) => json.accessors?.[sampler.input]?.max?.[0] ?? 0))),
-  }));
+  const clips = clipsOf(json);
+  const height = Math.round((max.y - min.y) * 100) / 100;
+  // What a game holds it by: where things attach, and the capsule it collides as.
+  const sockets = Object.fromEntries(
+    (
+      [
+        ["head", "head"],
+        ["leftHand", "leftHand"],
+        ["rightHand", "rightHand"],
+        ["leftFoot", "leftFoot"],
+        ["rightFoot", "rightFoot"],
+        ["back", bones.upperChest !== undefined ? "upperChest" : bones.chest !== undefined ? "chest" : "spine"],
+      ] as [string, Bone][]
+    )
+      .filter(([, bone]) => bones[bone] !== undefined)
+      .map(([socket, bone]) => [socket, json.nodes![bones[bone]!]!.name ?? `node ${bones[bone]}`]),
+  );
+  const radius = Math.round(Math.min(0.3 * height, Math.max(0.1 * height, ((max.z - min.z) / 2) * 1.1)) * 100) / 100;
   return {
     profile: info?.profile,
     ready: Boolean(info) && !missing.length && Object.entries(bones).every(([bone, index]) => json.nodes![index!]!.name === BONES[bone as Bone]),
     bones: Object.fromEntries((Object.keys(BONES) as Bone[]).filter((bone) => bones[bone] !== undefined).map((bone) => [bone, json.nodes![bones[bone]!]!.name ?? `node ${bones[bone]}`])),
     missing,
-    height: Math.round((max.y - min.y) * 100) / 100,
+    height,
     ...(missing.length ? {} : { pose: poseOf(world, bones as Record<Bone, number>) }),
-    ...(info ? { yawDegrees: info.yawDegrees, scale: info.scale } : {}),
+    ...(info ? { yawDegrees: info.yawDegrees, scale: info.scale, sockets, capsule: { radius, height, centreY: Math.round(((min.y + max.y) / 2) * 100) / 100 } } : {}),
     clips,
   };
 }
@@ -356,24 +360,109 @@ function toTPose(world: Matrix4[], bones: Record<Bone, number | undefined>): Par
 }
 
 /**
+ * A clip as the profile sees it: each frame, every bone's turn in the world away from its T-pose (facing +Z), and how
+ * far the hips are from rest, in hips heights. Any character of the profile can play it.
+ */
+export interface Motion {
+  name: string;
+  times: Float32Array;
+  turns: Partial<Record<Bone, Quaternion[]>>;
+  hips?: Vector3[];
+  /** Keep the lowest foot on the ground each frame (the hips' offset then only adds height above it, as in a jump). */
+  grounded?: boolean;
+  /** What the clip means to a game, kept with it: whether it loops, how fast it travels. */
+  extras?: Record<string, unknown>;
+}
+
+/** The character's hips height above its feet, in its world. */
+export const hipsHeightOf = (glb: Glb, name: string) => at(restWorld(glb.json)[needBones(glb.json, name).hips]!).y;
+
+/**
+ * Puts a motion on a prepared character as a clip: each bone it turns is given that turn from the character's own
+ * T-pose; the others keep their rest under their parent. A clip of the same name is replaced.
+ */
+export function writeMotion(glb: Glb, name: string, motion: Motion): string {
+  if (!characterOf(glb.json)) throw new EngineError("invalid_input", `${name} isn't a prepared character: run \`omg character prepare ${name}\` first.`);
+  const target = glb.json;
+  const bones = needBones(target, name);
+  const world = restWorld(target);
+  const tPose = toTPose(world, bones);
+  const order = topDown(target);
+  const parents = parentsOf(target);
+  const moved = (Object.keys(BONES) as Bone[]).filter((bone) => bones[bone] !== undefined && motion.turns[bone]);
+  const boneOf = new Map(moved.map((bone) => [bones[bone]!, bone]));
+  const frames = motion.times.length;
+  const turns = new Map(moved.map((bone) => [bone, new Float32Array(frames * 4)]));
+  const hipsRest = at(world[bones.hips]!);
+  const hipsParent = parents[bones.hips]! < 0 ? new Matrix4() : world[parents[bones.hips]!]!.clone().invert();
+  const hipsPath = new Float32Array(frames * 3);
+  const feet = (["leftFoot", "rightFoot", "leftToes", "rightToes"] as Bone[]).filter((bone) => bones[bone] !== undefined).map((bone) => bones[bone]!);
+  const lowest = (place: (node: number) => Vector3) => Math.min(...feet.map((node) => place(node).y));
+  const groundAtRest = lowest((node) => at(world[node]!));
+  for (let frame = 0; frame < frames; frame++) {
+    const now: Quaternion[] = [];
+    for (const node of order) {
+      const parent = parents[node]! < 0 ? new Quaternion() : now[parents[node]!]!;
+      const bone = boneOf.get(node);
+      if (!bone) {
+        now[node] = parent.clone().multiply(localOf(target.nodes![node]!).rotation);
+        continue;
+      }
+      now[node] = motion.turns[bone]![frame]!.clone().multiply(tPose[bone]!.clone().multiply(turnOf(world[node]!)));
+      turns.get(bone)!.set(parent.clone().invert().multiply(now[node]!).normalize().toArray(), frame * 4);
+    }
+    if (motion.hips) {
+      const offset = motion.hips[frame]!.clone().multiplyScalar(hipsRest.y);
+      if (motion.grounded) {
+        // Where the feet are with the hips at rest: lift or lower the hips so the lowest one is where it rests.
+        const posed: Matrix4[] = [];
+        for (const node of order) {
+          const rest = localOf(target.nodes![node]!);
+          const bone = boneOf.get(node);
+          if (bone) rest.rotation.fromArray(turns.get(bone)!, frame * 4);
+          const local = new Matrix4().compose(rest.position, rest.rotation, rest.scale);
+          posed[node] = parents[node]! < 0 ? local : posed[parents[node]!]!.clone().multiply(local);
+        }
+        offset.y += groundAtRest - lowest((node) => at(posed[node]!));
+      }
+      hipsPath.set(hipsRest.clone().add(offset).applyMatrix4(hipsParent).toArray(), frame * 3);
+    }
+  }
+
+  const input = addAccessor(glb, motion.times, "SCALAR");
+  const clip: NonNullable<Gltf["animations"]>[number] = { name: motion.name, channels: [], samplers: [], ...(motion.extras ? { extras: motion.extras } : {}) };
+  for (const bone of moved) {
+    const values = turns.get(bone)!;
+    const rest = localOf(target.nodes![bones[bone]!]!).rotation;
+    // A bone that never leaves its rest needs no channel.
+    let still = true;
+    for (let frame = 0; frame < frames && still; frame++) still = Math.abs(new Quaternion().fromArray(values, frame * 4).dot(rest)) > 1 - 1e-7;
+    if (still) continue;
+    clip.samplers.push({ input, output: addAccessor(glb, values, "VEC4"), interpolation: "LINEAR" });
+    clip.channels.push({ sampler: clip.samplers.length - 1, target: { node: bones[bone]!, path: "rotation" } });
+  }
+  if (motion.hips) {
+    clip.samplers.push({ input, output: addAccessor(glb, hipsPath, "VEC3"), interpolation: "LINEAR" });
+    clip.channels.push({ sampler: clip.samplers.length - 1, target: { node: bones.hips, path: "translation" } });
+  }
+  target.animations = [...(target.animations ?? []).filter((each) => each.name !== clip.name), clip];
+  return motion.name;
+}
+
+/**
  * Puts `from`'s clips on `glb`: each frame, every bone of the source turns from its T-pose by some turn in the
- * world, and the same bone of the target is given that turn from its own T-pose. The hips move as far, scaled by
- * how high each character's hips are. A clip of the same name on the target is replaced.
+ * world, and the same bone of the target is given that turn from its own T-pose. The hips move as far, in hips heights.
  */
 export function animate(glb: Glb, from: Glb, names: { model: string; from: string }, options: { clips?: string[]; as?: string; inPlace?: boolean } = {}) {
   for (const [model, label] of [[glb, names.model], [from, names.from]] as const)
     if (!characterOf(model.json)) throw new EngineError("invalid_input", `${label} isn't a prepared character: run \`omg character prepare ${label}\` first.`);
-  const target = glb.json;
   const source = from.json;
-  const targetBones = needBones(target, names.model);
   const sourceBones = needBones(source, names.from);
-  const targetWorld = restWorld(target);
+  needBones(glb.json, names.model);
   const sourceWorld = restWorld(source);
-  const targetTPose = toTPose(targetWorld, targetBones);
   const sourceTPose = toTPose(sourceWorld, sourceBones);
-  const shared = (Object.keys(BONES) as Bone[]).filter((bone) => targetBones[bone] !== undefined && sourceBones[bone] !== undefined);
-  const restTurn = (world: Matrix4[], node: number) => turnOf(world[node]!);
-  const hipsRatio = at(targetWorld[targetBones.hips]!).y / Math.max(1e-6, at(sourceWorld[sourceBones.hips]!).y);
+  const mapped = (Object.keys(BONES) as Bone[]).filter((bone) => sourceBones[bone] !== undefined);
+  const sourceHipsRest = at(sourceWorld[sourceBones.hips]!);
 
   const available = (source.animations ?? []).map((animation, index) => ({ animation, name: clipName(animation.name, index) }));
   const wanted = options.clips?.length ? options.clips.map((clip) => available.find((each) => each.name === clipName(clip, 0)) ?? fail(clip)) : available;
@@ -383,80 +472,50 @@ export function animate(glb: Glb, from: Glb, names: { model: string; from: strin
   if (!wanted.length) throw new EngineError("invalid_input", `${names.from} has no clips.`);
   if (options.as && wanted.length > 1) throw new EngineError("invalid_input", "Name one clip at a time with --as.");
 
-  const sourceOrder = topDown(source);
-  const sourceParents = parentsOf(source);
-  const targetOrder = topDown(target);
-  const targetParents = parentsOf(target);
-  const targetBoneOf = new Map(shared.map((bone) => [targetBones[bone]!, bone]));
-  const added: string[] = [];
-  for (const { animation, name } of wanted) {
+  const order = topDown(source);
+  const parents = parentsOf(source);
+  return wanted.map(({ animation, name }) => {
     const channels = animation.channels.filter((channel) => channel.target.node !== undefined && (channel.target.path === "rotation" || channel.target.path === "translation"));
     const samplers = new Map(channels.map((channel) => [`${channel.target.node}/${channel.target.path}`, sampler(from, animation.samplers[channel.sampler]!, channel.target.path === "rotation" ? 4 : 3)]));
     const times = Float32Array.from(new Set([...samplers.values()].flatMap((each) => Array.from(each.times)))).sort();
     if (!times.length) throw new EngineError("invalid_input", `${names.from}'s clip ${name} moves no bones.`);
     const movesHips = samplers.has(`${sourceBones.hips}/translation`);
-    const turns = new Map(shared.map((bone) => [bone, new Float32Array(times.length * 4)]));
-    const hipsPath = new Float32Array(times.length * 3);
-    const hipsParent = targetParents[targetBones.hips]! < 0 ? new Matrix4() : targetWorld[targetParents[targetBones.hips]!]!.clone().invert();
-    const sourceHipsRest = at(sourceWorld[sourceBones.hips]!);
-    const targetHipsRest = at(targetWorld[targetBones.hips]!);
-
-    times.forEach((time, frame) => {
+    const motion: Motion = { name: options.as ? clipName(options.as, 0) : name, times, turns: Object.fromEntries(mapped.map((bone) => [bone, []])), ...(movesHips ? { hips: [] } : {}), ...(animation.extras ? { extras: animation.extras } : {}) };
+    for (const time of times) {
       // The source posed at this time, in its world.
-      const sourceNow: Matrix4[] = [];
-      for (const node of sourceOrder) {
+      const now: Matrix4[] = [];
+      for (const node of order) {
         const rest = localOf(source.nodes![node]!);
         const rotation = samplers.get(`${node}/rotation`);
         const translation = samplers.get(`${node}/translation`);
         if (rotation) rest.rotation.fromArray(rotation.at(time)).normalize();
         if (translation) rest.position.fromArray(translation.at(time));
         const local = new Matrix4().compose(rest.position, rest.rotation, rest.scale);
-        sourceNow[node] = sourceParents[node]! < 0 ? local : sourceNow[sourceParents[node]!]!.clone().multiply(local);
+        now[node] = parents[node]! < 0 ? local : now[parents[node]!]!.clone().multiply(local);
       }
-      // The target, top down: a shared bone takes the source's turn from the T-pose; any other node keeps its rest.
-      const targetNow: Quaternion[] = [];
-      for (const node of targetOrder) {
-        const parent = targetParents[node]! < 0 ? new Quaternion() : targetNow[targetParents[node]!]!;
-        const bone = targetBoneOf.get(node);
-        if (!bone) {
-          targetNow[node] = parent.clone().multiply(localOf(target.nodes![node]!).rotation);
-          continue;
-        }
-        const sourceNode = sourceBones[bone]!;
-        const fromTPose = turnOf(sourceNow[sourceNode]!).multiply(sourceTPose[bone]!.clone().multiply(restTurn(sourceWorld, sourceNode)).invert());
-        const wantedTurn = fromTPose.multiply(targetTPose[bone]!.clone().multiply(restTurn(targetWorld, node)));
-        targetNow[node] = wantedTurn;
-        const local = parent.clone().invert().multiply(wantedTurn).normalize();
-        turns.get(bone)!.set(local.toArray(), frame * 4);
+      for (const bone of mapped) {
+        const node = sourceBones[bone]!;
+        motion.turns[bone]!.push(turnOf(now[node]!).multiply(sourceTPose[bone]!.clone().multiply(turnOf(sourceWorld[node]!)).invert()));
       }
-      if (movesHips) {
-        const moved = at(sourceNow[sourceBones.hips]!).sub(sourceHipsRest).multiplyScalar(hipsRatio);
+      if (motion.hips) {
+        const moved = at(now[sourceBones.hips]!).sub(sourceHipsRest).divideScalar(Math.max(1e-6, sourceHipsRest.y));
         if (options.inPlace) moved.x = moved.z = 0;
-        hipsPath.set(targetHipsRest.clone().add(moved).applyMatrix4(hipsParent).toArray(), frame * 3);
+        motion.hips.push(moved);
       }
-    });
+    }
+    return writeMotion(glb, names.model, motion);
+  });
+}
 
-    const input = addAccessor(glb, times, "SCALAR");
-    const out: Gltf["animations"] = [{ name: options.as ? clipName(options.as, 0) : name, channels: [], samplers: [] }];
-    const clip = out[0]!;
-    for (const bone of shared) {
-      const values = turns.get(bone)!;
-      const rest = localOf(target.nodes![targetBones[bone]!]!).rotation;
-      // A bone that never leaves its rest needs no channel.
-      let still = true;
-      for (let frame = 0; frame < times.length && still; frame++) still = Math.abs(new Quaternion().fromArray(values, frame * 4).dot(rest)) > 1 - 1e-7;
-      if (still) continue;
-      clip.samplers.push({ input, output: addAccessor(glb, values, "VEC4"), interpolation: "LINEAR" });
-      clip.channels.push({ sampler: clip.samplers.length - 1, target: { node: targetBones[bone]!, path: "rotation" } });
-    }
-    if (movesHips) {
-      clip.samplers.push({ input, output: addAccessor(glb, hipsPath, "VEC3"), interpolation: "LINEAR" });
-      clip.channels.push({ sampler: clip.samplers.length - 1, target: { node: targetBones.hips, path: "translation" } });
-    }
-    target.animations = [...(target.animations ?? []).filter((each) => each.name !== clip.name), clip];
-    added.push(clip.name!);
-  }
-  return added;
+/** Gives a prepared character Tibum's own clips, or those of them named. */
+export function giveOwnClips(glb: Glb, name: string, options: { clips?: string[]; as?: string }) {
+  if (!characterOf(glb.json)) throw new EngineError("invalid_input", `${name} isn't a prepared character: run \`omg character prepare ${name}\` first.`);
+  const names = options.clips?.length ? options.clips.map((clip) => clipName(clip, 0)) : Object.keys(CLIPS);
+  const unknown = names.filter((clip) => !CLIPS[clip]);
+  if (unknown.length) throw new EngineError("not_found", `Tibum has no clip ${unknown.join(", ")}; it has ${Object.keys(CLIPS).join(", ")}. Give --from for another character's.`);
+  if (options.as && names.length > 1) throw new EngineError("invalid_input", "Name one clip at a time with --as.");
+  const hips = hipsHeightOf(glb, name);
+  return names.map((clip) => writeMotion(glb, name, { ...builtInMotion(clip, hips), ...(options.as ? { name: clipName(options.as, 0) } : {}) }));
 }
 
 export function characterModule(): EngineModule {
@@ -476,7 +535,10 @@ export function characterModule(): EngineModule {
       [
         seen.ready ? `${name}: a ${PROFILE} character, ${seen.height} m tall, facing +Z, rest in ${restIn(seen.pose!)}.` : seen.missing.length ? `${name}: not a humanoid Tibum knows; no ${seen.missing.join(", ")}.` : `${name}: a humanoid skeleton, ${seen.height} tall, not prepared yet: omg character prepare ${name}.`,
         `Bones: ${Object.entries(seen.bones).map(([bone, node]) => (node === BONES[bone as Bone] ? bone : `${bone} (${node})`)).join(", ") || "none"}.`,
-        seen.clips.length ? `Clips: ${seen.clips.map((clip) => `${clip.name} (${clip.seconds}s)`).join(", ")}.` : "No clips.",
+        ...(seen.sockets ? [`Sockets: ${Object.entries(seen.sockets).map(([socket, node]) => `${socket} ${node}`).join(", ")}.`, `Collides as a capsule ${seen.capsule!.radius} m round, ${seen.capsule!.height} m tall.`] : []),
+        seen.clips.length
+          ? `Clips: ${seen.clips.map((clip) => `${clip.name} (${[`${clip.seconds}s`, ...(clip.loop ? ["loops"] : clip.loop === false ? ["once"] : []), ...(clip.metresPerSecond ? [`moves it ${clip.metresPerSecond} m/s`] : [])].join(", ")})`).join(", ")}.`
+          : "No clips: omg character animate gives it Tibum's.",
       ].join("\n");
 
     catalog.register(
@@ -530,28 +592,99 @@ export function characterModule(): EngineModule {
       defineEntry({
         name: "character_animate",
         command: ["character", "animate"],
-        summary: "Put clips from one character on another",
-        description: `Retargets clips from a prepared character (--from) onto a prepared character: through each one's T-pose, so characters of different builds, rigs and rest poses share clips. The hips move as far as the target's legs make it. A clip of the same name is replaced. Both must have been through omg character prepare.`,
+        summary: "Give a character clips: Tibum's own, or another character's",
+        description: `Without --from, gives a prepared character Tibum's own clips (${Object.keys(CLIPS).join(", ")}), made for its build; each says in the model whether it loops and, for walk and run, how fast the game should move the character so its feet don't slide (omg character check shows it). With --from, retargets another prepared character's clips through each one's T-pose, so characters of different builds, rigs and rest poses share clips; the hips move as far as the target's legs make it. A clip of the same name is replaced.`,
         risk: "write",
         scope: "project",
         positional: ["model"],
         input: Type.Object({
           model: Type.String({ minLength: 1, maxLength: 1000, description: "The character to animate (.glb), relative to the project or absolute" }),
-          from: Type.String({ minLength: 1, maxLength: 1000, description: "The character whose clips to take (.glb)" }),
+          from: Type.Optional(Type.String({ minLength: 1, maxLength: 1000, description: "The character whose clips to take (.glb); Tibum's own clips when left out" })),
           clips: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 200 }), { maxItems: 100, description: "Only these clips (all by default)" })),
           as: Type.Optional(Type.String({ minLength: 1, maxLength: 200, description: "The name the one clip taken gets" })),
           inPlace: Type.Optional(Type.Boolean({ description: "Keep the hips over the origin, for clips the game moves itself" })),
         }),
         async run(input, context) {
           const target = await open(context.cwd, input.model);
-          const source = await open(context.cwd, input.from);
+          const source = input.from ? await open(context.cwd, input.from) : undefined;
           return lock(target.file, async () => {
-            const added = animate(target.glb, source.glb, { model: target.name, from: source.name }, { ...(input.clips ? { clips: input.clips } : {}), ...(input.as ? { as: input.as } : {}), ...(input.inPlace ? { inPlace: true } : {}) });
+            const options = { ...(input.clips ? { clips: input.clips } : {}), ...(input.as ? { as: input.as } : {}), ...(input.inPlace ? { inPlace: true } : {}) };
+            const added = source ? animate(target.glb, source.glb, { model: target.name, from: source.name }, options) : giveOwnClips(target.glb, target.name, options);
             await writeAtomicAsync(target.file, writeGlb(target.glb));
             return {
-              text: `${target.name} plays ${added.join(", ")} now, from ${source.name}.`,
-              data: { model: target.name, from: source.name, clips: added, all: (target.glb.json.animations ?? []).map((animation) => animation.name) },
+              text: `${target.name} plays ${added.join(", ")} now${source ? `, from ${source.name}` : ""}.`,
+              data: { model: target.name, ...(source ? { from: source.name } : {}), clips: added, all: (target.glb.json.animations ?? []).map((animation) => animation.name) },
               files: [target.file],
+            };
+          });
+        },
+      }),
+      defineEntry({
+        name: "model_look",
+        command: ["model", "look"],
+        summary: "Draw a model as a picture to look at: four sides at rest, then its clips",
+        description: [
+          "Draws a .glb with three.js in the headless browser playtests use, into one PNG: the first row is the model at rest from its front, front-left, left and back; each next row is one clip at four moments, from the front-left, on a ground grid. Open the picture to check a model by eye: which way it faces, that a rig bends where it should, that feet touch the ground, that a clip reads as what it is.",
+          "Writes .tibum/looks/<name>.png unless --to.",
+        ].join(" "),
+        risk: "write",
+        scope: "project",
+        positional: ["model"],
+        input: Type.Object({
+          model: Type.String({ minLength: 1, maxLength: 1000, description: "The .glb, relative to the project or absolute" }),
+          clips: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 200 }), { maxItems: 12, description: "Only these clips (the first eight by default)" })),
+          to: Type.Optional(Type.String({ minLength: 1, maxLength: 1000, description: "Write the picture here (.png)" })),
+        }),
+        async run(input, context) {
+          const { root, file, name, glb } = await open(context.cwd, input.model);
+          const out = input.to ? path.resolve(root, input.to) : path.join(root, ".tibum", "looks", `${path.basename(file, path.extname(file))}.png`);
+          if (!/\.png$/i.test(out)) throw new EngineError("invalid_input", `${input.to} isn't a .png.`);
+          const rows = lookRows(clipsOf(glb.json), input.clips);
+          await writeAtomicAsync(out, await look(writeGlb(glb), rows));
+          const shown = relative(root, out);
+          return {
+            text: `${shown}: ${name} at rest from its front, front-left, left and back${rows.length > 1 ? `; then ${rows.slice(1).map((row) => row.clip).join(", ")}, a row each, at ${MOMENTS.map((share) => share * 100).join(", ")}% through it, from the front-left` : ""}. Open it to look.`,
+            data: { model: name, picture: shown, rows: rows.map((row) => ({ ...(row.clip ? { clip: row.clip } : {}), cells: row.cells.map((cell) => cell.label) })) },
+            files: [out],
+          };
+        },
+      }),
+      defineEntry({
+        name: "character_rig",
+        command: ["character", "rig"],
+        summary: "Give a humanoid model a skeleton and Tibum's clips, on this computer",
+        description: [
+          `For a model with no skeleton, as a 3D generator makes one from a T-pose picture: fits the ${PROFILE} skeleton to its body (legs, arms, neck), weights each vertex to the bones near it by bone heat, prepares it (facing +Z, --height metres, feet at the origin) and gives it Tibum's clips (${Object.keys(CLIPS).join(", ")}).`,
+          "It finds which way the model faces from its feet; give --facing when it guesses (it says so). Free and offline. Writes <name>-character.glb beside the model unless --to. Works best on one character standing in a T-pose or an A-pose, arms away from the body.",
+        ].join(" "),
+        risk: "write",
+        scope: "project",
+        positional: ["model"],
+        input: Type.Object({
+          model: Type.String({ minLength: 1, maxLength: 1000, description: "The .glb with no skeleton, relative to the project or absolute" }),
+          facing: Type.Optional(Type.Union([Type.Literal("+Z"), Type.Literal("-Z"), Type.Literal("+X"), Type.Literal("-X")], { description: "Which way the model faces as it is" })),
+          height: Type.Optional(Type.Number({ minimum: 0.05, maximum: 100, description: `How tall, in metres (${DEFAULT_HEIGHT} by default)` })),
+          clips: Type.Optional(Type.Boolean({ description: "Give it Tibum's clips (yes by default)" })),
+          to: Type.Optional(Type.String({ minLength: 1, maxLength: 1000, description: "Write the character here" })),
+        }),
+        async run(input, context) {
+          const { root, file, name, glb } = await open(context.cwd, input.model);
+          const out = input.to ? path.resolve(root, input.to) : file.replace(/\.glb$/i, "-character.glb");
+          if (!/\.glb$/i.test(out)) throw new EngineError("invalid_input", `${input.to} isn't a .glb.`);
+          return lock(out, async () => {
+            const rigged = autoRig(glb, name, input.facing ? { facing: input.facing } : {});
+            const { info, bones } = prepare(glb, name, input.height);
+            const clips = input.clips === false ? [] : giveOwnClips(glb, name, {});
+            await writeAtomicAsync(out, writeGlb(glb));
+            const shown = relative(root, out);
+            return {
+              text: [
+                `${shown}: ${bones} bones fitted and weighted over ${rigged.points} points, ${info.height} m tall, facing +Z (it faced ${rigged.facing}${rigged.guessed ? ", a guess: its feet don't say; give --facing if it looks backwards" : ""}).`,
+                clips.length ? `Clips: ${clips.join(", ")}.` : "No clips: omg character animate gives it Tibum's.",
+                `Next: omg scene add ${shown}${clips.length ? " --clip idle" : ""}.`,
+              ].join("\n"),
+              data: { model: shown, bones, points: rigged.points, facing: rigged.facing, guessed: rigged.guessed, ...info, clips },
+              files: [out],
             };
           });
         },

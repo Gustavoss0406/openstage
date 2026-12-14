@@ -28,6 +28,7 @@ export interface GltfAccessor {
 }
 export interface GltfAnimation {
   name?: string;
+  extras?: Record<string, unknown>;
   channels: { sampler: number; target: { node?: number; path: string } }[];
   samplers: { input: number; output: number; interpolation?: string }[];
 }
@@ -36,7 +37,7 @@ export interface Gltf {
   scene?: number;
   scenes?: { name?: string; nodes?: number[] }[];
   nodes?: GltfNode[];
-  meshes?: { primitives: { attributes: Record<string, number> }[] }[];
+  meshes?: { primitives: { attributes: Record<string, number>; indices?: number; mode?: number; targets?: Record<string, number>[] }[] }[];
   skins?: { joints: number[]; inverseBindMatrices?: number; skeleton?: number }[];
   animations?: GltfAnimation[];
   accessors?: GltfAccessor[];
@@ -112,6 +113,7 @@ export function readAccessor({ json, bin }: Glb, index: number): Float32Array {
     5121: [1, (view, at) => view.getUint8(at), 255],
     5122: [2, (view, at) => view.getInt16(at, true), 32767],
     5123: [2, (view, at) => view.getUint16(at, true), 65535],
+    5125: [4, (view, at) => view.getUint32(at, true), 4294967295],
   };
   const kind = kinds[accessor.componentType];
   if (!kind) throw new EngineError("invalid_input", `The model keeps numbers of a kind characters don't use (${accessor.componentType}).`);
@@ -126,8 +128,8 @@ export function readAccessor({ json, bin }: Glb, index: number): Float32Array {
   return out;
 }
 
-/** Appends floats as a new accessor (with min and max, which glTF asks of animation times). */
-export function addAccessor(glb: Glb, data: Float32Array, type: "SCALAR" | "VEC3" | "VEC4"): number {
+/** Appends numbers as a new accessor (with min and max, which glTF asks of animation times and positions). */
+export function addAccessor(glb: Glb, data: Float32Array | Uint16Array, type: "SCALAR" | "VEC3" | "VEC4" | "MAT4"): number {
   const size = SIZES[type]!;
   const start = glb.bin.byteLength + ((4 - (glb.bin.byteLength % 4)) % 4);
   const bin = new Uint8Array(start + data.byteLength);
@@ -144,7 +146,7 @@ export function addAccessor(glb: Glb, data: Float32Array, type: "SCALAR" | "VEC3
     min[at % size] = Math.min(min[at % size]!, data[at]!);
     max[at % size] = Math.max(max[at % size]!, data[at]!);
   }
-  json.accessors.push({ bufferView: json.bufferViews.length - 1, componentType: 5126, count: data.length / size, type, min, max });
+  json.accessors.push({ bufferView: json.bufferViews.length - 1, componentType: data instanceof Uint16Array ? 5123 : 5126, count: data.length / size, type, ...(type === "MAT4" ? {} : { min, max }) });
   return json.accessors.length - 1;
 }
 
