@@ -67,12 +67,12 @@
   /* the keyboard focus ring: neutral, so it reads as "here", not as a state */
   --color-focus: color-mix(in srgb, var(--gray-12) 70%, transparent);
   --color-control-thumb: var(--gray-12);
-  /* Tibum blue: controls that are on (switch, checkbox, radio, slider) and what is selected on the canvas */
-  --color-accent: #2563eb;
+  /* Tibum's Água: controls that are on (switch, checkbox, radio, slider) and what is selected on the canvas */
+  --color-accent: #1fd6c4;
   --color-accent-soft: color-mix(in srgb, var(--color-accent) 14%, transparent);
-  --color-on-accent: #ffffff;
-  /* Text links on dark surfaces need higher luminance than filled accent controls to meet WCAG AA. */
-  --color-link: #7cb5ff;
+  --color-on-accent: #0b1016;
+  /* Text links on dark surfaces: Água itself is light enough for WCAG AA there. */
+  --color-link: #1fd6c4;
   --color-pup-shadow: rgb(0 0 0 / 36%);
   --color-success: var(--hue-success);
   --color-danger: var(--hue-danger);
@@ -258,7 +258,10 @@
   --color-focus: color-mix(in srgb, var(--gray-12) 70%, transparent);
   --color-control-thumb: #ffffff;
   --color-ink-hover: #111111;
-  --color-link: #2563eb;
+  /* On light surfaces Água darkens: the fill for controls, and further for text to meet WCAG AA. */
+  --color-accent: #0c9e92;
+  --color-on-accent: #ffffff;
+  --color-link: #0a7a71;
   --color-segment: var(--gray-2);
   --shadow-segment: 0 1px 2px rgb(0 0 0 / 8%), 0 0 0 0.5px rgb(0 0 0 / 6%);
   --shadow-ring: rgb(0 0 0 / 12%);

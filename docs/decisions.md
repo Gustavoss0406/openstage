@@ -549,3 +549,11 @@ drawn in a 64-unit square in `apps/web/src/brand/brand-logo.tsx`, one-colour in
 browser the engine already ships, so no image tool joins the build; run it after
 changing a drawing and commit what it writes. The blue app-icon choice keeps its
 name and becomes a deep blue tile.
+
+## Água is the accent
+
+Controls that are on, the canvas selection and links take Tibum's Água
+(`#1FD6C4`) instead of the inherited blue, with dark text on it in dark mode.
+On light surfaces it darkens to `#0C9E92` for fills and `#0A7A71` for links,
+which keeps link text above WCAG AA (5.2:1 on white). Buttons stay ink, so the
+accent still means "on" or "selected" rather than "press me".
