@@ -6351,7 +6351,30 @@ a:not(:where(.markdown-content, .assistant-message, .user-message, .skill-markdo
 }
 
 .scene-tree-search {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
   padding: var(--space-2);
+}
+
+.scene-tree-search > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.scene-object {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.scene-object-model {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
 }
 
 .scene-tree {

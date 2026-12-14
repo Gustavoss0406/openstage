@@ -587,6 +587,21 @@ describe("with the engine", () => {
     expect(played.stdout).toContain("Grid (GridHelper) at 0, 0, 0, hidden");
     expect(JSON.parse(readFileSync(path.join(home, "orbit/scene.json"), "utf8"))).toEqual({ version: 1, nodes: { Player: { position: [3, 0.5, -2], rotation: [0, 90, 0] }, Grid: { visible: false } } });
     expect(inOrbit("scene", "reset", "Grid", "Nowhere").stdout).toBe("Reset Grid.");
+    // A model put in without code: copied into the game once, loaded by the runtime with the game's three.js, placed,
+    // playing its clip; one taken out leaves its file.
+    mkdirSync(path.join(home, "orbit/.tibum/media"), { recursive: true });
+    copyFileSync(path.join(root, "plugins/blender/templates/three/models/hero.glb"), path.join(home, "orbit/.tibum/media/hero.glb"));
+    expect(inOrbit("scene", "add", ".tibum/media/hero.glb", "--position", "1,0,-1", "--clip", "Walk")).toMatchObject({ code: 0, stdout: "Added hero (models/hero.glb, copied into the game) to the scene." });
+    expect(inOrbit("scene", "add", ".tibum/media/hero.glb", "--name", "Guard").stdout).toBe("Added Guard (models/hero.glb) to the scene.");
+    expect(inOrbit("scene", "add", "models/hero.glb", "--name", "Guard")).toMatchObject({ code: 2, stderr: expect.stringContaining("already has an object named Guard") });
+    expect(inOrbit("scene", "add", "game.js")).toMatchObject({ code: 2, stderr: expect.stringContaining("use a .glb or a .gltf") });
+    expect(inOrbit("scene", "set", "Player", "--clip", "Walk")).toMatchObject({ code: 2, stderr: expect.stringContaining("isn't an object put in with `omg scene add`") });
+    expect(inOrbit("scene", "list").stdout).toBe("Objects:\n  hero  models/hero.glb  plays Walk\n  Guard  models/hero.glb\nPlacements:\nPlayer  position 3, 0.5, -2  rotation 0, 90, 0°\nhero  position 1, 0, -1");
+    expect(inOrbit("play", "--settle", "300").stdout).toMatch(/hero \(Group\) at 1, 0, -1[^\n]*\n[^]*Guard \(Group\) at 0, 0, 0/);
+    expect(inOrbit("scene", "remove", "Guard").stdout).toBe("Removed Guard from the scene.");
+    expect(inOrbit("scene", "remove", "Guard")).toMatchObject({ code: 1, stderr: expect.stringContaining("no object named Guard; it has hero") });
+    expect(readdirSync(path.join(home, "orbit/models"))).toEqual(["hero.glb"]);
+    expect(JSON.parse(readFileSync(path.join(home, "orbit/scene.json"), "utf8")).objects).toEqual({ hero: { model: "models/hero.glb", clip: "Walk" } });
     // The preview serves the editor that runs in the game's page, with the three.js it imports, and nothing else of three.js.
     const orbitPreview = inOrbit("preview").stdout.trim();
     const editorScript = await (await fetch(new URL("/__tibum/scene-editor.js", orbitPreview))).text();

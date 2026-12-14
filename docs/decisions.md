@@ -589,3 +589,23 @@ behaviour described in `research/07-wanaka-editor-agente.md`, never its code.
   everything else, and the editor comes back with the same selection.
 - **What the agent sees.** `omg play` reports the scene tree of a game that has
   the runtime, and `omg scene` lists and changes the edits.
+- **Models put in without code.** `scene.json` also keeps objects: a name, a
+  `.glb` or `.gltf` beside it and the clip it plays (`omg scene add`, `remove`,
+  `set --clip`). Wanaka puts a model in by having its agent rewrite the scene's
+  code; here it is data, so placing a model needs no agent turn, works on any
+  three.js game, and the agent's code can still find it by name
+  (`scene.getObjectByName`, after `__tibumScene.objectsReady()`). The runtime
+  loads it with the game's own three.js through the page's import map, so the
+  objects are the game's kind of objects; a game that bundles three.js sets
+  `__tibumScene.loadModel`. A model outside the game's folder (generated into
+  `.tibum/media`, from another project, uploaded) is copied into `models/`, and
+  the same content there is used again rather than copied twice. The editor's
+  "Model" button picks with the media picker, so the library is every project's
+  models, Sketchfab's and the generators' included; the model goes where the
+  view looks and stands on what is there, since generated models are often
+  centred on their origin. Undo and redo cover putting in, taking out and the
+  clip. Clips keep playing while the editor holds the game still, so the clip
+  picked shows.
+- **Temporary files aren't changes.** The preview's watcher ignores `*.tmp`:
+  an atomic write's temporary file showed up beside `scene.json` and reloaded
+  the game under the editor; the rename onto the real file is reported anyway.

@@ -72,6 +72,9 @@ export function start(tell, runtime, words = {}) {
   if (document.pointerLockElement) document.exitPointerLock();
   runtime.editing = true;
   clock.pause();
+  // Objects' clips keep playing while the game stands still, so a clip picked shows.
+  const gameNow = runtime.now;
+  if (gameNow) runtime.now = clock.realNow;
 
   // What the game's renderer draws with: a camera of the game's own three.js, following the editor's.
   const gameCamera = current.camera.clone();
@@ -153,7 +156,11 @@ export function start(tell, runtime, words = {}) {
   let mode = "translate";
 
   const say = (type, data) => tell({ type, ...data });
-  const nodeInfo = (node) => (node ? { path: runtime.pathOf(node), name: node.name || "", type: node.type, ...runtime.transformOf(node) } : null);
+  const nodeInfo = (node) => {
+    if (!node) return null;
+    const object = runtime.objectInfo && runtime.objectInfo(node);
+    return { path: runtime.pathOf(node), name: node.name || "", type: node.type, ...runtime.transformOf(node), ...(object ? { object } : {}) };
+  };
   const updateBadge = () => {
     badge.textContent = locked ? text.locked : selected ? `${selected.name || selected.type}  ·  ${text[mode]}` : text.editing;
   };
@@ -202,6 +209,24 @@ export function start(tell, runtime, words = {}) {
     const solid = hits.find((hit) => !hit.object.isLine && !hit.object.isPoints);
     return (solid ?? hits[0])?.object;
   };
+
+  // Where a model put in goes: what the middle of the view looks at (a floor, a wall), else where the orbit turns.
+  const center = new THREE.Vector2(0, 0);
+  const dropPoint = () => {
+    camera.updateMatrixWorld();
+    raycaster.setFromCamera(center, camera);
+    let point = orbit.target.clone();
+    try {
+      const hit = raycaster.intersectObject(scene, true).find((each) => shown(each.object) && !each.object.isLine && !each.object.isPoints && !each.object.isSprite);
+      if (hit && hit.distance < Math.max(sceneSize * 2, 50)) point = hit.point;
+    } catch {
+      // A scene that can't be cast against: the orbit's middle.
+    }
+    const step = snapping ? 0.5 : 0.01;
+    return [point.x, point.y, point.z].map((value) => Math.round(value / step) * step).map((value) => Math.round(value * 1e5) / 1e5 || 0);
+  };
+  const tellView = () => say("scene-view", { drop: dropPoint() });
+  orbit.addEventListener("end", tellView);
 
   // Where the handles are: the selected node's place in the world, each frame it isn't being dragged.
   const parentWorld = new THREE.Matrix4();
@@ -279,6 +304,7 @@ export function start(tell, runtime, words = {}) {
       camera.position.copy(sphere.center).addScaledVector(direction, distance);
     }
     orbit.update();
+    tellView();
   };
 
   // A click picks; a drag orbits (OrbitControls) or moves the handles (TransformControls).
@@ -339,6 +365,7 @@ export function start(tell, runtime, words = {}) {
     else if (key === "r") setMode("scale");
     else if (key === "f") frame();
     else if (key === "escape") select(undefined);
+    else if ((key === "delete" || key === "backspace") && selected && runtime.objectInfo && runtime.objectInfo(selected)) say("scene-delete", { path: runtime.pathOf(selected) });
     else if (key === "shift") setSnap(!snapping);
     else return;
     event.preventDefault();
@@ -410,11 +437,21 @@ export function start(tell, runtime, words = {}) {
   draw();
 
   say("scene-started", { tree: runtime.tree(scene), mode });
+  tellView();
 
   return {
     handle(message) {
       const action = message.action;
-      if (action === "select") select(message.path ? runtime.find(message.path, scene) : undefined);
+      if (action === "select") {
+        const node = message.path ? runtime.find(message.path, scene) : undefined;
+        // An object may still be loading (the game just came back): selected once it is there.
+        if (!node && message.path && runtime.objectsReady)
+          runtime.objectsReady().then(() => {
+            const loaded = looping && runtime.find(message.path, scene);
+            if (loaded) select(loaded);
+          });
+        else select(node);
+      }
       else if (action === "mode") setMode(message.mode);
       else if (action === "space") handles.setSpace(message.space === "local" ? "local" : "world");
       else if (action === "snap") {
@@ -422,6 +459,26 @@ export function start(tell, runtime, words = {}) {
         setSnap(snapping);
       }
       else if (action === "frame") frame();
+      else if (action === "objects" && message.scene && runtime.update) {
+        // Objects put in or taken out: the scene shows them once loaded, and the one put in is selected.
+        runtime.update(message.scene);
+        runtime.objectsReady().then(() => {
+          if (!looping) return;
+          if (selected && !selected.parent) select(undefined);
+          const added = typeof message.select === "string" ? runtime.find(message.select, scene) : undefined;
+          if (added && Array.isArray(message.ground)) {
+            // A model's origin is often its middle: it goes up until its bottom stands where it was dropped.
+            const bottom = measure(added);
+            if (!bottom.isEmpty()) {
+              added.position.y += message.ground[1] - bottom.min.y;
+              added.updateMatrixWorld(true);
+              say("scene-placed", { path: runtime.pathOf(added), after: runtime.transformOf(added) });
+            }
+          }
+          if (added) select(added);
+          say("scene-tree", { tree: runtime.tree(scene) });
+        });
+      }
       else if (action === "tree") say("scene-tree", { tree: runtime.tree(scene) });
       else if (action === "lock") {
         locked = message.locked === true;
@@ -447,6 +504,7 @@ export function start(tell, runtime, words = {}) {
       for (const type of POINTER_EVENTS) document.removeEventListener(type, keep);
       for (const type of KEY_EVENTS) window.removeEventListener(type, type === "keyup" ? onKeyUp : onKey, true);
       runtime.editing = false;
+      if (gameNow) runtime.now = gameNow;
       clock.resume();
       say("scene-stopped", {});
     },

@@ -64,8 +64,11 @@ interface Listening {
   url: string;
 }
 
-/** Not the game: the engine's and tools' own folders. A plugin's build lands in .tibum, so it can't loop. */
-const NOT_THE_GAME = /^(?:\.tibum|\.git|\.godot|\.vite|node_modules|dist|build|out)(?:[\\/]|$)/;
+/**
+ * Not the game: the engine's and tools' own folders (a plugin's build lands in .tibum, so it can't loop), and the
+ * temporary files of atomic writes, whose rename onto the real file is reported anyway.
+ */
+const NOT_THE_GAME = /^(?:\.tibum|\.git|\.godot|\.vite|node_modules|dist|build|out)(?:[\\/]|$)|\.tmp$/;
 const SETTLE_MS = 400;
 /** Cap on open preview HTTP servers / recursive watchers across long uptimes; oldest unused previews close first. */
 const MAX_PREVIEWS = 16;

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { createServer, request as httpRequest } from "node:http";
 import os from "node:os";
@@ -685,7 +685,9 @@ test("preview.changed says which of a previewed game's files changed, not the en
   await delay(700);
   expect(events).toEqual([]);
   writeFileSync(path.join(game, "src", "main.js"), "console.log(2)");
-  writeFileSync(path.join(game, "index.html"), "<h1>bye</h1>");
+  // An atomic write's temporary file is not a change of its own: the file it is renamed onto is.
+  writeFileSync(path.join(game, "index.html.1a2b3c4d.tmp"), "<h1>bye</h1>");
+  renameSync(path.join(game, "index.html.1a2b3c4d.tmp"), path.join(game, "index.html"));
   for (let tries = 0; tries < 300 && !events.length; tries++) await delay(10);
   await delay(100);
   expect(events).toEqual([{ project: game, files: ["index.html", "src/main.js"] }]);

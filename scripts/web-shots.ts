@@ -65,8 +65,13 @@ try {
       omg(["plugin", "add", path.join(root, "plugins", "godot"), "--yes"]);
       omg(["new", "space-rocks", "--template", "godot/2d"]);
     }
-    // With OMG_SHOTS_THREE=1 there is also orbit, a three.js game whose scene can be edited.
-    if (process.env.OMG_SHOTS_THREE === "1") omg(["new", "orbit", "--template", "three"]);
+    // With OMG_SHOTS_THREE=1 there is also orbit, a three.js game whose scene can be edited, with a generated model
+    // to put in it.
+    if (process.env.OMG_SHOTS_THREE === "1") {
+      omg(["new", "orbit", "--template", "three"]);
+      mkdirSync(path.join(work, "orbit/.tibum/media/generated"), { recursive: true });
+      copyFileSync(path.join(root, "plugins/blender/templates/three/models/hero.glb"), path.join(work, "orbit/.tibum/media/generated/hero.glb"));
+    }
     if (process.env.OMG_SHOTS_MAKER === "1") {
       // A TapTap Maker project as the old app moves one over: no web page, the Maker binding's config.
       omg(["new", "maker-game", "--kind", "assets"]);

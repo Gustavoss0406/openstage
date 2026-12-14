@@ -664,7 +664,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
   // and "Save style as Skill" asked from the canvas, which the box puts on the next message.
   const toast = useToast();
   const sceneFailed = useCallback((message: string) => toast({ title: t("scene.problem"), description: message, tone: "danger" }), [toast]);
-  const sceneEditor = useSceneEditor({ game, client, working: chat.status === "working" || chat.status === "waiting", reload: () => void loadPreview(), onFailed: sceneFailed });
+  const sceneEditor = useSceneEditor({ root: project.root, game, client, working: chat.status === "working" || chat.status === "waiting", reload: () => void loadPreview(), onFailed: sceneFailed });
   sceneOwnChange.current = sceneEditor.ownChange;
   // Picking an element and editing the scene both take the game's clicks: one at a time.
   useEffect(() => {
