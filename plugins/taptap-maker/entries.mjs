@@ -1,11 +1,11 @@
-// TapTap Maker for OhMyGame Next: games in UrhoX and Lua on TapTap Maker, made with Maker's own CLI and MCP server
+// TapTap Maker for Tibum Next: games in UrhoX and Lua on TapTap Maker, made with Maker's own CLI and MCP server
 // (@taptap/maker, pinned below). The CLI is downloaded once into the plugin's folder and checked against the
-// registry's hash, with a private Python environment for its Lua checks; it runs on the Node that runs OhMyGame. Its
+// registry's hash, with a private Python environment for its Lua checks; it runs on the Node that runs Tibum. Its
 // sign-in stays where Maker keeps it (~/.taptap-maker). A project is connected to a Maker project by Maker's `init`,
 // which makes the folder that project's Git repository and writes `.maker-mcp/config.json`. The game runs in Maker
 // Runtime's own window. Maker's tools (images, sounds, builds…) come from its MCP server, through `host.mcp`.
 // Maker's output can hold tokens (a Git address with one, the account's): none of it is shown, only what it reports
-// as JSON on success, and our own words on failure. Rewritten from OhMyGame's plugin (ohmygame-plugins,
+// as JSON on success, and our own words on failure. Rewritten from Tibum's plugin (tibum-plugins,
 // plugins/taptap-maker), which runs the same CLI the same way.
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -19,8 +19,8 @@ const MAKER_TARBALL = `https://registry.npmjs.org/@taptap/maker/-/maker-${MAKER_
 export const MAKER_INTEGRITY = "sha512-T91tiu63hKFeQBCk75Weaef1KHrtQLqVeWDvZF4C3q74+9fOV1t9wcrCE+5HuQNnlEUDeYTrYRxNzYa1Co+uNw==";
 const LUA_CHECKS = ["maker-lua-lsp==0.22.2", "watchdog==4.0.2"];
 /** What Next keeps in a project, which Maker's builds (it commits what Git doesn't ignore) must leave out. */
-const APP_FILES = ["/ohmygame.json", "/.ohmygame/"];
-const HEADER = "# OhMyGame's own files, kept out of Maker builds";
+const APP_FILES = ["/tibum.json", "/.tibum/"];
+const HEADER = "# Tibum's own files, kept out of Maker builds";
 /** Maker's tools that put the game or a test of it in front of people: `publish`, which asks first. */
 export const PUBLIC_TOOLS = ["maker_build_current_directory", "generate_test_qrcode", "add_test_whitelist"];
 const PREVIEW_ACTIONS = ["status", "install", "start", "refresh", "stop", "logs"];
@@ -31,7 +31,7 @@ const MINUTE = 60_000;
 
 const cliOf = (data) => path.join(data, "tools", "node_modules", "@taptap", "maker", "bin", "taptap-maker");
 const pythonOf = (data) => path.join(data, "python", "bin", "python");
-const environment = (data) => ({ TAPTAP_MAKER_DISTRIBUTION: "ohmygame_plugin", TAPTAP_MAKER_PYTHON_BIN: pythonOf(data) });
+const environment = (data) => ({ TAPTAP_MAKER_DISTRIBUTION: "tibum_plugin", TAPTAP_MAKER_PYTHON_BIN: pythonOf(data) });
 const exists = (file) => stat(file).then(() => true, () => false);
 
 async function cliReady(data) {
@@ -236,8 +236,8 @@ async function excludeAppFiles(project) {
     if (cause.code === "ENOENT") return "";
     throw cause;
   });
-  // compat: since 0.0.0-beta.6, remove from 0.0.0-beta.8 and 2027-03-07. The canvas was OhMyGame's `canvas/` and was
-  // excluded under the header; it is in .ohmygame now, and a `canvas/` there is the game's own, which Maker must build.
+  // compat: since 0.0.0-beta.6, remove from 0.0.0-beta.8 and 2027-03-07. The canvas was Tibum's `canvas/` and was
+  // excluded under the header; it is in .tibum now, and a `canvas/` there is the game's own, which Maker must build.
   // An old canvas the engine hasn't moved yet (it moves on the first read) stays excluded until then.
   let raw = current.split(/\r?\n/);
   const oldCanvas = existsSync(path.join(project, "canvas", "index.json")) && existsSync(path.join(project, "canvas", "boards"));

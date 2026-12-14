@@ -259,7 +259,7 @@ export function pluginHost({ home, catalog, ask, readKeys, allowsAi, ownEntries,
               fetch: (request, signal) => pluginFetch(name, manifest, request, signal, untrusted),
               save: async (file, body, credit) => {
                 const root = inProject(project, "host.save", file);
-                const target = await writeInside(root, path.join(".ohmygame", "media", "plugins", name, path.normalize(file)), body);
+                const target = await writeInside(root, path.join(".tibum", "media", "plugins", name, path.normalize(file)), body);
                 if (credit) await recordCredit(root, target, manifest.displayName ? wordsIn(manifest.displayName) : name, credit);
                 saved.push(target);
                 return target;
@@ -394,7 +394,7 @@ async function folderInside(root: string, relative: string, how = "host.run", la
 const cleanText = (value: unknown, max: number) => (typeof value === "string" && value.trim() ? value.replace(/[\r\n\t]+/g, " ").trim().slice(0, max) : undefined);
 const httpsUrl = (value: unknown) => (typeof value === "string" && value.startsWith("https://") && value.length <= 2000 ? value : undefined);
 
-/** Records a saved asset's credit in .ohmygame/assets.json and, when its license asks for it, adds a line to CREDITS.md. */
+/** Records a saved asset's credit in .tibum/assets.json and, when its license asks for it, adds a line to CREDITS.md. */
 async function recordCredit(root: string, target: string, fallbackSource: string, given: SaveCredit): Promise<void> {
   const source = cleanText(given.source, 100) ?? fallbackSource;
   const author = cleanText(given.author, 200);

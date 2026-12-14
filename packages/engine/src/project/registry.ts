@@ -12,7 +12,7 @@ export interface ProjectRecord {
   root: string;
   addedAt: string;
   lastUsedAt: string;
-  /** Remembered from ohmygame.json so a moved or missing plugin project stays classified as a plugin project. */
+  /** Remembered from tibum.json so a moved or missing plugin project stays classified as a plugin project. */
   plugin?: true;
 }
 
@@ -25,17 +25,17 @@ export interface ProjectPluginInfo {
 
 export interface ProjectListing extends ProjectRecord {
   name: string;
-  /** Human-facing display title stored in ohmygame.json (`omg project title`), decoupled from the folder name. */
+  /** Human-facing display title stored in tibum.json (`omg project title`), decoupled from the folder name. */
   title?: string;
-  /** The folder or its ohmygame.json is gone. */
+  /** The folder or its tibum.json is gone. */
   missing: boolean;
-  /** The picture ohmygame.json names (`omg project cover`), else the last screenshot of the latest playtest. */
+  /** The picture tibum.json names (`omg project cover`), else the last screenshot of the latest playtest. */
   cover?: string;
-  /** The picture ohmygame.json names as its icon (`omg project icon`); the sidebar shows it before the cover. */
+  /** The picture tibum.json names as its icon (`omg project icon`); the sidebar shows it before the cover. */
   icon?: string;
   /** The library icon and background it chose (`omg project icon --symbol`), shown where it has no picture. */
   symbol?: { icon?: string; tone?: number };
-  /** It makes a plugin: its ohmygame.json names the plugin's folder (a plugin project, `omg new --kind plugin`). */
+  /** It makes a plugin: its tibum.json names the plugin's folder (a plugin project, `omg new --kind plugin`). */
   plugin?: true;
   /** Metadata read from the plugin project's `omg-plugin.json` so rails and Plugins › Mine show its name and icon even when unlinked. */
   pluginInfo?: ProjectPluginInfo;
@@ -249,7 +249,7 @@ export class ProjectRegistry {
 }
 
 export async function latestShot(root: string): Promise<string | undefined> {
-  const runs = path.join(root, ".ohmygame", "playtest");
+  const runs = path.join(root, ".tibum", "playtest");
   const names = (await readdir(runs).catch(() => [] as string[])).sort().reverse();
   for (const name of names) {
     const shots = (await readdir(path.join(runs, name)).catch(() => [] as string[])).filter((file) => /^\d+\.png$/.test(file));

@@ -11,7 +11,7 @@ export const STEP_HELP =
   "Steps: `wait <ms>` or `wait <css selector>` (until it shows, up to 10 seconds), `press <key>`, `hold <key>[+<key>] <ms>`, `click <x> <y>` or `click <css selector>`, `type <text>`, `shot`. Keys are browser key names (Enter, Space, ArrowLeft, KeyA) or left, right, up, down, space, enter, esc.";
 export const PLAYERS_HELP =
   "With --players N, each player is a separate browser (a separate guest): `2: click text=Join` is one player's step, a step without a number is every player's at the same time, and `type {{1:#code}}` types the text of #code on player 1's page (an invite code).";
-/** As many as OhMyGame's playtests had. */
+/** As many as Tibum's playtests had. */
 export const MAX_PLAYERS = 4;
 const MAX_STEP_WAIT_MS = 60_000;
 const READ_TIMEOUT_MS = 5_000;
@@ -133,7 +133,7 @@ export interface PlayReport {
   errors: string[];
   console: string[];
   failedRequests: string[];
-  /** What the game put in `window.__OHMYGAME_PLAYTEST__`, if anything; with several players, each one's, in order. */
+  /** What the game put in `window.__TIBUM_PLAYTEST__`, if anything; with several players, each one's, in order. */
   state?: unknown;
   /** With several players: how many, and whether their pages saw the same room (from the SDK's snapshot). */
   players?: number;
@@ -222,7 +222,7 @@ export async function play(options: PlayOptions): Promise<PlayReport> {
   if (players > 1 && options.record) throw new EngineError("invalid_input", "--record films one player; leave it out with --players.");
   if (engine === "webkit" && options.record) throw new EngineError("invalid_input", "--record uses Chromium; leave it out with --engine webkit.");
   if (options.signal.aborted) throw new EngineError("cancelled", "Playtest cancelled");
-  const runs = path.join(options.root, ".ohmygame", "playtest");
+  const runs = path.join(options.root, ".tibum", "playtest");
   const folder = path.join(runs, new Date().toISOString().replace(/[:.]/g, "-"));
   await mkdir(folder, { recursive: true });
   await prune(runs);
@@ -255,7 +255,7 @@ export async function play(options: PlayOptions): Promise<PlayReport> {
   try {
     // With several players, the SDK's room client reports each page's room to the playtest (snapshot()).
     const url = new URL(options.url);
-    if (players > 1) url.searchParams.set("ohmygamePlaytest", "1");
+    if (players > 1) url.searchParams.set("tibumPlaytest", "1");
     const origin = url.origin;
     const local = (address: string) => (address.startsWith(origin) ? address.slice(origin.length) : address);
     const pages: Page[] = [];
@@ -317,16 +317,16 @@ export async function play(options: PlayOptions): Promise<PlayReport> {
       pages.map((page, at) =>
         withTimeout(
           page.evaluate(() => {
-            const hook = (globalThis as unknown as { __OHMYGAME_PLAYTEST__?: unknown }).__OHMYGAME_PLAYTEST__;
-            // A function, an object with snapshot() (OhMyGame's playtest bridge, and the SDK's room client), or the state itself.
+            const hook = (globalThis as unknown as { __TIBUM_PLAYTEST__?: unknown }).__TIBUM_PLAYTEST__;
+            // A function, an object with snapshot() (Tibum's playtest bridge, and the SDK's room client), or the state itself.
             const snapshot = typeof hook === "object" && hook !== null ? (hook as { snapshot?: unknown }).snapshot : undefined;
             const value = typeof hook === "function" ? (hook as () => unknown)() : typeof snapshot === "function" ? (snapshot as () => unknown).call(hook) : hook;
             return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
           }),
           READ_TIMEOUT_MS,
-          "reading __OHMYGAME_PLAYTEST__",
+          "reading __TIBUM_PLAYTEST__",
         ).catch((cause: unknown) => {
-          report.errors.push(`${players > 1 ? `player ${at + 1}: ` : ""}__OHMYGAME_PLAYTEST__ could not be read: ${cause instanceof Error ? cause.message.split("\n")[0] : String(cause)}`);
+          report.errors.push(`${players > 1 ? `player ${at + 1}: ` : ""}__TIBUM_PLAYTEST__ could not be read: ${cause instanceof Error ? cause.message.split("\n")[0] : String(cause)}`);
           return undefined;
         }),
       ),
@@ -501,7 +501,7 @@ export interface Playtest extends Partial<PlayReport> {
 
 /** The kept playtests of a project, newest first. */
 export async function listPlaytests(root: string, limit = KEEP_RUNS): Promise<Playtest[]> {
-  const runs = path.join(root, ".ohmygame", "playtest");
+  const runs = path.join(root, ".tibum", "playtest");
   const names = (await readdir(runs).catch(() => [] as string[])).filter((name) => FOLDER.test(name)).sort().reverse().slice(0, limit);
   return Promise.all(
     names.map(async (name): Promise<Playtest> => {

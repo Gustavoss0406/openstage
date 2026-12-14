@@ -1,29 +1,29 @@
 {
-  "name": "@ohmygame/server",
+  "name": "@tibum/server",
   "version": "0.0.0",
-  "description": "Multiplayer room service for OhMyGame games.",
+  "description": "Multiplayer room service for Tibum games.",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "bin": {
-    "ohmygame-server": "./dist/cli.js"
+    "tibum-server": "./dist/cli.js"
   },
   "engines": {
     "node": ">=22.13"
   },
   "exports": {
     ".": {
-      "ohmygame-source": "./src/index.ts",
+      "tibum-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./adapters": {
-      "ohmygame-source": "./src/adapters.ts",
+      "tibum-source": "./src/adapters.ts",
       "types": "./dist/adapters.d.ts",
       "default": "./dist/adapters.js"
     },
     "./postgres": {
-      "ohmygame-source": "./src/postgres-store.ts",
+      "tibum-source": "./src/postgres-store.ts",
       "types": "./dist/postgres-store.d.ts",
       "default": "./dist/postgres-store.js"
     }
@@ -34,7 +34,7 @@
   "dependencies": {
     "@colyseus/core": "^0.18.19",
     "@colyseus/ws-transport": "^0.18.4",
-    "@ohmygame/game-sdk": "workspace:*",
+    "@tibum/game-sdk": "workspace:*",
     "esbuild": "0.28.2",
     "express": "^5.2.1",
     "jose": "^6.2.12",

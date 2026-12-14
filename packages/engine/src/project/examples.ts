@@ -1,6 +1,6 @@
-// Example games to start from (`omg examples`, `omg new --example`): finished games from WhiteTowerAI/ohmygame-examples,
-// the ones OhMyGame offers. The catalog and covers ship with the engine; each game's files are downloaded when
-// someone starts from it, from where OhMyGame publishes them (the examples.url setting): a manifest for the pinned
+// Example games to start from (`omg examples`, `omg new --example`): finished games from tibumhq/tibum-examples,
+// the ones Tibum offers. The catalog and covers ship with the engine; each game's files are downloaded when
+// someone starts from it, from where Tibum publishes them (the examples.url setting): a manifest for the pinned
 // commit gives each archive's SHA-256 and size, and the archive is named by its SHA-256. Downloads are checked,
 // unpacked into <home>/examples/<commit>/, and kept for the next project.
 //
@@ -16,7 +16,7 @@ import { projectFiles } from "./contents.ts";
 import { netFetch } from "../core/network.ts";
 
 export const EXAMPLES = path.join(import.meta.dirname, "examples");
-export const DEFAULT_EXAMPLES_URL = "https://updates.ohmygame.ai/desktop/examples-v1/";
+export const DEFAULT_EXAMPLES_URL = "https://updates.tibum.app/desktop/examples-v1/";
 const MAX_ARCHIVE_BYTES = 256 * 1_048_576;
 const MAX_MANIFEST_BYTES = 64 * 1024;
 const TIMEOUT_MS = 5 * 60_000;
@@ -40,7 +40,7 @@ export function exampleCatalog(): Catalog {
     loaded ??= JSON.parse(readFileSync(path.join(EXAMPLES, "catalog.json"), "utf8")) as Catalog;
   } catch {
     // An engine packaged without them has none.
-    loaded = { source: { repository: "WhiteTowerAI/ohmygame-examples", commit: "" }, examples: [] };
+    loaded = { source: { repository: "tibumhq/tibum-examples", commit: "" }, examples: [] };
   }
   return loaded;
 }
@@ -82,7 +82,7 @@ async function fetchExample(destination: string, base: string, commit: string, k
   const manifest = JSON.parse((await get(new URL("manifest.json", folder), MAX_MANIFEST_BYTES)).toString("utf8")) as { version?: number; commit?: string; archives?: Record<string, { sha256?: string; bytes?: number }> };
   const record = manifest.archives?.[key];
   if (manifest.version !== 1 || manifest.commit !== commit || !record || !/^[0-9a-f]{64}$/.test(record.sha256 ?? "") || !Number.isSafeInteger(record.bytes) || record.bytes! <= 0 || record.bytes! > MAX_ARCHIVE_BYTES)
-    throw new EngineError("failed", `The examples download has no valid ${key} for this version of OhMyGame.`);
+    throw new EngineError("failed", `The examples download has no valid ${key} for this version of Tibum.`);
   progress(`Downloading ${key.split("/")[0]} (${(record.bytes! / 1_048_576).toFixed(1)} MB)`);
   const archive = await get(new URL(`${record.sha256}.zip`, folder), record.bytes!);
   if (archive.length !== record.bytes || createHash("sha256").update(archive).digest("hex") !== record.sha256) throw new EngineError("failed", `The download of ${key} doesn't match its SHA-256; nothing was kept.`);

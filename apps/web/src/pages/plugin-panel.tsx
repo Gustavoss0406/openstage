@@ -15,7 +15,7 @@
 // Edit › Undo and Redo in the desktop shell reach a focused frame as `{ omg: "edit", command }`, which the script that
 // goes in with the tokens carries out in it.
 // The page's colours, fonts and radii go in as the same CSS variables, so a panel can look like the rest, and the language as `<html lang>`. A page that
-// links OhMyGame's page stylesheet or components, at the addresses OhMyGame's pages use, gets them inlined here.
+// links Tibum's page stylesheet or components, at the addresses Tibum's pages use, gets them inlined here.
 import { ConfirmRequired, type EngineClient } from "@omg/client";
 import { type JobState, PLUGIN_EVENTS, type PluginEvent, type PluginEventData } from "@omg/protocol";
 import { useEffect, useRef, useState } from "react";
@@ -82,16 +82,16 @@ function tokens(): string {
 }
 
 /**
- * OhMyGame's page stylesheet and components in place of the tags that load them. The stylesheet goes in a layer, so
+ * Tibum's page stylesheet and components in place of the tags that load them. The stylesheet goes in a layer, so
  * the tokens above and the page's own styles win over it.
  */
-const KIT_CSS = /<link\b[^>]*href=["']\/_ohmygame\/plugin-ui\.css["'][^>]*>/gi;
-const KIT_SCRIPT = /<script\b[^>]*src=["']\/_ohmygame\/ui\/1\/index\.js["'][^>]*>\s*<\/script>/gi;
+const KIT_CSS = /<link\b[^>]*href=["']\/_tibum\/plugin-ui\.css["'][^>]*>/gi;
+const KIT_SCRIPT = /<script\b[^>]*src=["']\/_tibum\/ui\/1\/index\.js["'][^>]*>\s*<\/script>/gi;
 /** Loaded only for a page that asks: it is about 100 KB. */
 async function withKit(html: string): Promise<string> {
   if (!html.match(KIT_CSS) && !html.match(KIT_SCRIPT)) return html;
   const kit = await import("virtual:plugin-ui");
-  return html.replace(KIT_CSS, () => `<style>@layer ohmygame{${kit.css}}</style>`).replace(KIT_SCRIPT, () => `<script type="module">${kit.script}</script>`);
+  return html.replace(KIT_CSS, () => `<style>@layer tibum{${kit.css}}</style>`).replace(KIT_SCRIPT, () => `<script type="module">${kit.script}</script>`);
 }
 
 /** The page's folder as its base, then the tokens, at the top of the head, so a doctype stays first. */
@@ -245,8 +245,8 @@ export function PluginPanel({ client, root, plugin, page: pageId, reloadKey = 0,
         }
         return;
       }
-      // One a later OhMyGame answers: refused, so the page doesn't wait for good (docs/compatibility.md).
-      if (message.omg !== "call") return answer({ omg: "error", message: `This OhMyGame doesn't answer ${message.omg} from plugin pages; a newer one may` });
+      // One a later Tibum answers: refused, so the page doesn't wait for good (docs/compatibility.md).
+      if (message.omg !== "call") return answer({ omg: "error", message: `This Tibum doesn't answer ${message.omg} from plugin pages; a newer one may` });
       const entry = String(message.entry);
       const input = message.input ?? {};
       setCalls((count) => count + 1);

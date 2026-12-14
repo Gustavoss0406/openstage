@@ -20,7 +20,7 @@ const PROTOCOL: &str = "2025-06-18";
 
 fn instructions(wait: Duration) -> String {
     format!(
-        "OhMyGame tools for making games: generate images, video, 3D and audio with the person's configured models, and manage the project in the working folder.
+        "Tibum tools for making games: generate images, video, 3D and audio with the person's configured models, and manage the project in the working folder.
 Run project tools in a project folder; if one says the folder is not a project, call `init` first.
 A tool that takes longer than {} seconds returns a job id; call `job_wait` with `job_id` (or `job_ids` for several running together) until done, and never start the same generation again.
 Tools marked as costing money spend the person's credits: make each call count.
@@ -91,7 +91,7 @@ fn handle(state: &State, message: &Value) {
             json!({
             "protocolVersion": params["protocolVersion"].as_str().unwrap_or(PROTOCOL),
             "capabilities": { "tools": { "listChanged": true } },
-            "serverInfo": { "name": "ohmygame", "version": env!("CARGO_PKG_VERSION") },
+            "serverInfo": { "name": "tibum", "version": env!("CARGO_PKG_VERSION") },
             "instructions": instructions(state.wait),
             })
         }),

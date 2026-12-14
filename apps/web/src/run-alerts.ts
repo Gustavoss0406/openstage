@@ -1,4 +1,4 @@
-// A run's end, as OhMyGame's (agent-notifications.ts): when a chat's agent finishes a turn or asks the person
+// A run's end, as Tibum's (agent-notifications.ts): when a chat's agent finishes a turn or asks the person
 // something while they aren't in that project (another project, another tab, the window in the back), a notification
 // that opens the project, and a short sound when Settings › General asks for one. Several tabs of the page hear the
 // same event; the first one to claim it alerts.

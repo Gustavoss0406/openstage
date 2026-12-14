@@ -1,11 +1,11 @@
-// The Douyin mini game plugin's entries, as the OhMyGame app's plugin asked its agent to work (skills/douyin-minigame),
+// The Douyin mini game plugin's entries, as the Tibum app's plugin asked its agent to work (skills/douyin-minigame),
 // done here instead, with Douyin's own mini game command line `tmg` (tt-minigame-ide-cli, installed by the person):
 // it keeps its own sign-in, made once in a terminal (`tmg login` asks for a phone number and a code), so no key is
 // kept anywhere. A mini game is a folder with project.config.json and game.json: the project itself, or what an engine
 // builds for Douyin (Cocos Creator's build/bytedance-mini-game). A web build isn't one.
 
 /** Each preview's own QR code, so two at once can't take each other's. */
-const qrFile = () => `.ohmygame/build/douyin-preview-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.png`;
+const qrFile = () => `.tibum/build/douyin-preview-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.png`;
 /** Where a mini game is looked for when none is named: the project, then Cocos Creator's Douyin build. */
 const PLACES = [".", "build/bytedance-mini-game"];
 const TEST_APPID = "testappid";
@@ -35,7 +35,7 @@ const tail = (output, lines = 20) => output.trim().split("\n").slice(-lines).joi
 const signedOut = (output) => /未登录|请先登录|重新登录|not logged in/i.test(output);
 
 /**
- * Runs tmg with OhMyGame's own Node: its launcher looks for `node` on the PATH, which an app started from the Dock
+ * Runs tmg with Tibum's own Node: its launcher looks for `node` on the PATH, which an app started from the Dock
  * hasn't got. A Windows wrapper (.cmd) found on the PATH runs as it is. Its own words when it fails.
  */
 async function tmg(host, args) {

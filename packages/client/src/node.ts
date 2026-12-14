@@ -5,9 +5,9 @@ import path from "node:path";
 import { ENDPOINT_FILE, PROTOCOL_VERSION, type Endpoint } from "@omg/protocol";
 import { EngineClient } from "./index.ts";
 
-/** `OMG_HOME`, else `~/.ohmygame`: the same rule as the CLI and engine. */
+/** `OMG_HOME`, else `~/.tibum`: the same rule as the CLI and engine. */
 export function engineHome(): string {
-  return process.env.OMG_HOME || path.join(os.homedir(), ".ohmygame");
+  return process.env.OMG_HOME || path.join(os.homedir(), ".tibum");
 }
 
 /** A client for the running local engine, or an error saying how to start one. */

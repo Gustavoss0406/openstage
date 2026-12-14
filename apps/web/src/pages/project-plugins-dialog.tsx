@@ -1,4 +1,4 @@
-// Project Plugins dialog and workspace hook: star plugins used in a project (`ohmygame.json` `plugins`,
+// Project Plugins dialog and workspace hook: star plugins used in a project (`tibum.json` `plugins`,
 // `omg plugin star <name> [--no-starred]`), and one-click install or enable any missing/disabled starred plugins.
 import { ConfirmRequired } from "@omg/client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -224,7 +224,7 @@ export function useProjectPluginsPanel(project: Project, onClose: () => void, ac
   const availableByName = new Map(available.map((plugin) => [plugin.name, plugin]));
   const marketByName = new Map<string, MarketPlugin>();
   for (const item of market) {
-    if (!marketByName.has(item.name) || item.id.startsWith("ohmygame/")) marketByName.set(item.name, item);
+    if (!marketByName.has(item.name) || item.id.startsWith("tibum/")) marketByName.set(item.name, item);
   }
 
   interface NeededPlugin {

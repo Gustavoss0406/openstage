@@ -1,4 +1,4 @@
-// The chat's thread: turns folded as OhMyGame shows them, what changed in each, the steps a turn took, and the
+// The chat's thread: turns folded as Tibum shows them, what changed in each, the steps a turn took, and the
 // agent's questions as cards anyone can answer (chat.tsx holds the chat's state).
 import { isComposing } from "../keys.ts";
 import { sendsMessage } from "../preferences.ts";
@@ -75,7 +75,7 @@ export function Thread({ state, onOpenFile }: { state: ChatState; onOpenFile?: (
   // The latest message the person sent: a turn after it that ended on an error can send it again.
   const latestUser = turns.at(-1)?.user?.id;
   // The running turn goes quiet: no step running and no reply being written (a reply still for a second). The agent is
-  // thinking, as OhMyGame says under its last step.
+  // thinking, as Tibum says under its last step.
   const running = busy ? turns.at(-1) : undefined;
   const lastEntry = running?.entries.at(-1);
   // Wait a full second after any new prose or finished tool before flipping to "Thinking", so fast tools (e.g. 30ms reads/edits) stay visible as they tick past.
@@ -377,7 +377,7 @@ export function Thread({ state, onOpenFile }: { state: ChatState; onOpenFile?: (
               return (
                 <article key={key} className="agent-turn">
                   {turn.user && userMessage(turn.user)}
-                  {/* No answer at the end (stopped, failed): the work is what there is, open, as OhMyGame's. */}
+                  {/* No answer at the end (stopped, failed): the work is what there is, open, as Tibum's. */}
                   {stopped && work.every((each) => !Array.isArray(each) && each.kind === "note") ? (
                     <div className="stopped-work-note">{t("chat.stoppedBefore")}</div>
                   ) : work.length > 0 && !final.length ? (
@@ -439,13 +439,13 @@ function Earlier({ rewound, items, root }: { rewound: ChatItem & { kind: "rewoun
   );
 }
 
-/** What a turn's agent read and wrote, for its time's tip: kept off the transcript, as OhMyGame shows none. */
+/** What a turn's agent read and wrote, for its time's tip: kept off the transcript, as Tibum shows none. */
 function turnUsage(entries: Entry[]): string | undefined {
   const usage = entries.find((entry): entry is ChatItem & { kind: "usage" } => !Array.isArray(entry) && entry.kind === "usage")?.usage;
   return usage && t("chat.usageTurn", { input: tokenCount(usage.input + usage.cacheRead + usage.cacheWrite), output: tokenCount(usage.output) });
 }
 
-/** The answer a turn ended with, its changes, and OhMyGame's footer: copy it, branch from it, and when it came. */
+/** The answer a turn ended with, its changes, and Tibum's footer: copy it, branch from it, and when it came. */
 /** `other` draws what isn't a reply: the plan a turn proposed. The chat's latest answer keeps its buttons in sight. */
 function FinalResponse({ items, latest, usage, other, root, onFile, onBranch, children }: { items: (ChatItem & { kind: "agent" | "plan" })[]; latest: boolean; usage?: string; other: (item: ChatItem) => ReactNode; root: string; onFile?: (file: string) => void; onBranch?: () => void; children: ReactNode }) {
   const { copied, copy } = useCopied();
@@ -498,7 +498,7 @@ function turnsOf(entries: Entry[]): ChatTurn[] {
   return turns;
 }
 
-/** As OhMyGame's turn: the work (steps, words on the way, questions), the answer it ended with (and its plan), then its changes, saved skills, and usage. */
+/** As Tibum's turn: the work (steps, words on the way, questions), the answer it ended with (and its plan), then its changes, saved skills, and usage. */
 function splitTurn(entries: Entry[]): { work: Entry[]; final: Entry[]; footer: Entry[] } {
   let end = entries.length;
   while (end > 0 && !Array.isArray(entries[end - 1]) && ["changes", "usage", "skill"].includes((entries[end - 1] as ChatItem).kind)) end--;
@@ -590,7 +590,7 @@ function revealAboveComposer(element: Element | null | undefined) {
   if (hidden > 0) body.scrollTop += hidden;
 }
 
-/** What a turn changed in the project's files, under its answer, with Undo and Reapply (OhMyGame's turn changes). */
+/** What a turn changed in the project's files, under its answer, with Undo and Reapply (Tibum's turn changes). */
 function TurnChanges({ item, root, busy, onUndo, onDiff, onOpenFile }: { item: Changes; root: string; busy: boolean; onUndo: ChatState["undo"]; onDiff: ChatState["diff"]; onOpenFile?: (file: string) => void }) {
   const [open, setOpen] = useState(false);
   const [working, setWorking] = useState(false);
@@ -741,7 +741,7 @@ function MediaDiffPreview({ root, checkpoint, path, diff, kind }: { root: string
   );
 }
 
-/** A file the turn changed; opening it shows what the turn did to it, line by line, as OhMyGame's. */
+/** A file the turn changed; opening it shows what the turn did to it, line by line, as Tibum's. */
 function ChangedFile({ item, checkpoint, root, file, load, onOpenFile }: { item: string; checkpoint: string; root: string; file: ChangeEntry; load: ChatState["diff"]; onOpenFile?: (file: string) => void }) {
   const { path, change, from } = file;
   const [open, setOpen] = useState(false);
@@ -1088,7 +1088,7 @@ const ENDED = {
 } as const;
 
 /**
- * A turn that ended on an error, as OhMyGame shows one: what happened and what to do; the agent's own words behind
+ * A turn that ended on an error, as Tibum shows one: what happened and what to do; the agent's own words behind
  * Details. The latest turn's can send its message again, and one at a usage limit go on once it resets.
  */
 function TurnError({ item, retry, state }: { item: ChatItem & { kind: "note" }; retry?: () => void; state: ChatState }) {
@@ -1273,7 +1273,7 @@ const MAX_DRAFTS = 100;
 const drafts = new Map<string, { index: number; picked: ChatQuestionAnswers; own: Record<string, string>; writing: Record<string, boolean> }>();
 
 /**
- * The agent's questions with choices, as OhMyGame's questionnaire card: one at a time with previous and next, options
+ * The agent's questions with choices, as Tibum's questionnaire card: one at a time with previous and next, options
  * to pick (several where it takes them), "Answer manually" where it takes the person's own words, Skip and Submit.
  */
 export function Questions({ chatId, item, onAnswer, onHold }: { chatId: string; item: ChatItem & { kind: "questions" }; onAnswer: (item: string, answers: ChatQuestionAnswers | undefined) => Promise<boolean>; onHold?: (item: string) => void }) {
@@ -1476,7 +1476,7 @@ function AnswersAt({ at }: { at: string }) {
   return <span className="questionnaire-hint">{t("questionnaire.autoIn", { time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` })}</span>;
 }
 
-/** Questions answered or skipped, in the chat: folded, opening to each question and its answer, as OhMyGame's. */
+/** Questions answered or skipped, in the chat: folded, opening to each question and its answer, as Tibum's. */
 function QuestionsOutcome({ item }: { item: ChatItem & { kind: "questions" } }) {
   return (
     <details className="questionnaire-outcome">
@@ -1501,7 +1501,7 @@ function confirmIcon(item: ChatItem & { kind: "confirm" }): IconComponent {
   return item.step ? stepLine({ ...item, kind: "tool", status: "done", step: item.step }).icon : Terminal;
 }
 
-/** What OhMyGame's approval card says for a question: a command, files or a tool, from its step; the engine's own words otherwise. */
+/** What Tibum's approval card says for a question: a command, files or a tool, from its step; the engine's own words otherwise. */
 function approvalOf(item: ChatItem & { kind: "confirm" }, agent: string): { title: string; code?: string; path?: string } {
   const step = item.step;
   if (step?.action === "command") return { title: t("chat.asksCommand", { agent }), code: step.target ?? item.title };
@@ -1513,7 +1513,7 @@ function approvalOf(item: ChatItem & { kind: "confirm" }, agent: string): { titl
   return { title: t("chat.asks", { agent }), code: item.title };
 }
 
-/** OhMyGame's turn summary while the agent works: "Thinking" until it does something, then "Working for 12s". */
+/** Tibum's turn summary while the agent works: "Thinking" until it does something, then "Working for 12s". */
 function Working({ since, started }: { since?: string; started: boolean }) {
   const now = useNow(started);
   return (
@@ -1527,7 +1527,7 @@ function Working({ since, started }: { since?: string; started: boolean }) {
   );
 }
 
-/** Text with OhMyGame's sheen passing over it while it is live: the agent thinking, a step running. */
+/** Text with Tibum's sheen passing over it while it is live: the agent thinking, a step running. */
 function Shimmer({ text, active = true, className, title, role }: { text: string; active?: boolean; className?: string; title?: string; role?: "status" }) {
   return (
     <span className={[className, active ? "activity-shimmer" : undefined].filter(Boolean).join(" ") || undefined} title={title} role={role}>

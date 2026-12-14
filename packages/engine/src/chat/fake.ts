@@ -7,7 +7,7 @@
 //   choose asks two questions with choices (an art style, one or your own; levels, several) and says the answers
 //   slow   writes a line every 20 ms, up to 500, until stopped
 //   ponder says nothing for 1.5 s, then "Let me think.", then nothing again until stopped
-//   draw a dot  makes .ohmygame/media/dot.png with a pretend OhMyGame entry that says where it saved it
+//   draw a dot  makes .tibum/media/dot.png with a pretend Tibum entry that says where it saved it
 //   crash  quits mid-turn
 //   which model  says the model it is on
 //   what effort  says the effort it thinks at ("its own" when none was set)
@@ -19,8 +19,8 @@
 //   your instructions  says the instructions it was started with
 // Anything else: it replies "You said: <message>", how many pictures came with it and where the other files are. A resumed session says so
 // in its first reply. Its models: Fake Small (the default) and Fake Large, which thinks at low, medium or high; its `/` commands: /wave and /compact
-// (said back like any message). When a message includes "call it <name>" and ohmygame.json still carries the
-// "Untitled Project" placeholder title, it updates ohmygame.json's title in place (mirroring real agents).
+// (said back like any message). When a message includes "call it <name>" and tibum.json still carries the
+// "Untitled Project" placeholder title, it updates tibum.json's title in place (mirroring real agents).
 // Its sessions go back "through" a turn, as Claude Code's do.
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -103,7 +103,7 @@ export const fakeDriver: AgentDriver = {
             writeFileSync(metaPath, `${JSON.stringify(parsed, null, 2)}\n`);
           }
         } catch {
-          // Ignore when the test directory has no ohmygame.json.
+          // Ignore when the test directory has no tibum.json.
         }
       }
       if (text.includes("tool")) {
@@ -113,11 +113,11 @@ export const fakeDriver: AgentDriver = {
       }
       if (text.includes("to-do")) sink.todos?.(`${id}-todos`, [{ text: "Draw the boss sprite", status: "done" }, { text: "Save it in assets", status: "running" }, { text: "Playtest the fight", status: "pending" }]);
       if (text.includes("draw a dot")) {
-        const file = path.join(options.cwd, ".ohmygame", "media", "dot.png");
-        sink.tool(`${id}-picture`, "Used OhMyGame: gen_image", "running", undefined, { action: "mcp", server: "ohmygame", name: "gen_image" });
+        const file = path.join(options.cwd, ".tibum", "media", "dot.png");
+        sink.tool(`${id}-picture`, "Used Tibum: gen_image", "running", undefined, { action: "mcp", server: "tibum", name: "gen_image" });
         mkdirSync(path.dirname(file), { recursive: true });
         writeFileSync(file, Buffer.from(DOT, "base64"));
-        sink.tool(`${id}-picture`, "Used OhMyGame: gen_image", "done", `Made a picture: a dot\n${file}`, { action: "mcp", server: "ohmygame", name: "gen_image" });
+        sink.tool(`${id}-picture`, "Used Tibum: gen_image", "done", `Made a picture: a dot\n${file}`, { action: "mcp", server: "tibum", name: "gen_image" });
       }
       if (text.includes("ask")) {
         const file = /[\w-]+\.txt/.exec(text)?.[0] ?? "notes.txt";

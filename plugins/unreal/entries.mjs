@@ -1,4 +1,4 @@
-// The Unreal plugin's entries. The OhMyGame app's Unreal plugin was a Skill and a connection to the Editor's
+// The Unreal plugin's entries. The Tibum app's Unreal plugin was a Skill and a connection to the Editor's
 // experimental MCP server; here the engine version a project names (its .uproject's EngineAssociation; the Epic
 // Games Launcher installs each in UE_<version>), Blueprint compiles and C++ builds without a window, and the Editor
 // are entries, and `mcp` says how to connect an agent CLI to the Editor's MCP server, which the agent then uses

@@ -1,9 +1,9 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { normalizeDisplayName } from "@ohmygame/game-sdk/protocol";
+import { normalizeDisplayName } from "@tibum/game-sdk/protocol";
 import type { KeyObject } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
-import { gameTokenAudience } from "@ohmygame/game-sdk/account-protocol";
-import type { MultiplayerManifestConfig } from "@ohmygame/game-sdk/protocol";
+import { gameTokenAudience } from "@tibum/game-sdk/account-protocol";
+import type { MultiplayerManifestConfig } from "@tibum/game-sdk/protocol";
 
 export interface MultiplayerIdentity {
   userId: string;
@@ -18,7 +18,7 @@ export const GUEST_RENEWAL_MS = 30 * 24 * 60 * 60 * 1000;
 export interface MultiplayerAuthOptions {
   guestSecret: string;
   /**
-   * The OhMyGame account service that signs game tokens, such as https://api.ohmygame.ai.
+   * The Tibum account service that signs game tokens, such as https://api.tibum.app.
    * Without it the service accepts guests only. See docs/game-sign-in.md.
    */
   accountIssuer?: string;
@@ -32,7 +32,7 @@ export interface MultiplayerAuthOptions {
 }
 
 /** The audience of a local test account token: any game on the local service. */
-export const LOCAL_ACCOUNT_AUDIENCE = "ohmygame:game:local";
+export const LOCAL_ACCOUNT_AUDIENCE = "tibum:game:local";
 
 export class MultiplayerAuth {
   private readonly issuer?: string;
@@ -89,7 +89,7 @@ export class MultiplayerAuth {
     const local = this.options.localAccountKey && await this.localAccount(token);
     if (local) return local;
     if (!this.issuer || !this.keys)
-      throw new Error("OhMyGame accounts are not configured on the multiplayer service.");
+      throw new Error("Tibum accounts are not configured on the multiplayer service.");
     // A game token is signed by the account service for one game; the deployment's gameId is that game.
     try {
       const { payload } = await jwtVerify(token, this.keys, {

@@ -1,6 +1,6 @@
 // What a plugin's folder must hold, checked without running anything in it: the files its manifest names, and its
 // size. `omg plugin check` and installing add what needs this engine (its name, what it "uses", its entries module);
-// the plugin index (WhiteTowerAI/ohmygame-plugins) runs this alone on the releases it lists, as it can't run their code.
+// the plugin index (tibumhq/tibum-plugins) runs this alone on the releases it lists, as it can't run their code.
 import { existsSync } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";

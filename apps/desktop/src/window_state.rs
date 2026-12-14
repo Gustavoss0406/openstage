@@ -120,13 +120,13 @@ pub struct WindowBounds {
     pub maximized: bool,
 }
 
-/// Default engine data directory (`~/.ohmygame`).
+/// Default engine data directory (`~/.tibum`).
 pub fn default_home() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).filter(|value| !value.is_empty())?;
-    Some(PathBuf::from(home).join(".ohmygame"))
+    Some(PathBuf::from(home).join(".tibum"))
 }
 
-/// Engine data directory (`OMG_HOME` or `~/.ohmygame`), where lightweight desktop window state lives alongside `ui.json`.
+/// Engine data directory (`OMG_HOME` or `~/.tibum`), where lightweight desktop window state lives alongside `ui.json`.
 pub fn omg_home() -> Option<PathBuf> {
     if let Some(custom) = std::env::var_os("OMG_HOME").filter(|value| !value.is_empty()) {
         return Some(PathBuf::from(custom));

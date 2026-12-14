@@ -65,7 +65,7 @@ export interface ProjectPluginInfo {
 
 export interface Project {
   name: string;
-  /** Human-facing display title stored in ohmygame.json (`omg project title`), decoupled from the folder name. */
+  /** Human-facing display title stored in tibum.json (`omg project title`), decoupled from the folder name. */
   title?: string;
   root: string;
   missing: boolean;
@@ -85,7 +85,7 @@ export interface Project {
 export const pluginTitle = (plugin: { name: string; displayName?: Words }): string =>
   plugin.displayName ? wordsIn(plugin.displayName) : plugin.name;
 
-/** Human-facing label for a project: plugin manifest displayName for plugin projects, else ohmygame.json `title` (localized when still untitled), else folder name. */
+/** Human-facing label for a project: plugin manifest displayName for plugin projects, else tibum.json `title` (localized when still untitled), else folder name. */
 export const projectDisplayName = (project: Pick<Project, "name" | "title" | "plugin" | "pluginInfo">): string => {
   if (project.plugin && project.pluginInfo) return pluginTitle(project.pluginInfo);
   if (project.title) return project.title === UNTITLED_PROJECT ? t("projects.untitled") : project.title;
@@ -404,7 +404,7 @@ export function useNow(on: boolean): number {
   return now;
 }
 
-/** "4m ago", "Just now", or the date after a week: as OhMyGame's project cards say it (project-card.tsx projectTime). */
+/** "4m ago", "Just now", or the date after a week: as Tibum's project cards say it (project-card.tsx projectTime). */
 export function ago(value: string, now = new Date()): string {
   const at = new Date(value);
   const elapsed = now.getTime() - at.getTime();

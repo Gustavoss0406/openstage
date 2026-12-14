@@ -1,4 +1,4 @@
-// Trimming a video in the page, as OhMyGame's (video-trim.ts): the kept part is encoded again with mediabunny, loaded
+// Trimming a video in the page, as Tibum's (video-trim.ts): the kept part is encoded again with mediabunny, loaded
 // only when a video is trimmed, through the browser's WebCodecs. WebM stays WebM; anything else becomes MP4.
 
 /** The part of a video to keep, in seconds from the start of the file. */

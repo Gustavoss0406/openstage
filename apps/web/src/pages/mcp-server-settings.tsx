@@ -1,4 +1,4 @@
-// Settings › External agents (route `/settings/mcpServer`): how outside agents and terminals use OhMyGame via the
+// Settings › External agents (route `/settings/mcpServer`): how outside agents and terminals use Tibum via the
 // `omg` CLI + Skill (`omg setup claude` / `omg setup codex`), the MCP server toggle (`mcp.server`), collapsible
 // manual parameters for other MCP clients, and recent MCP client connections (`omg mcp-clients`).
 import { useCallback, useEffect, useState } from "react";

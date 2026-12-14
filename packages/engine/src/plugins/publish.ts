@@ -1,4 +1,4 @@
-// Publishing a plugin from its folder (`omg plugin publish`), as OhMyGame's Plugin Builder "Publish to GitHub": from
+// Publishing a plugin from its folder (`omg plugin publish`), as Tibum's Plugin Builder "Publish to GitHub": from
 // the person's GitHub account (github/account.ts), to the public repository `<login>/<name>` with the plugin's files
 // at the top, the topic the plugin index searches for, and a release `v<version>` carrying the plugin packed as
 // `<name>-<version>.tar.gz`, which `omg plugin add <login>/<repository>` and the index's mirror take. A version is

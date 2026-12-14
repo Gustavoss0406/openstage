@@ -445,8 +445,8 @@ export function saveProvidersState(
   });
 }
 
-/** Pi's provider for OhMyGame's models, through the engine's gateway (gateway.ts): written by the engine, not a custom one. */
-export const OHMYGAME_PROVIDER = "ohmygame";
+/** Pi's provider for Tibum's models, through the engine's gateway (gateway.ts): written by the engine, not a custom one. */
+export const TIBUM_PROVIDER = "tibum";
 
 /** Pi's models.json, or an empty one; throws when it is there but can't be read. */
 export function readPiModels(home: string): { providers?: Record<string, unknown> } {
@@ -487,7 +487,7 @@ export function setPiProvider(home: string, id: string, value: Record<string, un
 /** An id for `name`, unlike the others and Pi's own providers. */
 export function customId(name: string, taken: (id: string) => boolean): string {
   const base = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").replace(/^(\d)/, "p$1") || "custom";
-  let id = PI_PROVIDERS.has(base) || base === OHMYGAME_PROVIDER ? `${base}-custom` : base;
+  let id = PI_PROVIDERS.has(base) || base === TIBUM_PROVIDER ? `${base}-custom` : base;
   for (let n = 2; taken(id); n++) id = `${base}-${n}`;
   return id;
 }
@@ -577,7 +577,7 @@ export function imageEntry(provider: CustomProvider, key: () => string | undefin
     name: `${provider.id.replaceAll("-", "_")}_image`,
     command: [provider.id, "image"],
     summary: `Make a picture with ${provider.name}, a provider you added`,
-    description: `Calls ${provider.url}/images/generations, an OpenAI-compatible Images API, with your key for it; what it costs is up to ${provider.name}. Saves the picture in the project's .ohmygame/media/${provider.id}/.`,
+    description: `Calls ${provider.url}/images/generations, an OpenAI-compatible Images API, with your key for it; what it costs is up to ${provider.name}. Saves the picture in the project's .tibum/media/${provider.id}/.`,
     risk: "paid",
     scope: "project",
     provides: "image",
@@ -612,7 +612,7 @@ export function imageEntry(provider: CustomProvider, key: () => string | undefin
       }
       const type = bytes && typeOf(bytes);
       if (!bytes || !type) throw new EngineError("failed", `${provider.name} returned no picture`);
-      const file = path.join(root, ".ohmygame", "media", provider.id, `${model.replace(/[^\w.-]+/g, "-")}-${createHash("sha256").update(bytes).digest("hex").slice(0, 10)}.${type}`);
+      const file = path.join(root, ".tibum", "media", provider.id, `${model.replace(/[^\w.-]+/g, "-")}-${createHash("sha256").update(bytes).digest("hex").slice(0, 10)}.${type}`);
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, bytes);
       return { text: `Drew it with ${provider.name} ${model}:`, data: { model }, files: [file] };

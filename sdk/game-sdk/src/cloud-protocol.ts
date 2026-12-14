@@ -8,7 +8,7 @@
 export interface CloudConfig {
   /** The game service's HTTPS base URL. */
   serverUrl: string;
-  /** The game's ID on that service; for a game published to OhMyGame, its OhMyGame game ID. */
+  /** The game's ID on that service; for a game published to Tibum, its Tibum game ID. */
   gameId: string;
 }
 
@@ -50,7 +50,7 @@ export type SaveSummary = Omit<SaveRecord, "value"> & { bytes: number };
 
 export interface LeaderboardEntry {
   rank: number;
-  /** The player's OhMyGame account ID. Only signed-in players appear on a public board. */
+  /** The player's Tibum account ID. Only signed-in players appear on a public board. */
   playerId: string;
   name: string;
   score: number;

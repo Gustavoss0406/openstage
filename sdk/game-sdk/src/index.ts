@@ -1,8 +1,8 @@
-// Multiplayer lives in its own entry, @ohmygame/game-sdk/multiplayer, so a game that does not
+// Multiplayer lives in its own entry, @tibum/game-sdk/multiplayer, so a game that does not
 // import it carries no room client: nothing here may import multiplayer-client.
-import { browserAccountEnvironment, OhMyGameAccount, type AccountEnvironment, type GameAuth } from "./account.js";
+import { browserAccountEnvironment, TibumAccount, type AccountEnvironment, type GameAuth } from "./account.js";
 import { isGameAccountConfig } from "./account-protocol.js";
-import { OhMyGameError } from "./errors.js";
+import { TibumError } from "./errors.js";
 import { browserStorage, type IdentityProvider } from "./identity.js";
 import { CloudLeaderboard, cloudPlayer, CloudStorage, type GameLeaderboard, type GameStorage } from "./cloud.js";
 import { isCloudConfig, type CloudConfig } from "./cloud-protocol.js";
@@ -12,7 +12,7 @@ import {
   type MultiplayerManifestConfig,
 } from "./multiplayer-protocol.js";
 
-export { isOhMyGameError, OhMyGameError, type OhMyGameErrorCode } from "./errors.js";
+export { isTibumError, TibumError, type TibumErrorCode } from "./errors.js";
 export type { GameAuth } from "./account.js";
 export type { GameLeaderboard, GameStorage } from "./cloud.js";
 export {
@@ -31,7 +31,7 @@ export {
   gameTokenAudience,
   isGameAccountConfig,
   type GameAccountConfig,
-  type OhMyGamePlayer,
+  type TibumPlayer,
 } from "./account-protocol.js";
 export { GuestIdentity, type GuestIdentityOptions, type IdentityProvider } from "./identity.js";
 export {
@@ -55,11 +55,11 @@ export {
 export interface InitOptions {
   /**
    * The game's manifest, or where to load it. Defaults to manifest.json beside the
-   * page, which OhMyGame writes and publishing checks.
+   * page, which Tibum writes and publishing checks.
    */
   manifest?: { multiplayer?: unknown; account?: unknown; cloud?: unknown } | string | URL;
   /**
-   * Who the player is for game services, in place of the OhMyGame account in game.auth.
+   * Who the player is for game services, in place of the Tibum account in game.auth.
    * Without either, deployments that allow guests use a guest.
    */
   identity?: IdentityProvider;
@@ -73,12 +73,12 @@ export interface InitOptions {
 
 /**
  * The game's configuration, which every SDK feature starts from. For rooms, pass it to
- * createMultiplayerClient from @ohmygame/game-sdk/multiplayer.
+ * createMultiplayerClient from @tibum/game-sdk/multiplayer.
  */
-export interface OhMyGame {
+export interface Tibum {
   /** The game's multiplayer deployment, or undefined for a single-player game. */
   readonly multiplayer?: MultiplayerManifestConfig;
-  /** The player's OhMyGame account. Sign-in is available in games published to OhMyGame. */
+  /** The player's Tibum account. Sign-in is available in games published to Tibum. */
   readonly auth: GameAuth;
   /** The player's saves: in this browser, and on the game service when the game has one. */
   readonly storage: GameStorage;
@@ -93,13 +93,13 @@ export interface OhMyGame {
 }
 
 /** Reads the game's configuration once; every SDK feature starts from what it returns. */
-export async function init(options: InitOptions = {}): Promise<OhMyGame> {
+export async function init(options: InitOptions = {}): Promise<Tibum> {
   const manifest = typeof options.manifest === "object" && !(options.manifest instanceof URL)
     ? options.manifest
     : await loadManifest(options.manifest);
   const declared = manifest.multiplayer;
   if (declared !== undefined && !isMultiplayerManifestConfig(declared, { allowLocalhost: options.allowLocalhost }))
-    throw new OhMyGameError(
+    throw new TibumError(
       "not_configured",
       options.allowLocalhost || !isMultiplayerManifestConfig(declared, { allowLocalhost: true })
         ? "The multiplayer deployment in manifest.json is invalid."
@@ -107,13 +107,13 @@ export async function init(options: InitOptions = {}): Promise<OhMyGame> {
     );
   const account = manifest.account;
   if (account !== undefined && !isGameAccountConfig(account, { allowLocalhost: options.allowLocalhost }))
-    throw new OhMyGameError("not_configured", "The account settings in manifest.json are invalid.");
+    throw new TibumError("not_configured", "The account settings in manifest.json are invalid.");
   const cloud = manifest.cloud;
   if (cloud !== undefined && !isCloudConfig(cloud, { allowLocalhost: options.allowLocalhost }))
-    throw new OhMyGameError("not_configured", "The cloud settings in manifest.json are invalid.");
-  const auth = new OhMyGameAccount(account, options.accountEnvironment ?? browserAccountEnvironment());
+    throw new TibumError("not_configured", "The cloud settings in manifest.json are invalid.");
+  const auth = new TibumAccount(account, options.accountEnvironment ?? browserAccountEnvironment());
   // In the sign-in popup, init hands the result back and the window closes; the game must not start there.
-  if ((await auth.start()) === "popup") return new Promise<OhMyGame>(() => {});
+  if ((await auth.start()) === "popup") return new Promise<Tibum>(() => {});
   const identity = options.identity ?? (auth.available ? auth : undefined);
   const storage = options.storage ?? browserStorage();
   const player = cloud ? cloudPlayer(cloud, identity, auth, storage) : undefined;
@@ -130,11 +130,11 @@ export async function init(options: InitOptions = {}): Promise<OhMyGame> {
 
 /**
  * A link to this game for players to share, with the given query, such as
- * shareUrl({ room: inviteCode }). A game published on OhMyGame links to its page there,
+ * shareUrl({ room: inviteCode }). A game published on Tibum links to its page there,
  * which passes the query on to the game; elsewhere it links to the game's own address.
  */
 export function shareUrl(query: Record<string, string> = {}): string {
-  const page = document.querySelector<HTMLMetaElement>('meta[name="ohmygame:page-url"]')?.content;
+  const page = document.querySelector<HTMLMetaElement>('meta[name="tibum:page-url"]')?.content;
   const url = new URL(page || location.href);
   for (const [name, value] of Object.entries(query)) url.searchParams.set(name, value);
   return url.href;
@@ -150,8 +150,8 @@ async function loadManifest(location?: string | URL): Promise<{ multiplayer?: un
     if (!response.ok) throw new Error(`manifest.json returned ${response.status}.`);
     value = await response.json();
   } catch (cause) {
-    throw new OhMyGameError("not_configured", `Could not load ${url.pathname}. Copy public/manifest.json into the build output.`, { cause });
+    throw new TibumError("not_configured", `Could not load ${url.pathname}. Copy public/manifest.json into the build output.`, { cause });
   }
-  if (!isRecord(value)) throw new OhMyGameError("not_configured", "manifest.json must contain a JSON object.");
+  if (!isRecord(value)) throw new TibumError("not_configured", "manifest.json must contain a JSON object.");
   return value;
 }

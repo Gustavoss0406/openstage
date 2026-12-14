@@ -32,20 +32,20 @@ function makePackage(version: string) {
   writeFileSync(path.join(downloads, `${name}.version`), `${version}\n`);
 }
 
-/** A self-contained macOS `OhMyGame.app` tarball as `bun run package` builds it. */
+/** A self-contained macOS `Tibum.app` tarball as `bun run package` builds it. */
 function makeMacPackage(version: string, options: { damage?: boolean; arch?: string } = {}) {
   const targetArch = options.arch ?? arch;
   const staging = path.join(temp, "mac-build");
   rmSync(staging, { recursive: true, force: true, maxRetries: 20 });
-  const app = path.join(staging, "OhMyGame.app");
+  const app = path.join(staging, "Tibum.app");
   mkdirSync(path.join(app, "Contents/MacOS"), { recursive: true });
   mkdirSync(path.join(app, "Contents/Resources/omg"), { recursive: true });
-  writeFileSync(path.join(app, "Contents/Info.plist"), "<dict><key>CFBundleIdentifier</key><string>ai.ohmygame.desktop</string></dict>\n");
+  writeFileSync(path.join(app, "Contents/Info.plist"), "<dict><key>CFBundleIdentifier</key><string>app.tibum.desktop</string></dict>\n");
   writeFileSync(path.join(app, "Contents/MacOS/omg"), `#!/bin/sh\necho "${version} $*" >> "${log}"\n[ "$1" = --version ] && echo "omg ${version} (protocol 1)"\nexit 0\n`);
   chmodSync(path.join(app, "Contents/MacOS/omg"), 0o755);
-  const archiveName = `OhMyGame-${version}-${targetArch}.app.tar.gz`;
+  const archiveName = `Tibum-${version}-${targetArch}.app.tar.gz`;
   const archive = path.join(downloads, archiveName);
-  spawnSync("tar", ["-czf", archive, "-C", staging, "OhMyGame.app"], { env: { ...process.env, COPYFILE_DISABLE: "1" } });
+  spawnSync("tar", ["-czf", archive, "-C", staging, "Tibum.app"], { env: { ...process.env, COPYFILE_DISABLE: "1" } });
   const hash = options.damage ? "0".repeat(64) : createHash("sha256").update(readFileSync(archive)).digest("hex");
   writeFileSync(`${archive}.sha256`, `${hash}  ${archiveName}\n`);
   writeFileSync(path.join(downloads, `omg-darwin-${targetArch}.version`), `${version}\n`);
@@ -90,14 +90,14 @@ describe.skipIf(process.platform === "win32").each(shells)("install.sh in %s", (
     shell = which;
   });
 
-  test("installs for this user, links omg and ohmygame, and says how to reach them", () => {
+  test("installs for this user, links omg and tibum, and says how to reach them", () => {
     makePackage("1.0.0");
     const result = install();
     expect(result).toMatchObject({ code: 0 });
     expect(result.stdout).toContain(`Installed omg 1.0.0 (protocol 1) in ${data()}.`);
     expect(result.stdout).toContain(`${path.join(home, ".local/bin")} is not on your PATH. Add it, then open a new terminal:\n  echo 'export PATH="${path.join(home, ".local/bin")}:$PATH"' >> ~/.zshrc`);
-    for (const file of ["omg", "ohmygame"]) expect(readlinkSync(link(file))).toBe(path.join(data(), "bin/omg"));
-    expect(spawnSync(link("ohmygame"), ["--version"], { encoding: "utf8" }).stdout.trim()).toBe("omg 1.0.0 (protocol 1)");
+    for (const file of ["omg", "tibum"]) expect(readlinkSync(link(file))).toBe(path.join(data(), "bin/omg"));
+    expect(spawnSync(link("tibum"), ["--version"], { encoding: "utf8" }).stdout.trim()).toBe("omg 1.0.0 (protocol 1)");
     // Nothing left behind in the temp folder but what the test made.
     expect(spawnSync("ls", [temp], { encoding: "utf8" }).stdout.trim().split("\n").sort()).toEqual(["build", "calls.log", "downloads", "home", "uname"]);
   });
@@ -128,7 +128,7 @@ describe.skipIf(process.platform === "win32").each(shells)("install.sh in %s", (
     const result = install();
     expect(result.stdout).toContain(`Left ${link()} alone: it is another program.`);
     expect(readFileSync(link(), "utf8")).toBe("someone else's\n");
-    expect(readlinkSync(link("ohmygame"))).toBe(path.join(data(), "bin/omg"));
+    expect(readlinkSync(link("tibum"))).toBe(path.join(data(), "bin/omg"));
     expect(install("--uninstall")).toMatchObject({ code: 0 });
     expect(readFileSync(link(), "utf8")).toBe("someone else's\n");
   });
@@ -136,55 +136,55 @@ describe.skipIf(process.platform === "win32").each(shells)("install.sh in %s", (
   test("uninstalling removes the program and keeps your games and data", () => {
     makePackage("1.0.0");
     install();
-    mkdirSync(path.join(home, ".ohmygame"));
-    writeFileSync(path.join(home, ".ohmygame/config.json"), "{}");
+    mkdirSync(path.join(home, ".tibum"));
+    writeFileSync(path.join(home, ".tibum/config.json"), "{}");
     const result = install("--uninstall");
-    expect(result).toMatchObject({ code: 0, stdout: "Removed omg. Your games, and its settings and sign-in in ~/.ohmygame, are still there.\n" });
+    expect(result).toMatchObject({ code: 0, stdout: "Removed omg. Your games, and its settings and sign-in in ~/.tibum, are still there.\n" });
     expect(calls()).toContain("1.0.0 stop --no-start");
     expect(existsSync(data())).toBe(false);
-    expect(existsSync(link()) || existsSync(link("ohmygame"))).toBe(false);
-    expect(existsSync(path.join(home, ".ohmygame/config.json"))).toBe(true);
+    expect(existsSync(link()) || existsSync(link("tibum"))).toBe(false);
+    expect(existsSync(path.join(home, ".tibum/config.json"))).toBe(true);
     expect(install("--uninstall")).toMatchObject({ code: 0, stdout: `omg is not installed in ${data()}.\n` });
   });
 
-  test("macOS installs self-contained OhMyGame.app into ~/Applications, migrates legacy installs, and supports --uninstall", () => {
+  test("macOS installs self-contained Tibum.app into ~/Applications, migrates legacy installs, and supports --uninstall", () => {
     const apps = path.join(home, "Applications");
-    const appPath = path.join(apps, "OhMyGame.app");
+    const appPath = path.join(apps, "Tibum.app");
 
-    // Simulate a legacy ~/.local/share/omg install with ~/Applications/OhMyGame.app symlink.
+    // Simulate a legacy ~/.local/share/omg install with ~/Applications/Tibum.app symlink.
     mkdirSync(path.join(data(), "bin"), { recursive: true });
-    mkdirSync(path.join(data(), "OhMyGame.app/Contents/MacOS"), { recursive: true });
+    mkdirSync(path.join(data(), "Tibum.app/Contents/MacOS"), { recursive: true });
     writeFileSync(path.join(data(), "bin/omg"), `#!/bin/sh\necho "legacy $*" >> "${log}"\nexit 0\n`, { mode: 0o755 });
     mkdirSync(apps, { recursive: true });
-    symlinkSync(path.join(data(), "OhMyGame.app"), appPath);
+    symlinkSync(path.join(data(), "Tibum.app"), appPath);
     mkdirSync(path.dirname(link()), { recursive: true });
     symlinkSync(path.join(data(), "bin/omg"), link("omg"));
-    symlinkSync(path.join(data(), "bin/omg"), link("ohmygame"));
+    symlinkSync(path.join(data(), "bin/omg"), link("tibum"));
 
     makeMacPackage("1.0.0");
     expect(installOn("Darwin")).toMatchObject({ code: 0, stdout: expect.stringContaining(`The desktop app is in ${apps}.`) });
     expect(calls()).toContain("legacy stop --no-start");
     expect(existsSync(data())).toBe(false);
     expect(existsSync(path.join(appPath, "Contents/MacOS/omg"))).toBe(true);
-    for (const file of ["omg", "ohmygame"]) expect(readlinkSync(link(file))).toBe(path.join(appPath, "Contents/MacOS/omg"));
+    for (const file of ["omg", "tibum"]) expect(readlinkSync(link(file))).toBe(path.join(appPath, "Contents/MacOS/omg"));
 
     // A damaged update changes nothing.
     makeMacPackage("2.0.0", { damage: true });
     expect(installOn("Darwin")).toMatchObject({ code: 1, stderr: expect.stringContaining("SHA-256 doesn't match") });
     expect(spawnSync(link("omg"), ["--version"], { encoding: "utf8" }).stdout).toContain("1.0.0");
 
-    // Reinstalling replaces the app cleanly and --uninstall removes it while keeping ~/.ohmygame.
+    // Reinstalling replaces the app cleanly and --uninstall removes it while keeping ~/.tibum.
     makeMacPackage("1.1.0");
     expect(installOn("Darwin")).toMatchObject({ code: 0, stdout: expect.stringContaining("Installed omg 1.1.0") });
     expect(calls()).toContain("1.0.0 stop --no-start");
-    mkdirSync(path.join(home, ".ohmygame"), { recursive: true });
-    writeFileSync(path.join(home, ".ohmygame/config.json"), "{}");
+    mkdirSync(path.join(home, ".tibum"), { recursive: true });
+    writeFileSync(path.join(home, ".tibum/config.json"), "{}");
     expect(installOn("Darwin", "--uninstall")).toMatchObject({ code: 0, stdout: expect.stringContaining("Removed omg.") });
     expect(existsSync(appPath)).toBe(false);
-    expect(existsSync(link("omg")) || existsSync(link("ohmygame"))).toBe(false);
-    expect(existsSync(path.join(home, ".ohmygame/config.json"))).toBe(true);
+    expect(existsSync(link("omg")) || existsSync(link("tibum"))).toBe(false);
+    expect(existsSync(path.join(home, ".tibum/config.json"))).toBe(true);
 
-    // Someone else's OhMyGame.app (without our bundle identifier) is never overwritten or deleted.
+    // Someone else's Tibum.app (without our bundle identifier) is never overwritten or deleted.
     mkdirSync(appPath, { recursive: true });
     expect(installOn("Darwin")).toMatchObject({ code: 1, stderr: expect.stringContaining("Left") });
     expect(installOn("Darwin", "--uninstall")).toMatchObject({ code: 0 });
@@ -203,10 +203,10 @@ describe.skipIf(process.platform === "win32").each(shells)("install.sh in %s", (
     mkdirSync(mirrorDir);
     mkdirSync(githubDir);
     makeMacPackage("1.1.0");
-    for (const file of [`omg-darwin-${arch}.version`, `OhMyGame-1.1.0-${arch}.app.tar.gz`, `OhMyGame-1.1.0-${arch}.app.tar.gz.sha256`]) {
+    for (const file of [`omg-darwin-${arch}.version`, `Tibum-1.1.0-${arch}.app.tar.gz`, `Tibum-1.1.0-${arch}.app.tar.gz.sha256`]) {
       copyFileSync(path.join(downloads, file), path.join(githubDir, file));
     }
-    const ghSha = path.join(githubDir, `OhMyGame-1.1.0-${arch}.app.tar.gz.sha256`);
+    const ghSha = path.join(githubDir, `Tibum-1.1.0-${arch}.app.tar.gz.sha256`);
     writeFileSync(ghSha, readFileSync(ghSha, "utf8").toUpperCase());
     writeFileSync(path.join(mirrorDir, `omg-darwin-${arch}.version`), "2.0.0\n");
 
@@ -226,7 +226,7 @@ while [ $# -gt 0 ]; do
 done
 file=$(basename "$url")
 case "$url" in
-  https://updates.ohmygame.ai/*) [ -f "${mirrorDir}/$file" ] && cp "${mirrorDir}/$file" "$out" || exit 22 ;;
+  https://updates.tibum.app/*) [ -f "${mirrorDir}/$file" ] && cp "${mirrorDir}/$file" "$out" || exit 22 ;;
   https://github.com/*) [ -f "${githubDir}/$file" ] && cp "${githubDir}/$file" "$out" || exit 22 ;;
   *) exit 22 ;;
 esac
@@ -269,7 +269,7 @@ describe.runIf(process.platform === "win32")("install.ps1", () => {
     spawnSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.resolve(import.meta.dirname, "../install.ps1"), ...args], {
       cwd: temp,
       encoding: "utf8",
-      env: { ...process.env, OMG_DOWNLOAD_URL: downloads, OMG_INSTALL_DIR: "./omg/", OMG_KEEP_PATH: "1", OMG_HOME: path.join(home, ".ohmygame"), OMG_START_MENU: path.join(temp, "Programs") },
+      env: { ...process.env, OMG_DOWNLOAD_URL: downloads, OMG_INSTALL_DIR: "./omg/", OMG_KEEP_PATH: "1", OMG_HOME: path.join(home, ".tibum"), OMG_START_MENU: path.join(temp, "Programs") },
     });
 
   /** The installed desktop app, running until it is stopped. */
@@ -277,11 +277,11 @@ describe.runIf(process.platform === "win32")("install.ps1", () => {
   const running: ChildProcess[] = [];
   afterAll(() => running.forEach((each) => each.kill()));
 
-  test("installs omg and ohmygame and the desktop app's Start menu shortcut, keeps the install when the download is damaged, and uninstalls", () => {
+  test("installs omg and tibum and the desktop app's Start menu shortcut, keeps the install when the download is damaged, and uninstalls", () => {
     pack();
-    expect(install()).toMatchObject({ stderr: "", status: 0, stdout: expect.stringMatching(/The desktop app is in the Start menu as OhMyGame\.\s+Installed omg \S+ \(protocol 1\) in /) });
-    expect(existsSync(path.join(temp, "Programs", "OhMyGame.lnk"))).toBe(true);
-    expect(spawnSync(`"${path.join(place(), "bin", "ohmygame.cmd")}" --version`, { shell: true, encoding: "utf8" }).stdout).toMatch(/^omg \S+ \(protocol 1\)/);
+    expect(install()).toMatchObject({ stderr: "", status: 0, stdout: expect.stringMatching(/The desktop app is in the Start menu as Tibum\.\s+Installed omg \S+ \(protocol 1\) in /) });
+    expect(existsSync(path.join(temp, "Programs", "Tibum.lnk"))).toBe(true);
+    expect(spawnSync(`"${path.join(place(), "bin", "tibum.cmd")}" --version`, { shell: true, encoding: "utf8" }).stdout).toMatch(/^omg \S+ \(protocol 1\)/);
     pack(true);
     expect(install()).toMatchObject({ status: 1, stderr: expect.stringContaining("The download is damaged") });
     expect(existsSync(path.join(place(), "bin", "omg.exe"))).toBe(true);
@@ -298,7 +298,7 @@ describe.runIf(process.platform === "win32")("install.ps1", () => {
     startDesktop(old);
     expect(install("-Uninstall")).toMatchObject({ status: 0, stdout: expect.stringContaining("Removed omg.") });
     expect(existsSync(old)).toBe(false);
-    expect(existsSync(path.join(temp, "Programs", "OhMyGame.lnk"))).toBe(false);
+    expect(existsSync(path.join(temp, "Programs", "Tibum.lnk"))).toBe(false);
   }, 120_000);
 
   test("falls back to x64 package on Windows ARM64 when no arm64 package is present", () => {
@@ -306,7 +306,7 @@ describe.runIf(process.platform === "win32")("install.ps1", () => {
     const result = spawnSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.resolve(import.meta.dirname, "../install.ps1")], {
       cwd: temp,
       encoding: "utf8",
-      env: { ...process.env, PROCESSOR_ARCHITECTURE: "ARM64", OMG_DOWNLOAD_URL: downloads, OMG_INSTALL_DIR: "./omg/", OMG_KEEP_PATH: "1", OMG_HOME: path.join(home, ".ohmygame"), OMG_START_MENU: path.join(temp, "Programs") },
+      env: { ...process.env, PROCESSOR_ARCHITECTURE: "ARM64", OMG_DOWNLOAD_URL: downloads, OMG_INSTALL_DIR: "./omg/", OMG_KEEP_PATH: "1", OMG_HOME: path.join(home, ".tibum"), OMG_START_MENU: path.join(temp, "Programs") },
     });
     expect(result).toMatchObject({ status: 0, stdout: expect.stringContaining("omg-win32-x64") });
   }, 120_000);
@@ -320,9 +320,9 @@ describe("scripts/release.ts collect (win32-x64 setup)", () => {
     writeFileSync(archive, "archive");
     writeFileSync(`${archive}.sha256`, `${createHash("sha256").update("archive").digest("hex")}  omg-win32-x64.tar.gz\n`);
     writeFileSync(path.join(downloads, "omg-win32-x64.version"), `${ENGINE_VERSION}\n`);
-    expect(release("--tag", tag, "--platforms", "win32-x64")).toMatchObject({ status: 1, stderr: expect.stringContaining(`OhMyGame-${ENGINE_VERSION}-win-x64-setup.exe`) });
+    expect(release("--tag", tag, "--platforms", "win32-x64")).toMatchObject({ status: 1, stderr: expect.stringContaining(`Tibum-${ENGINE_VERSION}-win-x64-setup.exe`) });
 
-    const setup = `OhMyGame-${ENGINE_VERSION}-win-x64-setup.exe`;
+    const setup = `Tibum-${ENGINE_VERSION}-win-x64-setup.exe`;
     writeFileSync(path.join(downloads, setup), "setup-exe");
     writeFileSync(path.join(downloads, `${setup}.sha256`), `${createHash("sha256").update("setup-exe").digest("hex")}  ${setup}\n`);
     expect(release("--tag", tag, "--platforms", "win32-x64")).toMatchObject({ status: 0, stdout: `${downloads}: 1 package of ${ENGINE_VERSION}, ${setup}, install.sh, install.ps1 and SHA256SUMS\n` });
@@ -354,7 +354,7 @@ describe.skipIf(process.platform === "win32")("scripts/release.ts collect, what 
     writeFileSync(path.join(downloads, `${name}.tar.gz`), "damaged");
     expect(release("--tag", tag, "--platforms", platform)).toMatchObject({ status: 1, stderr: `release: ${name}.tar.gz doesn't match its .sha256.\n` });
     makePackage(ENGINE_VERSION);
-    expect(release("--tag", tag)).toMatchObject({ status: 1, stderr: expect.stringContaining("darwin-arm64 has no OhMyGame-") });
+    expect(release("--tag", tag)).toMatchObject({ status: 1, stderr: expect.stringContaining("darwin-arm64 has no Tibum-") });
     expect(existsSync(path.join(downloads, "SHA256SUMS"))).toBe(false);
   });
 
@@ -364,7 +364,7 @@ describe.skipIf(process.platform === "win32")("scripts/release.ts collect, what 
     for (const targetArch of ["arm64", "x64"]) {
       const { hash } = makeMacPackage(ENGINE_VERSION, { arch: targetArch });
       hashes[targetArch] = hash;
-      writeFileSync(path.join(downloads, `OhMyGame-${ENGINE_VERSION}-${targetArch}.dmg`), `${targetArch} dmg`);
+      writeFileSync(path.join(downloads, `Tibum-${ENGINE_VERSION}-${targetArch}.dmg`), `${targetArch} dmg`);
     }
     // Works without --mac-update-base or .sig (e.g. GitHub Releases fallback or unprovisioned signing keys).
     const args = ["--tag", tag, "--platforms", "darwin-arm64,darwin-x64"];
@@ -372,25 +372,25 @@ describe.skipIf(process.platform === "win32")("scripts/release.ts collect, what 
     expect(JSON.parse(readFileSync(path.join(downloads, "macos-update.json"), "utf8"))).toEqual({
       version: ENGINE_VERSION,
       platforms: {
-        "darwin-aarch64": { file: `OhMyGame-${ENGINE_VERSION}-arm64.app.tar.gz`, sha256: hashes.arm64 },
-        "darwin-x86_64": { file: `OhMyGame-${ENGINE_VERSION}-x64.app.tar.gz`, sha256: hashes.x64 },
+        "darwin-aarch64": { file: `Tibum-${ENGINE_VERSION}-arm64.app.tar.gz`, sha256: hashes.arm64 },
+        "darwin-x86_64": { file: `Tibum-${ENGINE_VERSION}-x64.app.tar.gz`, sha256: hashes.x64 },
       },
     });
     // Rejects non-HTTPS --mac-update-base.
     expect(release(...args, "--mac-update-base", "http://example.test").status).toBe(1);
     // Rejects a mixed signed/unsigned macOS release.
-    writeFileSync(path.join(downloads, `OhMyGame-${ENGINE_VERSION}-arm64.app.tar.gz.sig`), "arm64 sig\n");
+    writeFileSync(path.join(downloads, `Tibum-${ENGINE_VERSION}-arm64.app.tar.gz.sig`), "arm64 sig\n");
     expect(release(...args, "--mac-update-base", base)).toMatchObject({ status: 1, stderr: expect.stringContaining("missing a .sig") });
     // Includes versioned url and signature when provided.
     for (const targetArch of ["arm64", "x64"]) {
-      writeFileSync(path.join(downloads, `OhMyGame-${ENGINE_VERSION}-${targetArch}.app.tar.gz.sig`), `${targetArch} sig\n`);
+      writeFileSync(path.join(downloads, `Tibum-${ENGINE_VERSION}-${targetArch}.app.tar.gz.sig`), `${targetArch} sig\n`);
     }
     expect(release(...args, "--mac-update-base", base)).toMatchObject({ status: 0 });
     expect(JSON.parse(readFileSync(path.join(downloads, "macos-update.json"), "utf8"))).toEqual({
       version: ENGINE_VERSION,
       platforms: {
-        "darwin-aarch64": { file: `OhMyGame-${ENGINE_VERSION}-arm64.app.tar.gz`, sha256: hashes.arm64, url: `${base}/OhMyGame-${ENGINE_VERSION}-arm64.app.tar.gz`, signature: "arm64 sig" },
-        "darwin-x86_64": { file: `OhMyGame-${ENGINE_VERSION}-x64.app.tar.gz`, sha256: hashes.x64, url: `${base}/OhMyGame-${ENGINE_VERSION}-x64.app.tar.gz`, signature: "x64 sig" },
+        "darwin-aarch64": { file: `Tibum-${ENGINE_VERSION}-arm64.app.tar.gz`, sha256: hashes.arm64, url: `${base}/Tibum-${ENGINE_VERSION}-arm64.app.tar.gz`, signature: "arm64 sig" },
+        "darwin-x86_64": { file: `Tibum-${ENGINE_VERSION}-x64.app.tar.gz`, sha256: hashes.x64, url: `${base}/Tibum-${ENGINE_VERSION}-x64.app.tar.gz`, signature: "x64 sig" },
       },
     });
     expect(readFileSync(path.join(downloads, "SHA256SUMS"), "utf8")).toContain("  macos-update.json\n");
@@ -400,7 +400,7 @@ describe.skipIf(process.platform === "win32")("scripts/release.ts collect, what 
 // It runs on macOS only, with macOS paths.
 describe.skipIf(process.platform === "win32")("scripts/sign.ts, the release's macOS signing", () => {
   const root = "/build/omg-darwin-arm64";
-  const app = `${root}/OhMyGame.app`;
+  const app = `${root}/Tibum.app`;
   /** Answers as codesign, ditto and notarytool do; `node` is what codesign says about Contents/MacOS/node. */
   function tools(answers: { node: string; notarized: string }) {
     const calls: string[] = [];
@@ -427,7 +427,7 @@ describe.skipIf(process.platform === "win32")("scripts/sign.ts, the release's ma
   test("signs inner code before the app, preserves Node's Developer ID, and notarizes both deliveries", () => {
     const { calls, run } = tools({ node: "Authority=Developer ID Application: Node.js Foundation (HX7739G8FX)", notarized: "Accepted" });
     const module = `${app}/Contents/Resources/omg/native.node`;
-    const dmg = `${root}/OhMyGame.dmg`;
+    const dmg = `${root}/Tibum.dmg`;
     signMac(app, { env, run, nativeModules: [module] });
     signMac(dmg, { env, run });
     expect(calls).toEqual([
@@ -436,8 +436,8 @@ describe.skipIf(process.platform === "win32")("scripts/sign.ts, the release's ma
       `codesign ${sign} ${app}/Contents/MacOS/omg`,
       `codesign ${sign} ${app}`,
       `codesign --verify --strict --deep ${app}`,
-      `ditto -c -k --keepParent ${app} OhMyGame.zip`,
-      "xcrun notarytool submit OhMyGame.zip --keychain-profile omg-notary --wait --output-format json",
+      `ditto -c -k --keepParent ${app} Tibum.zip`,
+      "xcrun notarytool submit Tibum.zip --keychain-profile omg-notary --wait --output-format json",
       `xcrun stapler staple ${app}`,
       `xcrun stapler validate ${app}`,
       `codesign ${sign} ${dmg}`,
@@ -450,7 +450,7 @@ describe.skipIf(process.platform === "win32")("scripts/sign.ts, the release's ma
 
   test("signs a Node without Developer ID with V8's entitlements and reports Apple rejection", () => {
     const { calls, run } = tools({ node: "code object is not signed at all", notarized: "Invalid" });
-    expect(() => signMac(app, { env, run, nativeModules: [] })).toThrow('Apple didn\'t notarize OhMyGame.app (Invalid):\n{"issues":[{"message":"The binary is not signed."}]}');
+    expect(() => signMac(app, { env, run, nativeModules: [] })).toThrow('Apple didn\'t notarize Tibum.app (Invalid):\n{"issues":[{"message":"The binary is not signed."}]}');
     expect(calls[1]).toBe(`codesign ${sign} --entitlements node.entitlements ${app}/Contents/MacOS/node`);
     expect(calls.at(-1)).toBe("xcrun notarytool log abc-123 --keychain-profile omg-notary");
   });

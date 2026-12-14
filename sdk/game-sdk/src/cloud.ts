@@ -11,7 +11,7 @@ import {
   type SaveSummary,
   type ScoreResult,
 } from "./cloud-protocol.js";
-import { isOhMyGameError, OhMyGameError } from "./errors.js";
+import { isTibumError, TibumError } from "./errors.js";
 import { GuestIdentity, responseStatus, serviceRequest, type IdentityProvider } from "./identity.js";
 import { isRecord } from "./multiplayer-protocol.js";
 
@@ -81,7 +81,7 @@ export interface CloudPlayer {
 
 /**
  * @internal The player for cloud requests: the signed-in account, or else a guest of the
- * service. The first request after an OhMyGame sign-in in a browser that played as a guest
+ * service. The first request after a Tibum sign-in in a browser that played as a guest
  * gives that guest's saves and scores to the account; the guest is forgotten once they
  * kept nothing.
  */
@@ -149,7 +149,7 @@ export function cloudPlayer(
 
 /** Where this browser keeps one owner's saves of a game. */
 function savePrefix(gameKey: string, owner: string): string {
-  return `ohmygame:save:${gameKey}:${owner}:`;
+  return `tibum:save:${gameKey}:${owner}:`;
 }
 /**
  * Drops this browser's copies of saves that moved from a guest to an account. Saves the
@@ -173,16 +173,16 @@ function forgetCopies(storage: Storage | undefined, prefix: string, kept: Readon
 
 function checkName(value: string, what: string): string {
   if (typeof value !== "string" || !CLOUD_NAME_PATTERN.test(value))
-    throw new OhMyGameError("invalid_option", `A ${what} is 1 to 64 letters, digits, dots, dashes or underscores.`);
+    throw new TibumError("invalid_option", `A ${what} is 1 to 64 letters, digits, dots, dashes or underscores.`);
   return value;
 }
 /** The service is out of reach: keep working from this browser. */
 function unreachable(cause: unknown): boolean {
-  return isOhMyGameError(cause, "offline") || isOhMyGameError(cause, "timeout");
+  return isTibumError(cause, "offline") || isTibumError(cause, "timeout");
 }
 /** A transient failure (offline, timeout, 429 or 5xx): keep the local save dirty for later sync instead of deleting it. */
 function transient(cause: unknown): boolean {
-  if (unreachable(cause) || isOhMyGameError(cause, "rate_limited")) return true;
+  if (unreachable(cause) || isTibumError(cause, "rate_limited")) return true;
   const status = responseStatus(cause);
   return status !== undefined && (status === 429 || status >= 500);
 }
@@ -271,9 +271,9 @@ export class CloudStorage implements GameStorage {
     } catch {
       json = undefined;
     }
-    if (json === undefined) throw new OhMyGameError("invalid_option", "A save must be JSON data.");
+    if (json === undefined) throw new TibumError("invalid_option", "A save must be JSON data.");
     if (new TextEncoder().encode(json).length > SAVE_MAX_BYTES)
-      throw new OhMyGameError("quota_exceeded", `A save holds at most ${SAVE_MAX_BYTES / 1024} KB of JSON.`);
+      throw new TibumError("quota_exceeded", `A save holds at most ${SAVE_MAX_BYTES / 1024} KB of JSON.`);
     const copy = JSON.parse(json) as unknown;
     if (!this.cloud) return this.keep("local", key, { value: copy });
     await this.write(key, { value: copy, dirty: true });
@@ -484,9 +484,9 @@ export class CloudLeaderboard implements GameLeaderboard {
 
   async submit(board: string, score: number, options: { order?: LeaderboardOrder } = {}): Promise<ScoreResult> {
     checkName(board, "leaderboard name");
-    if (typeof score !== "number" || !Number.isFinite(score)) throw new OhMyGameError("invalid_option", "A score is a finite number.");
+    if (typeof score !== "number" || !Number.isFinite(score)) throw new TibumError("invalid_option", "A score is a finite number.");
     if (options.order !== undefined && options.order !== "desc" && options.order !== "asc")
-      throw new OhMyGameError("invalid_option", 'order is "desc" or "asc".');
+      throw new TibumError("invalid_option", 'order is "desc" or "asc".');
     const response = await this.request(`/leaderboards/${board}/scores`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -500,7 +500,7 @@ export class CloudLeaderboard implements GameLeaderboard {
     const limit = options.limit ?? 10;
     const offset = options.offset ?? 0;
     if (!Number.isInteger(limit) || limit < 1 || limit > LEADERBOARD_PAGE_MAX || !Number.isInteger(offset) || offset < 0)
-      throw new OhMyGameError("invalid_option", `limit is 1 to ${LEADERBOARD_PAGE_MAX}, and offset a whole number.`);
+      throw new TibumError("invalid_option", `limit is 1 to ${LEADERBOARD_PAGE_MAX}, and offset a whole number.`);
     const response = await this.request(`/leaderboards/${board}?limit=${limit}&offset=${offset}`);
     return (await response.json()) as LeaderboardEntry[];
   }
@@ -513,7 +513,7 @@ export class CloudLeaderboard implements GameLeaderboard {
 
   private async request(path: string, init: RequestInit = {}, accept: number[] = []): Promise<Response> {
     if (!this.available)
-      throw new OhMyGameError("not_configured", "This game has no game service for leaderboards. Publish it to OhMyGame, or add \"cloud\" to manifest.json.");
+      throw new TibumError("not_configured", "This game has no game service for leaderboards. Publish it to Tibum, or add \"cloud\" to manifest.json.");
     const token = await this.player!.token();
     return serviceRequest(
       this.config!.serverUrl,

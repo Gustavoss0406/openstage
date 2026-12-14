@@ -10,7 +10,7 @@ import path from "node:path";
 import { EngineError } from "./errors.ts";
 import { writeAtomicSync } from "./stored.ts";
 
-const SERVICE = "OhMyGame";
+const SERVICE = "Tibum";
 const TIMEOUT_MS = 15_000;
 /** `secret-tool` stderr when there is no D-Bus session bus or Secret Service daemon (fall back to the private file). */
 const NO_SECRET_SERVICE = /\bd-?bus\b|(?:session|message) bus|autolaunch|not provided by any \.service files|org\.freedesktop\.DBus\.Error\.(?:ServiceUnknown|NoServer|Spawn)/i;

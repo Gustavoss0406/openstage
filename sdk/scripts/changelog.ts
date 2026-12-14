@@ -17,7 +17,7 @@ export function isReleaseVersion(value: unknown): value is string {
 }
 
 const pullRequestLink =
-  /\[[^\]\n]*\]\(https:\/\/github\.com\/WhiteTowerAI\/ohmygame\/pull\/(\d+)\)/g;
+  /\[[^\]\n]*\]\(https:\/\/github\.com\/tibumhq\/tibum\/pull\/(\d+)\)/g;
 // A plain-text GitHub login: at most 39 characters, with single internal hyphens.
 const pullRequestAuthor =
   /^\s+by @[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}(?![A-Za-z0-9_-])/;

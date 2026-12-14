@@ -3,8 +3,8 @@
 // `omg` is missing. Separate from `bun run check`: Tauri's first build takes minutes. --shot (Windows; CI uses it)
 // saves the screen with the shell's window on it, a few seconds after it loaded.
 //
-// WebKit keeps an unbundled program's data in ~/Library/{Caches,WebKit}/ohmygame-desktop, WebView2 in
-// %LOCALAPPDATA%\ai.ohmygame.desktop; folders this run made there are deleted afterwards.
+// WebKit keeps an unbundled program's data in ~/Library/{Caches,WebKit}/tibum-desktop, WebView2 in
+// %LOCALAPPDATA%\app.tibum.desktop; folders this run made there are deleted afterwards.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import os from "node:os";
@@ -17,7 +17,7 @@ const repo = path.resolve(import.meta.dirname, "..");
 const crate = path.join(repo, "apps/desktop");
 // An unoptimized build without debug assertions (apps/desktop/Cargo.toml): as quick as a dev build, no console as shipped.
 const PROFILE = "check-desktop";
-const shell = path.join(crate, `target/${PROFILE}/ohmygame-desktop${exe}`);
+const shell = path.join(crate, `target/${PROFILE}/tibum-desktop${exe}`);
 const omgBinary = path.join(repo, `crates/omg/target/debug/omg${exe}`);
 const step = (message: string) => process.stderr.write(`${message}\n`);
 
@@ -31,9 +31,9 @@ if (!values["no-build"]) {
 
 const webkitData =
   process.platform === "darwin"
-    ? ["Caches", "WebKit"].map((folder) => path.join(os.homedir(), "Library", folder, "ohmygame-desktop"))
+    ? ["Caches", "WebKit"].map((folder) => path.join(os.homedir(), "Library", folder, "tibum-desktop"))
     : process.platform === "win32" && process.env.LOCALAPPDATA
-      ? [path.join(process.env.LOCALAPPDATA, "ai.ohmygame.desktop")]
+      ? [path.join(process.env.LOCALAPPDATA, "app.tibum.desktop")]
       : [];
 const existed = new Set(webkitData.filter((folder) => existsSync(folder)));
 const temp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-desktop-")));

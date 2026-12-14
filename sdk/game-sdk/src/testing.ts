@@ -319,14 +319,14 @@ export interface RulesTest {
 }
 
 /**
- * Where OhMyGame's rules test runner collects tests: it sets this before it loads a test
+ * Where Tibum's rules test runner collects tests: it sets this before it loads a test
  * file, then runs them itself. Without it, the tests run on their own once the file has
  * loaded, so `node server/rules.test.ts` works too.
  */
 interface RulesTestRegistry {
   tests: RulesTest[];
 }
-const REGISTRY_KEY = "__OHMYGAME_RULES_TESTS__";
+const REGISTRY_KEY = "__TIBUM_RULES_TESTS__";
 
 /** What running tests found: each test's name, and why it failed when it did. */
 export interface RulesTestResult {
@@ -355,7 +355,7 @@ export async function runRulesTests(tests: readonly RulesTest[], onStart?: (name
 let ownTests: RulesTest[] | undefined;
 
 /**
- * A test of the rules: throw, for example with node:assert, to fail it. OhMyGame's
+ * A test of the rules: throw, for example with node:assert, to fail it. Tibum's
  * multiplayer_rules_test runs a game's server/rules.test.ts this way; under plain Node the
  * file's tests run by themselves once it has loaded, and a failure sets the exit code.
  */

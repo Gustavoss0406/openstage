@@ -1,5 +1,5 @@
 // What `omg plugin new` writes, and the files a plugin is made of (what `check` measures and `publish` packs).
-// As OhMyGame's create-ohmygame-plugin: an entry, and a page and a Skill when asked for.
+// As Tibum's create-tibum-plugin: an entry, and a page and a Skill when asked for.
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 
@@ -46,7 +46,7 @@ export default [
 `,
     "README.md": `# ${title}
 
-An OhMyGame plugin.
+A Tibum plugin.
 
 - \`omg plugin check .\` checks it and runs its entries' examples.
 - \`omg plugin dev . --yes\` links this folder in; saving a file loads it again.
@@ -60,8 +60,8 @@ An OhMyGame plugin.
 <html>
   <head>
     <meta charset="utf-8" />
-    <link rel="stylesheet" href="/_ohmygame/plugin-ui.css" />
-    <script type="module" src="/_ohmygame/ui/1/index.js"></script>
+    <link rel="stylesheet" href="/_tibum/plugin-ui.css" />
+    <script type="module" src="/_tibum/ui/1/index.js"></script>
     <script type="module" src="panel.js"></script>
   </head>
   <body>
@@ -73,7 +73,7 @@ An OhMyGame plugin.
   </body>
 </html>
 `;
-    files["pages/panel.js"] = `// The panel's script. Loading /_ohmygame/ui/1/index.js sets window.omg (omg.call, omg.store, omg.state, ...).
+    files["pages/panel.js"] = `// The panel's script. Loading /_tibum/ui/1/index.js sets window.omg (omg.call, omg.store, omg.state, ...).
 const who = document.getElementById("who");
 const greet = document.getElementById("greet");
 
@@ -131,7 +131,7 @@ export async function pluginFiles(root: string): Promise<{ files: string[]; byte
 }
 
 /**
- * The Skill a plugin project's agent gets (`.agents/skills/ohmygame-plugin`): how an OhMyGame plugin is made, with the
+ * The Skill a plugin project's agent gets (`.agents/skills/tibum-plugin`): how a Tibum plugin is made, with the
  * files `omg plugin new` writes as its example, so it says what this engine does. docs/plugins.md has it all.
  */
 export function pluginSkill(): string {
@@ -146,11 +146,11 @@ export function pluginSkill(): string {
     pages: [{ id: "panel", place: "project", file: "pages/panel.html", title: { en: "Palette", "zh-CN": "调色板" } }],
   };
   return `---
-name: ohmygame-plugin
-description: Write, check, visually inspect, and publish a plugin for OhMyGame (omg-plugin.json, entries, pages, Skills). Use when working on the plugin in this project's plugin/ folder, or when asked to make an OhMyGame plugin.
+name: tibum-plugin
+description: Write, check, visually inspect, and publish a plugin for Tibum (omg-plugin.json, entries, pages, Skills). Use when working on the plugin in this project's plugin/ folder, or when asked to make a Tibum plugin.
 ---
 
-# Making an OhMyGame plugin
+# Making a Tibum plugin
 
 A plugin is a folder (in plugin projects, \`plugin/\` is already scaffolded on disk) with \`omg-plugin.json\` at its root.
 
@@ -159,7 +159,7 @@ A plugin is a folder (in plugin projects, \`plugin/\` is already scaffolded on d
 1. Reshape and edit files inside \`plugin/\` (bundle any third-party runtime code; \`node_modules/\` is excluded when publishing).
 2. \`omg plugin check plugin\`: validates the manifest, referenced files, schemas, and runs \`risk: "read"\` \`examples\`. Fix every problem or note.
 3. \`omg plugin dev plugin --yes\` once: links \`plugin/\` with hot reload on save.
-4. If the plugin has a page, run \`omg plugin shot <name>\` and inspect both \`.ohmygame/shots/<name>-<page>-light.png\` and \`-dark.png\`. Fix any script/call errors or visual defects.
+4. If the plugin has a page, run \`omg plugin shot <name>\` and inspect both \`.tibum/shots/<name>-<page>-light.png\` and \`-dark.png\`. Fix any script/call errors or visual defects.
 5. Publish only when asked: raise \`version\`, then \`omg plugin publish plugin\` (needs \`omg github login\`).
 
 ## Choosing the plugin's shape
@@ -172,7 +172,7 @@ Do not keep starter parts the plugin doesn't need—pick the shape that fits wha
   - Omit \`"skills"\` unless agents need multi-step workflow instructions.
 - **Where a page lives (\`pages[].place\`)**:
   - \`"project"\`: per-project workbench tab in a project's Dock (sprite/asset browser, storyboard, level, or dialogue editor acting on the open project).
-  - \`"sidebar"\`: global top-level page in OhMyGame's main sidebar, outside any single project (cloud GPU deployment, model/gateway manager, cross-project dashboard).
+  - \`"sidebar"\`: global top-level page in Tibum's main sidebar, outside any single project (cloud GPU deployment, model/gateway manager, cross-project dashboard).
   - \`"settings"\`: a section in Settings; \`"home"\`: a card on Home.
 - **Headless CLI / agent tool (no UI needed)**: delete \`pages/\` and omit \`"pages"\`; ship \`"entries"\` (and \`"skills"\` when agents benefit from usage guidance).
 
@@ -196,7 +196,7 @@ Default-export an array of \`{ name, summary, description?, risk: "read" | "writ
 
 \`host\`:
 - \`host.fetch(url, init)\`: HTTPS fetch (localhost HTTP allowed), substituting \`{{secret:key}}\` on declared \`hosts\`.
-- \`host.save(file, bytes, { credit? })\` (under \`.ohmygame/media/plugins/<name>/\`) & \`host.write(file, bytes, { credit? })\` (project-relative): \`bytes\` is \`string | Uint8Array | ArrayBuffer\`; resolves to saved absolute path (\`credit: { source?, author?, license?, url? }\`).
+- \`host.save(file, bytes, { credit? })\` (under \`.tibum/media/plugins/<name>/\`) & \`host.write(file, bytes, { credit? })\` (project-relative): \`bytes\` is \`string | Uint8Array | ArrayBuffer\`; resolves to saved absolute path (\`credit: { source?, author?, license?, url? }\`).
 - \`host.read(file)\` → \`Uint8Array\`, \`host.list(folder)\` → \`string[]\`, \`host.project\` (project root path, undefined outside a project), \`host.data\` (persistent plugin data folder).
 - \`host.progress(text, fraction?)\`, \`host.signal\`, \`host.run(program, args, { timeoutMs?, background?, cwd? })\` (one-shot CLI or detached user GUI), \`host.which(program)\`, \`host.mcp(server, method, params)\` (stdio MCP), \`host.call(entry, input)\`.
 - \`host.process\`: engine-managed background processes for declared \`programs\` (tunnels, local workers, dev/multiplayer servers; scoped by entry \`scope\`): \`start(id, program, args?, { env?, cwd?, at?, replace?, ready?: { pattern?, port?, url?, timeoutMs? } })\`, \`stop(id)\`, \`get(id)\`, \`list()\`. Cleaned up automatically on disable, uninstall, project close, or engine stop.
@@ -206,8 +206,8 @@ Default-export an array of \`{ name, summary, description?, risk: "read" | "writ
 Pages run in an originless sandboxed iframe (instantiate Workers from \`Blob\` URLs). Composite panel skeleton (\`<omg-panel>\` + custom token-styled stage + \`<omg-tabs>\`):
 
 \`\`\`html
-<link rel="stylesheet" href="/_ohmygame/plugin-ui.css" />
-<script type="module" src="/_ohmygame/ui/1/index.js"></script>
+<link rel="stylesheet" href="/_tibum/plugin-ui.css" />
+<script type="module" src="/_tibum/ui/1/index.js"></script>
 
 <omg-panel>
   <omg-input slot="header" id="q" type="search" placeholder="Search…"></omg-input>
@@ -231,7 +231,7 @@ Three layout & style rules:
 2. **Use \`<omg-*>\` controls**: Use \`<omg-*>\` elements instead of raw HTML \`<input>\`, \`<select>\`, \`<textarea>\`, \`<button>\`, or custom control/tab CSS. Keep at most one \`variant="primary"\` (ink) button per view.
 3. **Neutral token surfaces**: Build custom canvases, previews, timelines, or cards from \`--color-stage\`, \`--color-surface\`, \`--color-surface-raised\`, \`--color-hover\`, \`--color-selected\`, \`1px solid var(--color-border)\` (selected border: \`var(--color-ink)\`), \`--color-text\`, \`--color-text-secondary\`, \`--color-text-tertiary\`, \`--radius-sm|md|lg\`, and \`--space-1|2|3|4|6\`.
 
-### \`window.omg\` bridge (set by \`/_ohmygame/ui/1/index.js\`)
+### \`window.omg\` bridge (set by \`/_tibum/ui/1/index.js\`)
 
 - \`await omg.call("<plugin>_<entry>", input?, ({ message, fraction }) => ...)\` → \`{ text, data?, files?, links? }\` (full catalog name with \`-\` as \`_\`).
 - \`await omg.store.get(key?)\`, \`await omg.store.set(key, value)\`, \`await omg.store.remove(key)\` (shared with \`<host.data>/store.json\`, 1 MB max).

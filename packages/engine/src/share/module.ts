@@ -1,5 +1,5 @@
-// Sharing a game: `omg share publish` uploads it to OhMyGame and lists it in the
-// community, as OhMyGame's Publish does, with a link anyone can play; again, it
+// Sharing a game: `omg share publish` uploads it to Tibum and lists it in the
+// community, as Tibum's Publish does, with a link anyone can play; again, it
 // uploads a new version behind the same link. There are no unlisted shares, so
 // the cloud isn't free hosting. `omg share remove` deletes it. Both reach other
 // people, so both are `public`: without --yes they only preview, without
@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { UNTITLED_PROJECT } from "@omg/protocol";
 import { Type } from "typebox";
-import type { MultiplayerManifestConfig } from "@ohmygame/game-sdk/protocol";
+import type { MultiplayerManifestConfig } from "@tibum/game-sdk/protocol";
 import { defineEntry, type CallContext } from "../core/entry.ts";
 import { EngineError } from "../core/errors.ts";
 import { parseStored, refuseUnreadable, writeStoredAsync } from "../core/stored.ts";
@@ -26,7 +26,7 @@ import { relativePath } from "../core/relative.ts";
 
 const LISTED = 20;
 
-/** Where the shared game is, in the project's .ohmygame/ (never part of what shares). */
+/** Where the shared game is, in the project's .tibum/ (never part of what shares). */
 interface Shared {
   version: 1;
   cloud: string;
@@ -51,18 +51,18 @@ interface About {
 const PAGE_NAME = /^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/;
 const PAGE_NAME_RULES = "Use 3 to 32 lowercase letters, digits and hyphens, starting and ending with a letter or digit.";
 
-const stateFile = (root: string) => path.join(root, ".ohmygame", "share.json");
+const stateFile = (root: string) => path.join(root, ".tibum", "share.json");
 
 /** The last share; a share.json this version can't read stops sharing, which would list the game again. */
 async function readShared(root: string): Promise<Shared | undefined> {
   const text = await readFile(stateFile(root), "utf8").catch(() => undefined);
   const stored = parseStored(text, undefined as Shared | undefined, (value) =>
     value.version === 1 && typeof value.gameId === "string" && typeof value.url === "string" ? (value as unknown as Shared) : undefined);
-  refuseUnreadable(stored, ".ohmygame/share.json");
+  refuseUnreadable(stored, ".tibum/share.json");
   return stored.value;
 }
 
-/** The game's <title> (when customized), else ohmygame.json's title, else its folder's name. */
+/** The game's <title> (when customized), else tibum.json's title, else its folder's name. */
 async function gameTitle(root: string): Promise<string> {
   const folder = path.basename(root);
   const html = await readFile(path.join(root, "index.html"), "utf8").catch(() => "");
@@ -127,10 +127,10 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
       const cover = await shareCover(root);
       const coverLine = cover ? `Cover: ${path.relative(root, cover).split(path.sep).join("/")}` : "No cover: choose a picture in the project's assets, or playtest once (omg play).";
       const rooms = localMultiplayer(await readFile(path.join(contents.folder, "manifest.json"), "utf8").then((text) => JSON.parse(text) as unknown, () => undefined));
-      const roomsLine = rooms ? [`Rooms for up to ${rooms.maxClients} players go online with it, on OhMyGame's game service.`] : [];
+      const roomsLine = rooms ? [`Rooms for up to ${rooms.maxClients} players go online with it, on Tibum's game service.`] : [];
       const head = before
         ? `Shares a new version of "${title}" as ${who(user)}, at ${before.url}.`
-        : `Shares "${title}" as ${who(user)} in OhMyGame's community: anyone can find it and play it.`;
+        : `Shares "${title}" as ${who(user)} in Tibum's community: anyone can find it and play it.`;
       return {
         text: [head, coverLine, ...roomsLine, describeContents(contents, root)].join("\n"),
         data: { title, description, ...(before?.name ? { name: before.name } : {}), ...(before ? { sharedAt: before.sharedAt } : {}), ...(cover ? { coverFrom: (await chosenCover(root)) ? "chosen" : "playtest" } : {}), ...(rooms ? { multiplayer: { mode: rooms.mode, maxClients: rooms.maxClients } } : {}), ...(cover ? { cover: path.relative(root, cover).split(path.sep).join("/") } : {}), ...(before ? { url: before.url, gameId: before.gameId } : {}), source: contents.source, files: contents.files, bytes: contents.bytes, ...(contents.build ? { build: contents.build } : {}) },
@@ -207,7 +207,7 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
     };
 
     const result = (uploaded: Awaited<ReturnType<typeof upload>>, verb: string) => ({
-      text: `${verb} "${uploaded.state.title}" in OhMyGame's community: ${uploaded.state.url}`,
+      text: `${verb} "${uploaded.state.title}" in Tibum's community: ${uploaded.state.url}`,
       links: [uploaded.state.url],
       data: { gameId: uploaded.state.gameId, deploymentId: uploaded.deployment.id, title: uploaded.state.title, description: uploaded.state.description ?? "", ...(uploaded.state.name ? { name: uploaded.state.name } : {}), url: uploaded.state.url, playUrl: uploaded.playUrl, files: uploaded.files, bytes: uploaded.bytes, cover: uploaded.cover },
     });
@@ -242,7 +242,7 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
 
     /** A comment's text as it would be posted; throws when it can't be, or nobody is signed in to post it. */
     const commentText = (text: string) => {
-      if (!account.user()) throw new EngineError("auth_required", "Commenting needs you signed in to OhMyGame.", { next: "omg account login" });
+      if (!account.user()) throw new EngineError("auth_required", "Commenting needs you signed in to Tibum.", { next: "omg account login" });
       const trimmed = text.trim();
       if (!trimmed) throw new EngineError("invalid_input", "The comment is empty.");
       if ([...trimmed].length > COMMENT_MAX) throw new EngineError("invalid_input", `A comment is at most ${COMMENT_MAX} characters; this one has ${[...trimmed].length}.`);
@@ -285,9 +285,9 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
       defineEntry({
         name: "share",
         command: ["share", "publish"],
-        summary: "Share the game in OhMyGame's community, with a link anyone can play",
+        summary: "Share the game in Tibum's community, with a link anyone can play",
         description:
-          "Uploads the game to OhMyGame and lists it in the community, where anyone can find and play it; there are no unlisted shares. Sharing again uploads a new version behind the same link. `omg share remove` takes it down. A static game shares its folder; a game with package.json is built first and shares dist/, build/ or out/. Never .ohmygame/, dotfiles, node_modules, ohmygame.json or agent files. Without --yes it lists what would go, without building or uploading.",
+          "Uploads the game to Tibum and lists it in the community, where anyone can find and play it; there are no unlisted shares. Sharing again uploads a new version behind the same link. `omg share remove` takes it down. A static game shares its folder; a game with package.json is built first and shares dist/, build/ or out/. Never .tibum/, dotfiles, node_modules, tibum.json or agent files. Without --yes it lists what would go, without building or uploading.",
         risk: "public",
         scope: "project",
         input: Type.Object({
@@ -377,13 +377,13 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
         name: "unshare",
         command: ["share", "remove"],
         summary: "Take a shared game down",
-        description: "Deletes the game this project shared from OhMyGame (or the one --game names, from anywhere; `omg share list` lists them): its link stops working. The project itself is untouched. Without --yes it only says what would go.",
+        description: "Deletes the game this project shared from Tibum (or the one --game names, from anywhere; `omg share list` lists them): its link stops working. The project itself is untouched. Without --yes it only says what would go.",
         risk: "public",
         scope: "project",
         input: Type.Object({ game: Type.Optional(Type.String({ minLength: 1, description: "A shared game's id, as `omg share list` lists it; this project's by default" })) }),
         async preview(input, context) {
           const target = await sharedTarget(input.game, context.cwd, context.signal);
-          return { text: `Deletes "${target.title}" from OhMyGame: ${target.url} stops working.`, data: { gameId: target.gameId, url: target.url } };
+          return { text: `Deletes "${target.title}" from Tibum: ${target.url} stops working.`, data: { gameId: target.gameId, url: target.url } };
         },
         async run(input, context) {
           const target = await sharedTarget(input.game, context.cwd, context.signal);
@@ -427,8 +427,8 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
       defineEntry({
         name: "community",
         command: ["community"],
-        summary: "List the games people have published to OhMyGame's community, or show one",
-        description: "Every listed game in OhMyGame's community, newest first, with who made them, their views and likes, and the link to play each; with a game's id, that game. Anyone can look; signed in, each says whether you like it.",
+        summary: "List the games people have published to Tibum's community, or show one",
+        description: "Every listed game in Tibum's community, newest first, with who made them, their views and likes, and the link to play each; with a game's id, that game. Anyone can look; signed in, each says whether you like it.",
         risk: "read",
         scope: "global",
         positional: ["id"],
@@ -464,14 +464,14 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
         name: "community_like",
         command: ["like"],
         agents: false,
-        summary: "Like a game in OhMyGame's community, or take the like back with --off",
+        summary: "Like a game in Tibum's community, or take the like back with --off",
         description: "Likes count once per account, so it needs you signed in.",
         risk: "write",
         scope: "global",
         positional: ["id"],
         input: Type.Object({ id: Type.String({ minLength: 1, description: "The game's id" }), off: Type.Boolean({ default: false, description: "Take your like back" }) }),
         async run(input, context) {
-          if (!account.user()) throw new EngineError("auth_required", "Liking a game needs you signed in to OhMyGame.", { next: "omg account login" });
+          if (!account.user()) throw new EngineError("auth_required", "Liking a game needs you signed in to Tibum.", { next: "omg account login" });
           let stats: Awaited<ReturnType<Cloud["like"]>>;
           try {
             stats = await cloud.like(input.id, !input.off, context.signal);
@@ -485,7 +485,7 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
       defineEntry({
         name: "community_creator",
         command: ["creator"],
-        summary: "List one maker's games in OhMyGame's community, or yours",
+        summary: "List one maker's games in Tibum's community, or yours",
         description: "A maker's listed games, newest first, with the likes they have in all; their id is in `omg community --json` (authorId). Without one, the games you shared, listed or not, which needs you signed in.",
         risk: "read",
         scope: "global",
@@ -493,7 +493,7 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
         input: Type.Object({ id: Type.Optional(Type.String({ minLength: 1, description: "The maker's id; yours when left out" })) }),
         async run(input, context) {
           const mine = !input.id || input.id === account.user()?.id;
-          if (mine && !account.user()) throw new EngineError("auth_required", "Your games need you signed in to OhMyGame.", { next: "omg account login" });
+          if (mine && !account.user()) throw new EngineError("auth_required", "Your games need you signed in to Tibum.", { next: "omg account login" });
           let profile: CloudProfile;
           let local: Map<string, { root: string; shared: Shared }> | undefined;
           try {
@@ -523,7 +523,7 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
       defineEntry({
         name: "community_comment_list",
         command: ["comment", "list"],
-        summary: "Read the comments on a game in OhMyGame's community, newest first",
+        summary: "Read the comments on a game in Tibum's community, newest first",
         description: "Twenty at a time; `--cursor` with the nextCursor an answer gave reads the older ones. Anyone can read them.",
         risk: "read",
         scope: "global",
@@ -550,7 +550,7 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
         name: "community_comment_add",
         command: ["comment", "add"],
         agents: false,
-        summary: "Comment on a game in OhMyGame's community",
+        summary: "Comment on a game in Tibum's community",
         description: `Plain text, at most ${COMMENT_MAX} characters, shown with your name to everyone; it needs you signed in. Without --yes it shows what would be posted.`,
         risk: "public",
         scope: "global",
@@ -580,14 +580,14 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
         name: "community_comment_remove",
         command: ["comment", "remove"],
         agents: false,
-        summary: "Delete one of your comments in OhMyGame's community",
+        summary: "Delete one of your comments in Tibum's community",
         description: "Its id is in `omg comment list <game>`. Only your own; it needs you signed in.",
         risk: "write",
         scope: "global",
         positional: ["id"],
         input: Type.Object({ id: Type.String({ minLength: 1, description: "The comment's id" }) }),
         async run(input, context) {
-          if (!account.user()) throw new EngineError("auth_required", "Deleting a comment needs you signed in to OhMyGame.", { next: "omg account login" });
+          if (!account.user()) throw new EngineError("auth_required", "Deleting a comment needs you signed in to Tibum.", { next: "omg account login" });
           try {
             await cloud.deleteComment(input.id, context.signal);
           } catch (cause) {
@@ -625,7 +625,7 @@ function communityGame(game: CommunityGame) {
     ...(game.stats?.liked ? { liked: true } : {}),
     ...(game.stats?.commentCount !== undefined ? { comments: game.stats.commentCount } : {}),
     publishedAt: game.publishedAt,
-    // The page filters by when a game was first listed and finds it by its description, as OhMyGame's does.
+    // The page filters by when a game was first listed and finds it by its description, as Tibum's does.
     ...(game.firstListedAt ? { firstListedAt: game.firstListedAt } : {}),
     ...(game.description ? { description: game.description } : {}),
   };

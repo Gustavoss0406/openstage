@@ -75,7 +75,7 @@ export function pluginAgents(home: string): Record<string, AgentDriver> {
   if (known?.stamp === stamp) return known.drivers;
   const drivers: Record<string, AgentDriver> = {};
   const found = [...pluginFolders(home).values()].flatMap(agentsIn).filter((spec) => spec.driver === "acp");
-  // The ones OhMyGame suggests first, in that order (docs/decisions.md), then the rest as their plugins come.
+  // The ones Tibum suggests first, in that order (docs/decisions.md), then the rest as their plugins come.
   const rank = (id: string) => (RECOMMENDED.includes(id) ? RECOMMENDED.indexOf(id) : RECOMMENDED.length);
   for (const spec of found.sort((a, b) => rank(a.id) - rank(b.id))) if (!drivers[spec.id]) drivers[spec.id] = acpDriver(spec);
   cache.set(home, { stamp, drivers });
@@ -89,7 +89,7 @@ const fromSettings = new Set<string>();
 const programsFile = (home: string) => path.join(home, "programs.json");
 
 /**
- * Where the person said programs are, when OhMyGame didn't find them: an agent's by its id (Settings › Agent,
+ * Where the person said programs are, when Tibum didn't find them: an agent's by its id (Settings › Agent,
  * `omg chat program`), a plugin's as `<plugin>/<program>` (its page in Plugins, `omg plugin program`).
  */
 const readPrograms = (home: string) => readStored(programsFile(home), {}, ({ version, ...programs }) => (version === 1 ? stringsOf(programs) : undefined));

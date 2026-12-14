@@ -1,4 +1,4 @@
-// The project list, as OhMyGame's Projects page (projects.tsx, project-card.tsx): a search, the sort, grid or list,
+// The project list, as Tibum's Projects page (projects.tsx, project-card.tsx): a search, the sort, grid or list,
 // batch selection (export / remove from list), live agent working indicators, and "New project" above cards (or rows)
 // with the latest playtest's picture. Projects have no type here, so there is no type filter or column.
 import { type DragEvent, type FormEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -67,7 +67,7 @@ export function Projects({ paid }: { paid: Set<string> }) {
   const selection = useProjectsSelection(shown ?? []);
   return (
     <PageFrame active="projects">
-      {/* As OhMyGame's: a folder or ZIP dropped anywhere on the page opens the from-file dialog with it. */}
+      {/* As Tibum's: a folder or ZIP dropped anywhere on the page opens the from-file dialog with it. */}
       <div
         className="projects-import-region page-wide"
         onDragEnter={(event) => {
@@ -429,7 +429,7 @@ export function ProjectCard({ project, working = false, waiting = false, selecti
     }
     follow(event, projectPath(project));
   };
-  // One menu, from the "…" that shows on hover and from a right-click, as OhMyGame's cards.
+  // One menu, from the "…" that shows on hover and from a right-click, as Tibum's cards.
   return (
     <>
       <ContextMenu items={menu}>
@@ -482,7 +482,7 @@ function LayoutIcon({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-/** A project as a row of the list layout (OhMyGame's ProjectRow), without the type column. */
+/** A project as a row of the list layout (Tibum's ProjectRow), without the type column. */
 function ProjectRow({ project, working = false, waiting = false, selection }: { project: Project; working?: boolean; waiting?: boolean; selection?: ProjectSelection }) {
   const display = projectDisplayName(project);
   const { menu, dialogs } = useProjectMenu(project, () => navigate(projectPath(project)));
@@ -653,7 +653,7 @@ function sourceDetail(item: Source): string {
 
 /**
  * One or more projects from game ZIPs or folders (`omg new --from`, or `omg init` in place for desktop-picked local folders),
- * as OhMyGame's 选择项目; new games start from Home's kinds.
+ * as Tibum's 选择项目; new games start from Home's kinds.
  */
 export function NewProject({ projects, suggested, dropped, onClose }: { projects: Project[]; suggested: string; dropped?: Source[]; onClose: () => void }) {
   const parentDefault = pathParent(suggested);
@@ -1013,7 +1013,7 @@ export function useChecks(): DoctorCheck[] | undefined {
         .catch(() => {});
     check();
     addEventListener("focus", check);
-    // Signed in, OhMyGame's models arrive a moment later.
+    // Signed in, Tibum's models arrive a moment later.
     const stop = onNewEvents((event) => event.type === "providers.changed" && check());
     return () => {
       removeEventListener("focus", check);

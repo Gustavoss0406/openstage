@@ -1,4 +1,4 @@
-// Watches active project folders for game files, `.ohmygame/media/`, and asset metadata changes so frontends
+// Watches active project folders for game files, `.tibum/media/`, and asset metadata changes so frontends
 // refresh Assets and Files live without tying them to game preview reloads.
 import { watch, type FSWatcher } from "node:fs";
 import type { ProjectChangedEvent } from "@omg/protocol";
@@ -16,8 +16,8 @@ function normalizeWatchedPath(name: string, caches: ReadonlySet<string>): string
   const parts = relative.split("/");
   if (parts.some((part) => part === ".DS_Store")) return undefined;
   const [top = "", second, third] = parts;
-  if (top === ".ohmygame") {
-    if (relative === ".ohmygame/assets.json") return relative;
+  if (top === ".tibum") {
+    if (relative === ".tibum/assets.json") return relative;
     if (second === "media" && parts.length > 2) return relative;
     if (second === "jobs" && parts.length === 3 && third?.endsWith(".json")) return relative;
     return undefined;
@@ -26,7 +26,7 @@ function normalizeWatchedPath(name: string, caches: ReadonlySet<string>): string
   return relative;
 }
 
-/** Watches projects' files and `.ohmygame/media/` and emits `project.changed` once rapid writes settle. */
+/** Watches projects' files and `.tibum/media/` and emits `project.changed` once rapid writes settle. */
 export class ProjectWatch {
   readonly #watchers = new Map<string, { watcher: FSWatcher; caches: Set<string>; used: number }>();
   readonly #pending = new Map<string, { timer: NodeJS.Timeout; files: Set<string> }>();

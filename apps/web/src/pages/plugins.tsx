@@ -1,12 +1,12 @@
-// Plugins (/plugins, /plugins/<name>): OhMyGame's page (plugins.tsx, plugin-discover.tsx, plugin-store.tsx) over
-// `omg plugin list --all`, `add`, `update`, `remove` and `config`. Discover lists every plugin that comes with OhMyGame in
-// OhMyGame's groups, by the categories a manifest names (a plugin with keys and no category is an AI model); Installed
+// Plugins (/plugins, /plugins/<name>): Tibum's page (plugins.tsx, plugin-discover.tsx, plugin-store.tsx) over
+// `omg plugin list --all`, `add`, `update`, `remove` and `config`. Discover lists every plugin that comes with Tibum in
+// Tibum's groups, by the categories a manifest names (a plugin with keys and no category is an AI model); Installed
 // lists what's installed beside the open one's page. Add takes a folder or a GitHub repository and shows what the
 // plugin reaches and keeps before it installs, as `omg plugin add` does without --yes. Keys are typed here instead of
 // in a shell, so they stay out of its history; on a paired phone the page only shows, since a key shouldn't cross the
-// network. A plugin's tile shows its icon (`icon` in its manifest), or the name's first letter, as OhMyGame's does for
-// a plugin without one. Mine, as OhMyGame's: the plugins this person makes (plugin projects, and plugins linked with
-// `omg plugin dev`), and Create with AI, which makes a plugin project. Try it, as OhMyGame's examples: a plugin's `try`
+// network. A plugin's tile shows its icon (`icon` in its manifest), or the name's first letter, as Tibum's does for
+// a plugin without one. Mine, as Tibum's: the plugins this person makes (plugin projects, and plugins linked with
+// `omg plugin dev`), and Create with AI, which makes a plugin project. Try it, as Tibum's examples: a plugin's `try`
 // requests, one put in a new chat's box in a project the person picks.
 import { type FormEvent, Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { keep, kept } from "../kept.ts";
@@ -67,17 +67,17 @@ interface Installed {
   keyHosts: Record<string, string[]>;
   uses?: Used[];
   problems: string[];
-  /** A newer version that comes with this version of OhMyGame. */
+  /** A newer version that comes with this version of Tibum. */
   update?: string;
   /** Linked from a folder with `omg plugin dev`: this person is making it. */
   dev?: boolean;
   /** Turned off by the user (`omg plugin enable --no-enabled`): kept on disk with its keys and data, not loaded. */
   disabled?: boolean;
-  /** Runtime error logs recorded since OhMyGame started. */
+  /** Runtime error logs recorded since Tibum started. */
   errorCount?: number;
   /** Running engine-managed background processes (`host.process`). */
   runningProcesses?: number;
-  /** Part of OhMyGame (an agent, a company's models): installed from the start, and nothing removes it. */
+  /** Part of Tibum (an agent, a company's models): installed from the start, and nothing removes it. */
   builtIn?: true;
   /** What it makes for `omg gen`: a model service. */
   provides?: string[];
@@ -113,13 +113,13 @@ export const usedCommands = (uses: Used[] | undefined) => (uses ?? []).map((each
 /** It calls an entry that has the person's agent answer or work. */
 export const usesAi = (uses: Used[] | undefined) => (uses ?? []).some((each) => each.ai);
 
-/** A plugin that comes with OhMyGame, or one in the plugin index, that isn't installed. */
+/** A plugin that comes with Tibum, or one in the plugin index, that isn't installed. */
 interface Available {
   name: string;
-  /** What `plugin add` installs: the name for one that comes with OhMyGame, `<owner>/<name>` from the index. */
+  /** What `plugin add` installs: the name for one that comes with Tibum, `<owner>/<name>` from the index. */
   source?: string;
   repository?: string;
-  /** Whether it has code that runs on this computer; one that comes with OhMyGame is taken to. */
+  /** Whether it has code that runs on this computer; one that comes with Tibum is taken to. */
   code?: boolean;
   displayName?: Words;
   icon?: string;
@@ -183,8 +183,8 @@ type Listed = Facts & { name: string; title: string; icon?: string; description:
 const failure = (cause: unknown) => (cause as { body?: { message?: string } }).body?.message ?? (cause instanceof Error ? cause.message : String(cause));
 const titleOf = pluginTitle;
 const needsKey = (plugin: Installed) => Object.values(plugin.keys).some((set) => !set);
-/** Built-in, bundled, or official OhMyGame market plugins don't need red third-party code warnings. */
-const isOfficial = (source: string | undefined, name: string, builtIn?: boolean) => Boolean(builtIn || !source || source === name || source.replace(/^market:/, "").startsWith("ohmygame/"));
+/** Built-in, bundled, or official Tibum market plugins don't need red third-party code warnings. */
+const isOfficial = (source: string | undefined, name: string, builtIn?: boolean) => Boolean(builtIn || !source || source === name || source.replace(/^market:/, "").startsWith("tibum/"));
 
 function discoverStatus(plugin: Installed): { label: string; tone?: "accent" | "danger"; check?: boolean } {
   if (plugin.disabled) return { label: t("plugins.disabled") };
@@ -194,7 +194,7 @@ function discoverStatus(plugin: Installed): { label: string; tone?: "accent" | "
 }
 
 /**
- * Discover's groups, as OhMyGame's (plugin-discover.tsx): what a plugin is (an engine, an agent, a model service, or a
+ * Discover's groups, as Tibum's (plugin-discover.tsx): what a plugin is (an engine, an agent, a model service, or a
  * tool), then inside a group what it is for. A model service is in Gateways when it is one and under each kind it
  * makes; a tool under each category it names. The sections are general on purpose, not today's plugins.
  */
@@ -338,7 +338,7 @@ export function Plugins({ selected }: { selected?: string }) {
 
   const load = useCallback(async (refreshMarket = false) => {
     try {
-      // The plugin index can be off or out of reach: Discover still lists what comes with OhMyGame,
+      // The plugin index can be off or out of reach: Discover still lists what comes with Tibum,
       // while surfacing any index error or offline cached copy. When forcing a refresh, read the market first
       // so `plugin_list` sees newly available updates from the refreshed index.
       const fetchMarket = () =>
@@ -467,7 +467,7 @@ export function Plugins({ selected }: { selected?: string }) {
     const featuredRows = (rows = shown) => rows.filter(isFeatured);
     const hasFeatured = featuredRows(listed).length > 0;
     const inGroup = (group: Group, rows = shown) => rows.filter((plugin) => groupOf(plugin) === group);
-    // In a kind's section, the gateways come after the companies' own (as OhMyGame's).
+    // In a kind's section, the gateways come after the companies' own (as Tibum's).
     const gateway = (plugin: Listed) => (plugin.categories?.includes("gateway") ? 1 : 0);
     const inSection = (group: Group, section: string, rows = shown) =>
       inGroup(group, rows)
@@ -525,7 +525,7 @@ export function Plugins({ selected }: { selected?: string }) {
     return { hasFeatured, present, sectionsHere, count, activeShelf, picked, sections, order };
   })();
 
-  // Discover, as OhMyGame's: All has Featured (when the index names any) and a few of each group with the way into
+  // Discover, as Tibum's: All has Featured (when the index names any) and a few of each group with the way into
   // the rest; a group lists its sections, and the side list opens the picked group to them.
   const discover = () => {
     const { hasFeatured, present, sectionsHere, count, activeShelf, picked, sections } = discoverView;
@@ -946,7 +946,7 @@ export function Plugins({ selected }: { selected?: string }) {
   );
 }
 
-/** What a plugin adds, as OhMyGame's PluginAddsList: its commands, templates and panel. */
+/** What a plugin adds, as Tibum's PluginAddsList: its commands, templates and panel. */
 function AddsList({
   entries,
   templates,
@@ -1197,7 +1197,7 @@ export function PluginProcessesSection({ plugin, local }: { plugin: string; loca
 export const keyNote = (plugin: { keyNotes: Record<string, Words>; keyHosts?: Record<string, string[]> }, key: string) =>
   [plugin.keyNotes[key] ? wordsIn(plugin.keyNotes[key]) : "", plugin.keyHosts?.[key]?.length ? t("plugins.keyHosts", { hosts: plugin.keyHosts[key].join(", ") }) : ""].filter(Boolean).join(" · ");
 
-/** What a plugin asks for, as OhMyGame's PluginCapabilityList: its own code first (which can use the internet), then programs. */
+/** What a plugin asks for, as Tibum's PluginCapabilityList: its own code first (which can use the internet), then programs. */
 export function AsksList({ code, programs, uses, ai = false, official = false }: { code: boolean; programs: string[]; uses: string[]; ai?: boolean; official?: boolean }) {
   const rows = [
     ...(code ? [{ key: "native", icon: official ? <Code size={15} /> : <TriangleAlert size={15} />, label: t("plugins.capNative"), danger: !official }] : []),
@@ -1279,7 +1279,7 @@ function Information({ source, repository, name, facts, version, stars }: { sour
   );
 }
 
-/** One installed plugin, as OhMyGame's: its head with the update, enable toggle and ⋯, About and Settings (its keys), and Information. */
+/** One installed plugin, as Tibum's: its head with the update, enable toggle and ⋯, About and Settings (its keys), and Information. */
 function PluginPage({ plugin, entries, projects, stars, local, inDiscover = false, onChanged, onRemoved }: { plugin: Installed; entries: Entry[]; projects: Project[]; stars?: number; local: boolean; inDiscover?: boolean; onChanged: () => Promise<void>; onRemoved?: () => void }) {
   const [confirm, confirmDialog] = useConfirm();
   const [failed, setFailed] = useState<string>();
@@ -1294,7 +1294,7 @@ function PluginPage({ plugin, entries, projects, stars, local, inDiscover = fals
   // Using the person's AI and where its programs are, too.
   const options = usesAi(plugin.uses) || Boolean(plugin.ai) || Boolean(plugin.programs?.length);
   const settings = keys.length > 0 || service || options;
-  // A key it can't work without opens Settings, as OhMyGame opens a plugin that needs setting up.
+  // A key it can't work without opens Settings, as Tibum opens a plugin that needs setting up.
   const [tab, setTab] = useState<"about" | "settings">(needsKey(plugin) ? "settings" : "about");
   const [trying, setTrying] = useState<string>();
   const tries = (plugin.try ?? []).map(wordsIn).filter(Boolean);
@@ -1558,7 +1558,7 @@ export function PluginOptions({ plugin, local, onChanged }: { plugin: Pick<Insta
   );
 }
 
-/** A plugin's `try` requests, as OhMyGame's examples; `onTry` absent: calm static previews rather than disabled buttons. */
+/** A plugin's `try` requests, as Tibum's examples; `onTry` absent: calm static previews rather than disabled buttons. */
 function TryList({ tries, onTry }: { tries: string[]; onTry?: (words: string) => void }) {
   if (!tries.length) return null;
   return (
@@ -1583,7 +1583,7 @@ function TryList({ tries, onTry }: { tries: string[]; onTry?: (words: string) =>
 }
 
 /**
- * Where to start a new chat, as OhMyGame's: a project (or a new one). Trying a plugin puts its words in the chat's box
+ * Where to start a new chat, as Tibum's: a project (or a new one). Trying a plugin puts its words in the chat's box
  * (`query.try`); making a Skill starts the chat asking for one (`query.skill`).
  */
 export function TryProject({ label, description, words, query: start, exclude, onClose }: { label: string; description: string; words?: string; query: Record<string, string>; exclude?: ReadonlySet<string>; onClose: () => void }) {
@@ -1654,7 +1654,7 @@ function previewMatchesAvailable(preview: Preview | undefined, shown: Available)
   return true;
 }
 
-/** A plugin that comes with OhMyGame and isn't installed, over Discover as OhMyGame's plugin dialog: what it is, adds and asks for, and Install. */
+/** A plugin that comes with Tibum and isn't installed, over Discover as Tibum's plugin dialog: what it is, adds and asks for, and Install. */
 function AvailableDialog({ plugin, local, hasNav, onPrev, onNext, onClose, onAdded }: { plugin: Available; local: boolean; hasNav?: boolean; onPrev?: () => void; onNext?: () => void; onClose: () => void; onAdded: (name: string) => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
@@ -1744,7 +1744,7 @@ function AvailableDialog({ plugin, local, hasNav, onPrev, onNext, onClose, onAdd
   );
 }
 
-/** OhMyGame's DiscoverDialog: a plugin's page over Discover, closed by its corner, Escape or a click beside it. */
+/** Tibum's DiscoverDialog: a plugin's page over Discover, closed by its corner, Escape or a click beside it. */
 export function ModalPanel({ label, hasNav = false, onPrev, onNext, onClose, children }: { label: string; hasNav?: boolean; onPrev?: () => void; onNext?: () => void; onClose: () => void; children: ReactNode }) {
   const panel = useModal(true, onClose);
   useEffect(() => {
@@ -1871,7 +1871,7 @@ export function KeyField({ plugin, name, note, set, local, onChanged }: { plugin
   );
 }
 
-/** Add a plugin from a folder or a GitHub repository: what it would reach and keep, then install (or link in dev mode). Discover has the ones that come with OhMyGame. */
+/** Add a plugin from a folder or a GitHub repository: what it would reach and keep, then install (or link in dev mode). Discover has the ones that come with Tibum. */
 function AddPlugin({ onClose, onAdded }: { onClose: () => void; onAdded: (name: string) => Promise<void> }) {
   const [source, setSource] = useState("");
   const [devMode, setDevMode] = useState(false);

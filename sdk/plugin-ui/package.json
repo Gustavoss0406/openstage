@@ -1,13 +1,13 @@
 {
-  "name": "@ohmygame/plugin-ui",
+  "name": "@tibum/plugin-ui",
   "version": "0.1.2",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/WhiteTowerAI/ohmygame.git",
+    "url": "git+https://github.com/tibumhq/tibum.git",
     "directory": "sdk/plugin-ui"
   },
-  "description": "Styles, page components and the message types for OhMyGame plugin pages.",
+  "description": "Styles, page components and the message types for Tibum plugin pages.",
   "type": "module",
   "exports": {
     ".": {

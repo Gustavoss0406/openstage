@@ -1,14 +1,14 @@
-# Installs OhMyGame's `omg` for you alone, no admin rights, on Windows (10 1803 or later, for its tar):
+# Installs Tibum's `omg` for you alone, no admin rights, on Windows (10 1803 or later, for its tar):
 #
 #   irm <where this file is>/install.ps1 | iex
 #   & ([scriptblock]::Create((irm <where this file is>/install.ps1))) -Uninstall
 #
 # As install.sh does on macOS and Linux: the package (from `bun run package`) goes to %LOCALAPPDATA%\omg, and its
-# bin folder, with `omg` and `ohmygame`, onto your PATH; its desktop app (if built with --desktop) goes in the Start
-# menu as OhMyGame. Uninstalling removes those and leaves your games and ~\.ohmygame alone.
+# bin folder, with `omg` and `tibum`, onto your PATH; its desktop app (if built with --desktop) goes in the Start
+# menu as Tibum. Uninstalling removes those and leaves your games and ~\.tibum alone.
 #
 # OMG_DOWNLOAD_URL  where omg-win32-<arch>.tar.gz and its .sha256 are: a URL, or a folder on this computer; without
-#                   it, this file's own folder when the package is there, else OhMyGame's mirror, else the latest
+#                   it, this file's own folder when the package is there, else Tibum's mirror, else the latest
 #                   GitHub release
 # OMG_INSTALL_DIR   instead of %LOCALAPPDATA%\omg
 # OMG_KEEP_PATH     set to leave your PATH as it is (the tests do)
@@ -21,8 +21,8 @@ param([switch]$Uninstall)
 $ErrorActionPreference = "Stop"
 
 # Run from a folder that has the package beside it (a downloaded build), that folder.
-$Mirror = "https://updates.ohmygame.ai/desktop/omg/latest"
-$GitHub = "https://github.com/WhiteTowerAI/ohmygame/releases/latest/download"
+$Mirror = "https://updates.tibum.app/desktop/omg/latest"
+$GitHub = "https://github.com/tibumhq/tibum/releases/latest/download"
 $LocalBundle = -not $env:OMG_DOWNLOAD_URL -and $PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot "omg-win32-*.tar.gz"))
 $Download = if ($env:OMG_DOWNLOAD_URL) { $env:OMG_DOWNLOAD_URL } elseif ($LocalBundle) { $PSScriptRoot } else { $Mirror }
 [string[]]$Sources = if (-not $env:OMG_DOWNLOAD_URL -and -not $LocalBundle) { @($Mirror, $GitHub) } else { @($Download) }
@@ -34,7 +34,7 @@ $Old = "$Data.old"
 $Bin = Join-Path $Data "bin"
 # The old Electron app's shortcut had this name too: the new app has its name and id, so it takes the shortcut over.
 $StartMenu = if ($env:OMG_START_MENU) { $env:OMG_START_MENU } else { [Environment]::GetFolderPath("Programs") }
-$Shortcut = Join-Path $StartMenu "OhMyGame.lnk"
+$Shortcut = Join-Path $StartMenu "Tibum.lnk"
 
 # Run with -File (install.cmd), a thrown error still makes PowerShell exit with 1.
 function Fail($message) { throw "omg install: $message" }
@@ -80,7 +80,7 @@ if ($Uninstall) {
   if (-not $KeepPath -and (Test-OnPath $Bin)) { Set-UserPath ((((Get-UserPath) -split ";") | Where-Object { $_ -and $_ -ne $Bin }) -join ";") }
   # Only ours: one the old app put back points at the old app.
   if ((Get-ShortcutTarget) -eq (Join-Path $Bin "omg-desktop.exe")) { Remove-Item -Force $Shortcut }
-  Write-Output "Removed omg. Your games, and its settings and sign-in in ~\.ohmygame, are still there."
+  Write-Output "Removed omg. Your games, and its settings and sign-in in ~\.tibum, are still there."
   return
 }
 
@@ -132,8 +132,8 @@ try {
   if (Test-Path $Data) { Rename-Item -LiteralPath $Data -NewName (Split-Path -Leaf $Old) }
   Move-Item (Join-Path $work $name) $Data
   if (Test-Path $Old) { Remove-Item -Recurse -Force $Old -ErrorAction SilentlyContinue }
-  # `ohmygame` is `omg` by its other name.
-  Set-Content -Encoding ascii (Join-Path $Bin "ohmygame.cmd") "@`"%~dp0omg.exe`" %*"
+  # `tibum` is `omg` by its other name.
+  Set-Content -Encoding ascii (Join-Path $Bin "tibum.cmd") "@`"%~dp0omg.exe`" %*"
 
   if (-not $KeepPath -and -not (Test-OnPath $Bin)) {
     $current = Get-UserPath
@@ -147,7 +147,7 @@ try {
     $link.TargetPath = $desktop
     $link.WorkingDirectory = $env:USERPROFILE
     $link.Save()
-    Write-Output "The desktop app is in the Start menu as OhMyGame."
+    Write-Output "The desktop app is in the Start menu as Tibum."
   }
   Write-Output "Installed $(& (Join-Path $Bin 'omg.exe') --version) in $Data."
   Write-Output "Next: omg open"

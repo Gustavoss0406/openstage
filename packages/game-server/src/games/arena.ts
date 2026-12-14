@@ -1,6 +1,6 @@
-// Copied from OhMyGame packages/games/src/arena.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
+// Copied from Tibum packages/games/src/arena.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
 import { MATCH_WINS } from "./match-board.ts";
-import type { MultiplayerGameState, RealtimeInput } from "@ohmygame/game-sdk/protocol";
+import type { MultiplayerGameState, RealtimeInput } from "@tibum/game-sdk/protocol";
 import { createRoomAdapter, finishMatch, type GameAdapter } from "../server/adapters.ts";
 import { moveToward, validateDirection } from "./direction.ts";
 

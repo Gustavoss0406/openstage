@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { describe, expect, it, vi } from "vitest";
-import { init } from "@ohmygame/game-sdk";
+import { init } from "@tibum/game-sdk";
 import type { AccountEnvironment } from "../game-sdk/src/account.js";
-import { gameTokenAudience } from "@ohmygame/game-sdk/account-protocol";
+import { gameTokenAudience } from "@tibum/game-sdk/account-protocol";
 import { MultiplayerAuth } from "../server/src/auth.js";
 
 const ISSUER = "https://accounts.example.test";
@@ -156,9 +156,9 @@ describe("game sign-in in the SDK", () => {
     const { code, state, redirectUri } = service.authorize(page.opened[0]!);
     expect(redirectUri).toBe(`${GAME}/`);
     // Neither another origin nor another window can answer the popup.
-    page.receive({ type: "ohmygame:sign-in", code, state }, "https://evil.example.test", page.popup);
-    page.receive({ type: "ohmygame:sign-in", code, state }, GAME, {});
-    page.receive({ type: "ohmygame:sign-in", code, state }, GAME, page.popup);
+    page.receive({ type: "tibum:sign-in", code, state }, "https://evil.example.test", page.popup);
+    page.receive({ type: "tibum:sign-in", code, state }, GAME, {});
+    page.receive({ type: "tibum:sign-in", code, state }, GAME, page.popup);
     await expect(signingIn).resolves.toEqual(player);
     expect(game.auth.player).toEqual(player);
     expect(await game.auth.getToken()).toBe("token-1");
@@ -169,7 +169,7 @@ describe("game sign-in in the SDK", () => {
     const reloaded = await init({ manifest, accountEnvironment: browser(storage, (body) => service.handle(body)).env });
     expect(reloaded.auth.player).toEqual(player);
 
-    // Signing out of OhMyGame ends the game's session at the next renewal.
+    // Signing out of Tibum ends the game's session at the next renewal.
     service.revokeAll();
     page.now += 900_000;
     expect(await game.auth.getToken()).toBeUndefined();
@@ -189,11 +189,11 @@ describe("game sign-in in the SDK", () => {
     const signingIn = game.auth.signIn();
     await vi.waitFor(() => expect(first.page.opened).toHaveLength(1));
     const { code, state } = service.authorize(first.page.opened[0]!);
-    first.page.receive({ type: "ohmygame:sign-in", code, state }, GAME, first.page.popup);
+    first.page.receive({ type: "tibum:sign-in", code, state }, GAME, first.page.popup);
     await signingIn;
     expect(heard).toEqual([player]);
     // The other tab hears of it through storage.
-    second.page.storageChanged(`ohmygame:account:${ISSUER}`);
+    second.page.storageChanged(`tibum:account:${ISSUER}`);
     expect(other.auth.player).toEqual(player);
     expect(otherHeard).toEqual([player]);
     // A renewal is the same player: nobody hears of it.
@@ -207,7 +207,7 @@ describe("game sign-in in the SDK", () => {
     expect(heard).toEqual([player, undefined]);
     // The other tab is signed out too; a listener that stopped hears nothing.
     stopOther();
-    second.page.storageChanged(`ohmygame:account:${ISSUER}`);
+    second.page.storageChanged(`tibum:account:${ISSUER}`);
     expect(other.auth.player).toBeUndefined();
     expect(otherHeard).toEqual([player]);
 
@@ -229,7 +229,7 @@ describe("game sign-in in the SDK", () => {
     const lateSignIn = late.auth.signIn();
     await vi.waitFor(() => expect(third.page.opened).toHaveLength(1));
     const grant = slow.authorize(third.page.opened[0]!);
-    third.page.receive({ type: "ohmygame:sign-in", code: grant.code, state: grant.state }, GAME, third.page.popup);
+    third.page.receive({ type: "tibum:sign-in", code: grant.code, state: grant.state }, GAME, third.page.popup);
     await lateSignIn;
     third.page.now += 890_000;
     const token = late.auth.getToken();
@@ -241,7 +241,7 @@ describe("game sign-in in the SDK", () => {
 
   it.each(["delivered", "delayed", "queued"])("keeps another tab signed out with a %s renewal", async (delivery) => {
     const storage = memoryStorage();
-    const key = `ohmygame:account:${ISSUER}`;
+    const key = `tibum:account:${ISSUER}`;
     storage.setItem(key, JSON.stringify({ accessToken: "old", refreshToken: "refresh", expiresAt: 1_001_000, player }));
     let release!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
@@ -277,8 +277,8 @@ describe("game sign-in in the SDK", () => {
     const token = other.auth.getToken();
     await game.auth.signOut();
     // No session was stored, so only the sign-out marker produces a storage event.
-    second.page.storageChanged(`ohmygame:account:${ISSUER}:signed-out`);
-    second.page.receive({ type: "ohmygame:account", session: { accessToken: "handed", expiresAt: 1_900_000, player } }, ISSUER, second.page.parent);
+    second.page.storageChanged(`tibum:account:${ISSUER}:signed-out`);
+    second.page.receive({ type: "tibum:account", session: { accessToken: "handed", expiresAt: 1_900_000, player } }, ISSUER, second.page.parent);
     expect(await token).toBeUndefined();
     expect(other.auth.player).toBeUndefined();
   });
@@ -296,7 +296,7 @@ describe("game sign-in in the SDK", () => {
     await vi.waitFor(() => expect(page.opened).toHaveLength(1));
     const grant = service.authorize(page.opened[0]!);
     if (phase === "popup") await game.auth.signOut();
-    page.receive({ type: "ohmygame:sign-in", ...grant }, GAME, page.popup);
+    page.receive({ type: "tibum:sign-in", ...grant }, GAME, page.popup);
     if (phase === "exchange") {
       await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
       await game.auth.signOut();
@@ -304,7 +304,7 @@ describe("game sign-in in the SDK", () => {
     release();
     await cancelled;
     expect(game.auth.player).toBeUndefined();
-    expect(storage.getItem(`ohmygame:account:${ISSUER}`)).toBeNull();
+    expect(storage.getItem(`tibum:account:${ISSUER}`)).toBeNull();
   });
 
   it("renews in one tab at a time, so two tabs never spend one refresh token", async () => {
@@ -330,7 +330,7 @@ describe("game sign-in in the SDK", () => {
     const signingIn = tab.auth.signIn();
     await vi.waitFor(() => expect(first.page.opened).toHaveLength(1));
     const { code, state } = service.authorize(first.page.opened[0]!);
-    first.page.receive({ type: "ohmygame:sign-in", code, state }, GAME, first.page.popup);
+    first.page.receive({ type: "tibum:sign-in", code, state }, GAME, first.page.popup);
     await signingIn;
     const other = await init({ manifest, accountEnvironment: second.env });
     expect(other.auth.player).toEqual(player);
@@ -394,7 +394,7 @@ describe("game sign-in in the SDK", () => {
     const popup = browser(storage, (body) => service.handle(body), { href: `${GAME}/?code=${code}&state=${state}`, opener: true });
     let started = false;
     void init({ manifest, accountEnvironment: popup.env }).then(() => (started = true));
-    await vi.waitFor(() => expect(popup.page.sentToOpener).toEqual([{ type: "ohmygame:sign-in", state, code }]));
+    await vi.waitFor(() => expect(popup.page.sentToOpener).toEqual([{ type: "tibum:sign-in", state, code }]));
     expect(popup.page.closed).toBe(true);
     page.receive(popup.page.sentToOpener[0], GAME, page.popup);
     await expect(signingIn).resolves.toEqual(player);
@@ -406,18 +406,18 @@ describe("game sign-in in the SDK", () => {
     const { page, env } = browser(memoryStorage(), (body) => service.handle(body), { parent: true });
     const game = await init({ manifest, accountEnvironment: env });
     const signingIn = game.auth.signIn();
-    // No OhMyGame page answers from above, so the game opens the popup once it stops waiting.
+    // No Tibum page answers from above, so the game opens the popup once it stops waiting.
     await vi.waitFor(() => expect(page.opened).toHaveLength(1), { timeout: 3000 });
     const { code, state } = service.authorize(page.opened[0]!);
 
     // The popup is a top-level page, so the browser gives it other storage than the frame's,
     // perhaps with a sign-in started there and abandoned.
     const popupStorage = memoryStorage();
-    popupStorage.setItem(`ohmygame:account:${ISSUER}:pending`, JSON.stringify({ state: "abandoned", verifier: "v", redirectUri: `${GAME}/`, popup: true, createdAt: page.now }));
+    popupStorage.setItem(`tibum:account:${ISSUER}:pending`, JSON.stringify({ state: "abandoned", verifier: "v", redirectUri: `${GAME}/`, popup: true, createdAt: page.now }));
     const popup = browser(popupStorage, (body) => service.handle(body), { href: `${GAME}/?code=${code}&state=${state}`, opener: true });
     let started = false;
     void init({ manifest, accountEnvironment: popup.env }).then(() => (started = true));
-    await vi.waitFor(() => expect(popup.page.sentToOpener).toEqual([{ type: "ohmygame:sign-in", state, code }]));
+    await vi.waitFor(() => expect(popup.page.sentToOpener).toEqual([{ type: "tibum:sign-in", state, code }]));
     expect(popup.page.closed).toBe(true);
     page.receive(popup.page.sentToOpener[0], GAME, page.popup);
     await expect(signingIn).resolves.toEqual(player);
@@ -440,15 +440,15 @@ describe("game sign-in in the SDK", () => {
     await expect(signingIn).resolves.toEqual(player);
   });
 
-  it("takes the player from an embedding OhMyGame page, and from no other", async () => {
+  it("takes the player from an embedding Tibum page, and from no other", async () => {
     const storage = memoryStorage();
     const { page, env } = browser(storage, () => Response.json({}), { parent: true });
     const game = await init({ manifest, accountEnvironment: env });
-    expect(page.sentToParent).toEqual([{ message: { type: "ohmygame:account-request" }, origin: ISSUER }]);
+    expect(page.sentToParent).toEqual([{ message: { type: "tibum:account-request" }, origin: ISSUER }]);
     const session = { access_token: "handed", expires_in: 900, player };
-    page.receive({ type: "ohmygame:account", session }, "https://evil.example.test", page.parent);
-    page.receive({ type: "ohmygame:account", session }, ISSUER, {});
-    page.receive({ type: "ohmygame:account", session }, ISSUER, page.parent);
+    page.receive({ type: "tibum:account", session }, "https://evil.example.test", page.parent);
+    page.receive({ type: "tibum:account", session }, ISSUER, {});
+    page.receive({ type: "tibum:account", session }, ISSUER, page.parent);
     expect(await game.auth.getToken()).toBe("handed");
     expect(game.auth.player).toEqual(player);
 
@@ -460,7 +460,7 @@ describe("game sign-in in the SDK", () => {
     expect(await again.auth.getToken()).toBeUndefined();
     const signingIn = again.auth.signIn();
     await vi.waitFor(() => expect(reloaded.page.sentToParent).toHaveLength(1));
-    reloaded.page.receive({ type: "ohmygame:account", session }, ISSUER, reloaded.page.parent);
+    reloaded.page.receive({ type: "tibum:account", session }, ISSUER, reloaded.page.parent);
     await expect(signingIn).resolves.toEqual(player);
   });
 });

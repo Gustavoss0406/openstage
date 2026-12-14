@@ -39,7 +39,7 @@ beforeEach(async () => {
   home = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-preview-")));
   game = path.join(home, "game");
   mkdirSync(path.join(game, "src"), { recursive: true });
-  writeFileSync(path.join(game, "ohmygame.json"), "{}");
+  writeFileSync(path.join(game, "tibum.json"), "{}");
   writeFileSync(path.join(game, "index.html"), "<h1>hi</h1>");
   writeFileSync(path.join(game, "src", "main.js"), "console.log(1)");
   writeFileSync(path.join(home, "secret.txt"), "secret");
@@ -57,7 +57,7 @@ describe("preview", () => {
     const { url, root } = data as { url: string; root: string };
     expect(root).toBe(game);
     expect(url).toMatch(/^http:\/\/localhost:\d+\/$/);
-    expect(await get(url, "/")).toMatchObject({ status: 200, type: "text/html; charset=utf-8", body: '<script src="/__ohmygame/bridge.js"></script><h1>hi</h1>' });
+    expect(await get(url, "/")).toMatchObject({ status: 200, type: "text/html; charset=utf-8", body: '<script src="/__tibum/bridge.js"></script><h1>hi</h1>' });
     expect(await get(url, "/src/main.js")).toMatchObject({ status: 200, type: "text/javascript; charset=utf-8" });
     expect((await get(url, "/../secret.txt")).status).toBe(404);
     expect((await get(url, "/%2e%2e/secret.txt")).status).toBe(404);
@@ -68,14 +68,14 @@ describe("preview", () => {
   test("built web games (package.json scripts.build) still inject the preview bridge while static examples skip it", async () => {
     const built = path.join(home, "vite-game");
     mkdirSync(path.join(built, "dist"), { recursive: true });
-    writeFileSync(path.join(built, "ohmygame.json"), "{}");
+    writeFileSync(path.join(built, "tibum.json"), "{}");
     writeFileSync(path.join(built, "package.json"), JSON.stringify({ scripts: { build: "node build.mjs" } }));
     writeFileSync(path.join(built, "dist", "index.html"), "<h1>bundled</h1>");
     const preview = (await client(built).run("preview", {})).data as { url: string; built?: true };
     expect(preview.url).toMatch(/^http:\/\/localhost:\d+\/$/);
     expect(preview.built).toBeUndefined();
-    expect(await (await fetch(preview.url)).text()).toBe('<script src="/__ohmygame/bridge.js"></script><h1>bundled</h1>');
-    const bridge = await fetch(new URL("/__ohmygame/bridge.js", preview.url));
+    expect(await (await fetch(preview.url)).text()).toBe('<script src="/__tibum/bridge.js"></script><h1>bundled</h1>');
+    const bridge = await fetch(new URL("/__tibum/bridge.js", preview.url));
     expect(bridge.status).toBe(200);
     expect(await bridge.text()).toContain("window.__omgBridge");
   });
@@ -100,8 +100,8 @@ describe("preview", () => {
     writeFileSync(path.join(game, "manifest.json"), JSON.stringify({ name: "Moon" }));
     // Without the SDK, a manifest.json (a web app's) is the game's own.
     expect(JSON.parse((await get(url, "/manifest.json")).body)).toEqual({ name: "Moon" });
-    mkdirSync(path.join(game, "ohmygame"));
-    writeFileSync(path.join(game, "ohmygame", "client.js"), "export {}");
+    mkdirSync(path.join(game, "tibum"));
+    writeFileSync(path.join(game, "tibum", "client.js"), "export {}");
     const served = JSON.parse((await get(url, "/manifest.json")).body) as { cloud: { serverUrl: string; gameId: string }; account: { issuer: string } };
     expect(served).toEqual({ name: "Moon", cloud: { serverUrl: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/$/), gameId: expect.stringMatching(/^local-[0-9a-f]{16}$/) }, account: { issuer: served.cloud.serverUrl.slice(0, -1) } });
     // The file stays as it was.
@@ -132,7 +132,7 @@ describe("play", () => {
   console.warn("warming up");
   // Cancelled by the page itself, as Godot's loader does: not a failed load.
   const cancel = new AbortController(); fetch("index.html", { signal: cancel.signal }).catch(() => {}); cancel.abort();
-  window.__OHMYGAME_PLAYTEST__ = () => ({ score, x });
+  window.__TIBUM_PLAYTEST__ = () => ({ score, x });
 </script>`;
 
   test("acts like a player and reports screenshots, errors, failed loads and state", async () => {
@@ -146,7 +146,7 @@ describe("play", () => {
     expect(data.failedRequests).toEqual(["GET /missing.png: HTTP 404"]);
     expect(data.console).toEqual(["warning: warming up"]);
     expect(data.screenshots).toHaveLength(2);
-    for (const file of data.screenshots) expect(file.startsWith(path.join(game, ".ohmygame", "playtest"))).toBe(true);
+    for (const file of data.screenshots) expect(file.startsWith(path.join(game, ".tibum", "playtest"))).toBe(true);
     expect(result.files).toEqual(data.screenshots);
     expect(result.text).toContain("Failed loads (1):");
     expect(result.text).toContain('Game state: {"score":2');
@@ -165,7 +165,7 @@ describe("play", () => {
   addEventListener("keydown", (e) => { if (e.code === "ArrowRight") since ??= e.timeStamp; if (e.code === "Escape") throw new Error("boom"); });
   addEventListener("keyup", (e) => { if (since !== undefined) x += (e.timeStamp - since) / 10; since = undefined; });
   const room = () => document.getElementById("join").value || document.getElementById("code").textContent;
-  window.__OHMYGAME_PLAYTEST__ = { snapshot: () => ({ x, multiplayer: { roomId: room(), sequence: 1, phase: "playing", players: [] }, flag: new URL(location.href).searchParams.get("ohmygamePlaytest") }) };
+  window.__TIBUM_PLAYTEST__ = { snapshot: () => ({ x, multiplayer: { roomId: room(), sequence: 1, phase: "playing", players: [] }, flag: new URL(location.href).searchParams.get("tibumPlaytest") }) };
 </script>`,
     );
     const result = await client().run("play", { players: 2, step: ["2: click #join", "2: type {{1:#code}}", "hold right 300", "2: press esc"], settle: 100 });
@@ -252,7 +252,7 @@ describe("play", () => {
       while (performance.now() < end) {}
     });
   });
-  window.__OHMYGAME_PLAYTEST__ = () => ({ ok: true, filterSupported });
+  window.__TIBUM_PLAYTEST__ = () => ({ ok: true, filterSupported });
 </script>`,
     );
     const result = await client().run("play", { engine: "webkit", settle: 500 });
@@ -312,7 +312,7 @@ describe("projects", () => {
     try {
       expect((await client(home).run("project_examples", {})).text).toMatch(/^operation-ironhold +Operation Ironhold +Clear ten hostiles/);
       const made = await client(home).run("project_new", { folder: "lanes", example: "toy-lanes" });
-      expect(made.text).toBe("Made lanes from the example Toy Lanes: game.js, index.html, ohmygame.json.\nNext: cd lanes && omg play");
+      expect(made.text).toBe("Made lanes from the example Toy Lanes: game.js, index.html, tibum.json.\nNext: cd lanes && omg play");
       expect(await (await fetch(new URL("game.js", (await client(path.join(home, "lanes")).run("preview", {})).text))).text()).toBe("roads()");
       // The second one comes from what the first downloaded.
       await client(home).run("project_new", { folder: "lanes-2", example: "toy-lanes" });
@@ -327,15 +327,15 @@ describe("projects", () => {
       // Static example_play skips the preview bridge.
       const playedExample = (await client(home).run("example_play", { id: "circuit-craftsman" })).data as { url: string };
       expect(await (await fetch(playedExample.url)).text()).toBe("<h1>built</h1>");
-      expect((await fetch(new URL("/__ohmygame/bridge.js", playedExample.url))).status).toBe(404);
+      expect((await fetch(new URL("/__tibum/bridge.js", playedExample.url))).status).toBe(404);
 
       // Built with Vite: plays its build at once (with the preview bridge), and builds again once a file changed.
       const circuit = path.join(home, "circuit");
       await client(home).run("project_new", { folder: circuit, example: "circuit-craftsman" });
-      expect(await (await fetch((await client(circuit).run("preview", {})).text)).text()).toBe('<script src="/__ohmygame/bridge.js"></script><h1>built</h1>');
+      expect(await (await fetch((await client(circuit).run("preview", {})).text)).text()).toBe('<script src="/__tibum/bridge.js"></script><h1>built</h1>');
       const later = new Date(Date.now() + 5000);
       utimesSync(path.join(circuit, "src/main.ts"), later, later);
-      expect(await (await fetch((await client(circuit).run("preview", {})).text)).text()).toBe('<script src="/__ohmygame/bridge.js"></script><h1>rebuilt</h1>');
+      expect(await (await fetch((await client(circuit).run("preview", {})).text)).text()).toBe('<script src="/__tibum/bridge.js"></script><h1>rebuilt</h1>');
     } finally {
       delete process.env.OMG_EXAMPLES_URL;
       await examples.close();
@@ -346,7 +346,7 @@ describe("projects", () => {
     const plain = path.join(home, "plain");
     mkdirSync(path.join(plain, "inner"), { recursive: true });
     expect((await client(plain).run("project_init", {})).text).toBe("Made plain a project.");
-    expect(JSON.parse(readFileSync(path.join(plain, "ohmygame.json"), "utf8"))).toEqual({});
+    expect(JSON.parse(readFileSync(path.join(plain, "tibum.json"), "utf8"))).toEqual({});
     expect((await client(path.join(plain, "inner")).run("project_init", {})).text).toBe(`${plain} is already a project.`);
     expect(readdirSync(path.join(plain, "inner"))).toEqual([]);
   });
@@ -382,7 +382,7 @@ describe("projects", () => {
 
   test("new makes a game that plays, and won't write over files", async () => {
     const made = await client(home).run("project_new", { folder: "my game" });
-    expect(made.text).toBe('Made my game from the Canvas 2D template: .gitignore, game.js, index.html, ohmygame.json.\nNext: cd "my game" && omg play');
+    expect(made.text).toBe('Made my game from the Canvas 2D template: .gitignore, game.js, index.html, tibum.json.\nNext: cd "my game" && omg play');
     const result = await client(path.join(home, "my game")).run("play", { step: ["hold right 400"], settle: 300 });
     const data = result.data as { title: string; errors: string[]; failedRequests: string[]; state: { score: number; player: { x: number } } };
     expect(data).toMatchObject({ title: "my game", errors: [], failedRequests: [], state: { score: expect.any(Number) } });
@@ -421,17 +421,17 @@ describe("projects", () => {
       process.env.HOME = realHome;
     }
 
-    // Default .gitignore ignores local .ohmygame/* state and build/env clutter while keeping canvas boards and media.
+    // Default .gitignore ignores local .tibum/* state and build/env clutter while keeping canvas boards and media.
     const repo = path.join(home, "my game");
     execFileSync("git", ["init", "-q"], { cwd: repo });
     const ignored = [
-      ".ohmygame/checkpoints/abc",
-      ".ohmygame/chats/c1.jsonl",
-      ".ohmygame/playtest/1/1.png",
-      ".ohmygame/browser/screenshot.png",
-      ".ohmygame/jobs/j1.json",
-      ".ohmygame/trash/old.png",
-      ".ohmygame/share.json",
+      ".tibum/checkpoints/abc",
+      ".tibum/chats/c1.jsonl",
+      ".tibum/playtest/1/1.png",
+      ".tibum/browser/screenshot.png",
+      ".tibum/jobs/j1.json",
+      ".tibum/trash/old.png",
+      ".tibum/share.json",
       ".tmp/scratch.txt",
       "node_modules/pkg/index.js",
       "dist/index.html",
@@ -439,7 +439,7 @@ describe("projects", () => {
       ".env",
       ".env.local",
     ];
-    const keptInGit = [".ohmygame/canvas/board.json", ".ohmygame/media/gen/hero.png", ".ohmygame/assets.json", ".env.example", "game.js"];
+    const keptInGit = [".tibum/canvas/board.json", ".tibum/media/gen/hero.png", ".tibum/assets.json", ".env.example", "game.js"];
     const checkIgnore = execFileSync("git", ["check-ignore", "--stdin"], {
       cwd: repo,
       input: [...ignored, ...keptInGit].join("\n"),
@@ -456,81 +456,81 @@ describe("projects", () => {
   test("files and assets: the game's, and generated media apart", async () => {
     const root = path.join(home, "stocked");
     await client(home).run("project_new", { folder: "stocked" });
-    for (const file of ["assets/hero.png", "sounds/jump.ogg", "node_modules/x/index.js", ".godot/imported/hero.ctex", ".tmp/qa/1.png", ".ohmygame/media/generated/slime.png", ".ohmygame/playtest/run/1.png"]) {
+    for (const file of ["assets/hero.png", "sounds/jump.ogg", "node_modules/x/index.js", ".godot/imported/hero.ctex", ".tmp/qa/1.png", ".tibum/media/generated/slime.png", ".tibum/playtest/run/1.png"]) {
       mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
       writeFileSync(path.join(root, file), "x");
     }
     const files = (await client(path.join(root, "assets")).run("project_files", {})).data as { files: { path: string }[]; truncated: boolean };
-    expect(files.files.map((file) => file.path).sort()).toEqual([".gitignore", "assets/hero.png", "game.js", "index.html", "ohmygame.json", "sounds/jump.ogg"]);
+    expect(files.files.map((file) => file.path).sort()).toEqual([".gitignore", "assets/hero.png", "game.js", "index.html", "sounds/jump.ogg", "tibum.json"]);
     const assets = await client(root).run("project_assets", {});
     expect((assets.data as { assets: { path: string; kind: string; inGame: boolean }[] }).assets.map(({ path, kind, inGame }) => ({ path, kind, inGame }))).toEqual([
       expect.objectContaining({ inGame: true }),
       expect.objectContaining({ inGame: true }),
-      { path: ".ohmygame/media/generated/slime.png", kind: "image", inGame: false },
+      { path: ".tibum/media/generated/slime.png", kind: "image", inGame: false },
     ]);
     expect(assets.text).toContain("In the game (2):");
     expect(assets.text).toContain("Generated (1):");
     // What the canvas knows of a file comes with it, and follows the file when it's renamed.
-    mkdirSync(path.join(root, ".ohmygame/jobs"), { recursive: true });
-    const slime = { name: "slime.png", path: ".ohmygame/media/generated/slime.png", origin: "generated", prompt: "a green slime" };
-    writeFileSync(path.join(root, ".ohmygame/assets.json"), JSON.stringify({ version: 2, assets: { slime, hero: { name: "hero.png", path: "assets/hero.png", origin: "workspace", sourcedFrom: { source: "Kenney", license: "CC0", item: "x" } } } }));
-    writeFileSync(path.join(root, ".ohmygame/jobs/j1.json"), JSON.stringify({ id: "j1", createdAt: "2026-12-10T00:00:00Z", model: { provider: "fal", id: "flux" }, run: { files: [{ assetId: "slime", path: slime.path }] } }));
+    mkdirSync(path.join(root, ".tibum/jobs"), { recursive: true });
+    const slime = { name: "slime.png", path: ".tibum/media/generated/slime.png", origin: "generated", prompt: "a green slime" };
+    writeFileSync(path.join(root, ".tibum/assets.json"), JSON.stringify({ version: 2, assets: { slime, hero: { name: "hero.png", path: "assets/hero.png", origin: "workspace", sourcedFrom: { source: "Kenney", license: "CC0", item: "x" } } } }));
+    writeFileSync(path.join(root, ".tibum/jobs/j1.json"), JSON.stringify({ id: "j1", createdAt: "2026-12-10T00:00:00Z", model: { provider: "fal", id: "flux" }, run: { files: [{ assetId: "slime", path: slime.path }] } }));
     const facts = async () => Object.fromEntries(((await client(root).run("project_assets", {})).data as { assets: { path: string }[] }).assets.map(({ path, ...asset }) => [path, asset]));
     expect(await facts()).toMatchObject({
       "assets/hero.png": { origin: "source", credit: { source: "Kenney", license: "CC0" } },
       [slime.path]: { origin: "generated", prompt: "a green slime", model: "fal/flux" },
     });
     await client(root).run("file_rename", { path: slime.path, name: "goo.png" });
-    expect(JSON.parse(readFileSync(path.join(root, ".ohmygame/assets.json"), "utf8")).assets.slime.path).toBe(".ohmygame/media/generated/goo.png");
-    expect(await facts()).toMatchObject({ ".ohmygame/media/generated/goo.png": { prompt: "a green slime", model: "fal/flux" } });
-    const deleted = (await client(root).run("file_delete", { path: ".ohmygame/media/generated/goo.png" })).data as { id: string };
-    expect(Object.keys(await facts())).not.toContain(".ohmygame/media/generated/goo.png");
+    expect(JSON.parse(readFileSync(path.join(root, ".tibum/assets.json"), "utf8")).assets.slime.path).toBe(".tibum/media/generated/goo.png");
+    expect(await facts()).toMatchObject({ ".tibum/media/generated/goo.png": { prompt: "a green slime", model: "fal/flux" } });
+    const deleted = (await client(root).run("file_delete", { path: ".tibum/media/generated/goo.png" })).data as { id: string };
+    expect(Object.keys(await facts())).not.toContain(".tibum/media/generated/goo.png");
     await client(root).run("file_restore", { id: deleted.id });
-    expect(Object.keys(await facts())).toContain(".ohmygame/media/generated/goo.png");
-    await expect(client(root).run("file_delete", { path: ".ohmygame/assets.json" })).rejects.toMatchObject({ body: { code: "invalid_input" } });
+    expect(Object.keys(await facts())).toContain(".tibum/media/generated/goo.png");
+    await expect(client(root).run("file_delete", { path: ".tibum/assets.json" })).rejects.toMatchObject({ body: { code: "invalid_input" } });
     // Editor caches (TapTap Maker preview/tooling caches, Unity Library) stay out of file lists, assets, and exports.
     const maker = path.join(home, "maker");
-    for (const file of ["ohmygame.json", ".maker-mcp/config.json", "scripts/main.lua", "assets/hero.png", ".maker-preview/source/assets/hero.png", ".emmylua/types.lua", ".tmp/qa/shot.png"]) {
+    for (const file of ["tibum.json", ".maker-mcp/config.json", "scripts/main.lua", "assets/hero.png", ".maker-preview/source/assets/hero.png", ".emmylua/types.lua", ".tmp/qa/shot.png"]) {
       mkdirSync(path.dirname(path.join(maker, file)), { recursive: true });
       writeFileSync(path.join(maker, file), "x");
     }
     const makerFiles = (await client(maker).run("project_files", {})).data as { files: { path: string }[] };
-    expect(makerFiles.files.map((file) => file.path).sort()).toEqual([".maker-mcp/config.json", "assets/hero.png", "ohmygame.json", "scripts/main.lua"]);
+    expect(makerFiles.files.map((file) => file.path).sort()).toEqual([".maker-mcp/config.json", "assets/hero.png", "scripts/main.lua", "tibum.json"]);
     expect(((await client(maker).run("project_assets", {})).data as { assets: { path: string }[] }).assets.map((asset) => asset.path)).toEqual(["assets/hero.png"]);
-    expect((await projectArchiveFiles(maker)).files.map((file) => file.path)).toEqual([".maker-mcp/config.json", "assets/hero.png", "ohmygame.json", "scripts/main.lua"]);
+    expect((await projectArchiveFiles(maker)).files.map((file) => file.path)).toEqual([".maker-mcp/config.json", "assets/hero.png", "scripts/main.lua", "tibum.json"]);
 
     const unity = path.join(home, "unity-game");
-    for (const file of ["ohmygame.json", "ProjectSettings/ProjectVersion.txt", "Assets/Main.cs", "Library/Artifacts/blob.bin", "Temp/build.tmp"]) {
+    for (const file of ["tibum.json", "ProjectSettings/ProjectVersion.txt", "Assets/Main.cs", "Library/Artifacts/blob.bin", "Temp/build.tmp"]) {
       mkdirSync(path.dirname(path.join(unity, file)), { recursive: true });
       writeFileSync(path.join(unity, file), "x");
     }
-    expect((await projectArchiveFiles(unity)).files.map((file) => file.path)).toEqual(["Assets/Main.cs", "ProjectSettings/ProjectVersion.txt", "ohmygame.json"]);
+    expect((await projectArchiveFiles(unity)).files.map((file) => file.path)).toEqual(["Assets/Main.cs", "ProjectSettings/ProjectVersion.txt", "tibum.json"]);
 
-    // Importing a media file into .ohmygame/media/imported/ records it as uploaded for Assets details, and always consumes page uploads.
+    // Importing a media file into .tibum/media/imported/ records it as uploaded for Assets details, and always consumes page uploads.
     const rawUpload = path.join(home, "uploads", "badge.png");
     mkdirSync(path.dirname(rawUpload), { recursive: true });
     writeFileSync(rawUpload, "png");
-    const imported = (await client(root).run("file_new", { path: ".ohmygame/media/imported/badge.png", from: rawUpload, free: true })).data as { path: string };
-    expect(imported.path).toBe(".ohmygame/media/imported/badge.png");
+    const imported = (await client(root).run("file_new", { path: ".tibum/media/imported/badge.png", from: rawUpload, free: true })).data as { path: string };
+    expect(imported.path).toBe(".tibum/media/imported/badge.png");
     expect(existsSync(rawUpload)).toBe(false);
-    expect(await facts()).toMatchObject({ ".ohmygame/media/imported/badge.png": { kind: "image", inGame: false, origin: "uploaded" } });
+    expect(await facts()).toMatchObject({ ".tibum/media/imported/badge.png": { kind: "image", inGame: false, origin: "uploaded" } });
     const badUpload = path.join(home, "uploads", "bad.png");
     writeFileSync(badUpload, "png");
-    await expect(client(root).run("file_new", { path: ".ohmygame/bad.png", from: badUpload })).rejects.toMatchObject({ body: { code: "invalid_input" } });
+    await expect(client(root).run("file_new", { path: ".tibum/bad.png", from: badUpload })).rejects.toMatchObject({ body: { code: "invalid_input" } });
     expect(existsSync(badUpload)).toBe(false);
 
-    // Case-insensitive guards block OHMYGAME.JSON, .OHMYGAME/*, and .GIT/* on all filesystems.
-    await expect(client(root).run("file_write", { path: "OHMYGAME.JSON", content: "{}" })).rejects.toMatchObject({ body: { code: "invalid_input" } });
-    await expect(client(root).run("file_delete", { path: "OHMYGAME.JSON" })).rejects.toMatchObject({ body: { code: "invalid_input" } });
-    await expect(client(root).run("file_write", { path: ".OHMYGAME/assets.json", content: "{}" })).rejects.toMatchObject({ body: { code: "invalid_input" } });
-    await expect(client(root).run("file_delete", { path: ".OHMYGAME/assets.json" })).rejects.toMatchObject({ body: { code: "invalid_input" } });
+    // Case-insensitive guards block TIBUM.JSON, .TIBUM/*, and .GIT/* on all filesystems.
+    await expect(client(root).run("file_write", { path: "TIBUM.JSON", content: "{}" })).rejects.toMatchObject({ body: { code: "invalid_input" } });
+    await expect(client(root).run("file_delete", { path: "TIBUM.JSON" })).rejects.toMatchObject({ body: { code: "invalid_input" } });
+    await expect(client(root).run("file_write", { path: ".TIBUM/assets.json", content: "{}" })).rejects.toMatchObject({ body: { code: "invalid_input" } });
+    await expect(client(root).run("file_delete", { path: ".TIBUM/assets.json" })).rejects.toMatchObject({ body: { code: "invalid_input" } });
     await expect(client(root).run("file_new", { path: ".GIT/hooks/pre-commit" })).rejects.toMatchObject({ body: { code: "invalid_input" } });
 
     // chosenDesign guards case-insensitively and returns canonical on-disk casing.
     mkdirSync(path.join(root, "Notes"), { recursive: true });
     writeFileSync(path.join(root, "Notes", "GDD.md"), "# Design\n");
-    expect(await chosenDesign(root, { design: "OHMYGAME.JSON" })).toBeUndefined();
-    expect(await chosenDesign(root, { design: ".OHMYGAME/assets.json" })).toBeUndefined();
+    expect(await chosenDesign(root, { design: "TIBUM.JSON" })).toBeUndefined();
+    expect(await chosenDesign(root, { design: ".TIBUM/assets.json" })).toBeUndefined();
     expect(await chosenDesign(root, { design: "Notes/GDD.md" })).toBe("Notes/GDD.md");
     if (existsSync(path.join(root, "notes", "gdd.md"))) {
       expect(await chosenDesign(root, { design: "notes/gdd.md" })).toBe("Notes/GDD.md");
@@ -545,10 +545,10 @@ describe("projects", () => {
     writeFileSync(path.join(root, "art", "cover.png"), "png");
     writeFileSync(path.join(root, "art", "icon.png"), "png");
     writeFileSync(path.join(root, "docs", "gdd.md"), "# GDD\n");
-    mkdirSync(path.join(root, ".ohmygame", "canvas", "boards"), { recursive: true });
-    writeFileSync(path.join(root, ".ohmygame", "canvas", "index.json"), JSON.stringify({ version: 1, boards: [{ id: "main", name: "Main" }] }));
+    mkdirSync(path.join(root, ".tibum", "canvas", "boards"), { recursive: true });
+    writeFileSync(path.join(root, ".tibum", "canvas", "index.json"), JSON.stringify({ version: 1, boards: [{ id: "main", name: "Main" }] }));
     writeFileSync(
-      path.join(root, ".ohmygame", "canvas", "boards", "main.json"),
+      path.join(root, ".tibum", "canvas", "boards", "main.json"),
       JSON.stringify({ id: "main", version: 2, viewport: { width: 1280, height: 720 }, nodes: [{ id: "n1", type: "document", x: 0, y: 0, data: { path: "docs/gdd.md" } }], edges: [] }),
     );
 
@@ -570,23 +570,23 @@ describe("projects", () => {
     await client(root).run("project_cover", { image: "art/cover.png" });
     await client(root).run("project_icon", { image: "art/icon.png" });
     await client(root).run("project_design", { path: "docs/gdd.md" });
-    for (let tries = 0; tries < 50 && projectEvents.filter((e) => e.project === root && e.files.includes("ohmygame.json")).length < 3; tries++) await delay(10);
-    expect(projectEvents.filter((e) => e.project === root && e.files.includes("ohmygame.json")).length).toBeGreaterThanOrEqual(3);
+    for (let tries = 0; tries < 50 && projectEvents.filter((e) => e.project === root && e.files.includes("tibum.json")).length < 3; tries++) await delay(10);
+    expect(projectEvents.filter((e) => e.project === root && e.files.includes("tibum.json")).length).toBeGreaterThanOrEqual(3);
 
     // Rename art/ folder and docs/gdd.md: settings.cover, settings.icon, settings.design, and canvas node all follow, emitting events.
     projectEvents.length = 0;
     canvasEvents.length = 0;
     await client(root).run("file_rename", { path: "art", name: "media" });
     await client(root).run("file_rename", { path: "docs/gdd.md", name: "design.md" });
-    for (let tries = 0; tries < 50 && (!canvasEvents.some((e) => e.project === root) || projectEvents.filter((e) => e.project === root && e.files.includes("ohmygame.json")).length < 2); tries++) await delay(10);
-    expect(JSON.parse(readFileSync(path.join(root, "ohmygame.json"), "utf8"))).toMatchObject({
+    for (let tries = 0; tries < 50 && (!canvasEvents.some((e) => e.project === root) || projectEvents.filter((e) => e.project === root && e.files.includes("tibum.json")).length < 2); tries++) await delay(10);
+    expect(JSON.parse(readFileSync(path.join(root, "tibum.json"), "utf8"))).toMatchObject({
       cover: "media/cover.png",
       icon: "media/icon.png",
       design: "docs/design.md",
     });
-    expect(JSON.parse(readFileSync(path.join(root, ".ohmygame", "canvas", "boards", "main.json"), "utf8")).nodes[0].data.path).toBe("docs/design.md");
+    expect(JSON.parse(readFileSync(path.join(root, ".tibum", "canvas", "boards", "main.json"), "utf8")).nodes[0].data.path).toBe("docs/design.md");
     expect(canvasEvents.some((e) => e.project === root)).toBe(true);
-    expect(projectEvents.filter((e) => e.project === root && e.files.includes("ohmygame.json")).length).toBeGreaterThanOrEqual(2);
+    expect(projectEvents.filter((e) => e.project === root && e.files.includes("tibum.json")).length).toBeGreaterThanOrEqual(2);
 
     controller.abort();
     await listening;
@@ -622,7 +622,7 @@ describe("projects", () => {
     execFileSync("git", ["init", "-q"], { cwd: root });
     execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: root });
     execFileSync("git", ["config", "user.name", "Test"], { cwd: root });
-    execFileSync("git", ["add", "ohmygame.json"], { cwd: root });
+    execFileSync("git", ["add", "tibum.json"], { cwd: root });
     execFileSync("git", ["commit", "-q", "-m", "init"], { cwd: root });
     const outsideDir = path.join(home, "git-outside");
     mkdirSync(outsideDir, { recursive: true });
@@ -647,8 +647,8 @@ describe("projects", () => {
     const p2 = path.join(regHome, "p2");
     mkdirSync(p1);
     mkdirSync(p2);
-    writeFileSync(path.join(p1, "ohmygame.json"), "{}\n");
-    writeFileSync(path.join(p2, "ohmygame.json"), "{}\n");
+    writeFileSync(path.join(p1, "tibum.json"), "{}\n");
+    writeFileSync(path.join(p2, "tibum.json"), "{}\n");
     const registry = new ProjectRegistry(regHome);
     await Promise.all([registry.record(p1), registry.record(p2)]);
     expect((await registry.list()).map((p) => p.root).sort()).toEqual([p1, p2].sort());
@@ -676,8 +676,8 @@ test("preview.changed says which of a previewed game's files changed, not the en
   // macOS replays the setup's writes to a new watcher; those aren't this test's.
   await delay(600);
   events.length = 0;
-  mkdirSync(path.join(game, ".ohmygame", "playtest"), { recursive: true });
-  writeFileSync(path.join(game, ".ohmygame", "playtest", "1.png"), "x");
+  mkdirSync(path.join(game, ".tibum", "playtest"), { recursive: true });
+  writeFileSync(path.join(game, ".tibum", "playtest", "1.png"), "x");
   mkdirSync(path.join(game, "build"), { recursive: true });
   mkdirSync(path.join(game, "out"), { recursive: true });
   writeFileSync(path.join(game, "build", "index.html"), "<h1>build</h1>");
@@ -693,7 +693,7 @@ test("preview.changed says which of a previewed game's files changed, not the en
   await listening;
 });
 
-test("project.changed reports .ohmygame/media/ and game files without reloading preview, and works without a preview", async () => {
+test("project.changed reports .tibum/media/ and game files without reloading preview, and works without a preview", async () => {
   await client().run("preview", {});
   await client().run("project_assets", {});
   const projectEvents: ProjectChangedEvent[] = [];
@@ -714,21 +714,21 @@ test("project.changed reports .ohmygame/media/ and game files without reloading 
   projectEvents.length = 0;
   previewEvents.length = 0;
 
-  // Internal engine folders outside .ohmygame/media/ stay quiet.
-  mkdirSync(path.join(game, ".ohmygame", "playtest"), { recursive: true });
-  mkdirSync(path.join(game, ".ohmygame", "chats", "c1", "files"), { recursive: true });
-  writeFileSync(path.join(game, ".ohmygame", "playtest", "1.png"), "x");
-  writeFileSync(path.join(game, ".ohmygame", "chats", "c1", "files", "ref.png"), "x");
+  // Internal engine folders outside .tibum/media/ stay quiet.
+  mkdirSync(path.join(game, ".tibum", "playtest"), { recursive: true });
+  mkdirSync(path.join(game, ".tibum", "chats", "c1", "files"), { recursive: true });
+  writeFileSync(path.join(game, ".tibum", "playtest", "1.png"), "x");
+  writeFileSync(path.join(game, ".tibum", "chats", "c1", "files", "ref.png"), "x");
   await delay(500);
   expect(projectEvents).toEqual([]);
   expect(previewEvents).toEqual([]);
 
-  // Media imported into .ohmygame/media/ emits project.changed so Assets refreshes live without reloading the game preview.
-  mkdirSync(path.join(game, ".ohmygame", "media", "imported"), { recursive: true });
-  writeFileSync(path.join(game, ".ohmygame", "media", "imported", "hero.png"), "png");
-  for (let tries = 0; tries < 300 && !projectEvents.some((e) => e.files.includes(".ohmygame/media/imported/hero.png")); tries++) await delay(10);
+  // Media imported into .tibum/media/ emits project.changed so Assets refreshes live without reloading the game preview.
+  mkdirSync(path.join(game, ".tibum", "media", "imported"), { recursive: true });
+  writeFileSync(path.join(game, ".tibum", "media", "imported", "hero.png"), "png");
+  for (let tries = 0; tries < 300 && !projectEvents.some((e) => e.files.includes(".tibum/media/imported/hero.png")); tries++) await delay(10);
   await delay(500);
-  expect(projectEvents.flatMap((e) => e.files)).toContain(".ohmygame/media/imported/hero.png");
+  expect(projectEvents.flatMap((e) => e.files)).toContain(".tibum/media/imported/hero.png");
   expect(previewEvents).toEqual([]);
 
   // A project with no preview open still emits project.changed after project_assets starts watching it.
@@ -807,7 +807,7 @@ describe("preview, playtest, recording, and browser hardening", () => {
   test("ensurePlayable single-flights concurrent builds and Previews.open canonicalizes symlinked folders", async () => {
     const built = path.join(home, "single-flight-game");
     mkdirSync(built, { recursive: true });
-    writeFileSync(path.join(built, "ohmygame.json"), "{}");
+    writeFileSync(path.join(built, "tibum.json"), "{}");
     writeFileSync(path.join(built, "package.json"), JSON.stringify({ scripts: { build: "node build.mjs" } }));
     writeFileSync(
       path.join(built, "build.mjs"),
@@ -866,14 +866,14 @@ writeFileSync("dist/index.html", "<h1>single</h1>");
       const page = await browser.newPage();
       await page.addInitScript(`
         window.__messages = [];
-        window.__omgHost = { post(msg) { window.__messages.push({ type: msg.ohmygame, reason: msg.reason, size: msg.data?.size ?? 0 }); } };
+        window.__omgHost = { post(msg) { window.__messages.push({ type: msg.tibum, reason: msg.reason, size: msg.data?.size ?? 0 }); } };
       `);
       await page.goto(preview.url, { waitUntil: "load" });
       // Video-only recording (no AudioContext taps yet) records cleanly without attaching a suspended mixer track.
-      await page.evaluate(`dispatchEvent(new CustomEvent("omg-host", { detail: { ohmygame: "record", action: "start" } }))`);
+      await page.evaluate(`dispatchEvent(new CustomEvent("omg-host", { detail: { tibum: "record", action: "start" } }))`);
       await page.waitForFunction(`window.__messages.some((m) => m.type === "record-started")`);
       await page.waitForTimeout(300);
-      await page.evaluate(`dispatchEvent(new CustomEvent("omg-host", { detail: { ohmygame: "record", action: "stop" } }))`);
+      await page.evaluate(`dispatchEvent(new CustomEvent("omg-host", { detail: { tibum: "record", action: "stop" } }))`);
       await page.waitForFunction(`window.__messages.some((m) => m.type === "record-stopped")`);
       const videoOnly = await page.evaluate<{ type: string; size: number }[]>(`window.__messages`);
       expect(videoOnly.some((m) => m.type === "record-data" && m.size > 0)).toBe(true);
@@ -881,11 +881,11 @@ writeFileSync("dist/index.html", "<h1>single</h1>");
 
       // Multiple AudioContexts (pre-existing + created after recording starts) mix onto one track without multi-track failure.
       await page.evaluate(`(() => { window.__messages.length = 0; window.startLateAudio(); })()`);
-      await page.evaluate(`dispatchEvent(new CustomEvent("omg-host", { detail: { ohmygame: "record", action: "start" } }))`);
+      await page.evaluate(`dispatchEvent(new CustomEvent("omg-host", { detail: { tibum: "record", action: "start" } }))`);
       await page.waitForFunction(`window.__messages.some((m) => m.type === "record-started")`);
       await page.evaluate(`window.startLateAudio()`);
       await page.waitForTimeout(300);
-      await page.evaluate(`dispatchEvent(new CustomEvent("omg-host", { detail: { ohmygame: "record", action: "stop" } }))`);
+      await page.evaluate(`dispatchEvent(new CustomEvent("omg-host", { detail: { tibum: "record", action: "stop" } }))`);
       await page.waitForFunction(`window.__messages.some((m) => m.type === "record-stopped")`);
       const messages = await page.evaluate<{ type: string; size: number }[]>(`window.__messages`);
       expect(messages.some((m) => m.type === "record-data" && m.size > 0)).toBe(true);
@@ -898,7 +898,7 @@ writeFileSync("dist/index.html", "<h1>single</h1>");
         canvas.captureStream = () => {
           throw new DOMException("tainted", "SecurityError");
         };
-        dispatchEvent(new CustomEvent("omg-host", { detail: { ohmygame: "record", action: "start" } }));
+        dispatchEvent(new CustomEvent("omg-host", { detail: { tibum: "record", action: "start" } }));
       })()`);
       const failed = await page.evaluate<{ type: string; reason?: string }[]>(`window.__messages`);
       expect(failed).toContainEqual(expect.objectContaining({ type: "record-failed", reason: "tainted" }));

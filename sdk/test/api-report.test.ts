@@ -7,7 +7,7 @@ test("the SDK's public API matches its report", async () => {
   const files = (await browserSdkResources()) as Record<string, string>;
   const names = ["client", "multiplayer", "index", "errors", "identity", "account", "account-protocol", "cloud", "cloud-protocol", "define-game", "host", "multiplayer-client", "multiplayer-protocol", "peers", "rules", "smoothing", "testing"];
   const report = names.map((name) => `// ${name}.d.ts\n${files[`${name}.d.ts`]}`);
-  await expect(report.join("\n")).toMatchFileSnapshot("../game-sdk/api/ohmygame-sdk.api.d.ts");
+  await expect(report.join("\n")).toMatchFileSnapshot("../game-sdk/api/tibum-sdk.api.d.ts");
   // Test-only injection points stay out of the declarations.
   expect(files["client.d.ts"]).not.toContain("transport");
 });

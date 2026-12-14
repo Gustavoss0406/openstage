@@ -1,5 +1,5 @@
-// Settings → Providers, as OhMyGame's (models-settings.tsx): the default model for each kind of media, then one list
-// of the companies whose keys give OhMyGame its models (`omg provider list`), and installed plugins that make media.
+// Settings → Providers, as Tibum's (models-settings.tsx): the default model for each kind of media, then one list
+// of the companies whose keys give Tibum its models (`omg provider list`), and installed plugins that make media.
 // Each opens a page of its own (/settings/providers/<id>): its key, its models and the plugin that makes its media.
 // A model service's plugin page shows the same page as its Settings.
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useState } from "react";
@@ -99,7 +99,7 @@ interface ModelProvider {
 const nameOf = (provider: ModelProvider) => (provider.displayName ? wordsIn(provider.displayName) : provider.title);
 const pagePath = (provider: ModelProvider) => `/settings/providers/${encodeURIComponent(provider.id)}`;
 
-/** The APIs a custom provider may speak, as OhMyGame's custom provider dialog names them. */
+/** The APIs a custom provider may speak, as Tibum's custom provider dialog names them. */
 const APIS = [
   { value: "openai-completions", label: "OpenAI Chat Completions" },
   { value: "openai-responses", label: "OpenAI Responses" },
@@ -146,18 +146,18 @@ function ProviderList() {
       setModels(Object.fromEntries(lists.media.map((list) => [list.media, list.models])));
       setCodexImage(lists.codexImage);
       setProviders((offered.data as { providers: ModelProvider[] }).providers);
-      setOwn((offered.data as { ohmygame?: OwnModels }).ohmygame);
+      setOwn((offered.data as { tibum?: OwnModels }).tibum);
       if (loadedAgents) setAgents((loadedAgents.data as { agents: AgentRow[] }).agents);
       setFailed(undefined);
     } catch (cause) {
       setFailed(failure(cause));
     }
   }, []);
-  // Signing in or out changes OhMyGame's models; the engine says when it has them.
+  // Signing in or out changes Tibum's models; the engine says when it has them.
   useEffect(() => void load(), [load, user?.id]);
   useEffect(() => onNewEvents((event) => (event.type === "providers.changed" || event.type === "plugin.changed") && void load()), [load]);
   const error = failed ?? config.failed;
-  // Defaults matter once some model can be picked: from a provider, the OhMyGame app, or one set before.
+  // Defaults matter once some model can be picked: from a provider, the Tibum app, or one set before.
   const hasModels = MEDIA.some((media) => models?.[media]?.length || config.value(`gen.${media}`));
   // A custom provider is added whether or not it has a key (a model on this computer needs none).
   const added = providers?.filter((provider) => provider.set || provider.custom) ?? [];
@@ -178,7 +178,7 @@ function ProviderList() {
     ...(addedCount ? [{ value: "added" as const, label: t("settings.providerFilter.added"), count: addedCount }] : []),
     ...KINDS.map((each) => ({ value: each, label: t(`settings.providerKinds.${each}`) })),
   ];
-  // As OhMyGame's: the default for each kind first, each model with its provider's mark; Automatic names the one it takes.
+  // As Tibum's: the default for each kind first, each model with its provider's mark; Automatic names the one it takes.
   const mark = (model: Listed) => {
     const provider = model.name.split("/")[0]!;
     const found = providers?.find((each) => each.id === provider || each.plugin === provider);
@@ -186,7 +186,7 @@ function ProviderList() {
   };
   const defaults = hasModels ? (
       <Group title={t("settings.models")}>
-        {/* As OhMyGame's, a kind shows once some model makes it. */}
+        {/* As Tibum's, a kind shows once some model makes it. */}
         {MEDIA.filter((media) => models?.[media]?.length || config.value(`gen.${media}`)).map((media) => {
           const list = models?.[media] ?? [];
           const rawCurrent = config.value(`gen.${media}`);
@@ -220,14 +220,14 @@ function ProviderList() {
       setFailed(failure(cause));
     }
   };
-  // What OhMyGame brings without a key: the account's models, and Codex Image with Codex.
-  const ownRow = own && (shown === "all" || shown === "language" || (shown === "added" && own.signedIn)) && found("OhMyGame");
+  // What Tibum brings without a key: the account's models, and Codex Image with Codex.
+  const ownRow = own && (shown === "all" || shown === "language" || (shown === "added" && own.signedIn)) && found("Tibum");
   const codexRow = codexImage !== undefined && (shown === "all" || shown === "image" || (shown === "added" && codexImage)) && found("Codex Image");
   const builtIn =
     ownRow || codexRow ? (
-      <section className="settings-group" aria-label="OhMyGame">
+      <section className="settings-group" aria-label="Tibum">
         <div className="settings-card">
-          {ownRow ? <OwnModelsRow own={own} userId={user?.id} onToggle={local && own.signedIn ? (on) => void toggleProvider("ohmygame", on) : undefined} /> : null}
+          {ownRow ? <OwnModelsRow own={own} userId={user?.id} onToggle={local && own.signedIn ? (on) => void toggleProvider("tibum", on) : undefined} /> : null}
           {codexRow ? (
             <CodexImageRow
               on={codexImage}
@@ -331,7 +331,7 @@ function ProviderList() {
   );
 }
 
-/** OhMyGame's own models, from the account signed in: no key, only signing in. */
+/** Tibum's own models, from the account signed in: no key, only signing in. */
 interface OwnModels {
   signedIn: boolean;
   enabled?: boolean;
@@ -377,14 +377,14 @@ function OwnModelsRow({ own, userId, onToggle }: { own: OwnModels; userId?: stri
       </span>
       <div className="settings-row-text">
         <strong>
-          <span className="settings-provider-name">OhMyGame</span>
+          <span className="settings-provider-name">Tibum</span>
         </strong>
         <span className="settings-meta">{meta}</span>
       </div>
       <div className="settings-row-control">
         {own.signedIn ? (
           <>
-            {onToggle ? <Switch checked={enabled} label={t("settings.providerEnableName", { name: "OhMyGame" })} onChange={onToggle} /> : null}
+            {onToggle ? <Switch checked={enabled} label={t("settings.providerEnableName", { name: "Tibum" })} onChange={onToggle} /> : null}
             {hasSubscription || own.models.length ? (
               <Button size="sm" variant="ghost" onClick={() => navigate("/settings/account")}>
                 {t("settings.account.manage")}
@@ -457,7 +457,7 @@ function Kinds({ provider }: { provider: ModelProvider }) {
   );
 }
 
-/** OhMyGame's provider row: its mark, name and what it makes; it opens the provider's page. */
+/** Tibum's provider row: its mark, name and what it makes; it opens the provider's page. */
 function ProviderRow({ provider, onToggle }: { provider: ModelProvider; onToggle?: (id: string, enabled: boolean) => void }) {
   const open = () => navigate(pagePath(provider));
   const name = nameOf(provider);
@@ -494,7 +494,7 @@ function ProviderRow({ provider, onToggle }: { provider: ModelProvider; onToggle
   );
 }
 
-/** An installed plugin, or one that is part of OhMyGame, as `plugin list --all` lists it. */
+/** An installed plugin, or one that is part of Tibum, as `plugin list --all` lists it. */
 interface PluginRow {
   name: string;
   displayName?: Words;
@@ -516,7 +516,7 @@ interface PageModel {
 const FEW_MODELS = 8;
 
 /**
- * One provider's page, as OhMyGame's ConnectedProvider: its key, its models by kind with the default for each kind of
+ * One provider's page, as Tibum's ConnectedProvider: its key, its models by kind with the default for each kind of
  * media, and the plugin that makes its media. `plugin` picks the provider a model service's plugin adds; `embedded`
  * is the plugin's Settings tab, without the page's head or the plugin.
  */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { defineGame, defineRealtimeGame } from "@ohmygame/game-sdk/game";
-import { runRulesTests, SIMULATED_ROUND_RESTART_MS, simulateRoom, test } from "@ohmygame/game-sdk/testing";
+import { defineGame, defineRealtimeGame } from "@tibum/game-sdk/game";
+import { runRulesTests, SIMULATED_ROUND_RESTART_MS, simulateRoom, test } from "@tibum/game-sdk/testing";
 
 /** Each player is dealt cards from a shuffled deck; on their turn they play one, and the first to empty their hand wins. */
 const cards = defineGame({
@@ -192,15 +192,15 @@ describe("simulated rooms for realtime rules", () => {
 
 describe("rules tests", () => {
   it("leaves the running to a runner that collects them, and keeps going after a failure", async () => {
-    const scope = globalThis as { __OHMYGAME_RULES_TESTS__?: { tests: { name: string; run: () => unknown }[] } };
-    scope.__OHMYGAME_RULES_TESTS__ = { tests: [] };
+    const scope = globalThis as { __TIBUM_RULES_TESTS__?: { tests: { name: string; run: () => unknown }[] } };
+    scope.__TIBUM_RULES_TESTS__ = { tests: [] };
     try {
       test("passes", () => {});
       test("fails", () => { throw new Error("Wrong winner."); });
       test("waits", async () => { await Promise.resolve(); });
       expect(() => test("", () => {})).toThrow("test takes a name and a function.");
       const started: string[] = [];
-      const results = await runRulesTests(scope.__OHMYGAME_RULES_TESTS__.tests as never, (name) => started.push(name));
+      const results = await runRulesTests(scope.__TIBUM_RULES_TESTS__.tests as never, (name) => started.push(name));
       expect(started).toEqual(["passes", "fails", "waits"]);
       expect(results.map(({ name, ok, error }) => ({ name, ok, error }))).toEqual([
         { name: "passes", ok: true, error: undefined },
@@ -208,7 +208,7 @@ describe("rules tests", () => {
         { name: "waits", ok: true, error: undefined },
       ]);
     } finally {
-      delete scope.__OHMYGAME_RULES_TESTS__;
+      delete scope.__TIBUM_RULES_TESTS__;
     }
   });
 });

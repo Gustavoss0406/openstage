@@ -12,7 +12,7 @@ import {
   stateChanges,
   describeProtocolMismatch,
   negotiateProtocolVersion,
-} from "@ohmygame/game-sdk/protocol";
+} from "@tibum/game-sdk/protocol";
 
 const manifest = {
   enabled: true,

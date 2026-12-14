@@ -19,22 +19,22 @@ const NAMES = new Set([
   "omg.runSound",
   "omg.projects-sort",
   "omg.projects-layout",
-  "ohmygame:usage-color",
-  "ohmygame:sidebar-collapsed",
-  "ohmygame:sidebar-width",
-  "ohmygame:quick-access-folded",
-  "ohmygame:quick-access-count",
-  "ohmygame:pinned-projects",
-  "ohmygame:project-order",
-  "ohmygame:project-rail-hidden",
-  "ohmygame:layout",
-  "ohmygame:model-recents",
-  "ohmygame:chat-permission",
-  "ohmygame:new-game-kind",
+  "tibum:usage-color",
+  "tibum:sidebar-collapsed",
+  "tibum:sidebar-width",
+  "tibum:quick-access-folded",
+  "tibum:quick-access-count",
+  "tibum:pinned-projects",
+  "tibum:project-order",
+  "tibum:project-rail-hidden",
+  "tibum:layout",
+  "tibum:model-recents",
+  "tibum:chat-permission",
+  "tibum:new-game-kind",
   "omg.onboarding",
 ]);
 /** One per project: its layout, the design document shown. */
-const PREFIXES = ["ohmygame:layout:", "design-document:"];
+const PREFIXES = ["tibum:layout:", "design-document:"];
 /** In the engine once this browser's choices went there, so a later browser takes the engine's instead of its own. */
 const MOVED = "omg.choicesMoved";
 

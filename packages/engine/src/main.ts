@@ -40,7 +40,7 @@ if (positionals[0] !== "serve") {
   process.exit(2);
 }
 
-const home = values.home ?? (process.env.OMG_HOME || path.join(os.homedir(), ".ohmygame"));
+const home = values.home ?? (process.env.OMG_HOME || path.join(os.homedir(), ".tibum"));
 const idleMinutes = Number(values["idle-timeout"] ?? 0);
 
 // No top-level await: a CommonJS bundle (Node's single executables) must be able to run this.
@@ -77,7 +77,7 @@ async function main(): Promise<void> {
       home,
       port: values.port ? Number(values.port) : "last",
       // Everyone's engine on the same address, which the page keeps its choices for; test and dev homes pick their own.
-      ...(path.resolve(home) === path.join(os.homedir(), ".ohmygame") ? { firstPort: DEFAULT_PORT } : {}),
+      ...(path.resolve(home) === path.join(os.homedir(), ".tibum") ? { firstPort: DEFAULT_PORT } : {}),
       idleTimeoutMs: idleMinutes > 0 ? idleMinutes * 60_000 : undefined,
       testEntries,
       modules: [projectModule(), previewModule(), imageModule(), shareModule(), canvasModule(), pluginsModule(), skillsModule(), githubModule(), providersModule(), mcpModule(), searchModule(), browserModule(), generateModule(), chatModule({ drivers: { ...(testEntries ? { fake: fakeDriver } : {}), pi: piDriver(), claude: claudeDriver(), codex: codexDriver() }, more: pluginAgents })],

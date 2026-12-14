@@ -473,7 +473,7 @@ export function browserModule(): EngineModule {
           if (!input.screenshot) return read;
           const picture = await page.screenshot({ timeout: LOAD_MS });
           // In the project, never through a link out of it.
-          const file = await writeInside(project, path.join(".ohmygame", "browser", "screenshot.png"), picture);
+          const file = await writeInside(project, path.join(".tibum", "browser", "screenshot.png"), picture);
           return { ...read, text: `${read.text}\n\nScreenshot: ${file}`, files: [file] };
         },
       }),

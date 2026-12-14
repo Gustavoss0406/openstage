@@ -1,5 +1,5 @@
 // `omg plugin shot`: a picture of one of a plugin's pages as people see it, drawn by the web UI in a headless browser
-// with OhMyGame's components, colours and fonts, so whoever writes the page (often an agent) can look at it. Signed
+// with Tibum's components, colours and fonts, so whoever writes the page (often an agent) can look at it. Signed
 // in to the web UI the way `omg open` is, with a one-time code; the page's calls run as they would in its panel (in
 // the project the call came from). What the page couldn't do (errors, failed calls) comes back with the pictures.
 import { mkdir, writeFile } from "node:fs/promises";
@@ -42,9 +42,9 @@ export function pluginShotEntry(catalog: EntryCatalog, web: WebAccess, engineUrl
   return defineEntry({
     name: "plugin_shot",
     command: ["plugin", "shot"],
-    summary: "Take a picture of a plugin's page as OhMyGame shows it",
+    summary: "Take a picture of a plugin's page as Tibum shows it",
     description:
-      "Draws the page in a headless browser with OhMyGame's page components, colours and fonts, light and dark, and saves PNGs to look at: in the project's .ohmygame/shots when run in a project (its calls then run in the project, as in its panel), else in the engine's shots folder. Also says what went wrong on the page: script errors and calls that failed. Its first page when --page is left out.",
+      "Draws the page in a headless browser with Tibum's page components, colours and fonts, light and dark, and saves PNGs to look at: in the project's .tibum/shots when run in a project (its calls then run in the project, as in its panel), else in the engine's shots folder. Also says what went wrong on the page: script errors and calls that failed. Its first page when --page is left out.",
     risk: "read",
     scope: "global",
     positional: ["plugin"],
@@ -54,7 +54,7 @@ export function pluginShotEntry(catalog: EntryCatalog, web: WebAccess, engineUrl
       appearance: Type.Union([Type.Literal("both"), Type.Literal("light"), Type.Literal("dark")], { default: "both" }),
       width: Type.Integer({ minimum: 240, maximum: 2000, default: 480, description: "In CSS pixels; a project panel is often 400–600 wide" }),
       height: Type.Integer({ minimum: 240, maximum: 2000, default: 720 }),
-      language: Type.Union([Type.Literal("en"), Type.Literal("zh-CN")], { default: "en", description: "The UI language the page is given as <html lang>" }),
+      language: Type.Union([Type.Literal("en"), Type.Literal("pt-BR"), Type.Literal("zh-CN")], { default: "en", description: "The UI language the page is given as <html lang>" }),
       out: Type.Optional(Type.String({ minLength: 1, description: "The folder to save the pictures in" })),
     }),
     async run(input, context) {
@@ -63,7 +63,7 @@ export function pluginShotEntry(catalog: EntryCatalog, web: WebAccess, engineUrl
       const { page: pageId, place } = (await ui.run({ plugin: input.plugin, ...(input.page ? { page: input.page } : {}) }, context)).data as { page: string; place?: string };
       const project = context.cwd ? await findProject(context.cwd).catch(() => undefined) : undefined;
       const pageRoot = place === "project" ? project : undefined;
-      const out = input.out ? path.resolve(context.cwd ?? context.home, input.out) : project ? path.join(project, ".ohmygame", "shots") : path.join(context.home, "shots");
+      const out = input.out ? path.resolve(context.cwd ?? context.home, input.out) : project ? path.join(project, ".tibum", "shots") : path.join(context.home, "shots");
       await mkdir(out, { recursive: true });
 
       context.progress("Starting the browser");
@@ -90,7 +90,7 @@ export function pluginShotEntry(catalog: EntryCatalog, web: WebAccess, engineUrl
           }
           await settled(view, context.signal);
           if (!files.length && (await view.frameLocator("iframe.plugin-panel").locator("select:visible").count().catch(() => 0)) > 0) {
-            problems.push("Native <select> on the page: use <omg-select> so macOS WebKit opens OhMyGame's dropdown instead of an OS-native menu.");
+            problems.push("Native <select> on the page: use <omg-select> so macOS WebKit opens Tibum's dropdown instead of an OS-native menu.");
           }
           const file = path.join(out, `${input.plugin}-${pageId}-${appearance}.png`);
           await writeFile(file, await view.screenshot());

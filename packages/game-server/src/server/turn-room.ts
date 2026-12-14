@@ -1,4 +1,4 @@
-// Copied from OhMyGame packages/server/src/turn-room.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
+// Copied from Tibum packages/server/src/turn-room.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { CloseCode, Room, type Client, type Deferred } from "@colyseus/core";
 import {
@@ -47,7 +47,7 @@ import {
   type RealtimeInput,
   type TurnCommand,
   type TurnCommandResult,
-} from "@ohmygame/game-sdk/protocol";
+} from "@tibum/game-sdk/protocol";
 import type { MultiplayerIdentity } from "./auth.ts";
 import { nextTurn, tickMsOf } from "./game.ts";
 import { describePlayerRange, finishMatch, type GameAdapter } from "./adapters.ts";
@@ -60,7 +60,7 @@ import {
   type HostReply,
   type HostRequest,
   type HostViews,
-} from "@ohmygame/game-sdk/host";
+} from "@tibum/game-sdk/host";
 
 /** A player's auth in a room: who they are, and the protocol version the room speaks to them. */
 export interface RoomIdentity extends MultiplayerIdentity {

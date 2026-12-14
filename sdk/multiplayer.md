@@ -1,13 +1,13 @@
 # Multiplayer game integration
 
-OhMyGame browser multiplayer uses Colyseus rooms over WebSocket. The service
+Tibum browser multiplayer uses Colyseus rooms over WebSocket. The service
 keeps rooms and player membership. Built-in rules execute on the service;
 custom rules execute on a browser host or in deterministic lockstep; owner
 rooms let each page run its own player. These modes have different trust
 guarantees; browser-owned results are not server-authoritative.
 PeerJS and WebRTC are not part of this integration, apart from the SDK's own p2p
 option for owner rooms. Games that bring their own networking, such as PeerJS,
-still build, publish and export as before; OhMyGame does not check for it.
+still build, publish and export as before; Tibum does not check for it.
 
 ## Local playtests
 
@@ -22,7 +22,7 @@ The game agent calls `multiplayer_setup` with `adapterId: "gomoku"`, `"stones"`,
 or realtime rules from [`defineRealtimeGame`](#realtime-rules-with-definerealtimegame),
 which also decide the room's mode;
 the agent writes that file first, and calls setup again after changing it to
-check that it loads. OhMyGame reads only the rules' mode, seats and tick, in a
+check that it loads. Tibum reads only the rules' mode, seats and tick, in a
 worker that gives up after 10 seconds, and reads each version of the file once.
 These rules run on a player's browser, locally and once
 published: turn-based rules and realtime rules with `playerView` use `"host"`;
@@ -37,7 +37,7 @@ loopback port 43139, or on a free port when another process holds it, and
 registers the project's local deployment. This needs no cloud account, public
 backend, signaling server, STUN, or TURN.
 
-The service and its registrations end when OhMyGame quits. Before a game that
+The service and its registrations end when Tibum quits. Before a game that
 declares a local deployment previews, playtests, or publishes locally, the
 daemon starts the service again and registers the same deployment. If the
 service now listens on another port, it rewrites `serverUrl` in
@@ -48,10 +48,10 @@ Setup writes these files under the configured startup directory:
 
 | File                                      | Purpose                                                                        |
 | ----------------------------------------- | ------------------------------------------------------------------------------ |
-| `src/ohmygame/client.js` and declarations | Bundled browser SDK core: `init`, errors, identity, protocol types             |
-| `src/ohmygame/multiplayer.js`             | Room client; imports `./client.js`, so the two stay side by side               |
-| `src/ohmygame/gomoku.js` and declarations | Gomoku board helpers, written only for `gomoku` games                          |
-| `src/ohmygame/README.md`                  | API, identity, room, command, and adapter instructions                         |
+| `src/tibum/client.js` and declarations | Bundled browser SDK core: `init`, errors, identity, protocol types             |
+| `src/tibum/multiplayer.js`             | Room client; imports `./client.js`, so the two stay side by side               |
+| `src/tibum/gomoku.js` and declarations | Gomoku board helpers, written only for `gomoku` games                          |
+| `src/tibum/README.md`                  | API, identity, room, command, and adapter instructions                         |
 | `public/manifest.json`                    | Runtime deployment configuration copied by Vite into the build                 |
 | `multiplayer.json`                        | Source declaration used to detect a build that dropped or changed the manifest |
 
@@ -59,17 +59,17 @@ The game must integrate the SDK; setup does not rewrite gameplay. Start with
 `await init({ allowLocalhost: true })`: it loads `./manifest.json` relative to
 the page directory and validates its `multiplayer` configuration. Enable
 `allowLocalhost` only for local testing. `createMultiplayerClient(game, callbacks)`
-from `./multiplayer.js` (`@ohmygame/game-sdk/multiplayer` in a package build) returns the
+from `./multiplayer.js` (`@tibum/game-sdk/multiplayer` in a package build) returns the
 player's `MultiplayerClient`. The room client lives only in that entry: a game that
-imports nothing but `client.js` or `@ohmygame/game-sdk`, such as a single-player game,
+imports nothing but `client.js` or `@tibum/game-sdk`, such as a single-player game,
 carries no Colyseus code in its build. `multiplayer.js` takes the shared modules from
-`client.js` rather than a copy, so `instanceof OhMyGameError` holds for either file. In a game published to OhMyGame,
-`game.auth.signIn()` signs the player in with their OhMyGame account and rooms use that
+`client.js` rather than a copy, so `instanceof TibumError` holds for either file. In a game published to Tibum,
+`game.auth.signIn()` signs the player in with their Tibum account and rooms use that
 account; see [Game sign-in](game-sign-in.md). A signed-in player who joins without a
 `displayName` shows in the room under their account name. Local builds have no sign-in
 (`game.auth.available` is false). Without a signed-in player, a deployment that allows
 guests joins as one. The service accepts accounts only when it is started with
-`OHMYGAME_ACCOUNT_ISSUER`. Creating the client already asks for the player's token, a
+`TIBUM_ACCOUNT_ISSUER`. Creating the client already asks for the player's token, a
 guest session if needed, and opens a connection to the service, so a join that follows
 waits only for matchmaking and the room's WebSocket. The SDK's requests to the service,
 matchmaking included, go without cookies: the service knows players by token alone, and
@@ -84,9 +84,9 @@ waits, so there only the browser that saved the room gets back in.
 Games must keep this default rather than pass per-tab storage to mint extra
 players. Test another player in a private window or a different browser.
 
-In an OhMyGame playtest, whose page URL has `ohmygamePlaytest=1`, a
+In a Tibum playtest, whose page URL has `tibumPlaytest=1`, a
 `MultiplayerClient` adds `snapshot` to the page's playtest bridge,
-`globalThis.__OHMYGAME_PLAYTEST__`, unless the game defined one. It returns
+`globalThis.__TIBUM_PLAYTEST__`, unless the game defined one. It returns
 `{ multiplayer: { ... } }` with this player's ID, the connection status, the
 room ID and code, and the room as the page shows it: `sequence`, the
 service's newest `confirmedSequence`, the phase, owner, current player,
@@ -102,7 +102,7 @@ contain 16 hexadecimal characters. Render `onSnapshot` data and handle
 not a client-computed board or winner. Stalled connections fail after 15 seconds;
 HTTP requests have their own 10-second timeout. The game must display the error
 and allow retry instead of keeping an indefinite connection spinner. Every SDK
-error is an `OhMyGameError` whose `code` (such as `timeout`, `room_limit`,
+error is an `TibumError` whose `code` (such as `timeout`, `room_limit`,
 `sign_in_required`, or `not_connected`) stays stable while messages may change.
 A snapshot the SDK cannot read, such as one from a service with a newer room
 protocol, or one for another deployment, is dropped and reported once per
@@ -116,7 +116,7 @@ backend listens only on loopback: another device cannot access it through
 comes back on the next preview, playtest, or local publish, which also reloads a
 game's `server/rules.ts` for rooms opened afterwards. Rooms already open keep
 the rules they started with. Custom rules run in the players' browsers here
-and once published, so publishing to OhMyGame needs no server of the game's
+and once published, so publishing to Tibum needs no server of the game's
 own; see [publishing](#publishing).
 
 An agent tests with `game_use`, opening one session per player: each session
@@ -125,9 +125,9 @@ room and reads the invitation code from the page; the others join with it.
 Turn-based play checks one player at a time with `act`. For realtime play,
 `actTogether` gives every player input at once, such as two players walking
 into each other, and its `samples` compare each page's view of the room while
-they move, from each page's `__OHMYGAME_PLAYTEST__.snapshot()`, which the
+they move, from each page's `__TIBUM_PLAYTEST__.snapshot()`, which the
 client provides as described above; see
-[agent game use](https://github.com/WhiteTowerAI/ohmygame/blob/2e054723/docs/runtime.md#agent-game-use). These tests run on loopback
+[agent game use](https://github.com/tibumhq/tibum/blob/2e054723/docs/runtime.md#agent-game-use). These tests run on loopback
 with almost no latency, so they do not show how prediction and smoothing look
 over a real network. They cover at most four players, and do not refresh a
 page or cut its connection.
@@ -136,13 +136,13 @@ For a game that already has the generated files, a separate backend can run with
 a fixed local URL in both manifests:
 
 ```sh
-npx @ohmygame/server dev /absolute/path/to/game-workspace
+npx @tibum/server dev /absolute/path/to/game-workspace
 # in this repository, which also serves the built-in rules:
 bun run multiplayer:local /absolute/path/to/game-workspace
 ```
 
-`ohmygame-server dev` serves only a game's own rules. `bun run multiplayer:local`
-also registers OhMyGame's built-in rules, so it runs games set up with `gomoku`,
+`tibum-server dev` serves only a game's own rules. `bun run multiplayer:local`
+also registers Tibum's built-in rules, so it runs games set up with `gomoku`,
 `stones`, `arena`, or `roam` too. This command reads `multiplayer.json`, listens on its loopback HTTP port, and
 keeps rooms in memory until stopped. A game with its own rules keeps them in
 `server/rules.ts` (or `.js`/`.mjs`), written with
@@ -150,8 +150,8 @@ keeps rooms in memory until stopped. A game with its own rules keeps them in
 [`defineRealtimeGame`](#realtime-rules-with-definerealtimegame) and exported as
 default, under an `adapterId` of its own; `mode` in `multiplayer.json` must match
 the rules. The command bundles that file with what
-it imports, so the rules can share code with the page and need no OhMyGame package
-installed: `@ohmygame/server` and `@ohmygame/game-sdk` imports resolve to the module with
+it imports, so the rules can share code with the page and need no Tibum package
+installed: `@tibum/server` and `@tibum/game-sdk` imports resolve to the module with
 `defineGame` and `defineRealtimeGame`.
 When the rules or their imports change, it reloads them and restarts the rooms;
 an edit that does not load leaves the previous rules running. Serve the game's
@@ -163,15 +163,15 @@ test session.
 
 Every deployment names its rules with a required `adapterId`, which is immutable
 for that deployment. The service plays only the adapters it is given in
-`createMultiplayerServer({ adapters })`: `@ohmygame/server` ships none, and an
+`createMultiplayerServer({ adapters })`: `@tibum/server` ships none, and an
 unknown `adapterId` fails service startup rather than falling back to another
 game. Each adapter declares the `mode` it plays, and a deployment of another mode
 is rejected.
 
-OhMyGame's built-in rules, `gomoku`, `stones`, `arena`, and `roam`, live in the
-private `@ohmygame/games` package (`sdk/games/`). `createBuiltInAdapters()`
+Tibum's built-in rules, `gomoku`, `stones`, `arena`, and `roam`, live in the
+private `@tibum/games` package (`sdk/games/`). `createBuiltInAdapters()`
 returns them by ID; the desktop's local service, `bun run multiplayer:local`, and
-OhMyGame's hosted service (`bun run start:multiplayer`,
+Tibum's hosted service (`bun run start:multiplayer`,
 `sdk/games/src/server.ts`) register them the same way any operator registers
 custom rules.
 
@@ -237,7 +237,7 @@ messages a second.
 `gomoku` requires turn-based mode and declares exactly two seats. Black is
 `state.players[0]`; the service selects `currentPlayerId`. Its `state.game` holds
 a flat 15 × 15 board, move history, winning line, and black/white scores. Use
-`isGomokuState` from `src/ohmygame/gomoku.js` to validate it. The owner sends `start` after both players join;
+`isGomokuState` from `src/tibum/gomoku.js` to validate it. The owner sends `start` after both players join;
 players send `action` with `{ action: "move", point: { r, c } }`. The service
 rejects out-of-turn, out-of-bounds, occupied, and extra-field moves, calculates
 five-in-a-row and draws, and preserves scores across the owner's `restart`,
@@ -272,7 +272,7 @@ rules. Merely declaring an adapter name or a multiplayer manifest is insufficien
 ### Writing rules with `defineGame`
 
 Turn-based rules can be plain functions instead of an adapter.
-`defineGame` (from `@ohmygame/server`, or `@ohmygame/game-sdk/game` for types in the
+`defineGame` (from `@tibum/server`, or `@tibum/game-sdk/game` for types in the
 page) takes `players`, `setup(ctx, previous)` for the game at `start` and
 `restart` (`previous` is the finished match's game on a restart), `moves`, and the
 optional `endIf(G, ctx)`, `playerView(G, ctx, playerId)`, `turnSeconds`
@@ -395,7 +395,7 @@ start the next round on their own.
 ### Testing rules with `simulateRoom`
 
 `simulateRoom(rules, { players, seed?, now?, dropIn?, maxClients? })` from
-`@ohmygame/game-sdk/testing` plays a game's own rules in memory, with no service,
+`@tibum/game-sdk/testing` plays a game's own rules in memory, with no service,
 browser or network. The rules run through the same adapter (`compileGame`)
 and request handling (`runHostRequest`) a room uses, and the simulation keeps
 the room's part as the service does: seats and their connections, the owner,
@@ -406,7 +406,7 @@ reads a clock that only `tick` and `advance` move, so a test plays the same
 game on every run.
 
 ```ts
-import { simulateRoom } from "@ohmygame/game-sdk/testing";
+import { simulateRoom } from "@tibum/game-sdk/testing";
 import rules from "./rules";
 
 const room = simulateRoom(rules, { players: ["a", "b"] }).start();
@@ -425,13 +425,13 @@ room's. Whatever the rules or the room refuse throws an `Error` with the
 message the player would get, and leaves the room unchanged. The simulation
 checks the rules, not the page, the network or the service's timing.
 
-`multiplayer_setup` writes this module into a game as `src/ohmygame/testing.js`
+`multiplayer_setup` writes this module into a game as `src/tibum/testing.js`
 (only multiplayer games get it), and the guide it writes asks the agent to
 test custom rules in `server/rules.test.ts`:
 
 ```ts
 import assert from "node:assert/strict";
-import { test, simulateRoom } from "../src/ohmygame/testing.js";
+import { test, simulateRoom } from "../src/tibum/testing.js";
 import rules from "./rules";
 
 test("a move out of turn is refused", () => {
@@ -441,7 +441,7 @@ test("a move out of turn is refused", () => {
 ```
 
 The agent's `multiplayer_rules_test` tool runs that file, or another one in
-the game's folder, with `runGameRulesTests` from `@ohmygame/server`: it bundles
+the game's folder, with `runGameRulesTests` from `@tibum/server`: it bundles
 the file with what it imports, as rules are bundled, and runs it in a worker.
 `test(name, fn)` sees the worker's registry and leaves the running to it; each
 test runs in turn, a failure does not stop the rest, and a promise a test
@@ -499,7 +499,7 @@ The host can cheat and sees hidden information, so these rules suit casual
 play. Their results never reach a match leaderboard; built-in rules, which the
 service runs, rank players on `match.wins` (see
 [cloud saves and leaderboards](cloud-saves.md)). A self-hosted service may still
-register a game's rules as a server adapter, as `ohmygame-server dev` does; then
+register a game's rules as a server adapter, as `tibum-server dev` does; then
 the service runs them and players need not pass them.
 
 ### Lockstep
@@ -646,7 +646,7 @@ changes from owner keeps working; drop the option then all the same.
 
 Other players' positions reach a page at most once a tick: in realtime
 snapshots, lockstep's `client.confirmed`, and owner rooms' player states.
-`Smoother` from `@ohmygame/game-sdk/multiplayer` keeps each key's recent updates and
+`Smoother` from `@tibum/game-sdk/multiplayer` keeps each key's recent updates and
 gives the value to draw at the current time; it runs on the page only.
 `client.tickMs` is the room's tick, which a `Smoother` takes as `intervalMs`.
 
@@ -726,7 +726,7 @@ Games keep the `client.js` they were built with, so the room protocol is
 negotiated when a player joins. The SDK sends the newest protocol it speaks as
 `protocolVersion`, and the oldest it still speaks as `minProtocolVersion` once
 there is more than one; the service, which speaks
-`MULTIPLAYER_PROTOCOL_VERSIONS` (`@ohmygame/game-sdk/protocol`), picks the newest
+`MULTIPLAYER_PROTOCOL_VERSIONS` (`@tibum/game-sdk/protocol`), picks the newest
 version both share and reports it as `protocolVersion` in `ready`. A service
 from before negotiation reports none and speaks version 1. When they share none,
 the join fails with `protocol_unsupported`, whose message says whether the game
@@ -757,16 +757,16 @@ the service rewrites them on every upgrade to the address it trusts
 
 Local debug publishing permits loopback deployments, checks the live local
 registration, and creates a temporary local snapshot. It does not upload to a
-hosted service. Public publishing requires OhMyGame's game service: the production
-one, `https://games.ohmygame.ai`, for a desktop that publishes to the production
-cloud, or the one `OHMYGAME_GAME_SERVICE_URL` (or `MULTIPLAYER_PUBLISH_SERVER_URL`)
+hosted service. Public publishing requires Tibum's game service: the production
+one, `https://tibum.gg`, for a desktop that publishes to the production
+cloud, or the one `TIBUM_GAME_SERVICE_URL` (or `MULTIPLAYER_PUBLISH_SERVER_URL`)
 names, which also overrides the default.
 
 A game set up with `multiplayer_setup` declares its local deployment. Public
 publishing registers the same rooms with the game service, as the game's
-publisher, once the game has its OhMyGame ID: `POST
+publisher, once the game has its Tibum ID: `POST
 /v1/games/:gameId/deployments` with `{ mode, adapterId, maxClients, roomPolicy,
-reconnectSeconds }` and the publisher's OhMyGame access token. The service asks
+reconnectSeconds }` and the publisher's Tibum access token. The service asks
 the cloud API who owns the game (`cloudGameOwnerCheck`: `GET
 {cloud}/v1/games/:gameId` with that token), names the deployment from its
 settings, so publishing the same settings again finds the same deployment and a
@@ -777,21 +777,21 @@ registered deployment. Custom rules (`host` and `lockstep`) and `owner` rooms
 register like built-in ones: they run in the players' browsers, so the service
 keeps their rooms without the game's rules (`resolveGameAdapter`). A service
 needs a game's rules only to run them itself, as a self-hosted
-`ohmygame-server dev` does. The service takes registrations when created with
+`tibum-server dev` does. The service takes registrations when created with
 `registration`; the hosted entry enables it with `GAME_SERVICE_PUBLIC_URL` (its
-own HTTPS origin) and `OHMYGAME_CLOUD_API_URL`. A deployment passed explicitly
+own HTTPS origin) and `TIBUM_CLOUD_API_URL`. A deployment passed explicitly
 in the publish request must instead already be registered and match exactly.
 
 Export web build, and a plugin command that takes the web build, register
-nothing: an export has no OhMyGame game to register rooms for. Its manifest keeps
+nothing: an export has no Tibum game to register rooms for. Its manifest keeps
 the deployment the build names, usually the local service, so whoever hosts the
 export points it at their own game service. The build must still carry the
 deployment the game declares.
 
-See [the multiplayer service guide](https://github.com/WhiteTowerAI/ohmygame/blob/2e054723/docs/google-playground-multiplayer.md) for public
+See [the multiplayer service guide](https://github.com/tibumhq/tibum/blob/2e054723/docs/google-playground-multiplayer.md) for public
 backend operation; public deployment is independent of local testing.
 
-### Running OhMyGame's game service
+### Running Tibum's game service
 
 `bun run start:multiplayer` (`sdk/games/src/server.ts`), from the repository
 root after `bun run build:multiplayer`, runs the hosted service with the
@@ -804,10 +804,10 @@ variables already set, such as Railway's, take precedence. Its settings:
 | `MULTIPLAYER_DATABASE_PATH` | The SQLite file for rooms and registered deployments. Keep it on a persistent volume, or turn-based rooms and registrations are lost on redeploy. |
 | `PORT` or `MULTIPLAYER_PORT`, `MULTIPLAYER_HOST`, `MULTIPLAYER_MAX_ROOMS`, `MULTIPLAYER_PUBLIC_ADDRESS` | Where it listens, its room limit, and Colyseus's public address. |
 | `MULTIPLAYER_CLIENT_IP_HEADER` or `MULTIPLAYER_TRUST_PROXY_HOPS` | The real client behind the ingress; see [client addresses](#client-addresses). |
-| `OHMYGAME_ACCOUNT_ISSUER` | The account service whose game tokens sign players in; must equal the cloud's `GAME_SIGN_IN_ISSUER` and the issuer OhMyGame writes into published games. Guests only without it. |
-| `OHMYGAME_CLOUD_API_URL` | The cloud API, for which games are published and who owns them. |
-| `GAME_SERVICE_PUBLIC_URL` | This service's HTTPS origin; with `OHMYGAME_CLOUD_API_URL`, publishers may register deployments. OhMyGame's `OHMYGAME_GAME_SERVICE_URL` must name the same origin. |
-| `GAME_DATA_DATABASE_URL` | Postgres for cloud saves and leaderboards; requires `OHMYGAME_CLOUD_API_URL`. |
+| `TIBUM_ACCOUNT_ISSUER` | The account service whose game tokens sign players in; must equal the cloud's `GAME_SIGN_IN_ISSUER` and the issuer Tibum writes into published games. Guests only without it. |
+| `TIBUM_CLOUD_API_URL` | The cloud API, for which games are published and who owns them. |
+| `GAME_SERVICE_PUBLIC_URL` | This service's HTTPS origin; with `TIBUM_CLOUD_API_URL`, publishers may register deployments. Tibum's `TIBUM_GAME_SERVICE_URL` must name the same origin. |
+| `GAME_DATA_DATABASE_URL` | Postgres for cloud saves and leaderboards; requires `TIBUM_CLOUD_API_URL`. |
 | `GAME_DATA_ADMIN_TOKEN` | Enables the operator route that deletes an account's data. |
 | `MULTIPLAYER_DEPLOYMENTS_FILE` | Optional: deployments an operator lists by hand, as a JSON array. |
 

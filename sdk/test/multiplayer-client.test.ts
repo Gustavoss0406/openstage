@@ -1,8 +1,8 @@
 import { Client, type Room } from "@colyseus/sdk";
 import { describe, expect, it, vi } from "vitest";
-import { init, isOhMyGameError, OhMyGameError, shareUrl } from "@ohmygame/game-sdk";
-import { createMultiplayerClient, MultiplayerClient, Smoother } from "@ohmygame/game-sdk/multiplayer";
-import { ROOM_MESSAGES_PER_SECOND, type MultiplayerManifestConfig } from "@ohmygame/game-sdk/protocol";
+import { init, isTibumError, TibumError, shareUrl } from "@tibum/game-sdk";
+import { createMultiplayerClient, MultiplayerClient, Smoother } from "@tibum/game-sdk/multiplayer";
+import { ROOM_MESSAGES_PER_SECOND, type MultiplayerManifestConfig } from "@tibum/game-sdk/protocol";
 import { TickClock, TickPacer } from "../game-sdk/src/pacing.js";
 import { OWNER_DIRECT_INTERVAL_MS, OwnerSession } from "../game-sdk/src/owner.js";
 import { DEFAULT_ICE_SERVERS, P2P_CONNECT_TIMEOUT_MS, P2P_MAX_PLAYERS, P2P_RETRY_MS, PeerMesh } from "../game-sdk/src/peers.js";
@@ -23,7 +23,7 @@ const manifest: MultiplayerManifestConfig = {
 };
 
 describe("SDK entries", () => {
-  it("keeps the room client out of a game that imports only @ohmygame/game-sdk", async () => {
+  it("keeps the room client out of a game that imports only @tibum/game-sdk", async () => {
     const { build } = await import("esbuild");
     const bundle = async (contents: string) => {
       const result = await build({
@@ -32,13 +32,13 @@ describe("SDK entries", () => {
         write: false,
         platform: "browser",
         format: "esm",
-        conditions: ["ohmygame-source"],
+        conditions: ["tibum-source"],
       });
       return result.outputFiles[0]!.text;
     };
-    const solo = await bundle(`import { init } from "@ohmygame/game-sdk"; init().then(console.log);`);
+    const solo = await bundle(`import { init } from "@tibum/game-sdk"; init().then(console.log);`);
     const rooms = await bundle(
-      `import { init } from "@ohmygame/game-sdk"; import { createMultiplayerClient } from "@ohmygame/game-sdk/multiplayer";
+      `import { init } from "@tibum/game-sdk"; import { createMultiplayerClient } from "@tibum/game-sdk/multiplayer";
       init().then((game) => createMultiplayerClient(game));`,
     );
     expect(solo).not.toContain("@colyseus");
@@ -49,11 +49,11 @@ describe("SDK entries", () => {
   it("shares a published game's page, and the game's own address elsewhere", () => {
     let page: string | undefined;
     vi.stubGlobal("document", { querySelector: () => (page ? { content: page } : null) });
-    vi.stubGlobal("location", new URL("https://g-1.ohmygame.zone/?room=OLD&level=2#menu"));
+    vi.stubGlobal("location", new URL("https://g-1.tibum.zone/?room=OLD&level=2#menu"));
     try {
-      expect(shareUrl({ room: "ABC" })).toBe("https://g-1.ohmygame.zone/?room=ABC&level=2#menu");
-      page = "https://www.ohmygame.ai/g/meta-run";
-      expect(shareUrl({ room: "ABC" })).toBe("https://www.ohmygame.ai/g/meta-run?room=ABC");
+      expect(shareUrl({ room: "ABC" })).toBe("https://g-1.tibum.zone/?room=ABC&level=2#menu");
+      page = "https://www.tibum.app/g/meta-run";
+      expect(shareUrl({ room: "ABC" })).toBe("https://www.tibum.app/g/meta-run?room=ABC");
       expect(shareUrl()).toBe(page);
     } finally {
       vi.unstubAllGlobals();
@@ -92,7 +92,7 @@ describe("multiplayer connection failures", () => {
     expect(client.status).toBe("error");
     expect(statuses).toEqual(["connecting", "error"]);
     expect(errors).toHaveLength(1);
-    expect(isOhMyGameError(errors[0], "timeout")).toBe(true);
+    expect(isTibumError(errors[0], "timeout")).toBe(true);
     client.dispose();
   });
 
@@ -113,7 +113,7 @@ describe("multiplayer connection failures", () => {
       leave: vi.fn(async () => {}),
     } as unknown as Room;
     vi.spyOn(transport, "create").mockResolvedValue(room);
-    const errors: OhMyGameError[] = [];
+    const errors: TibumError[] = [];
     const snapshots: unknown[] = [];
     const client = new MultiplayerClient(
       { manifest, transport, identity: { getToken: async () => "account-token" } },
@@ -133,7 +133,7 @@ describe("multiplayer connection failures", () => {
     handlers.get("snapshot")!({ ...snapshot, state: { ...snapshot.state, phase: "voting" } });
     handlers.get("snapshot")!({ ...snapshot, deploymentId: "v2" });
     expect(errors).toHaveLength(1);
-    expect(isOhMyGameError(errors[0], "invalid_response")).toBe(true);
+    expect(isTibumError(errors[0], "invalid_response")).toBe(true);
     expect(client.snapshot).toBeUndefined();
     handlers.get("snapshot")!(snapshot);
     // An out-of-date snapshot is normal and stays quiet.
@@ -339,7 +339,7 @@ describe("multiplayer connection failures", () => {
     const local = { multiplayer: { ...manifest, serverUrl: "http://127.0.0.1:43139" } };
     await expect(init({ manifest: local })).rejects.toMatchObject({ code: "not_configured", message: expect.stringMatching(/allowLocalhost/) });
     expect((await init({ manifest: local, allowLocalhost: true })).multiplayer?.serverUrl).toBe("http://127.0.0.1:43139");
-    await expect(init({ manifest: { multiplayer: { enabled: true } } })).rejects.toBeInstanceOf(OhMyGameError);
+    await expect(init({ manifest: { multiplayer: { enabled: true } } })).rejects.toBeInstanceOf(TibumError);
 
     const accounts = await init({ manifest: { multiplayer: { ...manifest, authPolicy: "account-required" } } });
     const transport = new Client(manifest.serverUrl);
@@ -361,7 +361,7 @@ describe("multiplayer connection failures", () => {
 
 describe("playtest snapshot", () => {
   type Bridge = { snapshot?: () => { multiplayer: Record<string, unknown> }; reset?: () => void };
-  const scope = globalThis as { __OHMYGAME_PLAYTEST__?: Bridge };
+  const scope = globalThis as { __TIBUM_PLAYTEST__?: Bridge };
   const roomSnapshot = {
     roomId: "room-1",
     gameId: manifest.gameId,
@@ -410,15 +410,15 @@ describe("playtest snapshot", () => {
     vi.stubGlobal("location", { search });
     return () => {
       vi.unstubAllGlobals();
-      delete scope.__OHMYGAME_PLAYTEST__;
+      delete scope.__TIBUM_PLAYTEST__;
     };
   }
 
-  it("offers each page's room to OhMyGame's playtest, and takes it back on dispose", async () => {
-    const restore = inPlaytest("?ohmygamePlaytest=1");
+  it("offers each page's room to Tibum's playtest, and takes it back on dispose", async () => {
+    const restore = inPlaytest("?tibumPlaytest=1");
     try {
       const client = await joined();
-      expect(scope.__OHMYGAME_PLAYTEST__!.snapshot!()).toEqual({
+      expect(scope.__TIBUM_PLAYTEST__!.snapshot!()).toEqual({
         multiplayer: {
           playerId: undefined,
           status: client.status,
@@ -435,9 +435,9 @@ describe("playtest snapshot", () => {
         },
       });
       // What the agent reads must survive JSON, as game_use copies it.
-      expect(JSON.parse(JSON.stringify(scope.__OHMYGAME_PLAYTEST__!.snapshot!()))).toMatchObject({ multiplayer: { sequence: 3 } });
+      expect(JSON.parse(JSON.stringify(scope.__TIBUM_PLAYTEST__!.snapshot!()))).toMatchObject({ multiplayer: { sequence: 3 } });
       client.dispose();
-      expect(scope.__OHMYGAME_PLAYTEST__).toBeUndefined();
+      expect(scope.__TIBUM_PLAYTEST__).toBeUndefined();
     } finally {
       restore();
     }
@@ -447,7 +447,7 @@ describe("playtest snapshot", () => {
     const restore = inPlaytest("?level=2");
     try {
       const client = await joined();
-      expect(scope.__OHMYGAME_PLAYTEST__).toBeUndefined();
+      expect(scope.__TIBUM_PLAYTEST__).toBeUndefined();
       client.dispose();
     } finally {
       restore();
@@ -455,21 +455,21 @@ describe("playtest snapshot", () => {
   });
 
   it("keeps a game's own snapshot, and joins a bridge that has none", async () => {
-    const restore = inPlaytest("?ohmygamePlaytest=1");
+    const restore = inPlaytest("?tibumPlaytest=1");
     try {
       const own = () => ({ multiplayer: { mine: true } });
-      scope.__OHMYGAME_PLAYTEST__ = { snapshot: own };
+      scope.__TIBUM_PLAYTEST__ = { snapshot: own };
       const first = await joined();
-      expect(scope.__OHMYGAME_PLAYTEST__.snapshot).toBe(own);
+      expect(scope.__TIBUM_PLAYTEST__.snapshot).toBe(own);
       first.dispose();
-      expect(scope.__OHMYGAME_PLAYTEST__.snapshot).toBe(own);
+      expect(scope.__TIBUM_PLAYTEST__.snapshot).toBe(own);
 
       const reset = vi.fn();
-      scope.__OHMYGAME_PLAYTEST__ = { reset };
+      scope.__TIBUM_PLAYTEST__ = { reset };
       const second = await joined();
-      expect(scope.__OHMYGAME_PLAYTEST__.snapshot!()).toMatchObject({ multiplayer: { roomId: "room-1" } });
+      expect(scope.__TIBUM_PLAYTEST__.snapshot!()).toMatchObject({ multiplayer: { roomId: "room-1" } });
       second.dispose();
-      expect(scope.__OHMYGAME_PLAYTEST__).toEqual({ reset });
+      expect(scope.__TIBUM_PLAYTEST__).toEqual({ reset });
     } finally {
       restore();
     }

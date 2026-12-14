@@ -1,4 +1,4 @@
-// Projects: a folder with ohmygame.json. `omg init` marks one, `omg new` makes
+// Projects: a folder with tibum.json. `omg init` marks one, `omg new` makes
 // a small playable start. The engine owns both; the old app learns of a
 // project when a bridged command first needs it.
 import { createReadStream, existsSync } from "node:fs";
@@ -42,16 +42,16 @@ export const STARTS: Record<string, { summary: string; template?: string; notes?
   web: { summary: "a small playable web game to replace", template: DEFAULT_TEMPLATE },
   general: {
     summary: "a game whose engine isn't chosen yet",
-    notes: "This game's engine isn't chosen yet. Before building it, suggest an engine or framework that suits what the person wants, and say why; a web game plays in OhMyGame's preview and shares as a link, so it is the easiest. Start once they agree.",
+    notes: "This game's engine isn't chosen yet. Before building it, suggest an engine or framework that suits what the person wants, and say why; a web game plays in Tibum's preview and shares as a link, so it is the easiest. Start once they agree.",
   },
   assets: {
     summary: "assets made on the canvas, without a game",
     notes: "This project is for assets, not a game: images, sprites, video, audio and 3D models, made with `omg gen` and kept on the canvas (`omg canvas`). Don't make a game here unless the person asks for one.",
   },
   plugin: {
-    summary: "an OhMyGame plugin to make, in plugin/",
+    summary: "a Tibum plugin to make, in plugin/",
     notes:
-      "This project makes an OhMyGame plugin in plugin/. Reshape the starter files to fit what the person asks for: omit \"entries\" (and delete plugin/entries.mjs) for a pure frontend panel, mark UI-only backend helpers `agents: false` so they don't clutter agents' tools, omit \"pages\" (and delete plugin/pages/) for a CLI/Skill-only plugin, and choose the right page `place` (\"project\" for a per-project Dock tab, \"sidebar\" for a global cross-project workspace, \"settings\" or \"home\"). Name it for what it does, author a clean `plugin/assets/icon.svg` (`viewBox=\"0 0 24 24\"` on a rounded filled tile, referenced as `\"icon\": \"assets/icon.svg\"`), and follow the ohmygame-plugin Skill: `omg plugin check plugin` after each change, `omg plugin dev plugin --yes` once if not yet linked (every save loads it again; open pages live in the Dock), `omg plugin shot <name>` whenever it has a page so you inspect both the light and dark PNGs and fix any visual or console issues, and `omg plugin publish plugin` only when the person asks. Keep the plugin's files inside plugin/.",
+      "This project makes a Tibum plugin in plugin/. Reshape the starter files to fit what the person asks for: omit \"entries\" (and delete plugin/entries.mjs) for a pure frontend panel, mark UI-only backend helpers `agents: false` so they don't clutter agents' tools, omit \"pages\" (and delete plugin/pages/) for a CLI/Skill-only plugin, and choose the right page `place` (\"project\" for a per-project Dock tab, \"sidebar\" for a global cross-project workspace, \"settings\" or \"home\"). Name it for what it does, author a clean `plugin/assets/icon.svg` (`viewBox=\"0 0 24 24\"` on a rounded filled tile, referenced as `\"icon\": \"assets/icon.svg\"`), and follow the tibum-plugin Skill: `omg plugin check plugin` after each change, `omg plugin dev plugin --yes` once if not yet linked (every save loads it again; open pages live in the Dock), `omg plugin shot <name>` whenever it has a page so you inspect both the light and dark PNGs and fix any visual or console issues, and `omg plugin publish plugin` only when the person asks. Keep the plugin's files inside plugin/.",
     plugin: true,
   },
 };
@@ -209,7 +209,7 @@ export function projectModule(): EngineModule {
       defineEntry({
         name: "project_init",
         command: ["init"],
-        summary: "Make this folder an OhMyGame project",
+        summary: "Make this folder a Tibum project",
         description: `Writes ${PROJECT_FILE} here, so project commands such as \`omg gen image\` and \`omg play\` work in this folder and the ones inside it. Nothing changes when this folder or one above it is already a project.`,
         risk: "write",
         scope: "global",
@@ -233,7 +233,7 @@ export function projectModule(): EngineModule {
         name: "project_new",
         command: ["new"],
         summary: "Make a new web game project to start from",
-        description: `Makes the folder with a small playable web game from a template (index.html, game.js, ${PROJECT_FILE}): a player moved with the arrow keys, WASD or by holding a finger on the screen, a score, and the window.__OHMYGAME_PLAYTEST__ hook \`omg play\` reads. Replace it with the real game. Templates: canvas (Canvas 2D, no library; the default), phaser (Phaser 4) and three (three.js), with the library copied into vendor/ so no network or build step is needed; plugins add theirs as <plugin>/<template>. \`omg templates\` lists them all. --from <zip or folder> starts from a game instead: an \`omg export\` ZIP, the old app's, any zipped game folder (one folder at the top is taken as the game) or a folder, copied without node_modules, .git, .env files or the running state of the computer it came from. --kind general or assets makes a project with no game yet, and notes for agents in AGENTS.md. The folder must not exist yet, or be empty.`,
+        description: `Makes the folder with a small playable web game from a template (index.html, game.js, ${PROJECT_FILE}): a player moved with the arrow keys, WASD or by holding a finger on the screen, a score, and the window.__TIBUM_PLAYTEST__ hook \`omg play\` reads. Replace it with the real game. Templates: canvas (Canvas 2D, no library; the default), phaser (Phaser 4) and three (three.js), with the library copied into vendor/ so no network or build step is needed; plugins add theirs as <plugin>/<template>. \`omg templates\` lists them all. --from <zip or folder> starts from a game instead: an \`omg export\` ZIP, the old app's, any zipped game folder (one folder at the top is taken as the game) or a folder, copied without node_modules, .git, .env files or the running state of the computer it came from. --kind general or assets makes a project with no game yet, and notes for agents in AGENTS.md. The folder must not exist yet, or be empty.`,
         risk: "write",
         scope: "global",
         positional: ["folder"],
@@ -341,7 +341,7 @@ export function projectModule(): EngineModule {
               const baseSlug = !autoPlaced && validSlug(word) ? word : "my-plugin";
               let name = baseSlug;
               for (let number = 2; !freeSlug(name); number++) name = `${baseSlug.slice(0, 36)}-${number}`;
-              for (const [file, text] of Object.entries({ ...prefixed(scaffold(name, { page: true, skill: false }), PLUGIN_FOLDER), [path.join(PROJECT_SKILLS, "ohmygame-plugin", "SKILL.md")]: pluginSkill() })) {
+              for (const [file, text] of Object.entries({ ...prefixed(scaffold(name, { page: true, skill: false }), PLUGIN_FOLDER), [path.join(PROJECT_SKILLS, "tibum-plugin", "SKILL.md")]: pluginSkill() })) {
                 await mkdir(path.dirname(path.join(root, file)), { recursive: true });
                 await writeFile(path.join(root, file), text);
               }
@@ -377,7 +377,7 @@ export function projectModule(): EngineModule {
         name: "project_export",
         command: ["export"],
         summary: "Pack this project into a ZIP, to move it or give it to someone",
-        description: `Writes the project's files into a new .zip (not replacing one): the game, ${PROJECT_FILE}, the canvas and the generated media, without the chats (--chats adds them, for another computer of the person's own), node_modules, .git, .env files, a build the game's build script makes again, or what only this computer needs (running jobs, playtests, the share link, checkpoints). --game-only leaves out all of OhMyGame's files (.ohmygame/ and ${PROJECT_FILE}). \`omg new <folder> --from <zip>\` starts a project from it, here or on another computer.`,
+        description: `Writes the project's files into a new .zip (not replacing one): the game, ${PROJECT_FILE}, the canvas and the generated media, without the chats (--chats adds them, for another computer of the person's own), node_modules, .git, .env files, a build the game's build script makes again, or what only this computer needs (running jobs, playtests, the share link, checkpoints). --game-only leaves out all of Tibum's files (.tibum/ and ${PROJECT_FILE}). \`omg new <folder> --from <zip>\` starts a project from it, here or on another computer.`,
         risk: "write",
         scope: "project",
         positional: ["file"],
@@ -385,7 +385,7 @@ export function projectModule(): EngineModule {
           file: Type.Optional(Type.String({ minLength: 1, description: "The .zip to write; <project>.zip (with --web, <project>-web.zip) next to the project by default" })),
           web: Type.Boolean({ default: false, description: "Only the game as it goes online with `omg share publish` (its build, for a game that builds), to host on any web server" }),
           chats: Type.Boolean({ default: false, description: "Also the project's chats: for moving it to another computer of your own, not for giving it to someone" }),
-          gameOnly: Type.Boolean({ default: false, description: "Only the game's own files, without the canvas, media records, chats or ohmygame.json" }),
+          gameOnly: Type.Boolean({ default: false, description: "Only the game's own files, without the canvas, media records, chats or tibum.json" }),
         }),
         async run(input, context) {
           const root = await projectRoot(context.cwd ?? process.cwd());
@@ -404,7 +404,7 @@ export function projectModule(): EngineModule {
             if (cause.code === "EEXIST") throw new EngineError("conflict", `${out} is already there; give another name.`);
             throw cause;
           });
-          const left = input.gameOnly ? " Only the game: no canvas, media records, chats or ohmygame.json." : input.chats ? "" : " The chats aren't in it (--chats adds them).";
+          const left = input.gameOnly ? " Only the game: no canvas, media records, chats or tibum.json." : input.chats ? "" : " The chats aren't in it (--chats adds them).";
           return { text: `Wrote ${out}: ${files} file${files === 1 ? "" : "s"}, ${size(bytes)}.${left} \`omg new <folder> --from ${path.basename(out)}\` starts a project from it.`, data: { root, file: out, files, bytes }, files: [out] };
         },
       }),
@@ -682,7 +682,7 @@ export function projectModule(): EngineModule {
         name: "project_files",
         command: ["project", "files"],
         summary: "List the project's files",
-        description: `The files of the project, folder by folder, with sizes. Leaves out .git, node_modules, dist, .vite and .ohmygame (the engine's own work); at most ${MAX_FILES}.`,
+        description: `The files of the project, folder by folder, with sizes. Leaves out .git, node_modules, dist, .vite and .tibum (the engine's own work); at most ${MAX_FILES}.`,
         risk: "read",
         scope: "project",
         input: Type.Object({}),
@@ -705,7 +705,7 @@ export function projectModule(): EngineModule {
         name: "project_assets",
         command: ["project", "assets"],
         summary: "List the project's pictures, sounds, videos and models",
-        description: "Media in the game's folders (inGame), then media generated into .ohmygame/media/ that the game doesn't use yet, newest first in each. Paths are relative to the project.",
+        description: "Media in the game's folders (inGame), then media generated into .tibum/media/ that the game doesn't use yet, newest first in each. Paths are relative to the project.",
         risk: "read",
         scope: "project",
         input: Type.Object({}),
@@ -739,7 +739,7 @@ export function projectModule(): EngineModule {
           const file = path.resolve(root, input.file);
           if (file !== root && !file.startsWith(`${root}${path.sep}`)) throw new EngineError("invalid_input", `${input.file} isn't in the project.`);
           if (!existsSync(file)) throw new EngineError("not_found", `There is no ${input.file} in the project.`);
-          // "." is the project itself: its folder opens, as OhMyGame's project menu's Open folder.
+          // "." is the project itself: its folder opens, as Tibum's project menu's Open folder.
           const [command, ...args] =
             file === root
               ? [process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open", root]
@@ -771,8 +771,8 @@ function size(bytes: number): string {
 }
 
 /**
- * Names `image` (relative to `cwd`) in ohmygame.json as the project's cover or icon, or takes the name out when
- * there is none; returns the picture as ohmygame.json now has it.
+ * Names `image` (relative to `cwd`) in tibum.json as the project's cover or icon, or takes the name out when
+ * there is none; returns the picture as tibum.json now has it.
  */
 async function setPicture(root: string, cwd: string, key: "cover" | "icon", image: string | undefined): Promise<string | undefined> {
   const chosen = image ? await projectPicture(root, cwd, image) : undefined;
@@ -783,7 +783,7 @@ async function setPicture(root: string, cwd: string, key: "cover" | "icon", imag
   return chosen;
 }
 
-/** `image` (relative to `cwd`) as ohmygame.json names it, once it's known to be a picture inside the project. */
+/** `image` (relative to `cwd`) as tibum.json names it, once it's known to be a picture inside the project. */
 async function projectPicture(root: string, cwd: string, image: string): Promise<string> {
   const picture = await realpath(path.resolve(cwd, image)).catch(() => {
     throw new EngineError("not_found", `There is no ${image}.`);

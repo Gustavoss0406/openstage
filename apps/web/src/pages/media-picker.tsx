@@ -1,4 +1,4 @@
-// The media picker, as OhMyGame's (media-picker.tsx): one dialog for a project's pictures, sounds, videos and models,
+// The media picker, as Tibum's (media-picker.tsx): one dialog for a project's pictures, sounds, videos and models,
 // narrowed by kind and a search, with the other projects a choice away (what is picked there is copied in) and Upload
 // for a file from this computer. The publish cover, the project icon, the canvas's "From assets" and the chat's
 // pictures all pick through it.
@@ -28,7 +28,7 @@ interface Asset {
 }
 
 /** Where a picked file or an upload lands in a project that didn't have it. */
-const IMPORTED = ".ohmygame/media/imported";
+const IMPORTED = ".tibum/media/imported";
 
 /** The path in `root` of what was picked: as it is when it is there, else a copy brought in. */
 export async function intoProject(root: string, item: Picked | File): Promise<string> {

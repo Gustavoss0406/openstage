@@ -1,1 +1,1 @@
-export { compileGame } from "@ohmygame/game-sdk/rules";
+export { compileGame } from "@tibum/game-sdk/rules";

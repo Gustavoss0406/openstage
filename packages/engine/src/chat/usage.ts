@@ -1,4 +1,4 @@
-// What agents used, as OhMyGame's Settings › Account shows it (usage-stats.ts): the tokens each turn reported, in
+// What agents used, as Tibum's Settings › Account shows it (usage-stats.ts): the tokens each turn reported, in
 // every known project's chats, added up by day, project, agent and model. A turn's time runs from the person's
 // message to the agent's end, leaving out what it waited for an answer to a question.
 import type { ChatItem } from "@omg/protocol";

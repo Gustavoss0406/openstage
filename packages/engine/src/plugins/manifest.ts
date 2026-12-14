@@ -23,7 +23,7 @@ export interface Manifest {
   /** The name people read, such as "ElevenLabs"; `name` is the command's word. */
   displayName?: Words;
   version: string;
-  /** The oldest OhMyGame it runs on, such as "0.1.0": a newer plugin needs what older ones lack, so they don't install it. */
+  /** The oldest Tibum it runs on, such as "0.1.0": a newer plugin needs what older ones lack, so they don't install it. */
   minAppVersion?: string;
   description: Words;
   /** Name → what it is and where to get it, and the only hosts `host.fetch` puts it into requests for. */
@@ -47,7 +47,7 @@ export interface Manifest {
   /** Its icon, an .svg, .png or .webp file in its folder: the plugins page, its panel's tab and the + menu show it. */
   icon?: string;
   /**
-   * Requests to try it with, as OhMyGame's plugin examples: up to MAX_TRIES sentences a person could send an agent.
+   * Requests to try it with, as Tibum's plugin examples: up to MAX_TRIES sentences a person could send an agent.
    * "Try it" on the plugins page puts one in a new chat's box in a project they pick. Optional; older manifests have none.
    */
   try?: Words[];
@@ -60,12 +60,12 @@ export const MAX_TRIES = 3;
 export const APP_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
 /**
- * Why this OhMyGame can't run a plugin made for a newer one, or undefined when it can. `release` is the installed
- * OhMyGame's version; an engine run from source has none, and is newer than any release.
+ * Why this Tibum can't run a plugin made for a newer one, or undefined when it can. `release` is the installed
+ * Tibum's version; an engine run from source has none, and is newer than any release.
  */
 export function tooNew(plugin: { name: string; minAppVersion?: unknown }, release: string | undefined): string | undefined {
   if (typeof plugin.minAppVersion !== "string" || !plugin.minAppVersion || !release || !newer(plugin.minAppVersion, release)) return undefined;
-  return `${plugin.name} needs OhMyGame ${plugin.minAppVersion} or newer; this is ${release}`;
+  return `${plugin.name} needs Tibum ${plugin.minAppVersion} or newer; this is ${release}`;
 }
 
 /** The engine's drivers an agent can name: its own for Claude Code, Codex and Pi, and one for any agent speaking ACP. */
@@ -144,7 +144,7 @@ export function words(value: unknown, max: number): Words | undefined {
 /** A name in `language`, else in English. */
 export const wordsIn = (value: Words, language = "en"): string => (typeof value === "string" ? value : (value[language] ?? value.en!));
 
-/** OhMyGame's plugin categories, the same words its plugins use; others are left out, so newer ones don't break a plugin. */
+/** Tibum's plugin categories, the same words its plugins use; others are left out, so newer ones don't break a plugin. */
 export const CATEGORIES = ["engine", "gateway", "art", "3d", "audio", "video", "design", "story", "templates", "testing", "publishing", "online", "workflow", "integration", "agent", "theme", "learning"];
 
 export interface Program {
@@ -197,7 +197,7 @@ export async function readManifest(folder: string): Promise<Manifest> {
   };
   const name = text("name");
   if (raw.minAppVersion !== undefined && (typeof raw.minAppVersion !== "string" || !APP_VERSION.test(raw.minAppVersion)))
-    throw bad(`${MANIFEST} "minAppVersion" must be an OhMyGame version, such as "0.1.0"`);
+    throw bad(`${MANIFEST} "minAppVersion" must be a Tibum version, such as "0.1.0"`);
   if (!PLUGIN_NAME.test(name) || name.length > 40) throw bad(`Plugin name "${name}" must be lowercase letters and digits, words joined by "-"`);
   const rawSecrets = (raw.secrets ?? {}) as Record<string, unknown>;
   if (typeof rawSecrets !== "object" || Array.isArray(rawSecrets)) throw bad(`${MANIFEST} "secrets" must map names to { "about", "hosts" }`);

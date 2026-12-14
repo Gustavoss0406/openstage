@@ -90,14 +90,14 @@ the package by hand.
    [release workflow](../.github/workflows/release.yml) checks that the tag
    matches all four version files, packages macOS DMGs and update archives
    (arm64 and x64), Linux (arm64 and x64), and Windows (x64, plus the NSIS
-   installer `OhMyGame-<version>-win-x64-setup.exe`), and puts them,
+   installer `Tibum-<version>-win-x64-setup.exe`), and puts them,
    `macos-update.json`, `install.sh`, `install.ps1`, and `SHA256SUMS` on a draft
    release, and copies them to the mirror's `desktop/omg/v<version>/` on R2.
    Publish the release (not as a pre-release, and as the latest): the workflow
    then copies that version to the mirror's `latest/` (archives first, then
    `*.version` and `macos-update.json`). `install.sh`, `install.ps1`, and
    `omg update` read the mirror first and GitHub's latest release after it;
-   `https://updates.ohmygame.ai/desktop/omg/latest/install.sh` installs from
+   `https://updates.tibum.app/desktop/omg/latest/install.sh` installs from
    the mirror alone.
 5. Synchronize `main` into `dev`: push a temporary branch at `main`'s commit,
    such as `chore/sync-main-v0.0.0-beta.6`, open a PR from it into `dev`, and
@@ -106,7 +106,7 @@ the package by hand.
 The macOS `.app` and `.dmg` artifacts are signed with the team's Developer ID
 and notarized when the repository has the secrets listed at the top of the
 release workflow (`scripts/sign.ts` signs nested `.node`/`.dylib`/`.so` modules,
-`omg`, `node` if unsigned, `OhMyGame.app`, and the `.dmg` from
+`omg`, `node` if unsigned, `Tibum.app`, and the `.dmg` from
 `OMG_CODESIGN_IDENTITY` and `OMG_NOTARY_PROFILE`); without them the app is
 signed ad hoc, which runs locally and after `install.sh` but a browser download
 of the DMG does not. When `OMG_MAC_UPDATE_PUBKEY` and
@@ -132,5 +132,5 @@ retarget the ones it moved to `main`.
 
 ## The SDK packages
 
-`@ohmygame/game-sdk` and `@ohmygame/plugin-ui` are released on their own,
+`@tibum/game-sdk` and `@tibum/plugin-ui` are released on their own,
 by tag, with npm trusted publishing: see [sdk/README.md](../sdk/README.md#publishing).

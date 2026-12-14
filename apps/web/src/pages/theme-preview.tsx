@@ -1,4 +1,4 @@
-// OhMyGame's theme preview (theme-preview.tsx): a small drawing of the app in one theme, sidebar, sheet, a line of
+// Tibum's theme preview (theme-preview.tsx): a small drawing of the app in one theme, sidebar, sheet, a line of
 // text and a button. It carries its own data-appearance and data-palette, so the tokens give it that theme's colours
 // inside a page of another.
 import type { Palette } from "../appearance.ts";

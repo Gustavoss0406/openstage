@@ -1,4 +1,4 @@
-// Home, as OhMyGame's (home.tsx): where games start and continue. A kind or plugin template card opens the new
+// Home, as Tibum's (home.tsx): where games start and continue. A kind or plugin template card opens the new
 // project dialog on it (new-game.tsx); then the latest projects, without plugin projects (Plugins › Mine lists those);
 // then the example games (`omg examples`), each playable in place (`omg example play`) or remixed into a new project.
 import { useEffect, useRef, useState } from "react";
@@ -143,7 +143,7 @@ interface Example {
 const exampleCoverUrl = (id: string) => `/v1/example-cover?${new URLSearchParams({ id })}`;
 
 /**
- * 从模板开始, as OhMyGame's: two rows of the example games, each cover from the engine. Clicking a card plays the
+ * 从模板开始, as Tibum's: two rows of the example games, each cover from the engine. Clicking a card plays the
  * example in place (`omg example play`); Remix copies it into a new project beside the others and opens it.
  */
 function Examples({ projects }: { projects: Project[] | undefined }) {

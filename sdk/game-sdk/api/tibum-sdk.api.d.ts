@@ -11,17 +11,17 @@ import { type IdentityProvider } from "./identity.js";
 import { type GameLeaderboard, type GameStorage } from "./cloud.js";
 import { type CloudConfig } from "./cloud-protocol.js";
 import { type MultiplayerManifestConfig } from "./multiplayer-protocol.js";
-export { isOhMyGameError, OhMyGameError, type OhMyGameErrorCode } from "./errors.js";
+export { isTibumError, TibumError, type TibumErrorCode } from "./errors.js";
 export type { GameAuth } from "./account.js";
 export type { GameLeaderboard, GameStorage } from "./cloud.js";
 export { isCloudConfig, LEADERBOARD_PAGE_MAX, SAVE_MAX_BYTES, SAVE_MAX_KEYS, SCORE_SUBMITS_PER_MINUTE, type CloudConfig, type LeaderboardEntry, type LeaderboardOrder, type PlayerScore, type ScoreResult, } from "./cloud-protocol.js";
-export { gameTokenAudience, isGameAccountConfig, type GameAccountConfig, type OhMyGamePlayer, } from "./account-protocol.js";
+export { gameTokenAudience, isGameAccountConfig, type GameAccountConfig, type TibumPlayer, } from "./account-protocol.js";
 export { GuestIdentity, type GuestIdentityOptions, type IdentityProvider } from "./identity.js";
 export { defineGame, defineRealtimeGame, type ClientAction, type ClientInput, type ClientMoves, type PlayerAction, type RealtimeGameContext, type RealtimeGameDefinition, type GameContext, type GameDefinition, type GameResult, type MoveContext, type MoveDefinition, type MoveFunction, type MoveOptions, } from "./define-game.js";
 export interface InitOptions {
     /**
      * The game's manifest, or where to load it. Defaults to manifest.json beside the
-     * page, which OhMyGame writes and publishing checks.
+     * page, which Tibum writes and publishing checks.
      */
     manifest?: {
         multiplayer?: unknown;
@@ -29,7 +29,7 @@ export interface InitOptions {
         cloud?: unknown;
     } | string | URL;
     /**
-     * Who the player is for game services, in place of the OhMyGame account in game.auth.
+     * Who the player is for game services, in place of the Tibum account in game.auth.
      * Without either, deployments that allow guests use a guest.
      */
     identity?: IdentityProvider;
@@ -38,12 +38,12 @@ export interface InitOptions {
 }
 /**
  * The game's configuration, which every SDK feature starts from. For rooms, pass it to
- * createMultiplayerClient from @ohmygame/game-sdk/multiplayer.
+ * createMultiplayerClient from @tibum/game-sdk/multiplayer.
  */
-export interface OhMyGame {
+export interface Tibum {
     /** The game's multiplayer deployment, or undefined for a single-player game. */
     readonly multiplayer?: MultiplayerManifestConfig;
-    /** The player's OhMyGame account. Sign-in is available in games published to OhMyGame. */
+    /** The player's Tibum account. Sign-in is available in games published to Tibum. */
     readonly auth: GameAuth;
     /** The player's saves: in this browser, and on the game service when the game has one. */
     readonly storage: GameStorage;
@@ -53,10 +53,10 @@ export interface OhMyGame {
     readonly cloud?: CloudConfig;
 }
 /** Reads the game's configuration once; every SDK feature starts from what it returns. */
-export declare function init(options?: InitOptions): Promise<OhMyGame>;
+export declare function init(options?: InitOptions): Promise<Tibum>;
 /**
  * A link to this game for players to share, with the given query, such as
- * shareUrl({ room: inviteCode }). A game published on OhMyGame links to its page there,
+ * shareUrl({ room: inviteCode }). A game published on Tibum links to its page there,
  * which passes the query on to the game; elsewhere it links to the game's own address.
  */
 export declare function shareUrl(query?: Record<string, string>): string;
@@ -66,12 +66,12 @@ export declare function shareUrl(query?: Record<string, string>): string;
  * Stable reasons a game can branch on. Messages are for people and may change;
  * codes only gain new members.
  */
-export type OhMyGameErrorCode = 
+export type TibumErrorCode = 
 /** The game has no deployment for this feature, or its manifest is invalid. */
 "not_configured"
 /** An option passed to the SDK is outside its allowed range. */
  | "invalid_option"
-/** The deployment requires an OhMyGame account and no player is signed in. */
+/** The deployment requires a Tibum account and no player is signed in. */
  | "sign_in_required"
 /** The call needs a connected room. */
  | "not_connected"
@@ -104,14 +104,14 @@ export type OhMyGameErrorCode =
  | "connection_closed"
 /** A newer call replaced this one, or the client was disposed. */
  | "cancelled";
-export declare class OhMyGameError extends Error {
-    readonly code: OhMyGameErrorCode;
-    readonly name = "OhMyGameError";
-    constructor(code: OhMyGameErrorCode, message: string, options?: {
+export declare class TibumError extends Error {
+    readonly code: TibumErrorCode;
+    readonly name = "TibumError";
+    constructor(code: TibumErrorCode, message: string, options?: {
         cause?: unknown;
     });
 }
-export declare function isOhMyGameError(value: unknown, code?: OhMyGameErrorCode): value is OhMyGameError;
+export declare function isTibumError(value: unknown, code?: TibumErrorCode): value is TibumError;
 
 // identity.d.ts
 /**
@@ -141,28 +141,28 @@ export declare class GuestIdentity implements IdentityProvider {
 }
 
 // account.d.ts
-import { type OhMyGamePlayer } from "./account-protocol.js";
+import { type TibumPlayer } from "./account-protocol.js";
 import type { IdentityProvider } from "./identity.js";
-/** The player's OhMyGame account in this game: game.auth from init. */
+/** The player's Tibum account in this game: game.auth from init. */
 export interface GameAuth extends IdentityProvider {
-    /** Whether players can sign in: true in games published to OhMyGame, false in local builds. */
+    /** Whether players can sign in: true in games published to Tibum, false in local builds. */
     readonly available: boolean;
     /** The signed-in player, or undefined while they play as a guest. */
-    readonly player: OhMyGamePlayer | undefined;
+    readonly player: TibumPlayer | undefined;
     /**
-     * Signs the player in and resolves with them. Inside an OhMyGame page that already has the
-     * player, this needs no window. Otherwise it opens OhMyGame sign-in in a popup; where the
+     * Signs the player in and resolves with them. Inside a Tibum page that already has the
+     * player, this needs no window. Otherwise it opens Tibum sign-in in a popup; where the
      * popup is blocked, as on many phones, the page goes to sign-in and comes back, and init()
      * finishes signing in. Throws unsupported in a local build and cancelled when the player
      * closes the window.
      */
-    signIn(): Promise<OhMyGamePlayer>;
+    signIn(): Promise<TibumPlayer>;
     /** A current game token for game services, renewed when it is about to expire; undefined for a guest. */
     getToken(): Promise<string | undefined>;
     /**
      * Signs the player out of this game in this browser, in every tab, and they play as a
-     * guest again. An embedding OhMyGame page no longer hands the game its player until the
-     * player signs in again. It does not sign them out of OhMyGame.
+     * guest again. An embedding Tibum page no longer hands the game its player until the
+     * player signs in again. It does not sign them out of Tibum.
      */
     signOut(): Promise<void>;
     /**
@@ -170,22 +170,22 @@ export interface GameAuth extends IdentityProvider {
      * or out in another tab, renamed, or signed out because their session ended. Returns a
      * function that stops it.
      */
-    onAuthChange(listener: (player: OhMyGamePlayer | undefined) => void): () => void;
+    onAuthChange(listener: (player: TibumPlayer | undefined) => void): () => void;
 }
 
 // account-protocol.d.ts
-/** Where a published game signs players in, written to manifest.json as "account" by OhMyGame publishing. */
+/** Where a published game signs players in, written to manifest.json as "account" by Tibum publishing. */
 export interface GameAccountConfig {
-    /** The OhMyGame account service, such as https://api.ohmygame.ai. */
+    /** The Tibum account service, such as https://api.tibum.app. */
     issuer: string;
     /**
-     * Pages that may embed the game and hand it the signed-in player, such as OhMyGame's game
+     * Pages that may embed the game and hand it the signed-in player, such as Tibum's game
      * page. Defaults to the issuer's origin.
      */
     hostOrigins?: string[];
 }
-/** The player a game token names: the OhMyGame account ID and the name to show. */
-export interface OhMyGamePlayer {
+/** The player a game token names: the Tibum account ID and the name to show. */
+export interface TibumPlayer {
     id: string;
     name: string;
 }
@@ -194,7 +194,7 @@ export declare function gameTokenAudience(gameId: string): string;
 export declare function isGameAccountConfig(value: unknown, options?: {
     allowLocalhost?: boolean;
 }): value is GameAccountConfig;
-export declare function isOhMyGamePlayer(value: unknown): value is OhMyGamePlayer;
+export declare function isTibumPlayer(value: unknown): value is TibumPlayer;
 
 // cloud.d.ts
 import { type LeaderboardEntry, type LeaderboardOrder, type PlayerScore, type ScoreResult } from "./cloud-protocol.js";
@@ -259,7 +259,7 @@ export interface GameLeaderboard {
 export interface CloudConfig {
     /** The game service's HTTPS base URL. */
     serverUrl: string;
-    /** The game's ID on that service; for a game published to OhMyGame, its OhMyGame game ID. */
+    /** The game's ID on that service; for a game published to Tibum, its Tibum game ID. */
     gameId: string;
 }
 /** A save key or leaderboard name: letters, digits, dot, dash and underscore. */
@@ -298,7 +298,7 @@ export type SaveSummary = Omit<SaveRecord, "value"> & {
 };
 export interface LeaderboardEntry {
     rank: number;
-    /** The player's OhMyGame account ID. Only signed-in players appear on a public board. */
+    /** The player's Tibum account ID. Only signed-in players appear on a public board. */
     playerId: string;
     name: string;
     score: number;
@@ -596,10 +596,10 @@ export declare class HostLoop {
 
 // multiplayer-client.d.ts
 import { type OwnerSharedChange, type MultiplayerEvent, type MultiplayerManifestConfig, type MultiplayerSnapshot, type PublicMultiplayerRoom, type TurnCommand, type TurnCommandResult } from "./multiplayer-protocol.js";
-import { OhMyGameError } from "./errors.js";
+import { TibumError } from "./errors.js";
 import { type IdentityProvider } from "./identity.js";
 import type { ClientAction, ClientInput, ClientMoves } from "./define-game.js";
-import type { OhMyGame } from "./index.js";
+import type { Tibum } from "./index.js";
 import { type PeerOptions, type PeerStatus } from "./peers.js";
 export { Smoother, type SmoothingMode, type SmoothingOptions } from "./smoothing.js";
 export type MultiplayerConnectionStatus = "idle" | "connecting" | "connected" | "reconnecting" | "closed" | "error";
@@ -653,7 +653,7 @@ export interface MultiplayerClientCallbacks {
     onReady?: (playerId: string, inviteCode?: string) => void;
     onCommandResult?: (result: TurnCommandResult) => void;
     onSnapshot?: (snapshot: MultiplayerSnapshot) => void;
-    onError?: (error: OhMyGameError) => void;
+    onError?: (error: TibumError) => void;
     /** This player's browser starts or stops running the game's rules for the room. */
     onHost?: (hosting: boolean) => void;
     /** Another player's message from emit, in any kind of room. */
@@ -916,7 +916,7 @@ export type MultiplayerOptions = Omit<MultiplayerClientOptions, "manifest" | "id
  * type of the rules from defineGame, which types client.moves. Throws not_configured when
  * the game has no multiplayer deployment.
  */
-export declare function createMultiplayerClient<Game = unknown>(game: OhMyGame, callbacks?: MultiplayerClientCallbacks, options?: MultiplayerOptions & {
+export declare function createMultiplayerClient<Game = unknown>(game: Tibum, callbacks?: MultiplayerClientCallbacks, options?: MultiplayerOptions & {
     rules?: Game;
 }): MultiplayerClient<Game>;
 
@@ -1791,7 +1791,7 @@ export interface RulesTestResult {
 /** Runs tests one after another; a failure does not stop the rest. */
 export declare function runRulesTests(tests: readonly RulesTest[], onStart?: (name: string) => void): Promise<RulesTestResult[]>;
 /**
- * A test of the rules: throw, for example with node:assert, to fail it. OhMyGame's
+ * A test of the rules: throw, for example with node:assert, to fail it. Tibum's
  * multiplayer_rules_test runs a game's server/rules.test.ts this way; under plain Node the
  * file's tests run by themselves once it has loaded, and a failure sets the exit code.
  */

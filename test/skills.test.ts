@@ -62,20 +62,20 @@ const list = async (cwd: string) => {
   return { text: result.text, skills: (result.data as { skills: { name: string; scope: string; on: boolean; off?: string; agents: string[]; description: string }[] }).skills };
 };
 
-test("lists OhMyGame's own, the ones for every project and the project's, and which apply there", async () => {
+test("lists Tibum's own, the ones for every project and the project's, and which apply there", async () => {
   skill(path.join(home, "skills"), "hit-feel", "name: hit-feel\ndescription: >\n  Makes hits feel heavy:\n  shake, pause, flash.");
   skill(path.join(home, "skills"), "pixel", "name: pixel\ndescription: 'Pixel art, the ''proper'' way'");
   skill(path.join(home, "skills"), "muted", 'name: muted\ndescription: "Off in the game"');
   // Not Skills: no SKILL.md name, a hidden folder.
   skill(path.join(home, "skills"), "nameless", "description: none");
   skill(path.join(home, "skills"), ".staging", "name: staging");
-  writeFileSync(path.join(game, "ohmygame.json"), JSON.stringify({ skills: { muted: false, pixel: true } }));
+  writeFileSync(path.join(game, "tibum.json"), JSON.stringify({ skills: { muted: false, pixel: true } }));
   skill(path.join(game, ".agents/skills"), "pixel", "name: pixel\ndescription: This game's pixels");
   skill(path.join(game, ".claude/skills"), "only-claude", "name: only-claude\ndescription: Claude's");
 
   const inside = await list(path.join(game));
   expect(inside.skills.map(({ name, scope, on, off, agents }) => ({ name, scope, on, ...(off ? { off } : {}), agents: agents.join(" ") }))).toEqual([
-    { name: "ohmygame", scope: "builtin", on: true, agents: "claude codex pi" },
+    { name: "tibum", scope: "builtin", on: true, agents: "claude codex pi" },
     { name: "hit-feel", scope: "global", on: true, agents: "claude codex pi" },
     { name: "muted", scope: "global", on: false, off: "turned-off", agents: "claude codex pi" },
     { name: "pixel", scope: "global", on: false, off: "shadowed", agents: "claude codex pi" },
@@ -87,9 +87,9 @@ test("lists OhMyGame's own, the ones for every project and the project's, and wh
   expect(inside.text).toContain("muted  every project (off here)");
   expect(inside.text).toContain("only-claude  this project, Claude Code only");
 
-  // Outside a project: OhMyGame's and the ones for every project, all on.
+  // Outside a project: Tibum's and the ones for every project, all on.
   const outside = await list(temp);
-  expect(outside.skills.map((each) => `${each.name}:${each.on}`)).toEqual(["ohmygame:true", "hit-feel:true", "muted:true", "pixel:true"]);
+  expect(outside.skills.map((each) => `${each.name}:${each.on}`)).toEqual(["tibum:true", "hit-feel:true", "muted:true", "pixel:true"]);
 });
 
 test("every known project's own, for the Skills page, and one Skill's SKILL.md and files", async () => {
@@ -104,7 +104,7 @@ test("every known project's own, for the Skills page, and one Skill's SKILL.md a
   await client(other).run("project_init", {}, { yes: true });
 
   const listed = (await client(temp).run("skill_list", { everywhere: true })).data as { skills: { name: string; scope: string }[]; projects: { name: string; root: string; skills: { name: string; scope: string }[] }[] };
-  expect(listed.skills.map((each) => `${each.scope}:${each.name}`)).toEqual(["builtin:ohmygame", "global:glow"]);
+  expect(listed.skills.map((each) => `${each.scope}:${each.name}`)).toEqual(["builtin:tibum", "global:glow"]);
   expect(listed.projects.map((each) => ({ name: each.name, root: each.root, skills: each.skills.map((one) => `${one.scope}:${one.name}`) }))).toEqual([{ name: "game", root: game, skills: ["project:glow"] }]);
 
   const shown = async (input: Record<string, unknown>, cwd = game) => (await client(cwd).run("skill_show", input)).data as { skill: { scope: string; folder: string }; text: string; files: string[] };
@@ -123,7 +123,7 @@ test("every known project's own, for the Skills page, and one Skill's SKILL.md a
 });
 
 describe("installing", () => {
-  beforeEach(() => writeFileSync(path.join(game, "ohmygame.json"), "{}\n"));
+  beforeEach(() => writeFileSync(path.join(game, "tibum.json"), "{}\n"));
 
   test("from a folder: all its Skills or the ones named, for every project or this one; a name there goes only with --replace", async () => {
     const source = path.join(temp, "pack");
@@ -142,7 +142,7 @@ describe("installing", () => {
     await add({ source, names: ["shake"], project: true });
     expect(existsSync(path.join(game, ".agents/skills/shake/run.sh"))).toBe(true);
     const { skills } = (await client().run("skill_list")).data as { skills: { name: string; scope: string; source?: string }[] };
-    expect(skills.filter((each) => each.name !== "ohmygame").map(({ name, scope, source: from }) => `${name} ${scope} ${from === source}`)).toEqual(["glow global true", "shake global true", "shake project true"]);
+    expect(skills.filter((each) => each.name !== "tibum").map(({ name, scope, source: from }) => `${name} ${scope} ${from === source}`)).toEqual(["glow global true", "shake global true", "shake project true"]);
     await expect(add({ source, names: ["nope"] })).rejects.toMatchObject({ body: { code: "not_found", message: expect.stringContaining("it has glow, shake") } });
     // --project needs a project.
     await expect(add({ source, project: true }, temp)).rejects.toMatchObject({ body: { code: "invalid_input" } });
@@ -163,7 +163,7 @@ describe("installing", () => {
     await client().run("skill_remove", { name: "shake", project: true }, { yes: true });
     expect(existsSync(path.join(game, ".agents/skills/shake"))).toBe(false);
     expect(existsSync(path.join(home, "skills/shake"))).toBe(false);
-    await expect(client().run("skill_remove", { name: "ohmygame" }, { yes: true })).rejects.toMatchObject({ body: { code: "not_found" } });
+    await expect(client().run("skill_remove", { name: "tibum" }, { yes: true })).rejects.toMatchObject({ body: { code: "not_found" } });
   });
 
   test("from a zip; a Skill with a link in it is refused", async () => {
@@ -188,7 +188,7 @@ describe("installing", () => {
       const sha256 = createHash("sha256").update(zip).digest("hex");
       routes[`/skills/packages/${name}.zip`] = { body: tamper ? Buffer.concat([zip, Buffer.from(" ")]) : zip };
       const release = { id: `ada/${name}`, version: "0123456789abcdef", url: "", size: zip.length, sha256, key: "test-1", signature: "" };
-      release.signature = sign(null, Buffer.from(`ohmygame-skill-release:2\n${release.id}\n${release.version}\n${sha256}`), privateKey).toString("base64");
+      release.signature = sign(null, Buffer.from(`tibum-skill-release:2\n${release.id}\n${release.version}\n${sha256}`), privateKey).toString("base64");
       return { id: `ada/${name}`, name, publisher: "ada", description: `The ${name} Skill`, categories: [], links, scripts: false, size: 10, release };
     };
     const skills = [{ ...(await entry("juice", ["ada/feel"])), cover: "covers/juice.png", motion: "https://elsewhere.example/juice.mp4" }, await entry("feel"), await entry("bent", [], true)];
@@ -223,7 +223,7 @@ describe("installing", () => {
     const shaV2 = createHash("sha256").update(zipV2).digest("hex");
     routes["/skills/packages/juice-v2.zip"] = { body: zipV2 };
     const releaseV2 = { id: "ada/juice", version: "fedcba9876543210", url: `${origin}/skills/packages/juice-v2.zip`, size: zipV2.length, sha256: shaV2, key: "test-1", signature: "" };
-    releaseV2.signature = sign(null, Buffer.from(`ohmygame-skill-release:2\n${releaseV2.id}\n${releaseV2.version}\n${shaV2}`), privateKey).toString("base64");
+    releaseV2.signature = sign(null, Buffer.from(`tibum-skill-release:2\n${releaseV2.id}\n${releaseV2.version}\n${shaV2}`), privateKey).toString("base64");
     const skillsV2 = [{ ...skills[0]!, description: "The updated juice Skill", release: releaseV2 }, ...skills.slice(1), unsigned];
     const indexV2 = Buffer.from(JSON.stringify({ schemaVersion: 2, categories: [], publishers: {}, collections: [], skills: skillsV2 }));
     const digestV2 = createHash("sha256").update(indexV2).digest("hex");
@@ -274,7 +274,7 @@ describe("installing", () => {
     expect((await add({ source: "https://github.com/acme/skills/tree/main/skills/jump", project: true })).text).toBe("Installed jump in game");
   });
 
-  test("skill_enable toggles shared Skills in ohmygame.json, and skill_show returns size, scripts, and inline image preview", async () => {
+  test("skill_enable toggles shared Skills in tibum.json, and skill_show returns size, scripts, and inline image preview", async () => {
     const global = path.join(home, "skills");
     skill(global, "fx", "name: fx\ndescription: Particle effects");
     mkdirSync(path.join(global, "fx", "scripts"));
@@ -289,15 +289,15 @@ describe("installing", () => {
     expect(shown.skill.size).toBeGreaterThan(png.length);
     expect(shown.image).toBe(`data:image/png;base64,${png.toString("base64")}`);
 
-    // `skill_enable` toggles a shared Skill in ohmygame.json and refuses turning off a project's own Skill.
+    // `skill_enable` toggles a shared Skill in tibum.json and refuses turning off a project's own Skill.
     await expect(client().run("skill_enable", { name: "local-only", enabled: false }, { yes: true })).rejects.toMatchObject({ body: { code: "invalid_input" } });
     await client().run("skill_enable", { name: "fx", enabled: false }, { yes: true });
-    expect(JSON.parse(readFileSync(path.join(game, "ohmygame.json"), "utf8"))).toEqual({ skills: { fx: false } });
+    expect(JSON.parse(readFileSync(path.join(game, "tibum.json"), "utf8"))).toEqual({ skills: { fx: false } });
     const afterOff = ((await client().run("skill_list")).data as { skills: { name: string; on: boolean; off?: string }[] }).skills;
     expect(afterOff.find((each) => each.name === "fx")).toMatchObject({ on: false, off: "turned-off" });
 
     await client().run("skill_enable", { name: "fx", enabled: true }, { yes: true });
-    expect(JSON.parse(readFileSync(path.join(game, "ohmygame.json"), "utf8"))).toEqual({});
+    expect(JSON.parse(readFileSync(path.join(game, "tibum.json"), "utf8"))).toEqual({});
     const afterOn = ((await client().run("skill_list")).data as { skills: { name: string; on: boolean }[] }).skills;
     expect(afterOn.find((each) => each.name === "fx")).toMatchObject({ on: true });
   });
@@ -340,7 +340,7 @@ describe("publishing", () => {
     const first = await publish({ names: ["hit-feel"] });
     expect(first.data).toEqual({ id: "octo/hit-feel", repository: "https://github.com/Octo/hit-feel", release: expect.stringMatching(/^https:\/\/github.com\/Octo\/hit-feel\/releases\/tag\/[0-9a-f]{12}$/) });
     const repo = fake.repos.get("octo/hit-feel")!;
-    expect(repo.topics).toEqual(["ohmygame-skill"]);
+    expect(repo.topics).toEqual(["tibum-skill"]);
     expect([...repo.files.keys()].sort()).toEqual(["SKILL.md", "scripts/shake.sh"]);
     expect(repo.releases).toHaveLength(1);
 
@@ -369,7 +369,7 @@ describe("publishing", () => {
   test("several go as a collection in a repository named for it, with a README and cover; only the person's own, with the Skills they link to", async () => {
     const fake = await signIn();
     await client().run("github_login", {});
-    writeFileSync(path.join(game, "ohmygame.json"), "{}\n");
+    writeFileSync(path.join(game, "tibum.json"), "{}\n");
     const own = path.join(game, ".agents", "skills");
     skill(own, "boss-patterns", "name: boss-patterns\ndescription: How the boss fires");
     skill(own, "level-tips", "name: level-tips\ndescription: How levels get harder");
@@ -390,7 +390,7 @@ describe("publishing", () => {
     expect(repo.files.get("README.md")!.toString()).toBe(
       "# Meteor Run\n\nBosses and levels.\n\n## Skills\n\n- [`level-tips`](skills/level-tips/SKILL.md): How levels get harder\n- [`boss-patterns`](skills/boss-patterns/SKILL.md): How the boss fires\n",
     );
-    expect(repo.topics).toEqual(["ohmygame-skill"]);
+    expect(repo.topics).toEqual(["tibum-skill"]);
 
     // One from someone's repository or the market isn't the person's to publish.
     const records = { version: 1, places: { [game]: { "boss-patterns": { source: "github:ada/skills@v1", at: "2026-12-05T00:00:00.000Z" } } } };

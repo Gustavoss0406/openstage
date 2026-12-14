@@ -1,26 +1,26 @@
 #!/bin/sh
-# Installs OhMyGame's `omg` for you alone, no admin rights, macOS or Linux:
+# Installs Tibum's `omg` for you alone, no admin rights, macOS or Linux:
 #
 #   curl -fsSL <where this file is>/install.sh | sh
 #   curl -fsSL <where this file is>/install.sh | sh -s -- --uninstall
 #
-# On Linux the package goes to ~/.local/share/omg, with `omg` and `ohmygame` linked in ~/.local/bin. On macOS the
-# self-contained OhMyGame.app goes to ~/Applications (or OMG_APPS_DIR), with `omg` and `ohmygame` linked in ~/.local/bin.
-# Uninstalling removes those and leaves your games and ~/.ohmygame alone.
+# On Linux the package goes to ~/.local/share/omg, with `omg` and `tibum` linked in ~/.local/bin. On macOS the
+# self-contained Tibum.app goes to ~/Applications (or OMG_APPS_DIR), with `omg` and `tibum` linked in ~/.local/bin.
+# Uninstalling removes those and leaves your games and ~/.tibum alone.
 #
 # OMG_DOWNLOAD_URL  where the release files are: a URL, or a folder on this computer;
-#                   without it, OhMyGame's mirror, else the latest GitHub release
+#                   without it, Tibum's mirror, else the latest GitHub release
 # OMG_INSTALL_DIR   instead of ~/.local/share/omg (Linux, and legacy macOS cleanup)
 # OMG_BIN_DIR       instead of ~/.local/bin
-# OMG_APPS_DIR      instead of ~/Applications, for OhMyGame.app on macOS
+# OMG_APPS_DIR      instead of ~/Applications, for Tibum.app on macOS
 set -eu
 
-MIRROR=https://updates.ohmygame.ai/desktop/omg/latest
-GITHUB=https://github.com/WhiteTowerAI/ohmygame/releases/latest/download
+MIRROR=https://updates.tibum.app/desktop/omg/latest
+GITHUB=https://github.com/tibumhq/tibum/releases/latest/download
 DOWNLOAD=${OMG_DOWNLOAD_URL:-$MIRROR}
 DATA=${OMG_INSTALL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/omg}
 BIN=${OMG_BIN_DIR:-$HOME/.local/bin}
-APP="OhMyGame.app"
+APP="Tibum.app"
 APPS=${OMG_APPS_DIR:-$HOME/Applications}
 
 say() { printf '%s\n' "$*"; }
@@ -113,15 +113,15 @@ ours() {
   fi
 }
 
-# Only an OhMyGame app bundle (not an unrelated app of the same name) is ours to replace or remove.
+# Only a Tibum app bundle (not an unrelated app of the same name) is ours to replace or remove.
 our_app() {
-  [ -d "$1" ] && [ ! -L "$1" ] && [ -f "$1/Contents/Info.plist" ] && grep -q 'ai\.ohmygame\.desktop' "$1/Contents/Info.plist"
+  [ -d "$1" ] && [ ! -L "$1" ] && [ -f "$1/Contents/Info.plist" ] && grep -q 'app\.tibum\.desktop' "$1/Contents/Info.plist"
 }
 
 link_cli() {
   cli=$1
   mkdir -p "$BIN"
-  for link in omg ohmygame; do
+  for link in omg tibum; do
     if [ ! -e "$BIN/$link" ] && [ ! -L "$BIN/$link" ] || ours "$BIN/$link"; then
       ln -sf "$cli" "$BIN/$link"
     else
@@ -149,7 +149,7 @@ path_hint() {
 uninstall() {
   removed=0
   stop_engine
-  for name in omg ohmygame; do
+  for name in omg tibum; do
     if ours "$BIN/$name"; then
       rm -f "$BIN/$name"
       removed=1
@@ -170,7 +170,7 @@ uninstall() {
     say "omg is not installed in $DATA."
     return
   fi
-  say "Removed omg. Your games, and its settings and sign-in in ~/.ohmygame, are still there."
+  say "Removed omg. Your games, and its settings and sign-in in ~/.tibum, are still there."
 }
 
 fetch_mac_from() {
@@ -188,7 +188,7 @@ fetch_mac_from() {
     FETCH_ERR="Invalid version in $name.version."
     return 1
   fi
-  archive="OhMyGame-$version-$arch.app.tar.gz"
+  archive="Tibum-$version-$arch.app.tar.gz"
   if ! try_fetch "$src" "$archive" "$work/archive.tar.gz"; then
     FETCH_ERR=$(fetch_error "$src" "$archive")
     return 1
@@ -210,7 +210,7 @@ install_mac() {
   trap 'rm -rf "$work"' EXIT
   trap 'rm -rf "$work"; exit 1' INT TERM
 
-  say "Downloading OhMyGame for macOS ($arch)..."
+  say "Downloading Tibum for macOS ($arch)..."
   if ! fetch_mac_from "$DOWNLOAD" "$arch" "$name" "$work"; then
     if [ -z "${OMG_DOWNLOAD_URL:-}" ] && [ "$DOWNLOAD" = "$MIRROR" ]; then
       # Re-fetch version, archive, and checksum together from GitHub so artifacts are never mixed across sources.

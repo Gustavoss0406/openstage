@@ -1,4 +1,4 @@
-// The gateway to OhMyGame's model relay (M29): agents send requests in the relay's formats to <engine>/gateway/v1
+// The gateway to Tibum's model relay (M29): agents send requests in the relay's formats to <engine>/gateway/v1
 // with the engine's token, and the engine sends them on with the account's relay key, which it trades for at the
 // cloud, keeps, trades again when refused and forgets on signing out. Against the fake cloud and its fake relay.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -9,9 +9,9 @@ import { EngineClient } from "../packages/client/src/index.ts";
 import { canvasModule, generateModule, projectModule, providersModule, startEngine, type RunningEngine } from "../packages/engine/src/index.ts";
 import { EntryCatalog } from "../packages/engine/src/core/catalog.ts";
 import { Config } from "../packages/engine/src/core/config.ts";
-import { Gateway, gatewayEntries, OHMYGAME_MEDIA_FILE, ownModels, parseRetryAfterMs, relayError } from "../packages/engine/src/gateway/module.ts";
-import { syncOhMyGameMedia } from "../packages/engine/src/generate/ohmygame.ts";
-import { OHMYGAME_PROVIDER, piProvider } from "../packages/engine/src/providers/custom.ts";
+import { Gateway, gatewayEntries, TIBUM_MEDIA_FILE, ownModels, parseRetryAfterMs, relayError } from "../packages/engine/src/gateway/module.ts";
+import { syncTibumMedia } from "../packages/engine/src/generate/tibum.ts";
+import { TIBUM_PROVIDER, piProvider } from "../packages/engine/src/providers/custom.ts";
 import { piHasKey } from "../packages/engine/src/providers/module.ts";
 import { fakeCloud, FAKE_USER, RELAY_MODELS, type FakeCloud } from "./fakes.ts";
 
@@ -50,19 +50,19 @@ const ask = (pathname: string, init: { method?: string; body?: unknown; headers?
     ...(init.body ? { body: JSON.stringify(init.body) } : {}),
   });
 
-describe("the gateway to OhMyGame's models", () => {
+describe("the gateway to Tibum's models", () => {
   test("signed out, it says to sign in; without the engine's token it refuses before anything", async () => {
     engine = await startEngine({ home, modules: [] });
     const signedOut = await ask("/models");
     expect(signedOut.status).toBe(401);
-    expect(await signedOut.json()).toEqual({ type: "error", error: { type: "authentication_error", message: "Using OhMyGame's models needs you signed in to OhMyGame. Run `omg account login`." } });
+    expect(await signedOut.json()).toEqual({ type: "error", error: { type: "authentication_error", message: "Using Tibum's models needs you signed in to Tibum. Run `omg account login`." } });
     await expect(client().run("gateway_status", {})).rejects.toMatchObject({ body: { code: "auth_required" } });
 
     signIn();
     for (const headers of [{ authorization: "Bearer wrong" }, { authorization: "" }, { cookie: "omg_session=x", authorization: "" }] as Record<string, string>[]) {
       const refused = await ask("/models", { headers });
       expect(refused.status).toBe(401);
-      expect(((await refused.json()) as { error: { message: string } }).error.message).toBe("Use the OhMyGame engine's token as the API key.");
+      expect(((await refused.json()) as { error: { message: string } }).error.message).toBe("Use the Tibum engine's token as the API key.");
     }
     expect((await fetch(`${engine.url}/gateway/models`, { headers: { authorization: `Bearer ${engine.token}` } })).status).toBe(404);
     expect(cloud.relay.credentials).toBe(0);
@@ -140,25 +140,25 @@ describe("the gateway to OhMyGame's models", () => {
     cloud.relay.broke = true;
     const broke = await ask("/chat/completions", { body: { model: "gpt-5.1", messages: [{ role: "user", content: "Hi" }] } });
     expect(broke.status).toBe(403);
-    expect(((await broke.json()) as { error: { message: string } }).error.message).toBe("Your OhMyGame subscription quota has run out. Manage your plan at https://account.ohmygame.ai/billing.");
+    expect(((await broke.json()) as { error: { message: string } }).error.message).toBe("Your Tibum subscription quota has run out. Manage your plan at https://account.tibum.app/billing.");
 
     // Distinct New API subscription error codes surface accurate messages pointing at the deployment's dashboard_url.
     cloud.relay.broke = false;
-    cloud.dashboardUrl = "https://account-staging.ohmygame.ai";
+    cloud.dashboardUrl = "https://account-staging.tibum.app";
     cloud.relay.key = "sk-relay-3";
     expect((await ask("/models")).status).toBe(200);
     cloud.relay.deny = "subscription_required";
     const noSub = await ask("/chat/completions", { body: { model: "gpt-5.1", messages: [{ role: "user", content: "Hi" }] } });
     expect(noSub.status).toBe(403);
-    expect(((await noSub.json()) as { error: { message: string } }).error.message).toBe("An OhMyGame subscription is required to use OhMyGame's models. View plans at https://account-staging.ohmygame.ai/plans.");
+    expect(((await noSub.json()) as { error: { message: string } }).error.message).toBe("A Tibum subscription is required to use Tibum's models. View plans at https://account-staging.tibum.app/plans.");
     cloud.relay.deny = "subscription_model_unavailable";
     const wrongModel = await ask("/chat/completions", { body: { model: "o3-pro", messages: [{ role: "user", content: "Hi" }] } });
     expect(wrongModel.status).toBe(403);
-    expect(((await wrongModel.json()) as { error: { message: string } }).error.message).toBe("Model o3-pro is not included in your subscription. View plans at https://account-staging.ohmygame.ai/plans.");
+    expect(((await wrongModel.json()) as { error: { message: string } }).error.message).toBe("Model o3-pro is not included in your subscription. View plans at https://account-staging.tibum.app/plans.");
     cloud.relay.deny = undefined;
 
     const kept = path.join(home, "relay.json");
-    expect(JSON.parse(readFileSync(kept, "utf8"))).toMatchObject({ user: FAKE_USER.id, apiKey: "sk-relay-3", dashboardUrl: "https://account-staging.ohmygame.ai" });
+    expect(JSON.parse(readFileSync(kept, "utf8"))).toMatchObject({ user: FAKE_USER.id, apiKey: "sk-relay-3", dashboardUrl: "https://account-staging.tibum.app" });
     await client().run("account_logout", {});
     expect(existsSync(kept)).toBe(false);
     expect((await ask("/models")).status).toBe(401);
@@ -167,7 +167,7 @@ describe("the gateway to OhMyGame's models", () => {
 
 describe("omg gen on the account: the relay's pictures and the cloud's free 3D", () => {
   const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-  // No Codex here, whatever this computer has (it's looked for on every call): OhMyGame's models are the defaults.
+  // No Codex here, whatever this computer has (it's looked for on every call): Tibum's models are the defaults.
   let codex: string | undefined;
   beforeEach(() => {
     codex = process.env.OMG_CODEX;
@@ -183,18 +183,18 @@ describe("omg gen on the account: the relay's pictures and the cloud's free 3D",
   const game = () => {
     const root = path.join(home, "game");
     mkdirSync(root, { recursive: true });
-    writeFileSync(path.join(root, "ohmygame.json"), "{}\n");
+    writeFileSync(path.join(root, "tibum.json"), "{}\n");
     writeFileSync(path.join(root, "ship.png"), PNG);
     return root;
   };
   const settled = async (present: boolean) => {
-    for (let tries = 0; tries < 100 && Boolean(engine.catalog.get("ohmygame_3d")) !== present; tries++) await new Promise((resolve) => setTimeout(resolve, 20));
+    for (let tries = 0; tries < 100 && Boolean(engine.catalog.get("tibum_3d")) !== present; tries++) await new Promise((resolve) => setTimeout(resolve, 20));
   };
 
   test("signed out there are none; signed in, gen makes them from the account, and they go on signing out", async () => {
     const root = game();
     await start();
-    expect(engine.catalog.get("ohmygame_image")).toBeUndefined();
+    expect(engine.catalog.get("tibum_image")).toBeUndefined();
     await engine.close();
 
     signIn();
@@ -203,17 +203,17 @@ describe("omg gen on the account: the relay's pictures and the cloud's free 3D",
     const inGame = new EngineClient({ url: engine.url, token: engine.token, cwd: root });
     // The relay's image model and the cloud's free tiers, by the names `gen` takes.
     const listed = (await inGame.run("models", {})).text;
-    expect(listed).toContain("ohmygame/gpt-image-1  gpt-image-1  (default)");
-    expect(listed).toContain("ohmygame/Gen-2.5-Medium  Rodin Gen 2.5 Medium  (default)");
-    expect(listed).toContain("ohmygame/Gen-2.5-High  Rodin Gen 2.5 High");
+    expect(listed).toContain("tibum/gpt-image-1  gpt-image-1  (default)");
+    expect(listed).toContain("tibum/Gen-2.5-Medium  Rodin Gen 2.5 Medium  (default)");
+    expect(listed).toContain("tibum/Gen-2.5-High  Rodin Gen 2.5 High");
 
     // A picture: paid from the credits, so a chat asks first.
     const cost = (media: string, input: Record<string, unknown>) => engine.catalog.get(`gen_${media}`)!.cost!(input, { home, cwd: root, signal: new AbortController().signal, progress: () => {} });
     expect(await cost("image", { prompt: "a ship" })).toEqual({ model: "gpt-image-1", free: false });
     const drawn = await inGame.run("gen_image", { prompt: "a ship", aspectRatio: "3:2" }, { yes: true });
-    expect(drawn.text).toContain("Drew it with gpt-image-1, on your OhMyGame subscription:");
+    expect(drawn.text).toContain("Drew it with gpt-image-1, on your Tibum subscription:");
     const drawnFile = (drawn as { files?: string[] }).files?.[0] ?? "";
-    expect(drawnFile).toMatch(/\.ohmygame[\\/]media[\\/]ohmygame[\\/]image-\d{4}-\d{2}-\d{2}-[0-9a-f]{10}\.png$/);
+    expect(drawnFile).toMatch(/\.tibum[\\/]media[\\/]tibum[\\/]image-\d{4}-\d{2}-\d{2}-[0-9a-f]{10}\.png$/);
     expect(readFileSync(drawnFile)).toEqual(PNG);
     // With a reference: the edits API, as a form.
     await inGame.run("gen_image", { prompt: "the ship, red", images: ["ship.png"] }, { yes: true });
@@ -223,13 +223,13 @@ describe("omg gen on the account: the relay's pictures and the cloud's free 3D",
     ]);
     // The monthly subscription quota runs out: it says so, and where to manage the plan.
     cloud.relay.broke = true;
-    await expect(inGame.run("gen_image", { prompt: "a ship" }, { yes: true })).rejects.toMatchObject({ body: { code: "failed", message: "Your OhMyGame subscription quota has run out. Manage your plan at https://account.ohmygame.ai/billing.", next: "https://account.ohmygame.ai/billing" } });
+    await expect(inGame.run("gen_image", { prompt: "a ship" }, { yes: true })).rejects.toMatchObject({ body: { code: "failed", message: "Your Tibum subscription quota has run out. Manage your plan at https://account.tibum.app/billing.", next: "https://account.tibum.app/billing" } });
 
     // 3D: free, from pictures, not a prompt.
     await expect(inGame.run("gen_3d", { prompt: "a ship" }, { yes: true })).rejects.toThrow("takes no prompt");
     expect(await cost("3d", { images: ["ship.png"] })).toEqual({ model: "Rodin Gen 2.5 Medium", free: true });
     const made = await inGame.run("gen_3d", { images: ["ship.png"], options: { polycount: 10_000 } }, { yes: true });
-    expect(made.text).toContain("Made it with Rodin Gen 2.5 Medium, on OhMyGame's free daily quota:");
+    expect(made.text).toContain("Made it with Rodin Gen 2.5 Medium, on Tibum's free daily quota:");
     const glb = (made as { files?: string[] }).files?.[0] ?? "";
     expect(readFileSync(glb).subarray(0, 4).toString()).toBe("glTF");
     expect(cloud.free3d.jobs.map((job) => ({ ...job.body, images: job.body.images.length, key: job.key.length }))).toEqual([{ provider: "cloud-hyper3d", modelId: "Gen-2.5-Medium", images: 1, targetPolycount: 10_000, texture: true, pbr: false, key: 36 }]);
@@ -241,8 +241,8 @@ describe("omg gen on the account: the relay's pictures and the cloud's free 3D",
     // Signed out: they go.
     await client().run("account_logout", {});
     await settled(false);
-    expect(engine.catalog.get("ohmygame_image")).toBeUndefined();
-    expect(engine.catalog.get("ohmygame_3d")).toBeUndefined();
+    expect(engine.catalog.get("tibum_image")).toBeUndefined();
+    expect(engine.catalog.get("tibum_3d")).toBeUndefined();
   }, 30_000);
 });
 
@@ -258,14 +258,14 @@ describe("the account's subscription and usage", () => {
     await engine.close();
 
     // Start signed in without a subscription: relay returns no models until subscription activates.
-    cloud.dashboardUrl = "https://account-staging.ohmygame.ai";
+    cloud.dashboardUrl = "https://account-staging.tibum.app";
     cloud.subscription = { account_status: "unavailable", currency: "USD", current: null, payment_issue: null, activation: null, quota: null };
     cloud.relay.models = [];
     signIn();
     engine = await startEngine({ home, modules: [projectModule(), canvasModule(), generateModule()] });
     const unsub = await client().run("account_subscription", {});
-    expect(unsub.text).toBe("Not subscribed. View plans at https://account-staging.ohmygame.ai/plans.");
-    expect(engine.catalog.get("ohmygame_image")).toBeUndefined();
+    expect(unsub.text).toBe("Not subscribed. View plans at https://account-staging.tibum.app/plans.");
+    expect(engine.catalog.get("tibum_image")).toBeUndefined();
     const checkout = await client().run("account_checkout", { plan: "7", browser: false });
     expect(checkout.data).toEqual({ url: "https://checkout.stripe.com/c/pay/cs_test_7", opened: false });
 
@@ -280,8 +280,8 @@ describe("the account's subscription and usage", () => {
     };
     cloud.relay.models = RELAY_MODELS;
     const active = await client().run("account_subscription", {});
-    expect(active.text).toBe("Plus · $25.50 of $30.00 left · renews 2027-01-05. Manage at https://account-staging.ohmygame.ai/billing.");
-    expect(engine.catalog.get("ohmygame_image")).toBeDefined();
+    expect(active.text).toBe("Plus · $25.50 of $30.00 left · renews 2027-01-05. Manage at https://account-staging.tibum.app/billing.");
+    expect(engine.catalog.get("tibum_image")).toBeDefined();
 
     const portal = await client().run("account_billing", { browser: false });
     expect(portal.data).toEqual({ url: "https://billing.stripe.com/p/session/bps_test_123", opened: false });
@@ -294,7 +294,7 @@ describe("the account's subscription and usage", () => {
     expect(cloud.subscriptionReads - hitsBefore).toBe(1);
     expect(usage.text).toBe(
       [
-        "Plus · $25.50 of $30.00 left · renews 2027-01-05. Manage at https://account-staging.ohmygame.ai/billing.",
+        "Plus · $25.50 of $30.00 left · renews 2027-01-05. Manage at https://account-staging.tibum.app/billing.",
         "Last 30 days: $0.04 over 2 requests.",
         "  2026-12-05 10:30  gpt-5.1  1,200 in, 300 out  $0.0042",
         "  2026-12-04 09:00  gpt-image-1  40 in, 0 out  $0.04",
@@ -302,10 +302,10 @@ describe("the account's subscription and usage", () => {
     );
     expect(usage.data).toMatchObject({
       summary: { total_requests: 2, currency: "USD" },
-      logs: [{ model: "gpt-5.1", key_name: "ohmygame" }, { model: "gpt-image-1", key_name: "ohmygame" }],
+      logs: [{ model: "gpt-5.1", key_name: "tibum" }, { model: "gpt-image-1", key_name: "tibum" }],
       subscription: { current: { plan_name: "Plus" }, quota: { total: 30, used: 4.5 } },
-      dashboardUrl: "https://account-staging.ohmygame.ai",
-      billingUrl: "https://account-staging.ohmygame.ai/billing",
+      dashboardUrl: "https://account-staging.tibum.app",
+      billingUrl: "https://account-staging.tibum.app/billing",
     });
     // More than a page: it says how to see the rest.
     cloud.usage.logs = Array.from({ length: 25 }, (_, index) => ({ model: "gpt-5.1", in: 10, out: 10, amount: 0.001, at: `2026-12-0${(index % 5) + 1}T00:00:00.000Z` }));
@@ -318,7 +318,7 @@ describe("the account's subscription and usage", () => {
     for (const [pathname, body] of [["/chat/completions", { model: "gpt-5.1", messages: [{ role: "user", content: "Hi" }] }], ["/messages", { model: "claude-sonnet-4-5", max_tokens: 10, messages: [{ role: "user", content: "Hi" }] }]] as const) {
       const refused = await ask(pathname, { body });
       expect(refused.status).toBe(403);
-      expect(await refused.json()).toEqual({ type: "error", error: { type: "permission_error", message: "Your OhMyGame subscription quota has run out. Manage your plan at https://account-staging.ohmygame.ai/billing." } });
+      expect(await refused.json()).toEqual({ type: "error", error: { type: "permission_error", message: "Your Tibum subscription quota has run out. Manage your plan at https://account-staging.tibum.app/billing." } });
     }
 
     // Encoded traversal segments are rejected before forwarding to the relay.
@@ -328,28 +328,28 @@ describe("the account's subscription and usage", () => {
     }
   });
 
-  test("disabling the built-in ohmygame provider hides its language and media models without signing out", async () => {
+  test("disabling the built-in tibum provider hides its language and media models without signing out", async () => {
     signIn();
     engine = await startEngine({ home, modules: [projectModule(), providersModule(), generateModule()] });
-    expect((await client().run("providers", {})).data).toMatchObject({ ohmygame: { signedIn: true, enabled: true } });
+    expect((await client().run("providers", {})).data).toMatchObject({ tibum: { signedIn: true, enabled: true } });
     expect(piHasKey(home)).toBe(true);
-    expect(ownModels(home, "anthropic").map((model) => model.id)).toContain("ohmygame/claude-sonnet-4-5");
-    expect((await client().run("models", { media: "image" })).text).toContain("ohmygame/gpt-image-1");
+    expect(ownModels(home, "anthropic").map((model) => model.id)).toContain("tibum/claude-sonnet-4-5");
+    expect((await client().run("models", { media: "image" })).text).toContain("tibum/gpt-image-1");
 
-    const off = await client().run("provider_enable", { provider: "ohmygame", enabled: false });
-    expect(off.data).toEqual({ provider: "ohmygame", enabled: false });
-    expect((await client().run("providers", {})).data).toMatchObject({ ohmygame: { signedIn: true, enabled: false } });
+    const off = await client().run("provider_enable", { provider: "tibum", enabled: false });
+    expect(off.data).toEqual({ provider: "tibum", enabled: false });
+    expect((await client().run("providers", {})).data).toMatchObject({ tibum: { signedIn: true, enabled: false } });
     expect(piHasKey(home)).toBe(false);
     expect(ownModels(home, "anthropic")).toEqual([]);
     expect(ownModels(home, "openai")).toEqual([]);
-    expect((await client().run("models", { media: "image" })).text).not.toContain("ohmygame/");
-    expect((await client().run("models", { media: "3d" })).text).not.toContain("ohmygame/");
+    expect((await client().run("models", { media: "image" })).text).not.toContain("tibum/");
+    expect((await client().run("models", { media: "3d" })).text).not.toContain("tibum/");
 
     // Re-enabling restores both language and media models without re-signing in.
-    await client().run("provider_enable", { provider: "ohmygame", enabled: true });
+    await client().run("provider_enable", { provider: "tibum", enabled: true });
     expect(piHasKey(home)).toBe(true);
-    expect(ownModels(home, "openai").map((model) => model.id)).toContain("ohmygame/gpt-5.1");
-    expect((await client().run("models", { media: "image" })).text).toContain("ohmygame/gpt-image-1");
+    expect(ownModels(home, "openai").map((model) => model.id)).toContain("tibum/gpt-5.1");
+    expect((await client().run("models", { media: "image" })).text).toContain("tibum/gpt-image-1");
   });
 });
 
@@ -390,7 +390,7 @@ describe("gateway races, caching, quotas, errors, and LAN locality", () => {
 
     // Start Pi and media syncs while signed in; they pause waiting on relay/catalog.
     const piPromise = gateway.syncPi(home, "http://127.0.0.1:4321");
-    const mediaPromise = syncOhMyGameMedia(catalog, gateway);
+    const mediaPromise = syncTibumMedia(catalog, gateway);
     await new Promise((resolve) => setTimeout(resolve, 40));
 
     // Sign out mid-flight: forget() increments generation and clears all persisted files & Pi provider.
@@ -403,10 +403,10 @@ describe("gateway races, caching, quotas, errors, and LAN locality", () => {
 
     expect(existsSync(path.join(home, "relay.json"))).toBe(false);
     expect(existsSync(path.join(home, "relay-models.json"))).toBe(false);
-    expect(existsSync(path.join(home, OHMYGAME_MEDIA_FILE))).toBe(false);
-    expect(piProvider(home, OHMYGAME_PROVIDER)).toBeUndefined();
-    expect(catalog.get("ohmygame_image")).toBeUndefined();
-    expect(catalog.get("ohmygame_3d")).toBeUndefined();
+    expect(existsSync(path.join(home, TIBUM_MEDIA_FILE))).toBe(false);
+    expect(piProvider(home, TIBUM_PROVIDER)).toBeUndefined();
+    expect(catalog.get("tibum_image")).toBeUndefined();
+    expect(catalog.get("tibum_3d")).toBeUndefined();
   });
 
   test("staggered 401 retries reuse an already-rotated relay key instead of re-trading twice", async () => {
@@ -428,7 +428,7 @@ describe("gateway races, caching, quotas, errors, and LAN locality", () => {
     expect(cloud.relay.credentials).toBe(2);
   });
 
-  test("persisted relay-models.json and ohmygame-media.json survive restart within TTL and bypass on --refresh", async () => {
+  test("persisted relay-models.json and tibum-media.json survive restart within TTL and bypass on --refresh", async () => {
     signIn();
     let catalogHits = 0;
     let quotaHits = 0;
@@ -439,9 +439,9 @@ describe("gateway races, caching, quotas, errors, and LAN locality", () => {
       return fetch(input, init);
     };
     engine = await startEngine({ home, modules: [projectModule(), generateModule()], fetch: countingFetch });
-    for (let tries = 0; tries < 100 && !engine.catalog.get("ohmygame_3d"); tries++) await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(engine.catalog.get("ohmygame_image")).toBeDefined();
-    expect(engine.catalog.get("ohmygame_3d")).toBeDefined();
+    for (let tries = 0; tries < 100 && !engine.catalog.get("tibum_3d"); tries++) await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(engine.catalog.get("tibum_image")).toBeDefined();
+    expect(engine.catalog.get("tibum_3d")).toBeDefined();
     const modelHitsAfterFirst = cloud.relay.seen.filter((seen) => seen.path === "/models").length;
     expect(modelHitsAfterFirst).toBe(1);
     expect(catalogHits).toBe(1);
@@ -451,14 +451,14 @@ describe("gateway races, caching, quotas, errors, and LAN locality", () => {
     expect(savedRelay.user).toBe(FAKE_USER.id);
     expect(savedRelay.cloud).toBe(cloud.url);
     expect(typeof savedRelay.syncedAt).toBe("number");
-    expect(existsSync(path.join(home, OHMYGAME_MEDIA_FILE))).toBe(true);
+    expect(existsSync(path.join(home, TIBUM_MEDIA_FILE))).toBe(true);
 
     // Restart within TTL: models and media entries load from persisted caches with zero upstream requests.
     await engine.close();
     engine = await startEngine({ home, modules: [projectModule(), generateModule()], fetch: countingFetch });
-    for (let tries = 0; tries < 100 && !engine.catalog.get("ohmygame_3d"); tries++) await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(engine.catalog.get("ohmygame_image")).toBeDefined();
-    expect(engine.catalog.get("ohmygame_3d")).toBeDefined();
+    for (let tries = 0; tries < 100 && !engine.catalog.get("tibum_3d"); tries++) await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(engine.catalog.get("tibum_image")).toBeDefined();
+    expect(engine.catalog.get("tibum_3d")).toBeDefined();
     expect(cloud.relay.seen.filter((seen) => seen.path === "/models").length).toBe(modelHitsAfterFirst);
     expect(catalogHits).toBe(1);
     expect(quotaHits).toBe(1);
@@ -500,12 +500,12 @@ describe("gateway races, caching, quotas, errors, and LAN locality", () => {
 
   test("402, 429 (Retry-After), and post-retry 401 are handled cleanly in relayError, gateway.handle, and 3D job polling", async () => {
     expect(parseRetryAfterMs("12")).toBe(12_000);
-    const err402 = relayError(402, { error: { message: "Payment required" } }, "https://account.ohmygame.ai");
+    const err402 = relayError(402, { error: { message: "Payment required" } }, "https://account.tibum.app");
     expect(err402.code).toBe("failed");
     expect(err402.retryable).toBe(false);
-    expect(err402.next).toBe("https://account.ohmygame.ai/billing");
+    expect(err402.next).toBe("https://account.tibum.app/billing");
 
-    const err429 = relayError(429, { error: { message: "Slow down" } }, "https://account.ohmygame.ai", "7");
+    const err429 = relayError(429, { error: { message: "Slow down" } }, "https://account.tibum.app", "7");
     expect(err429.code).toBe("unavailable");
     expect(err429.retryable).toBe(true);
     expect(err429.message).toContain("7s");
@@ -538,14 +538,14 @@ describe("gateway races, caching, quotas, errors, and LAN locality", () => {
     mode = "401-always";
     const res401 = await ask("/chat/completions", { body: { model: "gpt-5.1", messages: [{ role: "user", content: "Hi" }] } });
     expect(res401.status).toBe(401);
-    expect(await res401.json()).toEqual({ type: "error", error: { type: "authentication_error", message: "OhMyGame's model relay didn't take the account's key. Run `omg account login`." } });
+    expect(await res401.json()).toEqual({ type: "error", error: { type: "authentication_error", message: "Tibum's model relay didn't take the account's key. Run `omg account login`." } });
     await engine.close();
 
     // 3D job polling retries transient 429 (Retry-After: 0) instead of failing the job immediately.
     const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
     const root = path.join(home, "game-retry");
     mkdirSync(root, { recursive: true });
-    writeFileSync(path.join(root, "ohmygame.json"), "{}\n");
+    writeFileSync(path.join(root, "tibum.json"), "{}\n");
     writeFileSync(path.join(root, "ship.png"), PNG);
     let injected429 = false;
     const pollRetryFetch: typeof fetch = async (input, init) => {
@@ -557,14 +557,14 @@ describe("gateway races, caching, quotas, errors, and LAN locality", () => {
       return fetch(input, init);
     };
     engine = await startEngine({ home, modules: [projectModule(), canvasModule(), generateModule()], fetch: pollRetryFetch });
-    for (let tries = 0; tries < 100 && !engine.catalog.get("ohmygame_3d"); tries++) await new Promise((resolve) => setTimeout(resolve, 20));
+    for (let tries = 0; tries < 100 && !engine.catalog.get("tibum_3d"); tries++) await new Promise((resolve) => setTimeout(resolve, 20));
     const inGame = new EngineClient({ url: engine.url, token: engine.token, cwd: root });
     const made = await inGame.run("gen_3d", { images: ["ship.png"] }, { yes: true });
     expect(injected429).toBe(true);
     expect(made.text).toContain("Made it with Rodin Gen 2.5 Medium");
   }, 30_000);
 
-  test("syncOhMyGameMedia preserves existing entries on transient errors and removes them on auth_required", async () => {
+  test("syncTibumMedia preserves existing entries on transient errors and removes them on auth_required", async () => {
     const config = new Config(home);
     const account = makeAccount(FAKE_USER.id);
     let failMode: "none" | "503" | "401" = "none";
@@ -578,21 +578,21 @@ describe("gateway races, caching, quotas, errors, and LAN locality", () => {
     const gateway = new Gateway({ home, config, account, token: "engine-tok", fetch: flakyFetch });
     const catalog = new EntryCatalog("0.0.0-test");
 
-    expect(await syncOhMyGameMedia(catalog, gateway)).toEqual(["ohmygame_image", "ohmygame_3d"]);
+    expect(await syncTibumMedia(catalog, gateway)).toEqual(["tibum_image", "tibum_3d"]);
 
     // Transient 503 after cache invalidation preserves both entries.
     failMode = "503";
     gateway.clearModels();
-    expect(await syncOhMyGameMedia(catalog, gateway)).toEqual(["ohmygame_image", "ohmygame_3d"]);
-    expect(catalog.get("ohmygame_image")).toBeDefined();
-    expect(catalog.get("ohmygame_3d")).toBeDefined();
+    expect(await syncTibumMedia(catalog, gateway)).toEqual(["tibum_image", "tibum_3d"]);
+    expect(catalog.get("tibum_image")).toBeDefined();
+    expect(catalog.get("tibum_3d")).toBeDefined();
 
     // auth_required removes them.
     failMode = "401";
     gateway.clearModels();
-    expect(await syncOhMyGameMedia(catalog, gateway)).toEqual([]);
-    expect(catalog.get("ohmygame_image")).toBeUndefined();
-    expect(catalog.get("ohmygame_3d")).toBeUndefined();
+    expect(await syncTibumMedia(catalog, gateway)).toEqual([]);
+    expect(catalog.get("tibum_image")).toBeUndefined();
+    expect(catalog.get("tibum_3d")).toBeUndefined();
   });
 
   test("initial subscription read syncs models when active subscription disagrees with empty local snapshot", async () => {
@@ -601,7 +601,7 @@ describe("gateway races, caching, quotas, errors, and LAN locality", () => {
     cloud.relay.models = [];
     signIn();
     engine = await startEngine({ home, modules: [projectModule(), canvasModule(), generateModule()] });
-    expect(engine.catalog.get("ohmygame_image")).toBeUndefined();
+    expect(engine.catalog.get("tibum_image")).toBeUndefined();
 
     cloud.subscription = {
       account_status: "active",
@@ -613,7 +613,7 @@ describe("gateway races, caching, quotas, errors, and LAN locality", () => {
     };
     cloud.relay.models = RELAY_MODELS;
     await client().run("account_subscription", {});
-    expect(engine.catalog.get("ohmygame_image")).toBeDefined();
+    expect(engine.catalog.get("tibum_image")).toBeDefined();
   });
 
   test("GET /api/usage attaches a timeout signal and gateway.cloud classifies timeouts as retryable unavailable", async () => {

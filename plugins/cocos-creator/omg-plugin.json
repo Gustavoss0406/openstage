@@ -12,6 +12,6 @@
       "find": ["/Applications/Cocos/Creator/*/CocosCreator.app/Contents/MacOS/CocosCreator", "/Applications/CocosCreator/Creator/*/CocosCreator.app/Contents/MacOS/CocosCreator", "~/Applications/Cocos/Creator/*/CocosCreator.app/Contents/MacOS/CocosCreator", "C:/ProgramData/cocos/editors/Creator/*/CocosCreator.exe"]
     }
   },
-  "web": { "when": "settings/v2/packages/project.json", "build": "export", "folder": ".ohmygame/build/web" },
+  "web": { "when": "settings/v2/packages/project.json", "build": "export", "folder": ".tibum/build/web" },
   "entries": "./entries.mjs"
 }

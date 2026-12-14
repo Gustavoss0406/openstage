@@ -1,4 +1,4 @@
-// "Publish" in the project's title bar, as OhMyGame's: a menu, then its publish dialog: the cover, name, description,
+// "Publish" in the project's title bar, as Tibum's: a menu, then its publish dialog: the cover, name, description,
 // and publish contents size breakdown, then `share` puts the game in the community; once it is there, its link (whose
 // page name can change), a QR code for phones, View in Community, and Publish update. It reaches other people, so the
 // engine previews it first (a public entry); the dialog's button is the confirmation.
@@ -74,7 +74,7 @@ export function ShareButton({ onClick }: { onClick?: () => void }) {
 }
 
 /**
- * Publish's menu, as OhMyGame's: to the community (the dialog, which signs in first; signed out, the menu says so), or
+ * Publish's menu, as Tibum's: to the community (the dialog, which signs in first; signed out, the menu says so), or
  * the web build to host anywhere (`omg export --web`, downloaded). `openAtFirst`: clicked before this had loaded.
  */
 export function Share({ client, root, openAtFirst = false }: { client: EngineClient; root: string; openAtFirst?: boolean }) {
@@ -357,7 +357,7 @@ function PublishContentsReport({ preview }: { preview: Preview }) {
 /** The pictures a cover can be. */
 const COVER_FILE = /\.(png|jpe?g|webp)$/i;
 
-/** As OhMyGame's: the cover with Replace, and Automatic for the latest playtest's last screenshot. */
+/** As Tibum's: the cover with Replace, and Automatic for the latest playtest's last screenshot. */
 function CoverField({ client, root, preview, disabled, onChanged, onFailed }: { client: EngineClient; root: string; preview: Preview; disabled: boolean; onChanged: () => void; onFailed: (cause: unknown) => void }) {
   const [choosing, setChoosing] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -416,7 +416,7 @@ function CoverField({ client, root, preview, disabled, onChanged, onFailed }: { 
   );
 }
 
-/** A published game, as OhMyGame's: its cover and when, its link (whose page name can change), View in Community, and Publish update. */
+/** A published game, as Tibum's: its cover and when, its link (whose page name can change), View in Community, and Publish update. */
 function Publication({
   client,
   root,
@@ -525,7 +525,7 @@ function LinkField({ url, onRename }: { url: string; onRename?: () => void }) {
 
 type NameCheck = { name: string; status: "checking" | "available" | "taken" | "reserved" | "invalid" | "error" };
 
-/** The end of the page's address, as OhMyGame's: checked as typing pauses (`omg share rename` without yes), saved on ✓. */
+/** The end of the page's address, as Tibum's: checked as typing pauses (`omg share rename` without yes), saved on ✓. */
 function PageName({ client, url, name: current, onCancel, onRenamed }: { client: EngineClient; url: string; name: string; onCancel: () => void; onRenamed: (renamed: { name: string; url: string }) => void }) {
   const id = useId();
   const statusId = useId();

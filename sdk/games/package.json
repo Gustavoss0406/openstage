@@ -1,7 +1,7 @@
 {
-  "name": "@ohmygame/games",
+  "name": "@tibum/games",
   "version": "0.0.0",
-  "description": "OhMyGame's built-in multiplayer rules and the hosted service that registers them.",
+  "description": "Tibum's built-in multiplayer rules and the hosted service that registers them.",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
@@ -10,12 +10,12 @@
   },
   "exports": {
     ".": {
-      "ohmygame-source": "./src/index.ts",
+      "tibum-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./gomoku": {
-      "ohmygame-source": "./src/gomoku-board.ts",
+      "tibum-source": "./src/gomoku-board.ts",
       "types": "./dist/gomoku-board.d.ts",
       "default": "./dist/gomoku-board.js"
     }
@@ -24,8 +24,8 @@
     "dist"
   ],
   "dependencies": {
-    "@ohmygame/game-sdk": "workspace:*",
-    "@ohmygame/server": "workspace:*"
+    "@tibum/game-sdk": "workspace:*",
+    "@tibum/server": "workspace:*"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

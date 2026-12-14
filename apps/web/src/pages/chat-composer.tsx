@@ -21,7 +21,7 @@ import { ModelPicker } from "./model-picker.tsx";
 import { type PickedElement, type ChatState, pickLabel } from "./chat.tsx";
 import { type ChatDropItem, clearActiveDrag, dropItemToComposer, getActiveDrag, registerDropTarget } from "./chat-drop.ts";
 
-/** OhMyGame's prompt box: the text, then the agent in the model selector's place, then send or stop. */
+/** Tibum's prompt box: the text, then the agent in the model selector's place, then send or stop. */
 const PICTURE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 
 const MAX_PICTURES = 4;
@@ -30,7 +30,7 @@ const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
 
 const PICTURE_FILE = /\.(png|jpe?g|webp|gif)$/i;
 
-/** Other files, as OhMyGame's attachments: each up to 500 MB, a thousand and 1 GB at a time. */
+/** Other files, as Tibum's attachments: each up to 500 MB, a thousand and 1 GB at a time. */
 const MAX_FILES = 1000;
 
 const MAX_FILE_BYTES = 500 * 1024 ** 2;
@@ -68,8 +68,8 @@ const dataUrl = (file: File) =>
     reader.readAsDataURL(file);
   });
 
-/** OhMyGame's prompt box: what to say, pictures to send with it, the agent and its model, Send or Stop. */
-/** "Levels (2 selected)": a canvas board a message is about, as OhMyGame's chips name it. */
+/** Tibum's prompt box: what to say, pictures to send with it, the agent and its model, Send or Stop. */
+/** "Levels (2 selected)": a canvas board a message is about, as Tibum's chips name it. */
 export const focusLabel = (name: string, selected: number) => `${name}${selected ? t("chat.selectedCount", { count: selected }) : ""}`;
 
 /** Elements picked in the game, which go with the next message and leave with it. */
@@ -101,7 +101,7 @@ const MAX_UNSENT = 50;
 const unsent = new Map<string, string>();
 
 export function Composer({ state, busy, waiting = false, blocked, autoFocus = false, focus, picks, asks }: { state: ChatState; busy: boolean; waiting?: boolean; blocked?: boolean; autoFocus?: boolean; focus?: CanvasFocus; picks?: Picks; asks?: Asks }) {
-  // As OhMyGame's: the open board goes with each message until taken off. Only the focus taken off stays off: the canvas
+  // As Tibum's: the open board goes with each message until taken off. Only the focus taken off stays off: the canvas
   // says a new one for each board, selection or click on a node, so choosing the same nodes again brings it back.
   const [dismissed, setDismissed] = useState<CanvasFocus>();
   const carried = focus && focus !== dismissed ? focus : undefined;
@@ -169,7 +169,7 @@ export function Composer({ state, busy, waiting = false, blocked, autoFocus = fa
   const depth = useRef(0);
   // Where the caret is, for the @ menu.
   const [caret, setCaret] = useState(0);
-  // As OhMyGame's: the canvas asks for a style Skill; picked text from the Design panel is quoted into the box.
+  // As Tibum's: the canvas asks for a style Skill; picked text from the Design panel is quoted into the box.
   const styleAsked = asks?.style ?? 0;
   useEffect(() => {
     if (!styleAsked) return;
@@ -228,7 +228,7 @@ export function Composer({ state, busy, waiting = false, blocked, autoFocus = fa
   shown.current = pictures;
   useEffect(() => () => shown.current.forEach((picture) => URL.revokeObjectURL(picture.url)), []);
 
-  // Any file, as OhMyGame's: the agent sees a small picture, while there is room for one; it gets the rest's paths.
+  // Any file, as Tibum's: the agent sees a small picture, while there is room for one; it gets the rest's paths.
   const add = (files: File[]) => {
     const shownPictures: File[] = [];
     const others: File[] = [];
@@ -284,7 +284,7 @@ export function Composer({ state, busy, waiting = false, blocked, autoFocus = fa
     // While the agent works the message waits in the chat's queue, above the box.
     if (!message || sending || blocked) return;
     const submittedKey = draftKey;
-    // `/later <when> [message]`: set to go later, as OhMyGame's; text only.
+    // `/later <when> [message]`: set to go later, as Tibum's; text only.
     const later = /^\/later(?:\s+(\S+)(?:\s+([\s\S]*))?)?$/i.exec(message);
     if (later) {
       if (!later[1]) return setNotice(t("chat.laterInvalid"));
@@ -514,7 +514,7 @@ export function Composer({ state, busy, waiting = false, blocked, autoFocus = fa
       <ScheduledMessages
         items={state.later}
         onEdit={(item) => {
-          // Back into the box as the command that sets it again (a missed one as plain text), as OhMyGame's.
+          // Back into the box as the command that sets it again (a missed one as plain text), as Tibum's.
           void state.unschedule(item.id).then((ok) => {
             if (!ok) return;
             updateText(item.missed ? item.text : `/later ${Math.max(1, Math.ceil((Date.parse(item.at) - Date.now()) / 60_000))}m ${item.text}`);
@@ -781,7 +781,7 @@ function ModeSelector({ state }: { state: ChatState }) {
 }
 
 /**
- * The `/` menu, as OhMyGame's: while the message is `/` and one word, the agent's commands that hold the word, those
+ * The `/` menu, as Tibum's: while the message is `/` and one word, the agent's commands that hold the word, those
  * starting with it first. Picking one writes `/<name> ` to go on writing; the agent runs it when the message goes.
  */
 /** What the person's message says when they carry out a plan from its card; it goes to the agent, so in English. */
@@ -793,7 +793,7 @@ const SKILL_LABELS = { skill: "chat.saveSkill", style: "chat.saveStyleSkill", ma
 
 const SAVE_STYLE_TEXT = "Save this style as a Skill.";
 
-/** OhMyGame's own entries in the / menu: Save as Skill, Send later, plan mode. */
+/** Tibum's own entries in the / menu: Save as Skill, Send later, plan mode. */
 type MenuCommand = ChatCommand & { builtin?: "skill" | "later" | "plan" };
 
 /** A row of the / or @ menu, under its section's heading. */
@@ -916,7 +916,7 @@ export function mentionMenuRows(mentions: Mention[], query: string, onPick: (nam
 }
 
 /**
- * The box's menus, as OhMyGame's: `/` and one word for the agent's commands and OhMyGame's own, `@` and a word where
+ * The box's menus, as Tibum's: `/` and one word for the agent's commands and Tibum's own, `@` and a word where
  * the caret is for the project's plugins and Skills, which the engine tells the agent about. Those that hold the word
  * come, ones starting with it first; arrows, Enter or Tab, Esc.
  */
@@ -938,7 +938,7 @@ function useComposerMenu(text: string, caret: number, state: ChatState, picks: {
   const first = <T,>(list: T[], name: (each: T) => string) => list.filter((each) => name(each).toLowerCase().includes(query)).sort((a, b) => Number(!name(a).toLowerCase().startsWith(query)) - Number(!name(b).toLowerCase().startsWith(query)));
   let rows: MenuRow[] = [];
   if (slash) {
-    // OhMyGame's own first, found by their names in either language.
+    // Tibum's own first, found by their names in either language.
     const own: MenuCommand[] = [
       { name: "save-skill", description: t("chat.saveSkillHint"), builtin: "skill" as const, words: `save skill ${t("chat.saveSkill")}` },
       { name: "later", description: t("chat.laterCommand"), builtin: "later" as const, words: "later schedule" },
@@ -1164,7 +1164,7 @@ function TodoProgress({ todos, busy, onDismiss }: { todos: ChatTodo[] | undefine
   );
 }
 
-/** Messages set to go later, above the box as OhMyGame's: when, what, change it, take it out. */
+/** Messages set to go later, above the box as Tibum's: when, what, change it, take it out. */
 function ScheduledMessages({ items, onEdit, onRemove }: { items: ChatLater[]; onEdit: (item: ChatLater) => void; onRemove: (id: string) => void }) {
   if (!items.length) return null;
   const when = (at: string) => new Intl.DateTimeFormat(language(), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(Date.parse(at));
@@ -1194,7 +1194,7 @@ function ScheduledMessages({ items, onEdit, onRemove }: { items: ChatLater[]; on
 }
 
 /**
- * Messages sent while the agent works, as OhMyGame's queue above the prompt box: edit, send now (into the turn when
+ * Messages sent while the agent works, as Tibum's queue above the prompt box: edit, send now (into the turn when
  * the agent `steers`, else stopping it) or remove.
  */
 function MessageQueue({ items, steers, onEdit, onSendNow, onRemove }: { items: ChatQueued[]; steers: boolean; onEdit: (item: ChatQueued) => void; onSendNow: (id: string) => void; onRemove: (id: string) => void }) {
@@ -1231,7 +1231,7 @@ function MessageQueue({ items, steers, onEdit, onSendNow, onRemove }: { items: C
 }
 
 /**
- * The agent and its model, in one menu where OhMyGame has its model picker. A new chat picks its agent here; a chat
+ * The agent and its model, in one menu where Tibum has its model picker. A new chat picks its agent here; a chat
  * keeps its agent, but its model can change for the next message. The models come from the agent's own program.
  */
 /** The composer's model picker: a new chat's lists every ready agent's models, a chat's only its agent's. */
@@ -1249,7 +1249,7 @@ function ModelSelector({ state }: { state: ChatState }) {
       // The model's own level is its default, so the agent goes on choosing it.
       onEffort={(level) => state.chooseEffort(level === picker.value?.defaultEffort ? "default" : level)}
       onSpeed={state.chooseSpeed}
-      // The subscription's windows, as OhMyGame's composer shows them: what's left before the agent stops.
+      // The subscription's windows, as Tibum's composer shows them: what's left before the agent stops.
       extra={state.limits.length && state.agent ? <AgentUsageInline limits={state.limits} agent={state.agent} compact /> : undefined}
     />
   );

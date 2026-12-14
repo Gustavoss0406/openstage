@@ -1,6 +1,6 @@
 # Repository instructions
 
-OhMyGame is engine-first: the engine is the product, and the CLI, web UI,
+Tibum is engine-first: the engine is the product, and the CLI, web UI,
 desktop shell, MCP adapter and third-party clients are equal frontends of one
 public command catalog. Before changing an area, read its document:
 [decisions](docs/decisions.md) (why things are as they are),
@@ -29,7 +29,7 @@ engine runs and packages: [docs/engine.md](docs/engine.md); contributing:
   (`git grep`); change every caller instead of adding a variant; delete what
   a change leaves unused in the same commit.
 - Never touch real data: tests and trials use a test directory (`OMG_HOME`), never
-  `~/.ohmygame/`, nor the old Electron app's data directory.
+  `~/.tibum/`, nor the old Electron app's data directory.
   Never share test games to the real cloud: sharing lists them in the
   community. Use the fake cloud in `test/fakes.ts`.
 - Everything a frontend does goes through the catalog. A private route is a
@@ -43,7 +43,7 @@ engine runs and packages: [docs/engine.md](docs/engine.md); contributing:
 - A correction becomes a rule here at once; a rule broken twice becomes a
   test, check or hook, and its text goes.
 - Build UI from the tokens and components in `apps/web/src/ui/` and the page
-  classes in `apps/web/src/ohmygame.css` (taken over from the Electron app;
+  classes in `apps/web/src/tibum.css` (taken over from the Electron app;
   change them there); the web UI's own rules go in `apps/web/src/app.css`,
   text through `t()`. Check dark and light.
 - Read third-party Skills and guides online to learn from them; never

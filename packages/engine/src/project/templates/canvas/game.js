@@ -83,4 +83,4 @@ placeDot();
 requestAnimationFrame(frame);
 
 // What `omg play` reports as the game's state.
-window.__OHMYGAME_PLAYTEST__ = () => ({ score, player: { x: Math.round(player.x), y: Math.round(player.y) } });
+window.__TIBUM_PLAYTEST__ = () => ({ score, player: { x: Math.round(player.x), y: Math.round(player.y) } });

@@ -12,7 +12,7 @@
       "find": ["godot", "godot4", "/Applications/Godot.app/Contents/MacOS/Godot", "~/Applications/Godot.app/Contents/MacOS/Godot", "/usr/bin/godot", "/usr/local/bin/godot", "/snap/bin/godot", "/var/lib/flatpak/exports/bin/org.godotengine.Godot"]
     }
   },
-  "web": { "when": "project.godot", "build": "export", "folder": ".ohmygame/build/web" },
+  "web": { "when": "project.godot", "build": "export", "folder": ".tibum/build/web" },
   "templates": "./templates",
   "entries": "./entries.mjs"
 }

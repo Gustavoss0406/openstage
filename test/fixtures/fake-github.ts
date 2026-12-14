@@ -1,6 +1,6 @@
 // GitHub's device sign-in and the parts of its REST API `omg skill publish` and `omg plugin publish` use, in memory,
 // on a local port, with release assets that download without signing in, as `omg plugin add owner/repo` reads
-// them. Point OMG_GITHUB_API and OMG_GITHUB_LOGIN at `origin`. As OhMyGame's test/fake-github.ts.
+// them. Point OMG_GITHUB_API and OMG_GITHUB_LOGIN at `origin`. As Tibum's test/fake-github.ts.
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";

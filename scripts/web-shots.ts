@@ -7,7 +7,7 @@
 // playtest so they have covers, and the example plugins are installed; meteor-run also gets a few sprites, the Blender template's robot (a model with two clips) on its canvas, and a chat with the test entries' fake agent:
 // an earlier turn written into its record (with Claude Code, before the chat moved to the fake), then one waiting for an answer. With OMG_SHOTS_EMPTY=1 there are no
 // projects, for the empty state; with OMG_SHOTS_PHONE=1 the page is a phone's, whole; with OMG_SHOTS_GODOT=1 there is
-// also space-rocks, a Godot project whose web build fails; with OMG_SHOTS_NO_AGENT=1 no agent is installed; with OMG_SHOTS_UPDATE=1 a newer openai comes with OhMyGame; with OMG_SHOTS_MAKER=1 there is also maker-game, a TapTap Maker project; pages are in English (whatever this computer's language, as the clicks name English text) and OMG_SHOTS_LOCALE=zh-CN gives them that language; OMG_SHOTS_GITHUB=1 a fake GitHub to publish Skills to (=signed-in, signed in to it); OMG_SHOTS_SIZE=900x700 sets the window; OMG_SHOTS_DESKTOP=1 renders in WebKit as the macOS shell's page (desktop-macos), for its scrollbars and title row; OMG_SHOTS_DESKTOP=windows in Chromium (WebView2's engine) as the Windows shell's (desktop-windows), for the window's controls.
+// also space-rocks, a Godot project whose web build fails; with OMG_SHOTS_NO_AGENT=1 no agent is installed; with OMG_SHOTS_UPDATE=1 a newer openai comes with Tibum; with OMG_SHOTS_MAKER=1 there is also maker-game, a TapTap Maker project; pages are in English (whatever this computer's language, as the clicks name English text) and OMG_SHOTS_LOCALE=zh-CN gives them that language; OMG_SHOTS_GITHUB=1 a fake GitHub to publish Skills to (=signed-in, signed in to it); OMG_SHOTS_SIZE=900x700 sets the window; OMG_SHOTS_DESKTOP=1 renders in WebKit as the macOS shell's page (desktop-macos), for its scrollbars and title row; OMG_SHOTS_DESKTOP=windows in Chromium (WebView2's engine) as the Windows shell's (desktop-windows), for the window's controls.
 import { execFileSync } from "node:child_process";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -35,7 +35,7 @@ writeFileSync(path.join(bin, "godot"), `#!/bin/sh\nFAKE_GODOT_VERSION=4.6.1.stab
 // The agents bundled plugins add: OpenCode is the fake ACP agent, so the model menu lists a second agent's models;
 // the others stay out (noPluginAgents).
 writeFileSync(path.join(bin, "opencode"), `#!/bin/sh\nFAKE_ACP_STATE=${JSON.stringify(path.join(work, "fake-acp"))} exec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(root, "test/fixtures/fake-acp.ts"))} "$@"\n`, { mode: 0o755 });
-// The plugins that come with OhMyGame, from a copy, so OMG_SHOTS_UPDATE=1 can ship a newer openai after it's installed.
+// The plugins that come with Tibum, from a copy, so OMG_SHOTS_UPDATE=1 can ship a newer openai after it's installed.
 const shipped = path.join(work, "shipped");
 cpSync(path.join(root, "plugins"), shipped, { recursive: true });
 // With OMG_SHOTS_GITHUB=1 a fake GitHub, whose sign-in waits for the code for ever; =signed-in, signed in to it as Octo.
@@ -54,7 +54,7 @@ try {
     omg(["play", "--step", "hold right 400", "--settle", "300"], path.join(work, name));
   }
   if (process.env.OMG_SHOTS_EMPTY !== "1") {
-    // The example plugins, for /plugins; fal with its key set, the others without. Pixel Sprites is in the plugin index, not with OhMyGame: from its folder.
+    // The example plugins, for /plugins; fal with its key set, the others without. Pixel Sprites is in the plugin index, not with Tibum: from its folder.
     for (const plugin of ["fal", "openai", path.join(shipped, "pixel-sprites")]) omg(["plugin", "add", plugin, "--yes"]);
     if (process.env.OMG_SHOTS_UPDATE === "1") {
       const file = path.join(shipped, "openai", "omg-plugin.json");
@@ -88,7 +88,7 @@ try {
     for (const [file, color] of [
       ["assets/ship.png", [79, 91, 213]],
       ["assets/meteor.png", [180, 120, 60]],
-      [".ohmygame/media/generated/boss-ship.png", [200, 60, 90]],
+      [".tibum/media/generated/boss-ship.png", [200, 60, 90]],
     ] as const) {
       mkdirSync(path.dirname(path.join(game, file)), { recursive: true });
       await writePicture(path.join(game, file), sprite(color));
@@ -179,7 +179,7 @@ try {
 function seedCanvas(game: string) {
   const board = "b0a4d000-0000-4000-8000-000000000001";
   const art = path.join(root, "test/fixtures/art");
-  const media = path.join(game, ".ohmygame/media/generated");
+  const media = path.join(game, ".tibum/media/generated");
   mkdirSync(media, { recursive: true });
   for (const name of ["a-player.png", "a-enemy.png", "a-bg.png"]) copyFileSync(path.join(art, name), path.join(media, name));
   copyFileSync(path.join(root, "plugins/blender/templates/three/models/hero.glb"), path.join(media, "hero.glb"));
@@ -188,8 +188,8 @@ function seedCanvas(game: string) {
     data: { prompt, images: [], model: { provider: "codex-cli", id: "codex-image" }, params: { resolution: "1K", aspectRatio: "1:1" }, ...(assetId ? { assetId } : {}) },
   });
   const files = {
-    ".ohmygame/canvas/index.json": { version: 1, boards: [{ id: board, name: "Art" }] },
-    [`.ohmygame/canvas/boards/${board}.json`]: {
+    ".tibum/canvas/index.json": { version: 1, boards: [{ id: board, name: "Art" }] },
+    [`.tibum/canvas/boards/${board}.json`]: {
       version: 2, viewport: { width: 1280, height: 720 },
       nodes: [
         image("player", "Player ship", 0, "top-down player ship, blue and white, pointing up", "asset-player"),
@@ -201,9 +201,9 @@ function seedCanvas(game: string) {
       ],
       edges: [{ id: "waves-enemy", source: "waves", target: "enemy" }],
     },
-    ".ohmygame/assets.json": { version: 2, assets: { "asset-player": { name: "a-player.png", path: ".ohmygame/media/generated/a-player.png", origin: "generated" }, "asset-enemy": { name: "a-enemy.png", path: ".ohmygame/media/generated/a-enemy.png", origin: "generated" }, "asset-hero": { name: "hero.glb", path: ".ohmygame/media/generated/hero.glb", origin: "generated" }, "asset-logo": { name: "a-logo.png", path: ".ohmygame/media/generated/a-logo.png", origin: "generated" } } },
-    ".ohmygame/jobs/j-enemy.json": { id: "j-enemy", status: "running", createdAt: new Date(Date.now() - 12_000).toISOString(), context: { boardId: board, nodeId: "enemy" } },
-    ".ohmygame/jobs/j-background.json": { id: "j-background", status: "failed", error: "The model refused the prompt", createdAt: new Date().toISOString(), context: { boardId: board, nodeId: "background" } },
+    ".tibum/assets.json": { version: 2, assets: { "asset-player": { name: "a-player.png", path: ".tibum/media/generated/a-player.png", origin: "generated" }, "asset-enemy": { name: "a-enemy.png", path: ".tibum/media/generated/a-enemy.png", origin: "generated" }, "asset-hero": { name: "hero.glb", path: ".tibum/media/generated/hero.glb", origin: "generated" }, "asset-logo": { name: "a-logo.png", path: ".tibum/media/generated/a-logo.png", origin: "generated" } } },
+    ".tibum/jobs/j-enemy.json": { id: "j-enemy", status: "running", createdAt: new Date(Date.now() - 12_000).toISOString(), context: { boardId: board, nodeId: "enemy" } },
+    ".tibum/jobs/j-background.json": { id: "j-background", status: "failed", error: "The model refused the prompt", createdAt: new Date().toISOString(), context: { boardId: board, nodeId: "background" } },
   };
   for (const [file, value] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(game, file)), { recursive: true });
@@ -230,8 +230,8 @@ function seedChat(game: string): void {
   ];
   mkdirSync(path.join(game, ".agents/skills/boss-patterns"), { recursive: true });
   writeFileSync(path.join(game, ".agents/skills/boss-patterns/SKILL.md"), "---\nname: boss-patterns\ndescription: How meteor-run's bosses fire their spreads\n---\n\nA five-bullet spread every two seconds, 15° apart.\n");
-  mkdirSync(path.join(game, ".ohmygame/chats"), { recursive: true });
-  writeFileSync(path.join(game, ".ohmygame/chats/c0ffee01.jsonl"), `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`);
+  mkdirSync(path.join(game, ".tibum/chats"), { recursive: true });
+  writeFileSync(path.join(game, ".tibum/chats/c0ffee01.jsonl"), `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`);
   // Waits for an answer until the engine stops.
   spawn(omgBinary, ["chat", "send", "--chat", "c0ffee01", "--wait", "0", "Now give it a sprite; keep a to-do; ask me before writing files"], { cwd: game, env, stdio: "ignore" }).unref();
 }

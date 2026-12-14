@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { BuildContext, Plugin } from "esbuild";
-import type { GameDefinition, MoveDefinition, RealtimeGameDefinition } from "@ohmygame/game-sdk/game";
-import { isMultiplayerManifestConfig, isRecord, type MultiplayerManifestConfig } from "@ohmygame/game-sdk/protocol";
+import type { GameDefinition, MoveDefinition, RealtimeGameDefinition } from "@tibum/game-sdk/game";
+import { isMultiplayerManifestConfig, isRecord, type MultiplayerManifestConfig } from "@tibum/game-sdk/protocol";
 import type { GameAdapter } from "./adapters.js";
 import { compileGame } from "./define-game.js";
 import { createMultiplayerServer } from "./service.js";
@@ -22,22 +22,22 @@ export async function findGameRules(workspace: string): Promise<string | undefin
 }
 
 /**
- * Rules import defineGame from @ohmygame/server, @ohmygame/game-sdk or the game's copy in
- * src/ohmygame/define-game.js; all resolve to the dependency-free module, so a game needs
+ * Rules import defineGame from @tibum/server, @tibum/game-sdk or the game's copy in
+ * src/tibum/define-game.js; all resolve to the dependency-free module, so a game needs
  * no package installed to load its rules.
  */
 function defineGameAlias(): Plugin {
   const own = import.meta.url.endsWith(".ts")
     ? fileURLToPath(new URL("../../game-sdk/src/define-game.ts", import.meta.url))
-    : fileURLToPath(import.meta.resolve("@ohmygame/game-sdk/game"));
+    : fileURLToPath(import.meta.resolve("@tibum/game-sdk/game"));
   return {
-    name: "ohmygame-define-game",
+    name: "tibum-define-game",
     setup(build) {
-      build.onResolve({ filter: /^@ohmygame\/(server|game-sdk|game-sdk\/game)$/ }, () => ({ path: own, namespace: "ohmygame" }));
+      build.onResolve({ filter: /^@tibum\/(server|game-sdk|game-sdk\/game)$/ }, () => ({ path: own, namespace: "tibum" }));
       // The copy setup puts in a game, which may not exist yet when the rules are first written.
-      build.onResolve({ filter: /(^|\/)ohmygame\/define-game(\.js)?$/ }, () => ({ path: own, namespace: "ohmygame" }));
+      build.onResolve({ filter: /(^|\/)tibum\/define-game(\.js)?$/ }, () => ({ path: own, namespace: "tibum" }));
       // Node reads the module, since inside the desktop app it lives in an archive esbuild cannot open.
-      build.onLoad({ filter: /.*/, namespace: "ohmygame" }, async () => ({
+      build.onLoad({ filter: /.*/, namespace: "tibum" }, async () => ({
         contents: await readFile(own, "utf8"),
         loader: own.endsWith(".ts") ? "ts" : "js",
       }));
@@ -55,7 +55,7 @@ function isRules(value: unknown): value is AnyRules {
 
 /** Imports one build of the rules; a fresh file each time, since Node caches modules by URL. */
 async function importRules(code: string): Promise<AnyRules> {
-  const directory = await mkdtemp(path.join(tmpdir(), "ohmygame-rules-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "tibum-rules-"));
   try {
     const file = path.join(directory, "rules.mjs");
     await writeFile(file, code);
@@ -143,7 +143,7 @@ interface RulesShape {
 
 async function inspectRules(code: string, timeoutMs: number): Promise<RulesShape> {
   const { Worker } = await import("node:worker_threads");
-  const directory = await mkdtemp(path.join(tmpdir(), "ohmygame-rules-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "tibum-rules-"));
   try {
     const file = path.join(directory, "rules.mjs");
     await writeFile(file, code);
@@ -219,16 +219,16 @@ export interface RulesTestRun {
 
 /**
  * Runs a test file of a game's rules in a worker. The file registers tests with test()
- * from the game's src/ohmygame/testing.js, which, seeing the registry this sets, leaves the
+ * from the game's src/tibum/testing.js, which, seeing the registry this sets, leaves the
  * running to the worker. A test that never ends is cut off with the rest.
  */
 const TEST_WORKER = `
 const { parentPort, workerData } = require("node:worker_threads");
-globalThis.__OHMYGAME_RULES_TESTS__ = { tests: [] };
+globalThis.__TIBUM_RULES_TESTS__ = { tests: [] };
 let current;
 process.on("unhandledRejection", (error) => parentPort.postMessage({ stray: current, error: String(error && error.message || error) }));
 import(workerData.url).then(async () => {
-  for (const { name, run } of globalThis.__OHMYGAME_RULES_TESTS__.tests) {
+  for (const { name, run } of globalThis.__TIBUM_RULES_TESTS__.tests) {
     current = name;
     parentPort.postMessage({ start: name });
     const started = Date.now();
@@ -257,7 +257,7 @@ export async function runGameRulesTests(file: string, timeoutMs = RULES_TEST_TIM
     throw new Error(`The test file did not build:\n${detail}`);
   }
   const { Worker } = await import("node:worker_threads");
-  const directory = await mkdtemp(path.join(tmpdir(), "ohmygame-rules-test-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "tibum-rules-test-"));
   try {
     const bundled = path.join(directory, "rules.test.mjs");
     await writeFile(bundled, code);
@@ -416,7 +416,7 @@ export async function startDevServer(options: DevServerOptions) {
       plugins: [
         ...base.plugins,
         {
-          name: "ohmygame-restart",
+          name: "tibum-restart",
           setup(build) {
             build.onEnd(async (result) => {
               const wasFirst = first;

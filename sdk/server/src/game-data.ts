@@ -1,4 +1,4 @@
-import { MATCH_BOARD_PREFIX, type LeaderboardEntry, type LeaderboardOrder, type PlayerScore, type SaveRecord, type SaveSummary } from "@ohmygame/game-sdk/cloud-protocol";
+import { MATCH_BOARD_PREFIX, type LeaderboardEntry, type LeaderboardOrder, type PlayerScore, type SaveRecord, type SaveSummary } from "@tibum/game-sdk/cloud-protocol";
 
 /**
  * Where the game service keeps cloud saves and leaderboards. Player IDs are the service's
@@ -256,7 +256,7 @@ function compare(order: LeaderboardOrder, left: { score: number; at: number }, r
   if (left.score !== right.score) return better(order, left.score, right.score) ? -1 : 1;
   return left.at - right.at;
 }
-/** Games see a player by their OhMyGame account ID. */
+/** Games see a player by their Tibum account ID. */
 export function publicPlayerId(playerId: string): string {
   return playerId.startsWith("account:") ? playerId.slice("account:".length) : playerId;
 }

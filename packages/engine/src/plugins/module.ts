@@ -80,7 +80,7 @@ interface Loaded {
 }
 
 /**
- * The plugins that come with OhMyGame as part of it: one that adds agents, or one Settings › Providers names as a
+ * The plugins that come with Tibum as part of it: one that adds agents, or one Settings › Providers names as a
  * company's models. They count as installed from the start (`plugin list --all`), and nothing removes them.
  */
 const comesInstalled = (manifest: Manifest) => Boolean(manifest.agents?.length) || PROVIDERS.some((provider) => provider.plugin?.name === manifest.name);
@@ -254,7 +254,7 @@ export function pluginsModule(): EngineModule {
         await processes.stopPrograms(name, changedPrograms);
       }
       let state: Loaded = { manifest, entries: [], problems: [] };
-      // Installed by a newer OhMyGame than this one (it went back a version): its entries may need what this one lacks.
+      // Installed by a newer Tibum than this one (it went back a version): its entries may need what this one lacks.
       const old = tooNew(manifest, release);
       if (old) {
         await processes.stopPlugin(name);
@@ -297,10 +297,10 @@ export function pluginsModule(): EngineModule {
       catalog.replaceGroup(`plugin:${name}`, []);
     };
 
-    /** Refuses a plugin made for a newer OhMyGame than this one. */
+    /** Refuses a plugin made for a newer Tibum than this one. */
     const runnable = (manifest: Manifest) => {
       const reason = tooNew(manifest, release);
-      if (reason) throw new EngineError("conflict", `${reason}. Update OhMyGame first.`, { next: "omg update" });
+      if (reason) throw new EngineError("conflict", `${reason}. Update Tibum first.`, { next: "omg update" });
     };
 
     /** Fetches or copies a source into a new folder and reads its manifest; nothing in it runs. */
@@ -311,10 +311,10 @@ export function pluginsModule(): EngineModule {
         const local = path.resolve(cwd ?? process.cwd(), source.replace(/^~(?=$|\/)/, os.homedir()));
         let root: string;
         let recorded: string;
-        // A bundled plugin's name wins over a folder of that name here, and so does OhMyGame's own in the index
-        // (`godot` is ohmygame/godot); `./fal` is the folder.
+        // A bundled plugin's name wins over a folder of that name here, and so does Tibum's own in the index
+        // (`godot` is tibum/godot); `./fal` is the folder.
         const bundled = BUNDLED_NAME.test(source) ? (await bundledPlugins()).find((plugin) => plugin.manifest.name === source) : undefined;
-        const official = BUNDLED_NAME.test(source) && !bundled && index ? await fromIndex(`ohmygame/${source}`, false) : undefined;
+        const official = BUNDLED_NAME.test(source) && !bundled && index ? await fromIndex(`tibum/${source}`, false) : undefined;
         if (bundled) {
           root = path.join(dir, "plugin");
           await cp(bundled.folder, root, { recursive: true });
@@ -329,10 +329,10 @@ export function pluginsModule(): EngineModule {
           recorded = local;
         } else {
           if (BUNDLED_NAME.test(source))
-            throw new EngineError("invalid_input", `${source} is neither a plugin that comes with OhMyGame, a folder, nor ohmygame/${source} in the plugin index`, { next: "omg plugin list --all" });
+            throw new EngineError("invalid_input", `${source} is neither a plugin that comes with Tibum, a folder, nor tibum/${source} in the plugin index`, { next: "omg plugin list --all" });
           const match = GITHUB.exec(source.replace(/^market:/, ""));
           if (!match)
-            throw new EngineError("invalid_input", `${source} is neither a plugin that comes with OhMyGame, a folder, a plugin in the index nor a GitHub owner/repo[@tag]`, { next: "omg plugin list --all" });
+            throw new EngineError("invalid_input", `${source} is neither a plugin that comes with Tibum, a folder, a plugin in the index nor a GitHub owner/repo[@tag]`, { next: "omg plugin list --all" });
           // owner/name from the index when it has it: signed, from its mirror or GitHub; else a GitHub release.
           const listed = match[3] || !index ? undefined : await fromIndex(`${match[1]}/${match[2]}`, source.startsWith("market:"));
           if (listed) {
@@ -372,7 +372,7 @@ export function pluginsModule(): EngineModule {
      */
     const replaceable = async (name: string, source: string) => {
       const earlier = (await readState()).plugins[name];
-      if (earlier?.source === name && source === `market:ohmygame/${name}`) return; // came with OhMyGame, now OhMyGame's in the index
+      if (earlier?.source === name && source === `market:tibum/${name}`) return; // came with Tibum, now Tibum's in the index
       if (earlier && earlier.source !== source && (earlier.source.startsWith("market:") || source.startsWith("market:")))
         throw new EngineError("conflict", `${name} is installed from ${earlier.source}; remove it first, with its keys (omg plugin remove ${name}), to install ${name} from ${source}`, { next: `omg plugin remove ${name}` });
     };
@@ -380,7 +380,7 @@ export function pluginsModule(): EngineModule {
     const describe = (manifest: Manifest, source: string, earlier: Installed | undefined) =>
       [
         // A bundled plugin's source is its name; a folder's is a path, a release's owner/repo.
-        `${earlier ? `Replace ${manifest.name} ${earlier.version} with` : "Install"} ${manifest.name} ${manifest.version}${source === manifest.name ? ", which comes with OhMyGame" : source.startsWith("market:") ? ` from the plugin index (${source.slice("market:".length)}, checked and signed)` : ` from ${source}`}: ${wordsIn(manifest.description)}`,
+        `${earlier ? `Replace ${manifest.name} ${earlier.version} with` : "Install"} ${manifest.name} ${manifest.version}${source === manifest.name ? ", which comes with Tibum" : source.startsWith("market:") ? ` from the plugin index (${source.slice("market:".length)}, checked and signed)` : ` from ${source}`}: ${wordsIn(manifest.description)}`,
         `Keys: ${Object.entries(manifest.secrets).map(([key, { about, hosts }]) => `${key} (${wordsIn(about)}; sent only to ${hosts.join(", ")})`).join("; ") || "none"}`,
         ...(manifest.uses?.length ? [`Calls: ${usesOf(manifest).map((each) => (each.command ? `omg ${each.command}` : `${each.name} (not in this engine)`)).join(", ")}`] : []),
         ...(Object.keys(manifest.programs).length ? [`Runs: ${Object.entries(manifest.programs).map(([program, { about }]) => `${program} (${wordsIn(about)})`).join("; ")}, in the project's folder`] : []),
@@ -408,7 +408,7 @@ export function pluginsModule(): EngineModule {
       return url ? keptIndex(home, url, release)?.index.plugins.find((plugin) => plugin.id.toLowerCase() === id)?.version : undefined;
     };
 
-    /** Where a plugin's newer version comes from: what comes with OhMyGame, its GitHub repository; a folder can't say. */
+    /** Where a plugin's newer version comes from: what comes with Tibum, its GitHub repository; a folder can't say. */
     const updateSource = (name: string, installed: Installed): string | undefined => {
       if (installed.source === name || installed.source.startsWith("market:")) return installed.source;
       const github = path.isAbsolute(installed.source) ? undefined : GITHUB.exec(installed.source);
@@ -424,8 +424,8 @@ export function pluginsModule(): EngineModule {
         for (const [name, installed] of Object.entries(state.plugins)) {
           if (only ? name !== only : installed.source !== name && !installed.source.startsWith("market:")) continue;
           let source = updateSource(name, installed);
-          // One that came with OhMyGame and no longer does is OhMyGame's in the index now (plugins/market.json).
-          if (source === name && !bundled.has(name)) source = `market:ohmygame/${name}`;
+          // One that came with Tibum and no longer does is Tibum's in the index now (plugins/market.json).
+          if (source === name && !bundled.has(name)) source = `market:tibum/${name}`;
           const unchanged = { name, from: installed.version, to: installed.version, source: installed.source, changes: { secrets: [], keyHosts: {}, programs: [], uses: [] } };
           if (installed.dev) {
             plans.push({ ...unchanged, note: `${name} is linked from ${installed.source} (omg plugin dev): it loads again as its files change.` });
@@ -435,9 +435,9 @@ export function pluginsModule(): EngineModule {
             plans.push({ ...unchanged, note: `${name} came from ${installed.source}: add that folder again to update it (omg plugin add ${JSON.stringify(installed.source)}).` });
             continue;
           }
-          // What comes with OhMyGame is known without fetching anything.
+          // What comes with Tibum is known without fetching anything.
           if (source === name && !newer(bundled.get(name)?.version ?? "0", installed.version)) {
-            plans.push({ ...unchanged, note: `${name} ${installed.version} is the newest that comes with this OhMyGame.` });
+            plans.push({ ...unchanged, note: `${name} ${installed.version} is the newest that comes with this Tibum.` });
             continue;
           }
           // Without a name, one from the index updates when the index as last read has a newer version.
@@ -450,7 +450,7 @@ export function pluginsModule(): EngineModule {
           const next = staged.manifest;
           if (next.name !== name || !newer(next.version, installed.version)) {
             await staged.cleanup();
-            plans.push({ ...unchanged, note: next.name !== name ? `${source}'s latest release is the plugin ${next.name}, not ${name}; left as it is.` : `${name} ${installed.version} is the newest${source === name ? " that comes with this OhMyGame" : source.startsWith("market:") ? " in the plugin index" : ` release of ${source}`}.` });
+            plans.push({ ...unchanged, note: next.name !== name ? `${source}'s latest release is the plugin ${next.name}, not ${name}; left as it is.` : `${name} ${installed.version} is the newest${source === name ? " that comes with this Tibum" : source.startsWith("market:") ? " in the plugin index" : ` release of ${source}`}.` });
             continue;
           }
           const earlier = loaded.get(name)?.manifest ?? (await readManifest(path.join(folder, name)).catch(() => undefined));
@@ -487,7 +487,7 @@ export function pluginsModule(): EngineModule {
       const { secrets, keyHosts, programs, uses } = plan.changes;
       const keys = plan.staged.manifest.secrets;
       return [
-        `Update ${plan.name} ${plan.from} → ${plan.to}${plan.source === plan.name ? ", which comes with OhMyGame" : ` from ${plan.source}`}: ${wordsIn(plan.staged.manifest.description)}`,
+        `Update ${plan.name} ${plan.from} → ${plan.to}${plan.source === plan.name ? ", which comes with Tibum" : ` from ${plan.source}`}: ${wordsIn(plan.staged.manifest.description)}`,
         ...(secrets.length ? [`New keys: ${secrets.map((key) => `${key} (${wordsIn(keys[key]!.about)}; sent only to ${keys[key]!.hosts.join(", ")})`).join("; ")}`] : []),
         ...Object.entries(keyHosts).map(([key, hosts]) => `${key} is now also sent to ${hosts.join(", ")}`),
         ...(programs.length ? [`Now runs: ${programs.join(", ")}`] : []),
@@ -843,12 +843,12 @@ export function pluginsModule(): EngineModule {
         name: "plugin_add",
         command: ["plugin", "add"],
         localOnly: true,
-        summary: "Install a plugin that comes with OhMyGame (by name), from a folder, from the plugin index (owner/name) or from a GitHub release (owner/repo[@tag])",
-        description: "Shows the keys the plugin keeps and where each goes, and installs it with --yes. owner/name comes from the plugin index when it has it (checked and signed; omg plugin market lists it), else from GitHub. Installing one with the same name replaces it, except that one from the index and one from elsewhere don't replace each other: remove the other first. omg plugin list --all lists the ones that come with OhMyGame.",
+        summary: "Install a plugin that comes with Tibum (by name), from a folder, from the plugin index (owner/name) or from a GitHub release (owner/repo[@tag])",
+        description: "Shows the keys the plugin keeps and where each goes, and installs it with --yes. owner/name comes from the plugin index when it has it (checked and signed; omg plugin market lists it), else from GitHub. Installing one with the same name replaces it, except that one from the index and one from elsewhere don't replace each other: remove the other first. omg plugin list --all lists the ones that come with Tibum.",
         risk: "write",
         scope: "global",
         positional: ["source"],
-        input: Type.Object({ source: Type.String({ minLength: 1, description: "A plugin's name (one that comes with OhMyGame), a folder, a plugin in the index (owner/name), or a GitHub owner/repo with an optional @tag" }) }),
+        input: Type.Object({ source: Type.String({ minLength: 1, description: "A plugin's name (one that comes with Tibum), a folder, a plugin in the index (owner/name), or a GitHub owner/repo with an optional @tag" }) }),
         preview: async (input, context) => {
           const staged = await stage(input.source, context.cwd);
           try {
@@ -898,13 +898,13 @@ export function pluginsModule(): EngineModule {
         name: "plugin_update",
         command: ["plugin", "update"],
         localOnly: true,
-        summary: "Update plugins: the ones that come with OhMyGame to the version this OhMyGame has, a GitHub one to its latest release",
+        summary: "Update plugins: the ones that come with Tibum to the version this Tibum has, a GitHub one to its latest release",
         description:
-          "Without a name, updates every plugin that comes with OhMyGame and has a newer version here (after `omg update`, say); with one, also a plugin from GitHub, to its latest release. A plugin installed from a folder is updated by adding the folder again. Shows what changes (version, new keys or hosts a key goes to, programs) and updates with --yes; its keys and settings stay.",
+          "Without a name, updates every plugin that comes with Tibum and has a newer version here (after `omg update`, say); with one, also a plugin from GitHub, to its latest release. A plugin installed from a folder is updated by adding the folder again. Shows what changes (version, new keys or hosts a key goes to, programs) and updates with --yes; its keys and settings stay.",
         risk: "write",
         scope: "global",
         positional: ["name"],
-        input: Type.Object({ name: Type.Optional(Type.String({ minLength: 1, description: "The plugin; every one that comes with OhMyGame by default" })) }),
+        input: Type.Object({ name: Type.Optional(Type.String({ minLength: 1, description: "The plugin; every one that comes with Tibum by default" })) }),
         preview: async (input, context) => {
           const plans = await updates(input.name, context.cwd);
           try {
@@ -931,7 +931,7 @@ export function pluginsModule(): EngineModule {
               updated.push({ name: plan.name, from: plan.from, to: plan.to });
               lines.push(result.text.replace(`Installed ${plan.name} `, `Updated ${plan.name} ${plan.from} → `));
             }
-            const none = Object.keys((await readState()).plugins).length ? "None of the installed plugins comes with OhMyGame; name one to update it from GitHub (omg plugin update <name>)." : "No plugins installed.";
+            const none = Object.keys((await readState()).plugins).length ? "None of the installed plugins comes with Tibum; name one to update it from GitHub (omg plugin update <name>)." : "No plugins installed.";
             return { text: lines.join("\n") || none, data: { updated } };
           } finally {
             await Promise.all(plans.map((plan) => plan.staged?.cleanup()));
@@ -944,7 +944,7 @@ export function pluginsModule(): EngineModule {
         localOnly: true,
         summary: "Make a new plugin to work on: a folder with its manifest and one entry, and a page or a Skill when asked",
         description:
-          "The folder must not exist yet, or be empty; its name is the plugin's unless --name says otherwise (lowercase words joined by -). It gets omg-plugin.json, entries.mjs with one entry that only reads and an example, a README.md, and with --page a project panel built from OhMyGame's page components, with --skill a Skill. Then: omg plugin check <folder>, and omg plugin dev <folder> to use it while working on it. docs/plugins.md has the rest.",
+          "The folder must not exist yet, or be empty; its name is the plugin's unless --name says otherwise (lowercase words joined by -). It gets omg-plugin.json, entries.mjs with one entry that only reads and an example, a README.md, and with --page a project panel built from Tibum's page components, with --skill a Skill. Then: omg plugin check <folder>, and omg plugin dev <folder> to use it while working on it. docs/plugins.md has the rest.",
         risk: "write",
         scope: "global",
         positional: ["folder"],
@@ -1101,7 +1101,7 @@ export function pluginsModule(): EngineModule {
               if (file === manifest.entries || !/\.(?:html?|m?js|tsx?)$/i.test(file)) continue;
               const source = (await readFile(path.join(root, file), "utf8").catch(() => "")).replace(/<!--[\s\S]*?-->/g, "");
               if (/<select(?=[\s>/])|\bcreateElement\(\s*["'`]select["'`]\s*\)/i.test(source)) {
-                notes.push("A page uses native <select>; prefer <omg-select> so macOS WebKit opens OhMyGame's dropdown instead of an OS-native menu.");
+                notes.push("A page uses native <select>; prefer <omg-select> so macOS WebKit opens Tibum's dropdown instead of an OS-native menu.");
                 break;
               }
             }
@@ -1133,9 +1133,9 @@ export function pluginsModule(): EngineModule {
         name: "plugin_publish",
         command: ["plugin", "publish"],
         localOnly: true,
-        summary: "Publish a plugin's folder to GitHub from your account, as a release OhMyGame's plugin index can list",
+        summary: "Publish a plugin's folder to GitHub from your account, as a release Tibum's plugin index can list",
         description:
-          "Checks the folder as omg plugin check does (and stops at any problem), then puts its files (hidden ones and node_modules aside) in the public repository <your GitHub login>/<name> (--repository for another name), adds the ohmygame-plugin topic, and makes the release v<version> with the plugin packed as <name>-<version>.tar.gz. omg plugin add <login>/<repository> installs it from there; OhMyGame's plugin index lists it as <login>/<name>. A version is published once: raise \"version\" to publish again. A repository of that name that isn't this plugin is left alone. Needs omg github login.",
+          "Checks the folder as omg plugin check does (and stops at any problem), then puts its files (hidden ones and node_modules aside) in the public repository <your GitHub login>/<name> (--repository for another name), adds the tibum-plugin topic, and makes the release v<version> with the plugin packed as <name>-<version>.tar.gz. omg plugin add <login>/<repository> installs it from there; Tibum's plugin index lists it as <login>/<name>. A version is published once: raise \"version\" to publish again. A repository of that name that isn't this plugin is left alone. Needs omg github login.",
         risk: "public",
         scope: "global",
         positional: ["folder"],
@@ -1149,7 +1149,7 @@ export function pluginsModule(): EngineModule {
           const { manifest, files, size } = await checked(input.folder, context);
           const repository = `github.com/${login}/${input.repository ?? manifest.name}`;
           return {
-            text: `Publish ${manifest.name} ${manifest.version} to the public repository ${repository} (${size}) with the release v${manifest.version}; omg plugin add ${login}/${input.repository ?? manifest.name} installs it, and OhMyGame's plugin index lists it as ${login.toLowerCase()}/${manifest.name}.`,
+            text: `Publish ${manifest.name} ${manifest.version} to the public repository ${repository} (${size}) with the release v${manifest.version}; omg plugin add ${login}/${input.repository ?? manifest.name} installs it, and Tibum's plugin index lists it as ${login.toLowerCase()}/${manifest.name}.`,
             data: { login, repository: `https://${repository}`, id: `${login.toLowerCase()}/${manifest.name}`, name: manifest.name, version: manifest.version, files: files.length },
           };
         },
@@ -1163,7 +1163,7 @@ export function pluginsModule(): EngineModule {
         name: "project_plugin",
         command: ["project", "plugin"],
         summary: "The plugin a plugin project makes: its manifest, whether omg plugin dev has it linked, its commands and pages",
-        description: "A plugin project (omg new --kind plugin) keeps its plugin in the folder ohmygame.json names (\"plugin\": \"plugin\"). Says what the manifest says, and whether the plugin is linked from that folder (omg plugin dev plugin), with the entries and problems it loaded with; another plugin of its name installed from elsewhere is named.",
+        description: "A plugin project (omg new --kind plugin) keeps its plugin in the folder tibum.json names (\"plugin\": \"plugin\"). Says what the manifest says, and whether the plugin is linked from that folder (omg plugin dev plugin), with the entries and problems it loaded with; another plugin of its name installed from elsewhere is named.",
         risk: "read",
         scope: "project",
         input: Type.Object({}),
@@ -1171,8 +1171,8 @@ export function pluginsModule(): EngineModule {
           await busy;
           const root = await projectRoot(context.cwd!);
           const found = await chosenPlugin(root);
-          if (!found) return { text: 'This project doesn\'t make a plugin: its ohmygame.json names no "plugin" folder.', data: { plugin: null } };
-          const skillFile = path.join(root, PROJECT_SKILLS, "ohmygame-plugin", "SKILL.md");
+          if (!found) return { text: 'This project doesn\'t make a plugin: its tibum.json names no "plugin" folder.', data: { plugin: null } };
+          const skillFile = path.join(root, PROJECT_SKILLS, "tibum-plugin", "SKILL.md");
           if (existsSync(skillFile)) {
             const latestSkill = pluginSkill();
             const currentSkill = await readFile(skillFile, "utf8").catch(() => "");
@@ -1291,10 +1291,10 @@ export function pluginsModule(): EngineModule {
       defineEntry({
         name: "plugin_list",
         command: ["plugin", "list"],
-        summary: "List installed plugins, their entries and which keys are set; --all adds the ones that come with OhMyGame (its agents and model services as installed)",
+        summary: "List installed plugins, their entries and which keys are set; --all adds the ones that come with Tibum (its agents and model services as installed)",
         risk: "read",
         scope: "global",
-        input: Type.Object({ all: Type.Optional(Type.Boolean({ description: "Also list the plugins that come with OhMyGame: the agents and model services, part of it, as installed (builtIn), the others as available" })) }),
+        input: Type.Object({ all: Type.Optional(Type.Boolean({ description: "Also list the plugins that come with Tibum: the agents and model services, part of it, as installed (builtIn), the others as available" })) }),
         run: async (input, context) => {
           await busy;
           await refreshUserPath();
@@ -1304,12 +1304,12 @@ export function pluginsModule(): EngineModule {
           const state = await readState();
           const setKeys = readKeys();
           const templates = await pluginTemplates(home);
-          // A newer version that comes with this version of OhMyGame (after `omg update`); GitHub releases aren't asked here.
+          // A newer version that comes with this version of Tibum (after `omg update`); GitHub releases aren't asked here.
           const bundled = await bundledPlugins();
           const shipped = new Map(bundled.map((plugin) => [plugin.manifest.name, plugin.manifest.version]));
-          // A plugin from before names and categories takes the ones the copy that comes with OhMyGame has.
+          // A plugin from before names and categories takes the ones the copy that comes with Tibum has.
           const shippedManifests = new Map(bundled.map((plugin) => [plugin.manifest.name, plugin.manifest]));
-          // Icons as data: URLs; one installed before it had an icon takes the one its copy that comes with OhMyGame has.
+          // Icons as data: URLs; one installed before it had an icon takes the one its copy that comes with Tibum has.
           const manifests = new Map(
             await Promise.all(
               Object.entries(state.plugins).map(async ([name, installed]) => {
@@ -1338,8 +1338,8 @@ export function pluginsModule(): EngineModule {
             const manifest = manifests.get(name);
             const provides = madeBy(current?.entries ?? []);
             const icon = icons.get(name);
-            // A newer version that comes with this version of OhMyGame, or in the plugin index as last read.
-            const offered = installed.source === name ? (shipped.get(name) ?? indexedVersion(`market:ohmygame/${name}`)) : installed.source.startsWith("market:") ? indexedVersion(installed.source) : undefined;
+            // A newer version that comes with this version of Tibum, or in the plugin index as last read.
+            const offered = installed.source === name ? (shipped.get(name) ?? indexedVersion(`market:tibum/${name}`)) : installed.source.startsWith("market:") ? indexedVersion(installed.source) : undefined;
             const update = offered && newer(offered, installed.version) ? offered : undefined;
             const secrets = manifest ? Object.keys(manifest.secrets) : [];
             const errorCount = errorCountOf(name);
@@ -1375,7 +1375,7 @@ export function pluginsModule(): EngineModule {
               problems: installed.disabled ? [] : (current?.problems ?? ["Not loaded"]),
             };
           });
-          // The agents and model services that come with OhMyGame, as installed: an agent works without adding it, and
+          // The agents and model services that come with Tibum, as installed: an agent works without adding it, and
           // a model service's plugin is installed with its key (Settings › Providers), so it loads nothing before.
           const providerSet = shared.read();
           const builtIns = await Promise.all(
@@ -1409,7 +1409,7 @@ export function pluginsModule(): EngineModule {
             }),
           );
           const plugins = [...installedRows, ...builtIns];
-          // What comes with OhMyGame and isn't installed: what each does and what it needs before it's any use.
+          // What comes with Tibum and isn't installed: what each does and what it needs before it's any use.
           const available = input.all
             ? await Promise.all(
               bundled
@@ -1444,10 +1444,10 @@ export function pluginsModule(): EngineModule {
             const needs = [...Object.keys(plugin.keyNotes), ...plugin.programs.map((program) => `${program.name}${program.found ? "" : " (not found)"}`)];
             return `  ${plugin.name}  ${wordsIn(plugin.description)}${needs.length ? `  needs ${needs.join(", ")}` : ""}`;
           });
-          const offer = offered.length ? ["", "Come with OhMyGame (omg plugin add <name>):", ...offered] : [];
+          const offer = offered.length ? ["", "Come with Tibum (omg plugin add <name>):", ...offered] : [];
           if (!plugins.length)
             return {
-              text: [input.all ? "No plugins installed." : "No plugins installed. omg plugin list --all lists the ones that come with OhMyGame; omg plugin add <name | folder | owner/repo> installs one.", ...(starredNotes.length ? ["", ...starredNotes] : []), ...offer].join("\n"),
+              text: [input.all ? "No plugins installed." : "No plugins installed. omg plugin list --all lists the ones that come with Tibum; omg plugin add <name | folder | owner/repo> installs one.", ...(starredNotes.length ? ["", ...starredNotes] : []), ...offer].join("\n"),
               data: { plugins, ...extra },
             };
           const unsetOf = (plugin: { keys: Record<string, boolean> }) => Object.entries(plugin.keys).filter(([, set]) => !set).map(([key]) => key);
@@ -1457,12 +1457,12 @@ export function pluginsModule(): EngineModule {
               `${plugin.name} ${plugin.version}${plugin.disabled ? "  (disabled)" : ""}${plugin.starred ? "  ★" : ""}  ${plugin.entries.length} entr${plugin.entries.length === 1 ? "y" : "ies"}${plugin.templates.length ? `, ${plugin.templates.length} template${plugin.templates.length === 1 ? "" : "s"}` : ""}${plugin.skills.length ? `, ${plugin.skills.length} Skill${plugin.skills.length === 1 ? "" : "s"}` : ""}${plugin.pages?.length ? `, ${plugin.pages.length} page${plugin.pages.length === 1 ? "" : "s"}` : ""}${unset.length ? `  needs ${unset.join(", ")}` : ""}`,
               ...(plugin.description ? [`  ${wordsIn(plugin.description)}`] : []),
               ...(plugin.dev ? [`  linked from ${plugin.source} (omg plugin dev)`] : []),
-              ...(plugin.update ? [`  ${plugin.update} ${plugin.source.startsWith("market:") || !shipped.has(plugin.name) ? "is in the plugin index" : "comes with this OhMyGame"}: omg plugin update ${plugin.name}`] : []),
+              ...(plugin.update ? [`  ${plugin.update} ${plugin.source.startsWith("market:") || !shipped.has(plugin.name) ? "is in the plugin index" : "comes with this Tibum"}: omg plugin update ${plugin.name}`] : []),
               ...plugin.problems.map((problem) => `  problem: ${problem}`),
             ].join("\n");
           });
           const ready = builtIns.map((plugin) => `  ${plugin.name} ${plugin.version}${unsetOf(plugin).length ? `  needs ${unsetOf(plugin).join(", ")} (omg provider key)` : ""}`);
-          return { text: [...lines, ...(starredNotes.length ? ["", ...starredNotes] : []), ...(ready.length ? [...(lines.length ? [""] : []), "Part of OhMyGame:", ...ready] : []), ...offer].join("\n"), data: { plugins, ...extra } };
+          return { text: [...lines, ...(starredNotes.length ? ["", ...starredNotes] : []), ...(ready.length ? [...(lines.length ? [""] : []), "Part of Tibum:", ...ready] : []), ...offer].join("\n"), data: { plugins, ...extra } };
         },
       }),
       defineEntry({
@@ -1470,13 +1470,13 @@ export function pluginsModule(): EngineModule {
         command: ["plugin", "market"],
         summary: "List the plugins in the plugin index (plugins.url): checked, signed releases from GitHub, newest version of each",
         description:
-          "Off until OhMyGame's plugin index runs (plugins.url). The last index read serves for half an hour, and when it can't be reached, saying so; --refresh reads it again. Install one with omg plugin add <owner/name>; it downloads from the index's mirror or GitHub (plugins.download) and installs only if it is the archive the index signed.",
+          "Off until Tibum's plugin index runs (plugins.url). The last index read serves for half an hour, and when it can't be reached, saying so; --refresh reads it again. Install one with omg plugin add <owner/name>; it downloads from the index's mirror or GitHub (plugins.download) and installs only if it is the archive the index signed.",
         risk: "read",
         scope: "global",
         input: Type.Object({ refresh: Type.Optional(Type.Boolean({ description: "Read the index again now" })) }),
         run: async (input) => {
           const url = indexUrl(config.get("plugins.url").value);
-          if (!url) return { text: "The plugin index is off: OhMyGame's index doesn't run yet (plugins.url). The plugins that come with OhMyGame: omg plugin list --all.", data: { off: true, plugins: [], featured: [] } };
+          if (!url) return { text: "The plugin index is off: Tibum's index doesn't run yet (plugins.url). The plugins that come with Tibum: omg plugin list --all.", data: { off: true, plugins: [], featured: [] } };
           const { index, saved, problem } = await readIndex(home, url, release, input.refresh === true);
           const state = await readState();
           const installed = new Map(Object.entries(state.plugins).filter(([, each]) => each.source.startsWith("market:")).map(([name, each]) => [each.source.slice("market:".length).toLowerCase(), { name, version: each.version }]));
@@ -1604,7 +1604,7 @@ export function pluginsModule(): EngineModule {
         name: "plugin_star",
         command: ["plugin", "star"],
         agents: false,
-        summary: "Star or unstar a plugin for this project in ohmygame.json",
+        summary: "Star or unstar a plugin for this project in tibum.json",
         description: "Starred plugins show at the top of this project's + panel menu and @ mentions, activate their bundled Skills and agent context here, and prompt to install when the project opens on another computer.",
         risk: "write",
         scope: "project",
@@ -1675,7 +1675,7 @@ export function pluginsModule(): EngineModule {
           cachedSecrets = collectSecrets();
           const logs = (pluginLogs.get(input.name) ?? []).map((entry) => ({ ...entry, text: redactLog(entry.text, cachedSecrets) }));
           const errorCount = logs.filter((entry) => entry.level === "error").length;
-          const text = logs.length ? logs.map((entry) => `[${entry.at}] ${entry.level}: ${entry.text}`).join("\n") : `No logs recorded for ${input.name} since OhMyGame started.`;
+          const text = logs.length ? logs.map((entry) => `[${entry.at}] ${entry.level}: ${entry.text}`).join("\n") : `No logs recorded for ${input.name} since Tibum started.`;
           return { text, data: { name: input.name, logs, errorCount } };
         },
       }),
@@ -1787,7 +1787,7 @@ export function pluginsModule(): EngineModule {
         name: "plugin_program",
         command: ["plugin", "program"],
         agents: false,
-        summary: "Say where a plugin's program is, when OhMyGame doesn't find it; without a program, list where each is",
+        summary: "Say where a plugin's program is, when Tibum doesn't find it; without a program, list where each is",
         description: "Without a path, the program is looked for again where the plugin says. As `omg chat program` for agents.",
         risk: "write",
         scope: "global",

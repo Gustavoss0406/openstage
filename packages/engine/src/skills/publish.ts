@@ -1,4 +1,4 @@
-// Publishing the person's own Skills to the Skills market (`omg skill publish`), as OhMyGame's "Publish to
+// Publishing the person's own Skills to the Skills market (`omg skill publish`), as Tibum's "Publish to
 // Discover": from their GitHub account (github/account.ts), one Skill as the public repository `<name>` with its
 // files at the top, or several as a collection in a repository they name, each in `skills/<name>/`, under a README
 // with the collection's title and paragraph and an optional cover. The repository gets the topic the market's index
@@ -12,7 +12,7 @@ import type { GitHubApi } from "../github/account.ts";
 import { alreadyExists, commitFiles, gitBlob, type RepositoryFile } from "../github/commit.ts";
 import { readSkillText } from "./library.ts";
 
-export const TOPIC = "ohmygame-skill";
+export const TOPIC = "tibum-skill";
 /** The market's limit on a Skill's files, together. */
 const SKILL_MAX_BYTES = 20 * 1024 * 1024;
 const SKILL_MAX_FILES = 5_000;

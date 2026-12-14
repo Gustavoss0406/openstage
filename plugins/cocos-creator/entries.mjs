@@ -1,11 +1,11 @@
-// The Cocos Creator plugin's entries, as the OhMyGame app's Cocos plugin asked its agent to work (skills/cocos-creator),
+// The Cocos Creator plugin's entries, as the Tibum app's Cocos plugin asked its agent to work (skills/cocos-creator),
 // done here instead: the Creator of the project's version (package.json's creator.version; Cocos Dashboard installs
 // each version in its own folder), command-line builds for any platform Creator builds for, the editor for the
 // person, and the web build the preview plays. Creator itself is started by the engine (`host.run`, the "cocos"
 // program in omg-plugin.json). Creator's command line still needs a desktop session (it opens no window).
 
-const WEB_FOLDER = ".ohmygame/build/web";
-const LOG_FILE = ".ohmygame/build/cocos-build.log";
+const WEB_FOLDER = ".tibum/build/web";
+const LOG_FILE = ".tibum/build/cocos-build.log";
 const VERSION = /\b(\d+\.\d+\.\d+)\b/;
 /**
  * Creator's exit codes for --build: 36 built, 32 bad parameters, 34 the build failed (its log says why). 3.0–3.2 add
@@ -123,7 +123,7 @@ export default [
     scope: "project",
     async run(_input, host) {
       const editor = await editorFor(host);
-      await build(host, editor, { platform: "web-mobile", debug: true, buildPath: `${host.project}/.ohmygame/build`, outputName: "web" });
+      await build(host, editor, { platform: "web-mobile", debug: true, buildPath: `${host.project}/.tibum/build`, outputName: "web" });
       if (!(await host.read(`${WEB_FOLDER}/index.html`).then(() => true, () => false))) throw new Error(`Cocos Creator ${editor.version} said it built, but ${WEB_FOLDER}/index.html isn't there.`);
       return { text: `Built the web version with Cocos Creator ${editor.version} into ${WEB_FOLDER}/.`, data: { folder: WEB_FOLDER, version: editor.version } };
     },

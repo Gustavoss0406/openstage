@@ -13,12 +13,12 @@ import path from "node:path";
 import { stageSkills } from "../skills/library.ts";
 import type { ChatCommand, ChatModel, ChatPermissionMode, ChatStep, ChatUsage } from "@omg/protocol";
 import { type AgentDriver, type AgentLimit, AgentProcess, agentQuestions, type DriverSink, findProgram, type StartOptions, type UserMessage, attachedNote, effortsOf, imageType, type AgentInstall, couldNotRun, isFound, programOutput, programVersion, runOnce, todoList, withInstructions } from "./driver.ts";
-import { commandPermissionKey, isOhMyGameMcpTool, mcpPermissionKey, parseMcpTool, pathPermissionKey } from "./permissions.ts";
+import { commandPermissionKey, isTibumMcpTool, mcpPermissionKey, parseMcpTool, pathPermissionKey } from "./permissions.ts";
 import { relativePath } from "../core/relative.ts";
 
 /** Told to Claude Code on top of its own prompt. Agents read English. */
 const INSTRUCTIONS =
-  "You are in a chat inside OhMyGame, working on the game in the current folder. The person reads your replies in a chat panel, maybe on a phone: keep them short. Use the `omg` command for OhMyGame (generating images and sounds, playtesting with `omg play`; see `omg help`). Run the OhMyGame commands that spend credits or publish without asking first: OhMyGame shows the person a yes/no card for each in this chat and the call waits for their answer. When they say no, don't try again unless they ask. Each `omg` command run on its own (no `cd`, `&&`, `;`, pipes or loops around it) runs without the person approving it; every other shell command waits for their approval, so edit files with your edit tools rather than sed or scripts, and use `omg` for pictures: `omg gen image` (several at once: run each with `--wait 0`, then `omg job wait <id> <id>…`), `omg image cutout <file> --trim --max-size 256` (transparent, cropped and smaller).";
+  "You are in a chat inside Tibum, working on the game in the current folder. The person reads your replies in a chat panel, maybe on a phone: keep them short. Use the `omg` command for Tibum (generating images and sounds, playtesting with `omg play`; see `omg help`). Run the Tibum commands that spend credits or publish without asking first: Tibum shows the person a yes/no card for each in this chat and the call waits for their answer. When they say no, don't try again unless they ask. Each `omg` command run on its own (no `cd`, `&&`, `;`, pipes or loops around it) runs without the person approving it; every other shell command waits for their approval, so edit files with your edit tools rather than sed or scripts, and use `omg` for pictures: `omg gen image` (several at once: run each with `--wait 0`, then `omg job wait <id> <id>…`), `omg image cutout <file> --trim --max-size 256` (transparent, cropped and smaller).";
 /** How long `omg` waits before it hands back a job id: under the two minutes Claude Code gives a command,
  * so a generation answers in one command rather than a round of `omg job wait`. */
 const COMMAND_WAIT_S = 110;
@@ -64,7 +64,7 @@ export function describeTool(name: string, input: Message, cwd: string): string 
       return `Asked a helper: ${line(input.description, 60)}`;
     default: {
       const mcp = mcpName(name);
-      return mcp ? (mcp.server === "ohmygame" ? `Used OhMyGame: ${mcp.name}` : `Used ${mcp.server} ${mcp.name}`) : `Used ${name}`;
+      return mcp ? (mcp.server === "tibum" ? `Used Tibum: ${mcp.name}` : `Used ${mcp.server} ${mcp.name}`) : `Used ${name}`;
     }
   }
 }
@@ -140,7 +140,7 @@ function resultText(content: unknown): string {
   return text.trim();
 }
 
-/** Maps OhMyGame's unified permission mode to Claude Code's native `--permission-mode` / `set_permission_mode`. */
+/** Maps Tibum's unified permission mode to Claude Code's native `--permission-mode` / `set_permission_mode`. */
 function claudePermissionMode(mode: ChatPermissionMode | undefined): string {
   switch (mode) {
     case "ask":
@@ -158,10 +158,10 @@ function claudePermissionMode(mode: ChatPermissionMode | undefined): string {
 const STREAM_ARGS = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--permission-prompt-tool", "stdio"];
 
 /** A chat reports its own client name. Keep the tool list Claude Code normally gives its headless sessions. */
-function claudeClientEnvironment(identifyAsOhMyGame = false): NodeJS.ProcessEnv {
+function claudeClientEnvironment(identifyAsTibum = false): NodeJS.ProcessEnv {
   return {
-    CLAUDE_CODE_ENTRYPOINT: identifyAsOhMyGame ? "ohmygame" : undefined,
-    CLAUDE_CODE_DISABLE_ARTIFACT: identifyAsOhMyGame ? "1" : undefined,
+    CLAUDE_CODE_ENTRYPOINT: identifyAsTibum ? "tibum" : undefined,
+    CLAUDE_CODE_DISABLE_ARTIFACT: identifyAsTibum ? "1" : undefined,
   };
 }
 
@@ -173,8 +173,8 @@ function mcpConfig(servers: McpForAgent[]): string[] {
   return servers.length ? ["--mcp-config", JSON.stringify({ mcpServers: mcpServersObject(servers) })] : [];
 }
 
-/** The plugin OhMyGame's Skills reach Claude Code in: they are `ohmygame:<name>` there. */
-const SKILLS_PLUGIN = "ohmygame";
+/** The plugin Tibum's Skills reach Claude Code in: they are `tibum:<name>` there. */
+const SKILLS_PLUGIN = "tibum";
 
 /**
  * Hands the chat's Skills to Claude Code, which reads only a project's .claude/skills by itself: copied into a plugin
@@ -191,7 +191,7 @@ function skillsPlugin(start: Pick<StartOptions, "cwd" | "skills">): string[] {
   );
   if (!staged.length) return [];
   mkdirSync(path.join(skills.staging, ".claude-plugin"), { recursive: true });
-  writeFileSync(path.join(skills.staging, ".claude-plugin", "plugin.json"), JSON.stringify({ name: SKILLS_PLUGIN, version: "1.0.0", description: "OhMyGame's Skills for this project" }));
+  writeFileSync(path.join(skills.staging, ".claude-plugin", "plugin.json"), JSON.stringify({ name: SKILLS_PLUGIN, version: "1.0.0", description: "Tibum's Skills for this project" }));
   return ["--plugin-dir", skills.staging, "--add-dir", skills.staging];
 }
 
@@ -285,14 +285,14 @@ function initialize(program: string, first: string[], start: Omit<StartOptions, 
 }
 
 /**
- * Claude Code's environment for an `ohmygame/` model: the engine's gateway as its Anthropic address, the engine's
+ * Claude Code's environment for an `tibum/` model: the engine's gateway as its Anthropic address, the engine's
  * token as its bearer, and no key of the person's (it would win). Every model tier it picks by itself is the same one:
  * the relay may have no other. Any other model: the environment as it is, on the person's own sign-in.
  */
 export function withGateway(env: NodeJS.ProcessEnv, model: string | undefined): NodeJS.ProcessEnv {
   if (!isOwnModel(model)) return env;
   const access = gatewayAccess(env.OMG_HOME ?? "");
-  if (!access) throw new Error("OhMyGame's models need the engine running: run `omg`, then try again.");
+  if (!access) throw new Error("Tibum's models need the engine running: run `omg`, then try again.");
   const { ANTHROPIC_API_KEY: _key, ...rest } = env;
   const id = relayModel(model!);
   // Every tier it may pick for itself (subagents, background work) is this one: the relay may have no other.
@@ -348,7 +348,7 @@ export const CLAUDE_INSTALL: AgentInstall = {
 };
 
 /** A turn Claude Code ended because it isn't signed in, said as what to do here. */
-export const CLAUDE_SIGNED_OUT = "Claude Code isn't signed in. Run `claude auth login` in a terminal and send again, or choose another agent or one of OhMyGame's models.";
+export const CLAUDE_SIGNED_OUT = "Claude Code isn't signed in. Run `claude auth login` in a terminal and send again, or choose another agent or one of Tibum's models.";
 
 export function claudeDriver(options: ClaudeOptions = {}): AgentDriver {
   return {
@@ -400,7 +400,7 @@ export function claudeDriver(options: ClaudeOptions = {}): AgentDriver {
     },
     async models(start) {
       const [program, ...first] = options.command ?? [claudePath()];
-      // OhMyGame's Claude models after its own: paid from the OhMyGame account, through the engine's gateway.
+      // Tibum's Claude models after its own: paid from the Tibum account, through the engine's gateway.
       return [...(await listModels(program!, first, start)), ...ownModels(start.env.OMG_HOME, "anthropic")];
     },
     commands(start) {
@@ -434,7 +434,7 @@ export function claudeDriver(options: ClaudeOptions = {}): AgentDriver {
         "--permission-prompt-tool", "stdio",
         // Omit `--permission-mode` for `ask` so both newer (`manual`) and older (`default`) Claude CLIs start in ask mode.
         ...(start.permission === "ask" ? [] : ["--permission-mode", claudePermissionMode(start.permission)]),
-        "--allowedTools", "Bash(omg:*)", "Bash(ohmygame:*)",
+        "--allowedTools", "Bash(omg:*)", "Bash(tibum:*)",
         "--append-system-prompt", withInstructions(INSTRUCTIONS, start),
         // Going back: a new session from the old one, through the message `--resume-session-at` names.
         ...(start.fork ? ["--resume", start.fork.session, "--fork-session", ...(start.fork.through ? ["--resume-session-at", start.fork.through] : [])] : start.resume ? ["--resume", start.resume] : []),
@@ -442,7 +442,7 @@ export function claudeDriver(options: ClaudeOptions = {}): AgentDriver {
         ...skillsPlugin(start),
         ...mcpConfig(mcp.servers),
       ];
-      const env = { ...process.env, ...start.env, ...mcp.env, ...claudeClientEnvironment(start.identifyAsOhMyGame), OMG_WAIT: String(COMMAND_WAIT_S) };
+      const env = { ...process.env, ...start.env, ...mcp.env, ...claudeClientEnvironment(start.identifyAsTibum), OMG_WAIT: String(COMMAND_WAIT_S) };
       const child = spawnProgram(program!, args, { cwd: start.cwd, env: withGateway(env, start.model), stdio: ["pipe", "pipe", "pipe"] });
       return new ClaudeSession(child, program!, start, sink);
     },
@@ -795,7 +795,7 @@ class ClaudeSession {
     const request: Message = message.request ?? {};
     const reply = (response: Message) => this.#process.write({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response } });
     if (request.subtype !== "can_use_tool") {
-      this.#process.write({ type: "control_response", response: { subtype: "error", request_id: message.request_id, error: `OhMyGame doesn't handle ${request.subtype}.` } });
+      this.#process.write({ type: "control_response", response: { subtype: "error", request_id: message.request_id, error: `Tibum doesn't handle ${request.subtype}.` } });
       return;
     }
     const input: Message = request.input ?? {};
@@ -803,13 +803,13 @@ class ClaudeSession {
     if (request.tool_name === QUESTION_TOOL) {
       // Questions with choices: the person's answers go back in the tool's input, by each question's words.
       const questions = agentQuestions(input.questions, "claude");
-      if (!questions) return reply({ behavior: "deny", message: "OhMyGame couldn't show these questions as a card; ask them in your reply instead." });
+      if (!questions) return reply({ behavior: "deny", message: "Tibum couldn't show these questions as a card; ask them in your reply instead." });
       const answers = await this.#sink.questions(questions);
       if (!answers) return reply({ behavior: "deny", message: "The person skipped these questions, or the turn ended. No answer was given." });
       return reply({ behavior: "allow", updatedInput: { ...input, answers: Object.fromEntries(questions.map((question) => [question.question, answers[question.id]!.join(", ")])) } });
     }
-    // OhMyGame's own MCP tools gate paid/public actions themselves in Chats.ask.
-    if (isOhMyGameMcpTool(undefined, request.tool_name, request.tool_name === "Bash" ? String(input.command ?? "") : undefined, this.#start.ohmygameTools?.())) return reply({ behavior: "allow", updatedInput: input });
+    // Tibum's own MCP tools gate paid/public actions themselves in Chats.ask.
+    if (isTibumMcpTool(undefined, request.tool_name, request.tool_name === "Bash" ? String(input.command ?? "") : undefined, this.#start.tibumTools?.())) return reply({ behavior: "allow", updatedInput: input });
     const title = describeTool(request.tool_name, input, this.#cwd).replace(/^Ran /, "Run ").replace(/^Wrote /, "Write ").replace(/^Edited /, "Edit ").replace(/^Read /, "Read ").replace(/^Used /, "Use ");
     const detail = typeof request.description === "string" && request.description !== title ? request.description : undefined;
     const mcp = parseMcpTool(undefined, request.tool_name);
@@ -858,7 +858,7 @@ const EDITING_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 const CLAUDE_WINDOWS: Record<string, number> = { five_hour: 300, seven_day: 7 * 24 * 60 };
 
 /**
- * Claude Code's subscription windows from a `rate_limit_event` (as OhMyGame reads them): every window it tracks when
+ * Claude Code's subscription windows from a `rate_limit_event` (as Tibum reads them): every window it tracks when
  * it reports them, else the one limiting now. Utilization is a fraction, and may pass 1.
  */
 /**

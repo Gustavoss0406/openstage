@@ -62,7 +62,7 @@ export function GamePanel({
   picking: boolean;
   onMaker?: () => void;
 }) {
-  // As OhMyGame's empty preview: where the game will be, and how to get one. A TapTap Maker game runs in Maker's own
+  // As Tibum's empty preview: where the game will be, and how to get one. A TapTap Maker game runs in Maker's own
   // window, from the TapTap Maker plugin's panel; without the plugin, the Plugins page adds it.
   if (empty && !error)
     return (
@@ -407,7 +407,7 @@ function VideoFrame({ url }: { url: string }) {
   );
 }
 
-/** Drag-and-drop and file-picker import into `.ohmygame/media/imported/`, shared by AssetsPanel and its header toolbar. */
+/** Drag-and-drop and file-picker import into `.tibum/media/imported/`, shared by AssetsPanel and its header toolbar. */
 export function useAssetImport(root: string, onImported: () => void) {
   const toast = useToast();
   const [dropping, setDropping] = useState(false);

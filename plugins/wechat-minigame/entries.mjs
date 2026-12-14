@@ -1,9 +1,9 @@
-// The WeChat mini game plugin's entries, as the OhMyGame app's plugin asked its agent to work (skills/wechat-minigame),
+// The WeChat mini game plugin's entries, as the Tibum app's plugin asked its agent to work (skills/wechat-minigame),
 // done here instead, with WeChat DevTools' own command line: the person signs in there with their WeChat, so no upload
 // key is kept anywhere. A mini game is a folder with project.config.json (compileType "game") and game.json: the
 // project itself, or what an engine builds for WeChat (Cocos Creator's build/wechatgame). A web build isn't one.
 
-const BUILD = ".ohmygame/build";
+const BUILD = ".tibum/build";
 const QR_FILE = `${BUILD}/wechat-preview.png`;
 const INFO_FILE = `${BUILD}/wechat-info.json`;
 /** Where a mini game is looked for when none is named: the project, then Cocos Creator's WeChat build. */

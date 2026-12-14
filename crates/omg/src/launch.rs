@@ -1,5 +1,5 @@
-//! `omg claude` and `omg codex`: runs Claude Code or Codex in this terminal on OhMyGame's models, paid from the
-//! OhMyGame account, through the engine's gateway. The engine's address changes each time it starts, so nothing is
+//! `omg claude` and `omg codex`: runs Claude Code or Codex in this terminal on Tibum's models, paid from the
+//! Tibum account, through the engine's gateway. The engine's address changes each time it starts, so nothing is
 //! written to the agents' own settings: this sets the environment (Claude Code) or `-c` overrides (Codex) for this
 //! run only, and keeps the engine awake while the agent runs.
 
@@ -13,13 +13,13 @@ use std::process::Command;
 use std::sync::mpsc;
 use std::time::Duration;
 
-const PREFIX: &str = "ohmygame/";
+const PREFIX: &str = "tibum/";
 /// An engine the CLI started stops after idle minutes; any request keeps it up.
 const KEEP_AWAKE: Duration = Duration::from_secs(240);
 
 pub fn run(agent: &str, args: &[String]) -> Result<i32, CliError> {
     let title = if agent == "claude" { "Claude Code" } else { "Codex" };
-    let usage = || CliError::usage(format!("Usage: omg {agent} [--model <OhMyGame model>] [{title}'s own arguments]"));
+    let usage = || CliError::usage(format!("Usage: omg {agent} [--model <Tibum model>] [{title}'s own arguments]"));
     let (chosen, rest) = match args {
         [flag, model, rest @ ..] if flag == "--model" => (Some(model.trim_start_matches(PREFIX).to_owned()), rest),
         [flag, rest @ ..] if flag.starts_with("--model=") => (Some(flag["--model=".len()..].trim_start_matches(PREFIX).to_owned()), rest),
@@ -56,8 +56,8 @@ pub fn run(agent: &str, args: &[String]) -> Result<i32, CliError> {
     };
     let model = match chosen {
         Some(model) if models.contains(&model) => model,
-        Some(model) => return Err(CliError::usage(format!("{model} isn't one of OhMyGame's models for {title}: {}", if models.is_empty() { "none".to_owned() } else { models.join(", ") })).next("omg gateway")),
-        None => models.first().cloned().ok_or_else(|| CliError::new(Exit::Failed, format!("Your OhMyGame account has no models for {title}.")).next("omg gateway"))?,
+        Some(model) => return Err(CliError::usage(format!("{model} isn't one of Tibum's models for {title}: {}", if models.is_empty() { "none".to_owned() } else { models.join(", ") })).next("omg gateway")),
+        None => models.first().cloned().ok_or_else(|| CliError::new(Exit::Failed, format!("Your Tibum account has no models for {title}.")).next("omg gateway"))?,
     };
     let gateway = format!("{}/gateway", endpoint.url);
     let mut command = Command::new(program(agent));
@@ -70,12 +70,12 @@ pub fn run(agent: &str, args: &[String]) -> Result<i32, CliError> {
         }
     } else {
         // `-c` before anything else applies to every Codex command; config.toml is untouched.
-        let provider = format!("model_providers.ohmygame={{ name = \"OhMyGame\", base_url = {}, env_key = \"OMG_GATEWAY_KEY\", wire_api = \"responses\" }}", json!(format!("{gateway}/v1")));
-        command.args(["-c", &provider, "-c", "model_provider=\"ohmygame\"", "-c", &format!("model={}", json!(model))]);
+        let provider = format!("model_providers.tibum={{ name = \"Tibum\", base_url = {}, env_key = \"OMG_GATEWAY_KEY\", wire_api = \"responses\" }}", json!(format!("{gateway}/v1")));
+        command.args(["-c", &provider, "-c", "model_provider=\"tibum\"", "-c", &format!("model={}", json!(model))]);
         command.env("OMG_GATEWAY_KEY", &endpoint.token);
     }
     command.args(rest);
-    eprintln!("{title} on OhMyGame's {model}, paid from your OhMyGame account.");
+    eprintln!("{title} on Tibum's {model}, paid from your Tibum account.");
     let mut child = command.spawn().map_err(|cause| {
         CliError::new(Exit::Unavailable, format!("Could not run {title} ({}): {cause}", program(agent).display())).next(if agent == "claude" { "omg setup claude" } else { "omg setup codex" })
     })?;

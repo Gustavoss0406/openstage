@@ -103,4 +103,4 @@ resize();
 placeDot();
 
 // What `omg play` reports as the game's state.
-window.__OHMYGAME_PLAYTEST__ = () => ({ score, player: { x: +player.position.x.toFixed(2), z: +player.position.z.toFixed(2) } });
+window.__TIBUM_PLAYTEST__ = () => ({ score, player: { x: +player.position.x.toFixed(2), z: +player.position.z.toFixed(2) } });

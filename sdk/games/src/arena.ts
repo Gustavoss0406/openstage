@@ -1,6 +1,6 @@
 import { MATCH_WINS } from "./match-board.js";
-import type { MultiplayerGameState, RealtimeInput } from "@ohmygame/game-sdk/protocol";
-import { createRoomAdapter, finishMatch, type GameAdapter } from "@ohmygame/server/adapters";
+import type { MultiplayerGameState, RealtimeInput } from "@tibum/game-sdk/protocol";
+import { createRoomAdapter, finishMatch, type GameAdapter } from "@tibum/server/adapters";
 import { moveToward, validateDirection } from "./direction.js";
 
 const ARENA_SPAWN_RADIUS = 35;

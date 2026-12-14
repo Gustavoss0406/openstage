@@ -1,13 +1,13 @@
 // Light or dark: the system's (as it changes), or one picked in Settings and kept for this computer's pages (choices.ts), and the palette of
-// greys (OhMyGame's: neutral, warm, high contrast), and the chat's font (default or serif). index.html applies the kept choices before the first paint, so a
-// page never flashes the other one; OhMyGame's tokens read data-appearance and data-palette. In the desktop shell the window's own title bar follows too.
+// greys (Tibum's: neutral, warm, high contrast), and the chat's font (default or serif). index.html applies the kept choices before the first paint, so a
+// page never flashes the other one; Tibum's tokens read data-appearance and data-palette. In the desktop shell the window's own title bar follows too.
 import { keepChoice, readChoice } from "./choices.ts";
 
 export type AppearanceChoice = "system" | "light" | "dark";
 export type Palette = "neutral" | "warm" | "contrast";
 export const APP_ICONS = ["black", "blue"] as const;
 export type AppIcon = (typeof APP_ICONS)[number];
-/** The chat's messages in the page's font or a serif (OhMyGame's tokens read data-chat-font). */
+/** The chat's messages in the page's font or a serif (Tibum's tokens read data-chat-font). */
 export type ChatFont = "sans" | "serif";
 
 /** Also read by index.html's first script. */
@@ -79,11 +79,11 @@ function apply(): void {
   }
 }
 
-/** In the desktop shell on macOS the window has no title bar of its own: the page's top row is it, as OhMyGame's
- * (apps/desktop marks the page desktop-macos before it draws; the rules are OhMyGame's, copied). */
+/** In the desktop shell on macOS the window has no title bar of its own: the page's top row is it, as Tibum's
+ * (apps/desktop marks the page desktop-macos before it draws; the rules are Tibum's, copied). */
 export const macWindow = (): boolean => document.documentElement.classList.contains("desktop-macos");
 
-/** On Windows neither, as OhMyGame's: the page draws the window's controls at its top right (WindowControls). */
+/** On Windows neither, as Tibum's: the page draws the window's controls at its top right (WindowControls). */
 export const windowsWindow = (): boolean => document.documentElement.classList.contains("desktop-windows");
 
 /** The page's top row is the window's title bar: it drags the window (data-tauri-drag-region). */

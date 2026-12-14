@@ -1,4 +1,4 @@
-// Outside agents using OhMyGame through `omg mcp`, as OhMyGame's Settings › MCP Server shows them: how to connect
+// Outside agents using Tibum through `omg mcp`, as Tibum's Settings › MCP Server shows them: how to connect
 // one (`omg setup`, or the command, arguments and Skill for any MCP client), and the clients that have, by the name
 // they gave (`clientInfo.name`), when they last called and how many times. `mcp.server` off refuses their calls; a
 // chat's own agents, which use `omg mcp` too, carry their chat and are neither refused nor listed.
@@ -56,7 +56,7 @@ export class McpClients {
 
   /** A call from an outside client: refused while `mcp.server` is off, else counted. */
   called(name: string): void {
-    if (!this.enabled) throw new EngineError("unavailable", "OhMyGame's MCP server is turned off on this computer, so outside agents can't use it.", { next: "omg config set mcp.server on" });
+    if (!this.enabled) throw new EngineError("unavailable", "Tibum's MCP server is turned off on this computer, so outside agents can't use it.", { next: "omg config set mcp.server on" });
     const now = new Date().toISOString();
     const clients = this.list();
     const known = clients.find((client) => client.name === name);
@@ -77,10 +77,10 @@ export class McpClients {
   }
 }
 
-/** What an MCP client is given to start OhMyGame's server: this engine's omg, and its home when not the default. */
+/** What an MCP client is given to start Tibum's server: this engine's omg, and its home when not the default. */
 function connection(home: string) {
   const command = process.env.OMG_CLI || "omg";
-  const usual = path.join(os.homedir(), ".ohmygame");
+  const usual = path.join(os.homedir(), ".tibum");
   return { command, args: ["mcp"], env: path.resolve(home) === usual ? {} : { OMG_HOME: path.resolve(home) }, skill: builtinSkill() };
 }
 
@@ -90,9 +90,9 @@ export function mcpClientEntries(clients: McpClients, home: string): Entry[] {
       name: "mcp_clients",
       command: ["mcp-clients"],
       agents: false,
-      summary: "How outside agents connect to OhMyGame over MCP, and which have",
+      summary: "How outside agents connect to Tibum over MCP, and which have",
       description:
-        "OhMyGame's MCP server (`omg mcp`) lets agents outside OhMyGame, such as Claude Code and Codex in a terminal, use its tools. `omg setup claude` or `omg setup codex` connects one; any other MCP client runs the command and arguments given here, and can copy the Skill folder. Lists the clients that have called, newest first. `mcp.server` off refuses them.",
+        "Tibum's MCP server (`omg mcp`) lets agents outside Tibum, such as Claude Code and Codex in a terminal, use its tools. `omg setup claude` or `omg setup codex` connects one; any other MCP client runs the command and arguments given here, and can copy the Skill folder. Lists the clients that have called, newest first. `mcp.server` off refuses them.",
       risk: "read",
       scope: "global",
       input: Type.Object({}),
@@ -101,7 +101,7 @@ export function mcpClientEntries(clients: McpClients, home: string): Entry[] {
         const connect = connection(home);
         const env = Object.entries(connect.env).map(([key, value]) => `${key}=${value}`);
         const text = [
-          `OhMyGame's MCP server is ${clients.enabled ? "on" : "off (`omg config set mcp.server on` turns it on)"}.`,
+          `Tibum's MCP server is ${clients.enabled ? "on" : "off (`omg config set mcp.server on` turns it on)"}.`,
           "Connect Claude Code or Codex: omg setup claude, omg setup codex.",
           `Any other MCP client: ${connect.command} ${connect.args.join(" ")}${env.length ? ` with ${env.join(" ")}` : ""}.`,
           ...(connect.skill ? [`Skill (optional): copy ${connect.skill} into ~/.claude/skills or ~/.agents/skills.`] : []),

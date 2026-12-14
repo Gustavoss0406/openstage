@@ -14,8 +14,8 @@ import { useProjectAlerts } from "./run-alerts.ts";
 import { ProjectCover, follow, projectPath } from "./shell.tsx";
 import { IconButton, MenuAtPoint, type MenuEntry, useAnchoredPosition, useConfirm, useToast } from "./ui/index.ts";
 
-const PINNED_KEY = "ohmygame:pinned-projects";
-const ORDER_KEY = "ohmygame:project-order";
+const PINNED_KEY = "tibum:pinned-projects";
+const ORDER_KEY = "tibum:project-order";
 /** Pixels of vertical movement before a press becomes a drag reorder instead of a click. */
 const DRAG_THRESHOLD = 5;
 const HOVER_OPEN_MS = 180;
@@ -91,7 +91,7 @@ export function renameProjectChoices(from: string, to: string): void {
       current.map((root) => (root === from ? to : root)),
     );
   }
-  for (const prefix of ["ohmygame:layout:", "design-document:"]) {
+  for (const prefix of ["tibum:layout:", "design-document:"]) {
     const saved = readChoice(`${prefix}${from}`);
     if (saved !== null) {
       keepChoice(`${prefix}${to}`, saved);

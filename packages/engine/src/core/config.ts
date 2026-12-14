@@ -41,12 +41,12 @@ export const CONFIG_KEYS = {
     check: (value: string) => (["ask", "accept-edits", "auto", "bypass"].includes(value) ? undefined : "chat.permission is ask, accept-edits, auto or bypass"),
   },
   "chat.auto": {
-    description: "on: new chats start in auto, answering their agents' questions and OhMyGame's spending yes by themselves (publishing still asks); off (the default): they ask",
+    description: "on: new chats start in auto, answering their agents' questions and Tibum's spending yes by themselves (publishing still asks); off (the default): they ask",
     check: (value: string) => (["on", "off"].includes(value) ? undefined : "chat.auto is on or off"),
   },
-  "chat.claude.identifyAsOhMyGame": {
-    description: "on (the default): Claude Code chats report OhMyGame as their client; off: Claude Code uses its default",
-    check: (value: string) => (["on", "off"].includes(value) ? undefined : "chat.claude.identifyAsOhMyGame is on or off"),
+  "chat.claude.identifyAsTibum": {
+    description: "on (the default): Claude Code chats report Tibum as their client; off: Claude Code uses its default",
+    check: (value: string) => (["on", "off"].includes(value) ? undefined : "chat.claude.identifyAsTibum is on or off"),
   },
   "chat.hidden": {
     description: "Agents left out of the agent and model pickers, comma-separated as `omg chat agents` names them; new chats don't start with one",
@@ -61,11 +61,11 @@ export const CONFIG_KEYS = {
     check: (value: string) => (["on", "off"].includes(value) ? undefined : "chat.autoContinue is on or off"),
   },
   "chat.instructions": {
-    description: "Your own instructions for every chat's agent, added after OhMyGame's (at most 4,000 characters); agents get changes when they next start",
+    description: "Your own instructions for every chat's agent, added after Tibum's (at most 4,000 characters); agents get changes when they next start",
     check: (value: string) => (value.length > 4000 ? "chat.instructions is at most 4,000 characters" : undefined),
   },
   "cloud.url": {
-    description: "OhMyGame's cloud (publish API) address, where `omg share publish` uploads",
+    description: "Tibum's cloud (publish API) address, where `omg share publish` uploads",
     env: "OMG_CLOUD_URL",
     builtIn: true,
     localOnly: true,
@@ -83,7 +83,7 @@ export const CONFIG_KEYS = {
     localOnly: true,
   },
   "games.url": {
-    description: "The game service shared games keep cloud saves and leaderboards on (the game SDK's `cloud`); https://games.ohmygame.ai/ when cloud.url is OhMyGame's own",
+    description: "The game service shared games keep cloud saves and leaderboards on (the game SDK's `cloud`); https://tibum.gg/ when cloud.url is Tibum's own",
     env: "OMG_GAMES_URL",
     builtIn: true,
     localOnly: true,
@@ -100,7 +100,7 @@ export const CONFIG_KEYS = {
     localOnly: true,
   },
   "update.auto": {
-    description: "on: download new versions in the background and install them when OhMyGame exits; off (the default): wait until you ask",
+    description: "on: download new versions in the background and install them when Tibum exits; off (the default): wait until you ask",
     check: (value: string) => (["on", "off"].includes(value) ? undefined : "update.auto is on or off"),
     localOnly: true,
   },
@@ -136,7 +136,7 @@ export const CONFIG_KEYS = {
     localOnly: true,
   },
   "mcp.server": {
-    description: "on (the default) lets outside agents use OhMyGame through `omg mcp`; off refuses their calls (a chat's own agents aren't affected)",
+    description: "on (the default) lets outside agents use Tibum through `omg mcp`; off refuses their calls (a chat's own agents aren't affected)",
     check: (value: string) => (["on", "off"].includes(value) ? undefined : "mcp.server is on or off"),
     localOnly: true,
   },

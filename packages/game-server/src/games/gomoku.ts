@@ -1,4 +1,4 @@
-// Copied from OhMyGame packages/games/src/gomoku.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
+// Copied from Tibum packages/games/src/gomoku.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
 import { MATCH_WINS } from "./match-board.ts";
 import { compileGame, defineGame, type GameAdapter } from "../server/exports.ts";
 import {

@@ -8,7 +8,7 @@
 // In plan mode any message gets a plan item, which says the model collaborationMode named.
 //   choose asks two questions (item/tool/requestUserInput: a style, or its own; a name, its own only) and says the
 //          answers it got; "choose a secret" asks for one, as a sign-in would
-//   spend  runs `<ohmygame MCP command> test slow 10` with that server's env, as its MCP tool call would reach
+//   spend  runs `<tibum MCP command> test slow 10` with that server's env, as its MCP tool call would reach
 //          the engine, and says what came back
 //   slow   streams a line every 20 ms until turn/interrupt, or until turn/steer, then says what it was told
 //   die    quits with an error
@@ -227,13 +227,13 @@ async function turn(threadId: string, turnId: string, text: string, pictures: st
     return done();
   }
   if (text.includes("spend")) {
-    const env = Object.fromEntries([...(settings.get("mcp_servers.ohmygame.env") ?? "").matchAll(/(\w+)=("(?:[^"\\]|\\.)*")/g)].map((match) => [match[1]!, JSON.parse(match[2]!) as string]));
-    const item = { type: "mcpToolCall", id: `mcp_${++items}`, server: "ohmygame", tool: "test_slow", arguments: { ms: 10 } };
+    const env = Object.fromEntries([...(settings.get("mcp_servers.tibum.env") ?? "").matchAll(/(\w+)=("(?:[^"\\]|\\.)*")/g)].map((match) => [match[1]!, JSON.parse(match[2]!) as string]));
+    const item = { type: "mcpToolCall", id: `mcp_${++items}`, server: "tibum", tool: "test_slow", arguments: { ms: 10 } };
     notify("item/started", { threadId, turnId, item: { ...item, status: "inProgress" } });
-    const ran = spawnSync(JSON.parse(settings.get("mcp_servers.ohmygame.command")!), ["test", "slow", "10"], { encoding: "utf8", env: { PATH: process.env.PATH, ...env } });
+    const ran = spawnSync(JSON.parse(settings.get("mcp_servers.tibum.command")!), ["test", "slow", "10"], { encoding: "utf8", env: { PATH: process.env.PATH, ...env } });
     const said = `${ran.stdout}${ran.stderr}`.trim();
     notify("item/completed", { threadId, turnId, item: { ...item, status: ran.status === 0 ? "completed" : "failed", ...(ran.status === 0 ? {} : { error: { message: said } }) } });
-    say(threadId, turnId, `ohmygame said: ${said}`);
+    say(threadId, turnId, `tibum said: ${said}`);
     return done();
   }
   if (text.includes("slow")) {
@@ -264,7 +264,7 @@ async function turn(threadId: string, turnId: string, text: string, pictures: st
   done();
 }
 
-/** Folders of Skills OhMyGame added (`skills/extraRoots/set`). */
+/** Folders of Skills Tibum added (`skills/extraRoots/set`). */
 let extraRoots: string[] = [];
 
 createInterface({ input: process.stdin }).on("line", (line) => {
@@ -376,7 +376,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
           skills: [
             { name: "wave", description: "Waves back. Use when the person waves.", interface: { shortDescription: "Waves back" }, enabled: true, path: `${folder}/.agents/skills/wave/SKILL.md`, scope: "repo" },
             { name: "off", description: "Turned off", enabled: false, path: "/off/SKILL.md", scope: "user" },
-            // The roots OhMyGame added: each folder with a SKILL.md, by its folder's name.
+            // The roots Tibum added: each folder with a SKILL.md, by its folder's name.
             ...extraRoots.flatMap((root) =>
               readdirSync(root)
                 .filter((name) => existsSync(path.join(root, name, "SKILL.md")))

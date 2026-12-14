@@ -1,4 +1,4 @@
-// A shared game's picture in the community and in link previews: the project's cover (`ohmygame.json`'s `cover`,
+// A shared game's picture in the community and in link previews: the project's cover (`tibum.json`'s `cover`,
 // else the latest playtest's last screenshot), put where the cloud looks for it in the upload. The cloud serves it as
 // WebP, so other formats are drawn again as WebP in the headless browser playtests use; no image library is needed.
 import { readFile } from "node:fs/promises";
@@ -8,7 +8,7 @@ import { latestShot } from "../project/registry.ts";
 import { launchBrowser } from "../preview/browser.ts";
 
 /** Where the cloud reads a shared game's cover (its PUBLISH_GAME_COVER_PATH). */
-export const COVER_PATH = "__ohmygame/cover.webp";
+export const COVER_PATH = "__tibum/cover.webp";
 /** Wider than this is drawn smaller; a card and a link preview need no more. */
 const MAX_WIDTH = 1280;
 /** The largest cover sent, as the old app's covers. */

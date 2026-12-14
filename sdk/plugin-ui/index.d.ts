@@ -1,5 +1,5 @@
-// The messages between a plugin's page and OhMyGame. The page is in a frame with no origin of its own: it posts
-// requests to `parent`, and OhMyGame answers each with the request's id. Pages that load `/_ohmygame/ui/1/index.js`
+// The messages between a plugin's page and Tibum. The page is in a frame with no origin of its own: it posts
+// requests to `parent`, and Tibum answers each with the request's id. Pages that load `/_tibum/ui/1/index.js`
 // get `window.omg` (`OmgBridge`), which wraps these messages, cross-iframe dragging, and context menus.
 
 /** What an entry returns. */
@@ -84,12 +84,12 @@ export type PageReply =
   /** A call's CallResult, a file's ProjectFile, the store's StoreResult, or `{ ok: true }` for `attach`/`copy`. */
   | { omg: "result"; id: string | number; result: CallResult | ProjectFile | StoreResult | { ok: true } }
   | { omg: "progress"; id: string | number; progress: Progress }
-  /** Also the answer to a request this OhMyGame doesn't know: a newer one may. */
+  /** Also the answer to a request this Tibum doesn't know: a newer one may. */
   | { omg: "error"; id: string | number; message: string }
   /** Something the page subscribed to happened. */
   | ({ omg: "event" } & PageEvent);
 
-/** The runtime host bridge exposed on `window.omg` (and exported from `/_ohmygame/ui/1/index.js`). */
+/** The runtime host bridge exposed on `window.omg` (and exported from `/_tibum/ui/1/index.js`). */
 export interface OmgBridge {
   call<T = CallResult>(entry: string, input?: unknown, options?: ((progress: Progress) => void) | { onProgress?: (progress: Progress) => void }): Promise<T>;
   file(path: string): Promise<ProjectFile>;

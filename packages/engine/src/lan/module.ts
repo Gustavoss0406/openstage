@@ -418,14 +418,14 @@ export function lanEntries(lan: Lan): Entry[] {
       command: ["device", "pair"],
       agents: false,
       localOnly: true,
-      summary: "Pair a phone on the same Wi-Fi to use OhMyGame from it",
+      summary: "Pair a phone on the same Wi-Fi to use Tibum from it",
       description:
         "Shows a QR code (and a code to type) that signs a phone in. The engine then listens on the local network while any device is paired, and stays running for them; `omg device list` lists them and `omg device remove` removes one. Traffic on the network is not encrypted: pair on networks you trust.",
       risk: "write",
       scope: "global",
       input: Type.Object({}),
       async run() {
-        if (lan.devices.unreadable) throw new EngineError("conflict", "devices.json is from another version of OhMyGame; pairing here would lose it.");
+        if (lan.devices.unreadable) throw new EngineError("conflict", "devices.json is from another version of Tibum; pairing here would lose it.");
         const url = await lan.start();
         const { code, expiresAt } = lan.codes.create();
         lan.reconcileIdle();

@@ -1,4 +1,4 @@
-//! OhMyGame's desktop shell (H8): starts the engine through `omg`, shows the engine's web UI in a window, and
+//! Tibum's desktop shell (H8): starts the engine through `omg`, shows the engine's web UI in a window, and
 //! keeps an icon in the menu bar. Everything else belongs to the engine; the shell holds only what the OS gives.
 //!
 //! `omg` is found from `OMG_BIN`, the package this app sits in, `~/.local/bin` (where install.sh links it; apps
@@ -45,13 +45,13 @@ impl Drop for ClearFlag {
 pub(crate) fn require_page(webview: &tauri::Webview) -> Result<(), String> {
     let label = webview.label();
     if label != MAIN && !label.starts_with("page-") {
-        return Err("Only OhMyGame's page may use this.".to_owned());
+        return Err("Only Tibum's page may use this.".to_owned());
     }
     let current = webview.url().map_err(|cause| cause.to_string())?;
     let expected = ENGINE_ORIGIN.lock().ok().and_then(|guard| guard.clone());
     if let Some(engine) = expected {
         if !same_origin(&current, &engine) {
-            return Err("Only OhMyGame's page may use this.".to_owned());
+            return Err("Only Tibum's page may use this.".to_owned());
         }
     }
     Ok(())
@@ -69,7 +69,7 @@ fn omg() -> PathBuf {
     }
     let folder = std::env::current_exe().ok().and_then(|exe| std::fs::canonicalize(exe).ok()).and_then(|exe| exe.parent().map(Path::to_path_buf));
     let name = format!("omg{}", std::env::consts::EXE_SUFFIX);
-    // Beside this binary first (self-contained OhMyGame.app/Contents/MacOS/omg or bin/omg.exe), then Windows NSIS (<dir>/bin/omg.exe), then legacy layout.
+    // Beside this binary first (self-contained Tibum.app/Contents/MacOS/omg or bin/omg.exe), then Windows NSIS (<dir>/bin/omg.exe), then legacy layout.
     let beside = folder.iter().flat_map(|folder| [folder.join(&name), folder.join("bin").join(&name), folder.join("../../../bin/omg")]);
     let installed = if cfg!(windows) {
         std::env::var_os("LOCALAPPDATA").map(|data| Path::new(&data).join("omg").join("bin").join(&name))
@@ -512,7 +512,7 @@ fn set_app_icon(webview: tauri::Webview, app: AppHandle, icon: &str) -> Result<(
             for window in app.windows().into_values() {
                 let _ = window.set_icon(image.clone());
             }
-            if let Some(tray) = app.tray_by_id("ohmygame") {
+            if let Some(tray) = app.tray_by_id("tibum") {
                 let _ = tray.set_icon(Some(image));
             }
         }
@@ -565,15 +565,15 @@ fn publish_badge(app: &AppHandle, count: u32) {
             let _ = window.set_badge_count(if count == 0 { None } else { Some(i64::from(count)) });
         }
     }
-    if let Some(tray) = app.tray_by_id("ohmygame") {
-        let tip = if count == 0 { "OhMyGame".to_owned() } else { format!("OhMyGame ({count})") };
+    if let Some(tray) = app.tray_by_id("tibum") {
+        let tip = if count == 0 { "Tibum".to_owned() } else { format!("Tibum ({count})") };
         let _ = tray.set_tooltip(Some(tip));
     }
 }
 
 #[cfg(windows)]
 fn windows_badge_dot() -> Image<'static> {
-    // 16x16 anti-aliased OhMyGame blue dot (#2563eb) with a subtle white rim for Windows taskbar overlay.
+    // 16x16 anti-aliased Tibum blue dot (#2563eb) with a subtle white rim for Windows taskbar overlay.
     const SIZE: usize = 16;
     let mut rgba = vec![0u8; SIZE * SIZE * 4];
     let center = 7.5_f32;
@@ -656,9 +656,9 @@ fn loopback(url: &Url) -> bool {
     matches!(url.scheme(), "http" | "https") && matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"))
 }
 
-/// A game in OhMyGame's community, which its page plays in a frame (`/community/<id>`).
+/// A game in Tibum's community, which its page plays in a frame (`/community/<id>`).
 fn community_game(url: &Url) -> bool {
-    url.scheme() == "https" && url.host_str().is_some_and(|host| host.ends_with(".ohmygame.zone"))
+    url.scheme() == "https" && url.host_str().is_some_and(|host| host.ends_with(".tibum.zone"))
 }
 
 /// A community game in a window of its own, from its page's button (`/community/<id>`): one window a game, which comes
@@ -670,7 +670,7 @@ async fn community_window(webview: tauri::Webview, url: String, title: String, c
     require_page(&webview)?;
     let address = Url::parse(&url).map_err(|cause| cause.to_string())?;
     if !community_game(&address) {
-        return Err("Only a game in OhMyGame's community opens in a window of its own.".to_owned());
+        return Err("Only a game in Tibum's community opens in a window of its own.".to_owned());
     }
     let host = address.host_str().unwrap_or_default();
     let label = format!("play-{}", host.split('.').next().unwrap_or_default().chars().filter(|each| each.is_ascii_alphanumeric() || *each == '-').collect::<String>());
@@ -828,7 +828,7 @@ fn make_main(app: &AppHandle, address: Result<Url, String>) -> tauri::Result<()>
     let bounds = window_state::resolve_initial_bounds(app, smoke());
     let (theme, bg) = window_state::initial_appearance();
     let mut builder = page_window(app, MAIN, url, engine.clone())
-        .title("OhMyGame")
+        .title("Tibum")
         .visible(false)
         .min_inner_size(720.0, 480.0)
         .background_color(bg);
@@ -928,7 +928,7 @@ fn page_window<'a>(app: &'a AppHandle, label: &str, url: WebviewUrl, engine: Opt
                 let label = format!("page-{}", WINDOWS.fetch_add(1, Ordering::Relaxed));
                 match page_window(&opener, &label, WebviewUrl::External(url.clone()), Some(engine.clone()))
                     .window_features(features)
-                    .title("OhMyGame")
+                    .title("Tibum")
                     .build()
                 {
                     Ok(window) => NewWindowResponse::Create { window },
@@ -991,7 +991,7 @@ fn page_window<'a>(app: &'a AppHandle, label: &str, url: WebviewUrl, engine: Opt
     title_bar(builder, label)
 }
 
-/// On macOS, as OhMyGame's window: no title bar of its own; the page's top row (42px) is it, with the window's controls
+/// On macOS, as Tibum's window: no title bar of its own; the page's top row (42px) is it, with the window's controls
 /// over its left end, centred on the row as the sidebar toggle is. Electron's `trafficLightPosition: { x: 13, y: 13 }`
 /// puts the buttons' top at 13; tao's y makes the buttons' strip y taller than a button and leaves each 6px up from its
 /// foot (AppKit's 16px button at y 6), so its 19 puts their middle at 21, where Electron's 13 does. The position goes on
@@ -1012,7 +1012,7 @@ fn new_window<'a>(app: &'a AppHandle, label: &str, url: WebviewUrl) -> WebviewWi
     WebviewWindowBuilder::from_config(app, &config).unwrap_or_else(|_| WebviewWindowBuilder::new(app, label, url))
 }
 
-/// On Windows the main window, as OhMyGame's: no title bar of its own; the page's top row is it, with the window's
+/// On Windows the main window, as Tibum's: no title bar of its own; the page's top row is it, with the window's
 /// controls drawn by the page at its right end (WindowControls in shell.tsx) and the menu bar hidden (see
 /// `frameless`). More windows keep the system's: they may hold a file, not the page, so nothing would draw them.
 #[cfg(not(target_os = "macos"))]
@@ -1027,13 +1027,13 @@ fn new_window<'a>(app: &'a AppHandle, label: &str, url: WebviewUrl) -> WebviewWi
     current_icon().and_then(|image| make().icon(image).ok()).unwrap_or_else(make)
 }
 
-/// Where WebView2 keeps the pages' data on Windows: %LOCALAPPDATA%\ai.ohmygame.desktop, the folder Tauri picks, said
+/// Where WebView2 keeps the pages' data on Windows: %LOCALAPPDATA%\app.tibum.desktop, the folder Tauri picks, said
 /// outright. When Tauri can't resolve it, WebView2 falls back to a folder beside the program, inside the install
 /// that `omg update` replaces (and the package's own folder when it is tried). Other systems leave it to Tauri.
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn webview_data() -> Option<PathBuf> {
     if cfg!(windows) {
-        std::env::var_os("LOCALAPPDATA").map(|data| PathBuf::from(data).join("ai.ohmygame.desktop"))
+        std::env::var_os("LOCALAPPDATA").map(|data| PathBuf::from(data).join("app.tibum.desktop"))
     } else {
         None
     }
@@ -1064,21 +1064,19 @@ fn frameless(window: &tauri::WebviewWindow) {
 }
 
 fn tray(app: &AppHandle) -> tauri::Result<()> {
-    let zh = chinese();
-    let say = |en: &'static str, cn: &'static str| if zh { cn } else { en };
-    let open = MenuItem::with_id(app, "open", say("Open OhMyGame", "打开 OhMyGame"), true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", say("Open Tibum", "打开 Tibum"), true, None::<&str>)?;
     let browser = MenuItem::with_id(app, "browser", say("Open in Browser", "在浏览器中打开"), true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", say("Quit OhMyGame", "退出 OhMyGame"), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", say("Quit Tibum", "退出 Tibum"), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &browser, &PredefinedMenuItem::separator(app)?, &quit])?;
     // macOS draws the template icon in the menu bar's colours; elsewhere the app's own icon.
-    let builder = TrayIconBuilder::with_id("ohmygame");
+    let builder = TrayIconBuilder::with_id("tibum");
     let builder = if cfg!(target_os = "macos") {
         builder.icon_templated(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
     } else {
         builder.icon(Image::from_bytes(icon_bytes(APP_ICON.load(Ordering::Relaxed)))?)
     };
     builder
-        .tooltip("OhMyGame")
+        .tooltip("Tibum")
         .menu(&menu)
         .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_tray_icon_event(|tray, event| {
@@ -1108,12 +1106,20 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// The page zoom the View menu and Settings › Appearance set, in percent, as OhMyGame's (Electron's) steps.
+/// The page zoom the View menu and Settings › Appearance set, in percent, as Tibum's (Electron's) steps.
 static ZOOM: AtomicU32 = AtomicU32::new(100);
 const ZOOMS: [u32; 13] = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300];
 
-/// Chinese when the system's first language is: the menu is the system's, so it follows the system, as OhMyGame's did.
-fn detect_chinese() -> bool {
+/// The language of the native menus and dialogs: the system's first language when we have words for it, else English.
+/// The menu is the system's, so it follows the system rather than the page's choice.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Lang {
+    En,
+    Pt,
+    Zh,
+}
+
+fn detect_language() -> Lang {
     #[cfg(windows)]
     {
         #[link(name = "kernel32")]
@@ -1121,28 +1127,95 @@ fn detect_chinese() -> bool {
             fn GetUserDefaultUILanguage() -> u16;
         }
         const LANG_CHINESE: u16 = 0x04;
+        const LANG_PORTUGUESE: u16 = 0x16;
         // SAFETY: takes nothing and only reads the user's setting.
-        (unsafe { GetUserDefaultUILanguage() } & 0x3ff) == LANG_CHINESE
+        match unsafe { GetUserDefaultUILanguage() } & 0x3ff {
+            LANG_CHINESE => Lang::Zh,
+            LANG_PORTUGUESE => Lang::Pt,
+            _ => Lang::En,
+        }
     }
     #[cfg(not(windows))]
     {
-        Command::new("defaults")
+        let first = Command::new("defaults")
             .args(["read", "-g", "AppleLanguages"])
             .output()
-            .is_ok_and(|output| String::from_utf8_lossy(&output.stdout).split('"').nth(1).is_some_and(|first| first.starts_with("zh")))
+            .ok()
+            .and_then(|output| String::from_utf8_lossy(&output.stdout).split('"').nth(1).map(str::to_owned))
+            .unwrap_or_default();
+        if first.starts_with("zh") {
+            Lang::Zh
+        } else if first.starts_with("pt") {
+            Lang::Pt
+        } else {
+            Lang::En
+        }
     }
 }
 
-fn chinese() -> bool {
-    static CHINESE: OnceLock<bool> = OnceLock::new();
-    *CHINESE.get_or_init(detect_chinese)
+fn language() -> Lang {
+    static LANGUAGE: OnceLock<Lang> = OnceLock::new();
+    *LANGUAGE.get_or_init(detect_language)
 }
 
-/// OhMyGame's application menu: the usual App, File, Edit and Window, and View with Reload (⌘R), the developer
+fn chinese() -> bool {
+    language() == Lang::Zh
+}
+
+/// The words for the system's language: Chinese as given, Portuguese from `portuguese`, else English.
+fn say(en: &'static str, cn: &'static str) -> &'static str {
+    match language() {
+        Lang::Zh => cn,
+        Lang::Pt => portuguese(en),
+        Lang::En => en,
+    }
+}
+
+/// Brazilian Portuguese for the native menus' and dialogs' English words; English when there is none.
+fn portuguese(en: &'static str) -> &'static str {
+    match en {
+        "&File" => "&Arquivo",
+        "&View" => "E&xibir",
+        "About Tibum" => "Sobre o Tibum",
+        "Actual Size" => "Tamanho real",
+        "Cancel" => "Cancelar",
+        "Check for Updates…" => "Verificar atualizações…",
+        "Close Window" => "Fechar janela",
+        "Copy" => "Copiar",
+        "Cut" => "Recortar",
+        "Edit" => "Editar",
+        "File" => "Arquivo",
+        "Force Reload" => "Forçar recarregamento",
+        "Hide Others" => "Ocultar outros",
+        "Hide Tibum" => "Ocultar o Tibum",
+        "Install omg Command…" => "Instalar o comando omg…",
+        "Minimize" => "Minimizar",
+        "OK" => "OK",
+        "Open Tibum" => "Abrir o Tibum",
+        "Open in Browser" => "Abrir no navegador",
+        "Paste" => "Colar",
+        "Quit Tibum" => "Sair do Tibum",
+        "Redo" => "Refazer",
+        "Reload" => "Recarregar",
+        "Select All" => "Selecionar tudo",
+        "Services" => "Serviços",
+        "Settings…" => "Ajustes…",
+        "Show All" => "Mostrar tudo",
+        "Toggle Developer Tools" => "Ferramentas do desenvolvedor",
+        "Toggle Full Screen" => "Tela cheia",
+        "Undo" => "Desfazer",
+        "View" => "Exibir",
+        "Window" => "Janela",
+        "Zoom In" => "Aumentar zoom",
+        "Zoom Out" => "Diminuir zoom",
+        "Zoom" => "Zoom",
+        _ => en,
+    }
+}
+
+/// Tibum's application menu: the usual App, File, Edit and Window, and View with Reload (⌘R), the developer
 /// tools, zoom and full screen. On Windows, in the window: File with Settings, Close Window and Quit, and View; the page edits text as it is.
 fn app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
-    let zh = chinese();
-    let say = |en: &'static str, cn: &'static str| if zh { cn } else { en };
     let item = |id: &str, en: &'static str, cn: &'static str, keys: &str| MenuItem::with_id(app, id, say(en, cn), true, Some(keys));
     let separator = || PredefinedMenuItem::separator(app);
     if !cfg!(target_os = "macos") {
@@ -1154,7 +1227,7 @@ fn app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
                 &item("settings", "Settings…", "设置…", "Ctrl+,")?,
                 &separator()?,
                 &item("close-window", "Close Window", "关闭窗口", "Ctrl+W")?,
-                &item("quit", "Quit OhMyGame", "退出 OhMyGame", "Ctrl+Q")?,
+                &item("quit", "Quit Tibum", "退出 Tibum", "Ctrl+Q")?,
             ],
         )?;
         let view = Submenu::with_items(
@@ -1177,10 +1250,10 @@ fn app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     }
     let application = Submenu::with_items(
         app,
-        "OhMyGame",
+        "Tibum",
         true,
         &[
-            &PredefinedMenuItem::about(app, Some(say("About OhMyGame", "关于 OhMyGame")), None)?,
+            &PredefinedMenuItem::about(app, Some(say("About Tibum", "关于 Tibum")), None)?,
             #[cfg(target_os = "macos")]
             &MenuItem::with_id(app, "check-updates", say("Check for Updates…", "检查更新…"), true, None::<&str>)?,
             #[cfg(target_os = "macos")]
@@ -1190,11 +1263,11 @@ fn app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &separator()?,
             &PredefinedMenuItem::services(app, Some(say("Services", "服务")))?,
             &separator()?,
-            &PredefinedMenuItem::hide(app, Some(say("Hide OhMyGame", "隐藏 OhMyGame")))?,
+            &PredefinedMenuItem::hide(app, Some(say("Hide Tibum", "隐藏 Tibum")))?,
             &PredefinedMenuItem::hide_others(app, Some(say("Hide Others", "隐藏其他")))?,
             &PredefinedMenuItem::show_all(app, Some(say("Show All", "全部显示")))?,
             &separator()?,
-            &PredefinedMenuItem::quit(app, Some(say("Quit OhMyGame", "退出 OhMyGame")))?,
+            &PredefinedMenuItem::quit(app, Some(say("Quit Tibum", "退出 Tibum")))?,
         ],
     )?;
     let file = Submenu::with_items(app, say("File", "文件"), true, &[&PredefinedMenuItem::close_window(app, Some(say("Close Window", "关闭窗口")))?])?;
@@ -1357,7 +1430,7 @@ fn spell_home(path: &Path) -> String {
     spell_home_text(&resolved.to_string_lossy(), cfg!(windows))
 }
 
-/// The engine home this shell runs on, when it isn't ~/.ohmygame: `OMG_HOME`, spelled one way however it was given.
+/// The engine home this shell runs on, when it isn't ~/.tibum: `OMG_HOME`, spelled one way however it was given.
 fn own_home() -> Option<String> {
     let home = std::env::var_os("OMG_HOME").filter(|home| !home.is_empty()).map(PathBuf::from)?;
     let spelled = spell_home(&home);
@@ -1370,7 +1443,7 @@ fn instance_id(identifier: &str, home: &str) -> String {
     format!("{identifier}.home{hash:016x}")
 }
 
-/// Listens for a session-local quit event (`Local\OhMyGameDesktopQuit_<pid>`) so the NSIS installer can ask a
+/// Listens for a session-local quit event (`Local\TibumDesktopQuit_<pid>`) so the NSIS installer can ask a
 /// hidden-to-tray desktop shell to exit cleanly (flushing window state and removing its tray icon) without a force kill.
 #[cfg(windows)]
 fn watch_quit_event(app: AppHandle) {
@@ -1386,7 +1459,7 @@ fn watch_quit_event(app: AppHandle) {
     const INFINITE: u32 = 0xffff_ffff;
     const WAIT_OBJECT_0: u32 = 0;
 
-    let name: Vec<u16> = std::ffi::OsStr::new(&format!("Local\\OhMyGameDesktopQuit_{}", std::process::id()))
+    let name: Vec<u16> = std::ffi::OsStr::new(&format!("Local\\TibumDesktopQuit_{}", std::process::id()))
         .encode_wide()
         .chain(std::iter::once(0))
         .collect();
@@ -1524,20 +1597,20 @@ mod tests {
 
     #[test]
     fn spell_home_text_normalizes_verbatim_unc_separators_and_case() {
-        assert_eq!(spell_home_text(r"\\?\C:\Users\Pat\.ohmygame\", true), r"c:\users\pat\.ohmygame");
-        assert_eq!(spell_home_text("C:/Users/Pat/.ohmygame/", true), r"c:\users\pat\.ohmygame");
+        assert_eq!(spell_home_text(r"\\?\C:\Users\Pat\.tibum\", true), r"c:\users\pat\.tibum");
+        assert_eq!(spell_home_text("C:/Users/Pat/.tibum/", true), r"c:\users\pat\.tibum");
         assert_eq!(spell_home_text(r"\\?\UNC\server\share\home\", true), r"\\server\share\home");
         assert_eq!(spell_home_text("/tmp/omg-home/", false), "/tmp/omg-home");
     }
 
     #[test]
     fn instance_id_is_deterministic_and_dbus_safe() {
-        let a = instance_id("ai.ohmygame.desktop", "/tmp/home-a");
-        let b = instance_id("ai.ohmygame.desktop", "/tmp/home-b");
-        assert_eq!(a, instance_id("ai.ohmygame.desktop", "/tmp/home-a"));
+        let a = instance_id("app.tibum.desktop", "/tmp/home-a");
+        let b = instance_id("app.tibum.desktop", "/tmp/home-b");
+        assert_eq!(a, instance_id("app.tibum.desktop", "/tmp/home-a"));
         assert_ne!(a, b);
-        assert!(a.starts_with("ai.ohmygame.desktop.home"));
-        assert_eq!(a.len(), "ai.ohmygame.desktop.home".len() + 16);
+        assert!(a.starts_with("app.tibum.desktop.home"));
+        assert_eq!(a.len(), "app.tibum.desktop.home".len() + 16);
     }
 
     #[test]
@@ -1568,7 +1641,7 @@ mod tests {
 
     #[test]
     fn allowed_external_url_only_permits_http_https_and_mailto() {
-        for allowed in ["http://example.com", "https://ohmygame.ai/docs?a=1&b=2", "mailto:support@ohmygame.ai"] {
+        for allowed in ["http://example.com", "https://tibum.app/docs?a=1&b=2", "mailto:support@tibum.app"] {
             assert!(is_allowed_external_url(&Url::parse(allowed).unwrap()), "expected allowed: {allowed}");
         }
         for blocked in ["file:///etc/passwd", "smb://host/share", "ms-msdt:/id", "javascript:alert(1)", "about:blank", "data:text/html,hi"] {
@@ -1581,7 +1654,7 @@ mod tests {
         let engine = Url::parse("http://127.0.0.1:4399/").unwrap();
         let engine_page = Url::parse("http://127.0.0.1:4399/settings").unwrap();
         let preview = Url::parse("http://127.0.0.1:51234/").unwrap();
-        let community = Url::parse("https://demo.ohmygame.zone/index.html").unwrap();
+        let community = Url::parse("https://demo.tibum.zone/index.html").unwrap();
         let external = Url::parse("https://example.com/").unwrap();
 
         assert!(page_navigation_stays(&engine_page, &engine, true));

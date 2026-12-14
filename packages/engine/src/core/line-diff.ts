@@ -1,4 +1,4 @@
-// Line-by-line comparison for a chat turn's file changes (`omg chat diff`), from OhMyGame's src/shared/line-diff.ts:
+// Line-by-line comparison for a chat turn's file changes (`omg chat diff`), from Tibum's src/shared/line-diff.ts:
 // Myers' algorithm with limits, so a file of many repeated lines can't hold the engine up.
 
 export interface DiffLine {

@@ -1,7 +1,7 @@
-// The menu every project has wherever it shows (its card, its page's title), as OhMyGame's (project-card.tsx): open
+// The menu every project has wherever it shows (its card, its page's title), as Tibum's (project-card.tsx): open
 // (on a card), rename, duplicate, open its folder (on this computer; elsewhere, copy its path), export, its icon, the
-// models it generates with, its file history, and remove it from the list. Renaming updates `title` in ohmygame.json
-// without moving the folder; removing asks first and leaves the folder, as OhMyGame's does for a project outside its
+// models it generates with, its file history, and remove it from the list. Renaming updates `title` in tibum.json
+// without moving the folder; removing asks first and leaves the folder, as Tibum's does for a project outside its
 // own folder.
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { navigate } from "../app.tsx";
@@ -28,7 +28,7 @@ const ICON_FILE = /\.(png|jpe?g|webp|gif)$/i;
 
 const hereAt = (project: Project) => decodeURIComponent(location.pathname) === decodeURIComponent(projectPath(project));
 
-/** Removes a project from OhMyGame's list after confirmation, navigating away if it is currently open. */
+/** Removes a project from Tibum's list after confirmation, navigating away if it is currently open. */
 export async function forgetProjectWithConfirm(
   project: Project,
   confirm: (options: { title: string; description: string; confirmLabel: string }) => Promise<boolean>,
@@ -463,7 +463,7 @@ interface MediaModels {
 }
 
 /** The models `omg gen` uses in this project (`omg project models`), each kind following this computer's until chosen. */
-/** Export as a ZIP: OhMyGame's files (canvas, media records) by default, the chats only when asked, or the game alone. */
+/** Export as a ZIP: Tibum's files (canvas, media records) by default, the chats only when asked, or the game alone. */
 function ExportDialog({ project, onClose }: { project: Project; onClose: () => void }) {
   const [ours, setOurs] = useState(true);
   const [chats, setChats] = useState(false);
@@ -607,12 +607,12 @@ export function RenameProjectDialog({ project, onClose }: { project: Project; on
         id="rename-project"
         onSubmit={(event) => {
           event.preventDefault();
-          // As OhMyGame's: the same name, or none, just closes.
+          // As Tibum's: the same name, or none, just closes.
           if (!typed || typed === currentTitle) onClose();
           else void save();
         }}
       >
-        {/* As OhMyGame's: the name alone, and why it couldn't be saved. Enter that ends an input method's word picks it. */}
+        {/* As Tibum's: the name alone, and why it couldn't be saved. Enter that ends an input method's word picks it. */}
         <div className="ui-field">
           <div className="ui-field-control">
             <Input

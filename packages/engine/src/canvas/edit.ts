@@ -1,4 +1,4 @@
-// What `canvas edit` does to a board, as the OhMyGame app does it (src/daemon/canvas-edit.ts and
+// What `canvas edit` does to a board, as the Tibum app does it (src/daemon/canvas-edit.ts and
 // src/shared/canvas-core/ in that repository): edits an agent can write become node and data changes on the
 // board as its file stores it, all applied or none. Connecting is a data reference on the node that reads; the
 // board's `edges` (lines the old app drew) go only when disconnected or with their nodes.

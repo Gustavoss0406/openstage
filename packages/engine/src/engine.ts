@@ -26,8 +26,8 @@ import { createEngineServer, type RouteHandler } from "./core/server.ts";
 import { openBrowser, WebAccess, webDirectory, webEntries } from "./core/web.ts";
 import { pluginShotEntry } from "./plugins/shot.ts";
 import { Gateway, gatewayEntries } from "./gateway/module.ts";
-import { syncOhMyGameMedia } from "./generate/ohmygame.ts";
-import { OHMYGAME_PROVIDER } from "./providers/custom.ts";
+import { syncTibumMedia } from "./generate/tibum.ts";
+import { TIBUM_PROVIDER } from "./providers/custom.ts";
 import { providerKeys } from "./providers/module.ts";
 import { replaceWith } from "./core/stored.ts";
 
@@ -180,19 +180,19 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
     const pageCalls: PageCalls = (page, entry, input) => (pageRules ? pageRules(page, entry, input) : Promise.reject(new EngineError("invalid_input", "This engine has no plugin pages")));
     const shared = { catalog, jobs, events, home, onActivity: touch, settled, onCall, onMcpClient: (client: string) => mcpClients.called(client), webDirectory: webDirectory(), routes, files, askInChat, pageCalls };
     const gateway = new Gateway({ home, config, account, token, ...(options.fetch ? { fetch: options.fetch } : {}) });
-    // Pi's OhMyGame provider follows the account; its address follows this engine's.
+    // Pi's Tibum provider follows the account; its address follows this engine's.
     // Chats with Pi that wait start again with them, and the pages that list models read them again.
     const syncPi = () =>
       gateway
         .syncPi(home, url)
         .then((changed) => {
           if (!changed) return;
-          providerKeys(home).changed(OHMYGAME_PROVIDER);
-          events.publish("providers.changed", { provider: OHMYGAME_PROVIDER });
+          providerKeys(home).changed(TIBUM_PROVIDER);
+          events.publish("providers.changed", { provider: TIBUM_PROVIDER });
         })
-        .catch((cause: unknown) => log(`OhMyGame's models for Pi: ${cause instanceof Error ? cause.message : String(cause)}`));
-    // `omg gen`'s OhMyGame models follow the account too.
-    const syncMedia = () => syncOhMyGameMedia(catalog, gateway).catch((cause: unknown) => log(`OhMyGame's media models: ${cause instanceof Error ? cause.message : String(cause)}`));
+        .catch((cause: unknown) => log(`Tibum's models for Pi: ${cause instanceof Error ? cause.message : String(cause)}`));
+    // `omg gen`'s Tibum models follow the account too.
+    const syncMedia = () => syncTibumMedia(catalog, gateway).catch((cause: unknown) => log(`Tibum's media models: ${cause instanceof Error ? cause.message : String(cause)}`));
     const refreshModels = async () => {
       await Promise.all([syncPi(), syncMedia()]);
     };
@@ -316,7 +316,7 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
 
   async function shutdown(): Promise<void> {
     clearTimeout(idleTimer);
-    jobs.refuse("OhMyGame is stopping.");
+    jobs.refuse("Tibum is stopping.");
     rmSync(path.join(home, ENDPOINT_FILE), { force: true });
     updates?.stop();
     try {
@@ -330,7 +330,7 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
       for (const job of jobs.list()) {
         if (job.status === "running") {
           try {
-            jobs.cancel(job.id, "OhMyGame stopped before this finished. Run it again once OhMyGame is running.");
+            jobs.cancel(job.id, "Tibum stopped before this finished. Run it again once Tibum is running.");
           } catch (cause) {
             log(`cancelling job ${job.id} failed: ${cause instanceof Error ? cause.message : String(cause)}`);
           }

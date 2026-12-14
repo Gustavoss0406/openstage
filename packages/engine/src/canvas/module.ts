@@ -1,4 +1,4 @@
-// The canvas: the old app's canvas files, in .ohmygame/canvas.
+// The canvas: the old app's canvas files, in .tibum/canvas.
 // `canvas edit` changes a board (edit.ts, store.ts), `canvas read` summarizes the canvas for agents, `canvas board`
 // gives a frontend one board whole, and `canvas.changed` says when the files changed, whoever changed them.
 // Running nodes is `canvas gen`, in the generate module.
@@ -28,7 +28,7 @@ const MAX_WATCHED = 20;
  * The canvas's files, relative to the project. Folders alone don't count: macOS reports a folder's creation as
  * its own change, and the files in it come as theirs.
  */
-const CANVAS_FILES = /^\.ohmygame[\\/](?:canvas[\\/](?:.*[\\/])?[^\\/]+\.\w+|jobs[\\/][^\\/]+\.json|assets\.json)$/;
+const CANVAS_FILES = /^\.tibum[\\/](?:canvas[\\/](?:.*[\\/])?[^\\/]+\.\w+|jobs[\\/][^\\/]+\.json|assets\.json)$/;
 
 type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -60,7 +60,7 @@ async function readJson(file: string): Promise<unknown> {
 /** More of a document than a board shows. */
 const MAX_DOCUMENT = 200_000;
 
-/** Reads a project's canvas as OhMyGame wrote it; what can't be read goes into `issues`. */
+/** Reads a project's canvas as Tibum wrote it; what can't be read goes into `issues`. */
 export async function readCanvas(root: string, boardId?: string): Promise<CanvasBoardData> {
   const issues: string[] = [];
   const data: CanvasBoardData = { boards: [], assets: {}, runs: {}, versions: {}, documents: {}, tables: {}, files: {}, issues };
@@ -70,10 +70,10 @@ export async function readCanvas(root: string, boardId?: string): Promise<Canvas
     return data;
   }
   if (index instanceof Error || !isObject(index) || !Array.isArray(index.boards)) {
-    issues.push(`.ohmygame/canvas/index.json can't be read (${index instanceof Error ? index.message : "not a canvas index"}).`);
+    issues.push(`.tibum/canvas/index.json can't be read (${index instanceof Error ? index.message : "not a canvas index"}).`);
     return data;
   }
-  if (typeof index.version === "number" && index.version > 1) issues.push(`.ohmygame/canvas/index.json is version ${index.version}, from a newer OhMyGame; some of it may be missing here.`);
+  if (typeof index.version === "number" && index.version > 1) issues.push(`.tibum/canvas/index.json is version ${index.version}, from a newer Tibum; some of it may be missing here.`);
   data.boards = index.boards.filter((board): board is Json => isObject(board) && typeof board.id === "string").map((board) => ({ id: board.id as string, name: typeof board.name === "string" ? board.name : "Untitled" }));
   const chosen = boardId ? data.boards.find((board) => board.id === boardId) : data.boards[0];
   if (!chosen) {
@@ -81,12 +81,12 @@ export async function readCanvas(root: string, boardId?: string): Promise<Canvas
     return data;
   }
 
-  const file = `.ohmygame/canvas/boards/${chosen.id}.json`;
+  const file = `.tibum/canvas/boards/${chosen.id}.json`;
   const board = /^[\w-]+$/.test(chosen.id) ? await readJson(path.join(root, file)) : new Error("its id isn't a file name");
   if (board === undefined) data.board = { ...chosen, nodes: [], edges: [] };
   else if (board instanceof Error || !isObject(board) || !Array.isArray(board.nodes)) issues.push(`${file} can't be read (${board instanceof Error ? board.message : "not a board"}).`);
   else {
-    if (typeof board.version === "number" && board.version > 2) issues.push(`${file} is version ${board.version}, from a newer OhMyGame; some of it may be missing here.`);
+    if (typeof board.version === "number" && board.version > 2) issues.push(`${file} is version ${board.version}, from a newer Tibum; some of it may be missing here.`);
     const nodes = board.nodes.filter((node): node is Json => isObject(node) && typeof node.id === "string" && typeof node.type === "string");
     data.board = {
       ...chosen,
@@ -148,7 +148,7 @@ export async function readCanvas(root: string, boardId?: string): Promise<Canvas
     const info = await stat(full).catch(() => undefined);
     data.files[file] = !info ? { missing: true } : info.isDirectory() ? { items: (await readdir(full).catch(() => [] as string[])).filter((name) => !SKIP_IN_FOLDERS.has(name)).length } : { bytes: info.size };
   }
-  // The tables the board's table nodes show (.ohmygame/canvas/tables/<id>.json).
+  // The tables the board's table nodes show (.tibum/canvas/tables/<id>.json).
   for (const node of data.board.nodes) {
     const id = node.type === "table" ? node.data.tableId : undefined;
     if (typeof id !== "string" || id in data.tables) continue;
@@ -162,7 +162,7 @@ export async function readCanvas(root: string, boardId?: string): Promise<Canvas
 
   // Each node's latest generation on this board, and its versions: what the successful ones made (the old app's
   // `versions`, from the same records: the first file of a run).
-  const folder = path.join(root, ".ohmygame/jobs");
+  const folder = path.join(root, ".tibum/jobs");
   const names = await readdir(folder).catch(() => [] as string[]);
   const jobs = await Promise.all(names.filter((name) => name.endsWith(".json")).map((name) => readJson(path.join(folder, name))));
   for (const job of jobs) {
@@ -226,7 +226,7 @@ async function tableSize(root: string, node: Json): Promise<string> {
   const id = (node.data as Record<string, unknown> | undefined)?.tableId;
   if (typeof id !== "string") return "";
   const table = await readTable(root, id).catch(() => null);
-  if (table === null) return ` (.ohmygame/canvas/tables/${id}.json can't be read)`;
+  if (table === null) return ` (.tibum/canvas/tables/${id}.json can't be read)`;
   if (!table) return " (its file is missing)";
   return ` "${table.title}" (${table.columns.length} column${table.columns.length === 1 ? "" : "s"} × ${table.rows.length} row${table.rows.length === 1 ? "" : "s"})`;
 }
@@ -272,7 +272,7 @@ async function summarize(root: string, input: { board?: string; nodes?: string[]
     if (missing.length) lines.push(`Not on this board: ${missing.join(", ")}`);
     else if (listed.length < board.nodes.length && !input.nodes) lines.push(`- … ${board.nodes.length - listed.length} more; \`omg canvas read --board ${entry.id}\` lists them all`);
   }
-  if (!only && index.tables?.length) lines.push(`Tables: ${index.tables.map((table) => `${table.id} "${table.title}" (.ohmygame/canvas/tables/${table.id}.json)`).join("; ")}`);
+  if (!only && index.tables?.length) lines.push(`Tables: ${index.tables.map((table) => `${table.id} "${table.title}" (.tibum/canvas/tables/${table.id}.json)`).join("; ")}`);
   return lines.join("\n");
 }
 
@@ -281,7 +281,7 @@ const EDITS_HELP = [
   "- add: a node of a type (text, image, video, audio, model-3d, animate-3d, asset, file, document, table, group, plugin) with the data fields you set; the rest get their defaults, and one without a position goes beside the others. text: data.text. image, video, audio, model-3d: data.prompt, data.model {provider, id} (as `omg models` names it, split at the first /) and data.params (aspectRatio, resolution; duration for video); image/model-3d data.images and video data.references accept `{type: \"library\", path}` for project files. asset, file and document: path, a project file (document nodes reference Markdown files such as docs/design.md). table: title, columns and rows as the table edit takes them. group: title.",
   "- update: title, description, position, width/height (text, document, table and group only), parentId, or data as a JSON Merge Patch (objects merge, null removes a key, lists are replaced).",
   "- remove: a node, with what other nodes read from it; what was in a removed group stays.",
-  "- table: id (a table node) and any of title, columns, rows (.ohmygame/canvas/tables/<id>.json). columns: titles, or {id, title, type: text|number|boolean} (an id keeps that column and its cells). rows: lists of cells in column order, or {id, cells by column id}; they replace all the rows. csv: a CSV's or TSV's text in their place, its first row the column titles. `omg canvas read --nodes <id>` shows a table's cells; `--json` on canvas board gives its ids.",
+  "- table: id (a table node) and any of title, columns, rows (.tibum/canvas/tables/<id>.json). columns: titles, or {id, title, type: text|number|boolean} (an id keeps that column and its cells). rows: lists of cells in column order, or {id, cells by column id}; they replace all the rows. csv: a CSV's or TSV's text in their place, its first row the column titles. `omg canvas read --nodes <id>` shows a table's cells; `--json` on canvas board gives its ids.",
   "- group: ids and a name; a new group sized around them. connect / disconnect: from and to: node `to` reads node `from`, as its prompt text, a reference picture or a source model.",
   "- restore: what data.undo holds (whole nodes, ids to remove, the nodes' order, lines and tables as they were); send it back as it came.",
 ].join("\n");
@@ -289,7 +289,7 @@ const EDITS_HELP = [
 const MEDIA_TYPES: Record<string, string> = { ".png": "image", ".jpg": "image", ".jpeg": "image", ".webp": "image", ".gif": "image", ".mp4": "video", ".webm": "video", ".mov": "video", ".mp3": "audio", ".wav": "audio", ".ogg": "audio", ".m4a": "audio", ".glb": "model", ".gltf": "model", ".fbx": "model", ".obj": "model" };
 
 /** Files that aren't media, documents or tables, and folders, as the app keeps them: file nodes show them. */
-const IMPORTED_FILES = ".ohmygame/media/files";
+const IMPORTED_FILES = ".tibum/media/files";
 const MAX_FOLDER_FILES = 1000;
 /** Never copied with a folder: dependencies, version control, the file browser's own files. */
 const SKIP_IN_FOLDERS = new Set(["node_modules", ".git", ".DS_Store", "__MACOSX", "Thumbs.db"]);
@@ -353,8 +353,8 @@ class CanvasWatch {
     }
     let watcher: FSWatcher;
     try {
-      // The whole project, filtered: the canvas folder may not exist yet, and `.ohmygame/jobs` lives elsewhere.
-      // OhMyGame writes `<file>.<uuid>.tmp` and renames it, which reports the file itself.
+      // The whole project, filtered: the canvas folder may not exist yet, and `.tibum/jobs` lives elsewhere.
+      // Tibum writes `<file>.<uuid>.tmp` and renames it, which reports the file itself.
       const edited = editedSince(root);
       watcher = watch(root, { recursive: true }, (event, name) => name && CANVAS_FILES.test(name) && !name.endsWith(".tmp") && edited(event, name) && this.#changed(root, name));
     } catch (cause) {
@@ -370,7 +370,7 @@ class CanvasWatch {
   }
 
   #changed(root: string, name: string): void {
-    const board = /^\.ohmygame[\\/]canvas[\\/]boards[\\/]([\w-]+)\.json$/.exec(name)?.[1];
+    const board = /^\.tibum[\\/]canvas[\\/]boards[\\/]([\w-]+)\.json$/.exec(name)?.[1];
     const pending = this.#pending.get(root) ?? { timer: undefined as unknown as NodeJS.Timeout, boards: new Set<string>(), other: false };
     if (board) pending.boards.add(board);
     else pending.other = true;
@@ -513,7 +513,7 @@ export function canvasModule(): EngineModule {
         name: "canvas_import",
         command: ["canvas", "import"],
         summary: "Put files on a canvas board: pictures, videos, sounds and 3D models as their nodes, Markdown and text as documents, CSV and TSV as tables, anything else and folders as file nodes",
-        description: `Copies each file into the project's ${IMPORTED_MEDIA}/ (Markdown/text goes into docs/; one already in the project stays where it is) and adds a node showing it, in rows from --x/--y or beside the other nodes; a .md or .txt file becomes a document node referencing its project path, a .csv or .tsv a table (its first row the column titles), any other file or a folder a file node (copied into .ohmygame/media/files/ unless it is in the project already). Running a media node later makes a new version of it. All the files come in, or none.`,
+        description: `Copies each file into the project's ${IMPORTED_MEDIA}/ (Markdown/text goes into docs/; one already in the project stays where it is) and adds a node showing it, in rows from --x/--y or beside the other nodes; a .md or .txt file becomes a document node referencing its project path, a .csv or .tsv a table (its first row the column titles), any other file or a folder a file node (copied into .tibum/media/files/ unless it is in the project already). Running a media node later makes a new version of it. All the files come in, or none.`,
         risk: "write",
         scope: "project",
         positional: ["files"],

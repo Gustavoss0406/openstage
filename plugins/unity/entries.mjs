@@ -1,18 +1,18 @@
-// The Unity plugin's entries, as the OhMyGame app's Unity plugin asks its agent to work (skills/unity-game), done
+// The Unity plugin's entries, as the Tibum app's Unity plugin asks its agent to work (skills/unity-game), done
 // here instead: the Editor of the project's version (ProjectSettings/ProjectVersion.txt; Unity Hub installs each
 // version in its own folder), compile checks and tests in batch mode, the Editor for the person, and the WebGL build
 // the preview plays. Unity itself is started by the engine (`host.run`, the "unity" program in omg-plugin.json).
 //
-// The WebGL build needs code inside the project: an embedded package (Packages/ai.ohmygame.webbuild, an Editor-only
+// The WebGL build needs code inside the project: an embedded package (Packages/app.tibum.webbuild, an Editor-only
 // assembly, so it doesn't mix with the project's own assembly definitions) that the export writes when missing.
 
-const WEB_FOLDER = ".ohmygame/build/web";
-const TESTS_FILE = ".ohmygame/build/unity-tests.xml";
+const WEB_FOLDER = ".tibum/build/web";
+const TESTS_FILE = ".tibum/build/unity-tests.xml";
 const VERSION_FILE = "ProjectSettings/ProjectVersion.txt";
 const VERSION = /\b(\d{4}\.\d+\.\d+[abfpx]\d+)\b/;
-const PACKAGE = "Packages/ai.ohmygame.webbuild";
+const PACKAGE = "Packages/app.tibum.webbuild";
 
-const BUILDER = `// Written by OhMyGame's Unity plugin for \`omg unity export\`: builds WebGL into the folder the preview plays.
+const BUILDER = `// Written by Tibum's Unity plugin for \`omg unity export\`: builds WebGL into the folder the preview plays.
 // Safe to delete; the export writes it again.
 using System;
 using System.Linq;
@@ -20,21 +20,21 @@ using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
-namespace OhMyGame.WebBuild
+namespace Tibum.WebBuild
 {
     public static class Builder
     {
         public static void Run()
         {
             var args = Environment.GetCommandLineArgs();
-            var at = Array.IndexOf(args, "-ohmygameOutput");
+            var at = Array.IndexOf(args, "-tibumOutput");
             var output = at >= 0 && at + 1 < args.Length ? args[at + 1] : "${WEB_FOLDER}";
             var scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray();
             if (scenes.Length == 0)
                 scenes = AssetDatabase.FindAssets("t:Scene", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath).Take(1).ToArray();
             if (scenes.Length == 0)
             {
-                Debug.LogError("OHMYGAME: the project has no scene to build");
+                Debug.LogError("TIBUM: the project has no scene to build");
                 EditorApplication.Exit(2);
                 return;
             }
@@ -51,15 +51,15 @@ namespace OhMyGame.WebBuild
                 PlayerSettings.WebGL.compressionFormat = compression;
             }
             var summary = report.summary;
-            Debug.Log($"OHMYGAME: {summary.result} with {string.Join(", ", scenes)}, {summary.totalErrors} errors");
+            Debug.Log($"TIBUM: {summary.result} with {string.Join(", ", scenes)}, {summary.totalErrors} errors");
             EditorApplication.Exit(summary.result == BuildResult.Succeeded ? 0 : 1);
         }
     }
 }
 `;
 const PACKAGE_FILES = {
-  [`${PACKAGE}/package.json`]: `${JSON.stringify({ name: "ai.ohmygame.webbuild", version: "1.0.0", displayName: "OhMyGame web build", description: "Lets `omg unity export` build WebGL for the OhMyGame preview. Safe to delete; the export writes it again.", unity: "2019.4" }, null, 2)}\n`,
-  [`${PACKAGE}/Editor/OhMyGame.WebBuild.Editor.asmdef`]: `${JSON.stringify({ name: "OhMyGame.WebBuild.Editor", includePlatforms: ["Editor"] }, null, 2)}\n`,
+  [`${PACKAGE}/package.json`]: `${JSON.stringify({ name: "app.tibum.webbuild", version: "1.0.0", displayName: "Tibum web build", description: "Lets `omg unity export` build WebGL for the Tibum preview. Safe to delete; the export writes it again.", unity: "2019.4" }, null, 2)}\n`,
+  [`${PACKAGE}/Editor/Tibum.WebBuild.Editor.asmdef`]: `${JSON.stringify({ name: "Tibum.WebBuild.Editor", includePlatforms: ["Editor"] }, null, 2)}\n`,
   [`${PACKAGE}/Editor/Builder.cs`]: BUILDER,
 };
 
@@ -227,11 +227,11 @@ export default [
       const editor = await editorFor(host);
       await ensurePackage(host);
       host.progress(`Building WebGL with Unity ${editor.version}`);
-      const { exitCode, output } = await batch(host, editor, ["-quit", "-buildTarget", "WebGL", "-executeMethod", "OhMyGame.WebBuild.Builder.Run", "-ohmygameOutput", `${host.project}/${WEB_FOLDER}`], { graphics: true, timeoutMs: 1_800_000 });
+      const { exitCode, output } = await batch(host, editor, ["-quit", "-buildTarget", "WebGL", "-executeMethod", "Tibum.WebBuild.Builder.Run", "-tibumOutput", `${host.project}/${WEB_FOLDER}`], { graphics: true, timeoutMs: 1_800_000 });
       const built = await host.read(`${WEB_FOLDER}/index.html`).then(() => true, () => false);
       if (exitCode !== 0 || !built) {
         const errors = compileErrors(output);
-        const said = /OHMYGAME: (.+)/.exec(output)?.[1];
+        const said = /TIBUM: (.+)/.exec(output)?.[1];
         throw new Error(`The WebGL build failed (Unity ${editor.version}, exit ${exitCode}).${said ? ` ${said}.` : ""}\n${errors.length ? errors.join("\n") : tail(output, 30)}`);
       }
       return { text: `Built WebGL with Unity ${editor.version} into ${WEB_FOLDER}/.`, data: { folder: WEB_FOLDER, version: editor.version } };

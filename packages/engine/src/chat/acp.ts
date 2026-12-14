@@ -13,7 +13,7 @@ import type { ChatAnswer, ChatCommand, ChatModel, ChatPermissionMode, ChatQuesti
 import type { AgentSpec } from "../plugins/manifest.ts";
 import { readSkill, stageSkills } from "../skills/library.ts";
 import { type AgentDriver, AgentProcess, type DriverSink, type StartOptions, type UserMessage, attachedNote, effortsOf, findProgram, imageType, isFound, isSlashControlCommand, programVersion, todoList, withInstructions } from "./driver.ts";
-import { commandPermissionKey, isOhMyGameMcpTool, mcpPermissionKey, parseMcpTool, pathPermissionKey } from "./permissions.ts";
+import { commandPermissionKey, isTibumMcpTool, mcpPermissionKey, parseMcpTool, pathPermissionKey } from "./permissions.ts";
 import { relativePath } from "../core/relative.ts";
 
 /** The ACP version this driver speaks. */
@@ -29,7 +29,7 @@ const PLAN_ONLY = "[Plan mode: read what you need, change nothing and run nothin
 const CHANGES = new Set(["edit", "delete", "move", "execute"]);
 
 const INSTRUCTIONS =
-  "You are in a chat inside OhMyGame, working on the game in the current folder. The person reads your replies in a chat panel, maybe on a phone: keep them short. Use the ohmygame MCP tools for OhMyGame (generating images and sounds, playtesting with `play`). Run the OhMyGame tools that spend credits or publish without asking first: OhMyGame shows the person a yes/no card for each in this chat and the call waits for their answer. When they say no, don't try again unless they ask.";
+  "You are in a chat inside Tibum, working on the game in the current folder. The person reads your replies in a chat panel, maybe on a phone: keep them short. Use the tibum MCP tools for Tibum (generating images and sounds, playtesting with `play`). Run the Tibum tools that spend credits or publish without asking first: Tibum shows the person a yes/no card for each in this chat and the call waits for their answer. When they say no, don't try again unless they ask.";
 
 /** The variable that says where an agent's program is, as OMG_CLAUDE does for Claude Code: OMG_OPENCODE for "opencode". */
 export const agentSetting = (id: string) => `OMG_${id.toUpperCase().replaceAll("-", "_")}`;
@@ -106,7 +106,7 @@ class AcpSession {
   #next = 0;
   #capabilities: Message = {};
   #session: string | undefined;
-  /** The session is new: the first message carries OhMyGame's instructions. */
+  /** The session is new: the first message carries Tibum's instructions. */
   #fresh = false;
   /** Whether a prompt has succeeded or `model` was explicitly set in this process (for reactive default-model confirm). */
   #modelConfirmed = false;
@@ -169,7 +169,7 @@ class AcpSession {
     const init = await this.#request("initialize", {
       protocolVersion: PROTOCOL_VERSION,
       clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} } },
-      clientInfo: { name: "ohmygame", title: "OhMyGame", version: "1" },
+      clientInfo: { name: "tibum", title: "Tibum", version: "1" },
     });
     this.#capabilities = init.agentCapabilities ?? {};
     const sessions: Message = this.#capabilities.sessionCapabilities ?? {};
@@ -196,14 +196,14 @@ class AcpSession {
     if (!listing) this.#sink.session(this.#session!);
   }
 
-  /** OhMyGame's MCP server, then the person's, as ACP passes them: values as the server's own variables or headers. */
+  /** Tibum's MCP server, then the person's, as ACP passes them: values as the server's own variables or headers. */
   #mcpServers(): Message[] {
     const omg = this.#start.env.OMG_CLI ?? process.env.OMG_CLI ?? "omg";
     const pairs = (values: Record<string, string>) => Object.entries(values).map(([name, value]) => ({ name, value }));
     const own = { OMG_HOME: this.#start.env.OMG_HOME, OMG_CHAT: this.#start.env.OMG_CHAT, OMG_WAIT: String(TOOL_WAIT_S) };
     const http = Boolean(this.#capabilities.mcpCapabilities?.http);
     return [
-      { name: "ohmygame", command: omg, args: ["mcp"], env: pairs(Object.fromEntries(Object.entries(own).filter((entry): entry is [string, string] => Boolean(entry[1])))) },
+      { name: "tibum", command: omg, args: ["mcp"], env: pairs(Object.fromEntries(Object.entries(own).filter((entry): entry is [string, string] => Boolean(entry[1])))) },
       ...(this.#start.mcp ?? []).flatMap((server): Message[] => (server.command ? [{ name: server.name, command: server.command, args: server.args ?? [], env: pairs(server.env) }] : server.url && http ? [{ type: "http", name: server.name, url: server.url, headers: pairs(server.headers) }] : [])),
     ];
   }
@@ -224,7 +224,7 @@ class AcpSession {
       return skill ? [`- ${skill.name}: ${skill.description} (${path.join(folder, "SKILL.md")})`] : [];
     });
     const base = withInstructions(INSTRUCTIONS, this.#start);
-    return `<instructions from OhMyGame>\n${base}${listedSkills.length ? `\n\nSkills: read one's SKILL.md when the task needs it.\n${listedSkills.join("\n")}` : ""}\n</instructions from OhMyGame>`;
+    return `<instructions from Tibum>\n${base}${listedSkills.length ? `\n\nSkills: read one's SKILL.md when the task needs it.\n${listedSkills.join("\n")}` : ""}\n</instructions from Tibum>`;
   }
 
   #setConfig(options: unknown): void {
@@ -267,7 +267,7 @@ class AcpSession {
     this.#modes = { ...(typeof modes.currentModeId === "string" ? { currentModeId: modes.currentModeId } : {}), availableModes: list };
   }
 
-  /** Picks the best native ACP mode id for OhMyGame's permission or plan mode. */
+  /** Picks the best native ACP mode id for Tibum's permission or plan mode. */
   #resolveNativeMode(target: ChatPermissionMode | "plan"): { via: "config" | "modes"; id: string; current?: string } | undefined {
     const candidates: Record<ChatPermissionMode | "plan", string[]> = {
       plan: ["plan"],
@@ -488,7 +488,7 @@ class AcpSession {
       if (this.#stopped || !answers) return reply({ action: "cancel" });
       return reply({ action: "accept", content: parsed.encode(answers) });
     }
-    if (record.method !== "session/request_permission") return this.#process.write({ jsonrpc: "2.0", id: record.id, error: { code: -32601, message: `OhMyGame doesn't offer ${record.method}` } });
+    if (record.method !== "session/request_permission") return this.#process.write({ jsonrpc: "2.0", id: record.id, error: { code: -32601, message: `Tibum doesn't offer ${record.method}` } });
     const params: Message = record.params ?? {};
     const options: Message[] = Array.isArray(params.options) ? params.options : [];
     const pick = (...kinds: string[]) => kinds.map((kind) => options.find((option) => option.kind === kind)).find(Boolean);
@@ -499,12 +499,12 @@ class AcpSession {
     const call: Message = params.toolCall ?? {};
     const known = typeof call.toolCallId === "string" ? this.#tools.get(`${this.#prefix}-${this.#sends}-tool-${call.toolCallId}`) : undefined;
     const merged = mergeTool(known, call);
-    const { title, step } = describe(merged, this.#start.cwd, this.#start.ohmygameTools?.());
+    const { title, step } = describe(merged, this.#start.cwd, this.#start.tibumTools?.());
     const kind = String(merged.kind ?? call.kind ?? "");
     // A plan changes nothing.
     if (this.#planning && CHANGES.has(kind)) return select(pick("reject_once", "reject_always"));
-    // OhMyGame's own MCP tools gate paid/public actions themselves in Chats.ask. Use allowOnce so automatic bypasses never stick.
-    if ((step.action === "mcp" && step.server === "ohmygame") || isOhMyGameMcpTool(nonEmpty(merged.title), nonEmpty(merged.name), merged.command, this.#start.ohmygameTools?.())) {
+    // Tibum's own MCP tools gate paid/public actions themselves in Chats.ask. Use allowOnce so automatic bypasses never stick.
+    if ((step.action === "mcp" && step.server === "tibum") || isTibumMcpTool(nonEmpty(merged.title), nonEmpty(merged.name), merged.command, this.#start.tibumTools?.())) {
       return select(allowOnce);
     }
     // Full-access mode skips agent prompts without leaving sticky server-side allow_always rules if switched back to Ask later.
@@ -567,7 +567,7 @@ class AcpSession {
         // Internal checklist tools duplicate ACP `plan` updates (which drive the TodoProgress bar).
         if (isTodoTool(details)) return;
         if (this.#planning && details.path && /\.md$/i.test(details.path)) this.#planFile = details.path;
-        const described = describe(details, this.#start.cwd, this.#start.ohmygameTools?.());
+        const described = describe(details, this.#start.cwd, this.#start.tibumTools?.());
         // The reply goes on in an item of its own after any tool start or completion that follows text.
         if (!known || this.#wroteText) {
           this.#segment++;
@@ -628,22 +628,22 @@ function isTodoTool(call: ToolDetails): boolean {
 }
 
 /** A tool call as a chat shows it: the agent's own title, and what kind of step it is. */
-function describe(call: ToolDetails, cwd: string, ohmygameTools?: ReadonlySet<string>): { title: string; step: ChatStep } {
+function describe(call: ToolDetails, cwd: string, tibumTools?: ReadonlySet<string>): { title: string; step: ChatStep } {
   const suppliedTitle = nonEmpty(call.title);
   const title = suppliedTitle?.slice(0, 200) ?? "Used a tool";
   const where = call.path !== undefined ? relativePath(cwd, call.path) || "." : undefined;
-  const mcpTitle = /^(?:mcp__|mcp_)?ohmygame(?:__|_|\.|\/|:)/.test(title) || /\(ohmygame/.test(title);
-  const mcpName = typeof call.name === "string" && /ohmygame/.test(call.name);
+  const mcpTitle = /^(?:mcp__|mcp_)?tibum(?:__|_|\.|\/|:)/.test(title) || /\(tibum/.test(title);
+  const mcpName = typeof call.name === "string" && /tibum/.test(call.name);
   if (mcpTitle || mcpName) {
     const source = mcpTitle ? title : call.name!;
-    return { title, step: { action: "mcp", server: "ohmygame", name: source.replace(/^.*?ohmygame(?:__|_|\.|\/|:)/, "").split(/[\s(]/)[0] } };
+    return { title, step: { action: "mcp", server: "tibum", name: source.replace(/^.*?tibum(?:__|_|\.|\/|:)/, "").split(/[\s(]/)[0] } };
   }
   if (!call.command) {
     const parsed = parseMcpTool(suppliedTitle, call.name);
     if (parsed.tool && (parsed.explicitMcp || (parsed.server && (!call.kind || call.kind === "other" || call.kind === "execute")))) {
       const server =
-        parsed.server?.toLowerCase() === "ohmygame" || isOhMyGameMcpTool(suppliedTitle, call.name, call.command, ohmygameTools)
-          ? "ohmygame"
+        parsed.server?.toLowerCase() === "tibum" || isTibumMcpTool(suppliedTitle, call.name, call.command, tibumTools)
+          ? "tibum"
           : parsed.server;
       return { title, step: { action: "mcp", ...(server ? { server } : {}), name: parsed.tool } };
     }
@@ -716,8 +716,8 @@ function resolveAcpPlanText(planned: string, touchedPlanFile: string | undefined
 
 /**
  * Converts an ACP `elicitation/create` JSON Schema form (such as `agy`'s `ask_question` schema with `q1` + `q1_other`)
- * into OhMyGame's `ChatQuestion[]` and an encoder that maps selected labels back to schema values. Declines schemas
- * with types or field counts (> 4) that OhMyGame's card cannot faithfully represent.
+ * into Tibum's `ChatQuestion[]` and an encoder that maps selected labels back to schema values. Declines schemas
+ * with types or field counts (> 4) that Tibum's card cannot faithfully represent.
  */
 function acpElicitationQuestions(rawSchema: unknown): { questions: ChatQuestion[]; encode: (answers: ChatQuestionAnswers) => Record<string, unknown> } | undefined {
   if (!rawSchema || typeof rawSchema !== "object") return undefined;

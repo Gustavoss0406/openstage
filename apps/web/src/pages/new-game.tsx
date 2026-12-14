@@ -1,7 +1,7 @@
-// The new project dialog, as OhMyGame's (new-game.tsx): every way to start a game opens it — Home's kind and plugin
+// The new project dialog, as Tibum's (new-game.tsx): every way to start a game opens it — Home's kind and plugin
 // template cards and its +, the Projects page, the project rail's +, the command menu and ⌘N. The kind's picture heads
 // it; under the kinds, the first message with its model, @ mentions, image drop/paste, and AI-backed random ideas.
-// Sending makes the project (`omg new --auto-name`, which keeps a stable numbered folder and seeds ohmygame.json with
+// Sending makes the project (`omg new --auto-name`, which keeps a stable numbered folder and seeds tibum.json with
 // "Untitled Project" for the agent to replace in place), starts a chat there with the message, and opens it. Start
 // blank makes the project without a message; Choose project starts from a game's ZIP or folder. What was typed stays
 // when the dialog closes.
@@ -43,7 +43,7 @@ export interface PluginTemplate {
 /** Built-in kind or an installed plugin's template name (`<plugin>/<template>`). */
 export type StartChoice = { kind: Kind } | { template: string };
 
-/** OhMyGame's names for them, which their words are kept under. */
+/** Tibum's names for them, which their words are kept under. */
 const WORDS: Record<Kind, string> = { web: "web-game", general: "general", assets: "asset-canvas", plugin: "plugin" };
 /** The kinds a game starts as; plugins are made from Plugins › Mine. */
 export const KINDS: { kind: Kind; picture: string; icon: typeof Globe2 }[] = [
@@ -111,8 +111,8 @@ export function usePluginTemplates(): PluginTemplate[] {
   return templates;
 }
 
-const OPEN_EVENT = "ohmygame:new-game";
-const KIND_KEY = "ohmygame:new-game-kind";
+const OPEN_EVENT = "tibum:new-game";
+const KIND_KEY = "tibum:new-game-kind";
 
 export interface NewGameRequest {
   kind?: Kind;
@@ -531,7 +531,7 @@ function NewGameDialog({
     let next: string | undefined;
     if (!model.none && model.agent) {
       setIdeaLoading(true);
-      const lang = language() === "zh-CN" ? "Simplified Chinese" : "English";
+      const lang = { en: "English", "pt-BR": "Brazilian Portuguese", "zh-CN": "Simplified Chinese" }[language()];
       const about = "template" in effective ? `${wordsIn(template!.title)} (${wordsIn(template!.description)})` : `${title} (${description})`;
       const prompt = [
         `Give one concrete, fun, single-sentence starting prompt for a ${about} project in ${lang}.`,

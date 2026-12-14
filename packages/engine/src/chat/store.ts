@@ -1,4 +1,4 @@
-// A chat's record in the project: `.ohmygame/chats/<id>.jsonl`, one JSON object a line, only ever appended.
+// A chat's record in the project: `.tibum/chats/<id>.jsonl`, one JSON object a line, only ever appended.
 // `{"meta": {...}}` lines set the chat's facts (later ones win, key by key); `{"item": {...}}` lines add an item
 // or replace the one with the same id; `{"turn": {...}}` lines note where the agent's own session was at a turn
 // (later ones for the same user item win). It is what people read back, not the agent's context: the agent keeps
@@ -7,7 +7,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import path from "node:path";
 import type { ChatItem, ChatPermissionMode } from "@omg/protocol";
 
-export const CHATS_FOLDER = path.join(".ohmygame", "chats");
+export const CHATS_FOLDER = path.join(".tibum", "chats");
 const VERSION = 1;
 
 export interface ChatMeta {
@@ -28,7 +28,7 @@ export interface ChatMeta {
   fork?: { session: string; through?: string; before?: string } | null;
   /** Told to the agent with the next message: the conversation so far, for a session that starts without it. */
   handoff?: string | null;
-  /** Auto: the agent's questions and OhMyGame's spending are answered yes without asking (not publishing); null once off. */
+  /** Auto: the agent's questions and Tibum's spending are answered yes without asking (not publishing); null once off. */
   auto?: boolean | null;
   /** Permission mode (`chat_mode`): ask, accept-edits, auto, or bypass; null falls back to default. */
   permission?: ChatPermissionMode | null;

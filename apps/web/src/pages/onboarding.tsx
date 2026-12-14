@@ -1,5 +1,5 @@
-// First-run 2-step setup (onboarding.tsx), as OhMyGame's: Step 1 picks language, theme and palette with the perched
-// Pixel Pup; Step 2 connects AI via OhMyGame account, an installed coding agent, or a model provider API key for Pi.
+// First-run 2-step setup (onboarding.tsx), as Tibum's: Step 1 picks language, theme and palette with the perched
+// Pixel Pup; Step 2 connects AI via Tibum account, an installed coding agent, or a model provider API key for Pi.
 // Reopening from Settings › About runs in replay mode and returns there without resetting the saved completion flag.
 import { type FormEvent, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { navigate } from "../app.tsx";
@@ -59,11 +59,11 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
   const loadConnect = useCallback(() => {
     void Promise.all([
       engine.run("agents", {}).then((result) => (result.data as { agents: AgentRow[] }).agents, () => [] as AgentRow[]),
-      engine.run("providers", {}).then((result) => result.data as { providers: ProviderRow[]; ohmygame?: { signedIn: boolean; models: string[] } }, () => ({ providers: [] as ProviderRow[], ohmygame: undefined })),
+      engine.run("providers", {}).then((result) => result.data as { providers: ProviderRow[]; tibum?: { signedIn: boolean; models: string[] } }, () => ({ providers: [] as ProviderRow[], tibum: undefined })),
     ]).then(([loadedAgents, loadedProviders]) => {
       setAgents(loadedAgents);
       setProviders(loadedProviders.providers);
-      setOwnModels(loadedProviders.ohmygame?.models ?? []);
+      setOwnModels(loadedProviders.tibum?.models ?? []);
     });
   }, []);
 
@@ -166,8 +166,9 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
                     setLanguage(next);
                   }}
                   options={[
-                    { value: "zh-CN", label: "简体中文" },
+                    { value: "pt-BR", label: "Português" },
                     { value: "en", label: "English" },
+                    { value: "zh-CN", label: "简体中文" },
                   ]}
                 />
               </div>
@@ -242,7 +243,7 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
             ) : null}
 
             <div className="onboarding-connect-stack">
-              {/* 1. OhMyGame Account */}
+              {/* 1. Tibum Account */}
               <section className="onboarding-section" aria-label={t("onboarding.accountSection")}>
                 <div className="onboarding-section-head">
                   <span className="onboarding-section-title">{t("onboarding.accountSection")}</span>
@@ -258,8 +259,8 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
                         </span>
                       )}
                       <span className="onboarding-row-copy">
-                        <strong>{user ? (user.name ?? user.email ?? t("account.you")) : t("onboarding.signInOhMyGame")}</strong>
-                        <small>{hasOwnSubscription ? t("onboarding.accountReady") : user ? t("onboarding.accountNoPlan") : t("onboarding.signInOhMyGameHint")}</small>
+                        <strong>{user ? (user.name ?? user.email ?? t("account.you")) : t("onboarding.signInTibum")}</strong>
+                        <small>{hasOwnSubscription ? t("onboarding.accountReady") : user ? t("onboarding.accountNoPlan") : t("onboarding.signInTibumHint")}</small>
                       </span>
                     </div>
                     {hasOwnSubscription ? (

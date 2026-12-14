@@ -1,23 +1,23 @@
-// OhMyGame's game SDK (@ohmygame/game-sdk) in a game: `omg sdk setup` copies its browser client and guide into the
+// Tibum's game SDK (@tibum/game-sdk) in a game: `omg sdk setup` copies its browser client and guide into the
 // project and makes the manifest.json the SDK's init() reads; sharing fills that manifest with the game's id, the
-// game service (`cloud`, for cloud saves and leaderboards) and OhMyGame sign-in (`account`), in the uploaded copy
+// game service (`cloud`, for cloud saves and leaderboards) and Tibum sign-in (`account`), in the uploaded copy
 // only. Before a game is shared, its preview serves the manifest with this computer's game service in it
 // (preview/game-service.ts): saves, leaderboards and test sign-in work there, which is why games pass allowLocalhost.
 // A game's rooms (`omg multiplayer setup`) are registered with the game service when it is shared, as the publisher.
 import { access, copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Type } from "typebox";
-import { isMultiplayerManifestConfig, type MultiplayerManifestConfig } from "@ohmygame/game-sdk/protocol";
+import { isMultiplayerManifestConfig, type MultiplayerManifestConfig } from "@tibum/game-sdk/protocol";
 import { fetchWithTokenRetry, type AccountAccess } from "../account/module.ts";
 import { defineEntry } from "../core/entry.ts";
 import { EngineError } from "../core/errors.ts";
 import { projectRoot } from "../project/paths.ts";
 import { gameContents } from "./pack.ts";
 
-export const PRODUCTION_CLOUD = "https://cloud.ohmygame.ai";
-const PRODUCTION_GAMES = "https://games.ohmygame.ai/";
+export const PRODUCTION_CLOUD = "https://cloud.tibum.app";
+const PRODUCTION_GAMES = "https://tibum.gg/";
 /** What setup copies, from the installed package. */
-const SDK_FILES = { "client.js": "@ohmygame/game-sdk/dist/browser/client.js", "AGENT_GUIDE.md": "@ohmygame/game-sdk/AGENT_GUIDE.md" };
+const SDK_FILES = { "client.js": "@tibum/game-sdk/dist/browser/client.js", "AGENT_GUIDE.md": "@tibum/game-sdk/AGENT_GUIDE.md" };
 
 const exists = (file: string) => access(file).then(() => true, () => false);
 
@@ -33,15 +33,15 @@ export async function packageFile(spec: string): Promise<string | undefined> {
 /** Where the SDK goes: a game with a build script imports it from src/ and ships public/; a static game is its own folder. */
 export async function places(root: string): Promise<{ sdk: string; manifest: string }> {
   const built = (await gameContents(root)).build !== undefined;
-  return built ? { sdk: path.join(root, "src", "ohmygame"), manifest: path.join(root, "public", "manifest.json") } : { sdk: path.join(root, "ohmygame"), manifest: path.join(root, "manifest.json") };
+  return built ? { sdk: path.join(root, "src", "tibum"), manifest: path.join(root, "public", "manifest.json") } : { sdk: path.join(root, "tibum"), manifest: path.join(root, "manifest.json") };
 }
 
 export const gameSdkSetup = defineEntry({
   name: "sdk_setup",
   command: ["sdk", "setup"],
-  summary: "Add OhMyGame's game SDK: cloud saves, leaderboards and player sign-in",
+  summary: "Add Tibum's game SDK: cloud saves, leaderboards and player sign-in",
   description:
-    "Copies the SDK's browser client and its guide for agents into the game (ohmygame/, or src/ohmygame/ for a game with a build script) and makes manifest.json beside the page, which the SDK's init() reads. Until the game is shared, its preview and playtests save, rank and sign in test players on the game service on this computer (kept until the engine stops); `omg share publish` points the shared copy at OhMyGame's game service. Running it again updates the client and keeps the manifest.",
+    "Copies the SDK's browser client and its guide for agents into the game (tibum/, or src/tibum/ for a game with a build script) and makes manifest.json beside the page, which the SDK's init() reads. Until the game is shared, its preview and playtests save, rank and sign in test players on the game service on this computer (kept until the engine stops); `omg share publish` points the shared copy at Tibum's game service. Running it again updates the client and keeps the manifest.",
   risk: "write",
   scope: "project",
   input: Type.Object({}),
@@ -65,14 +65,14 @@ export const gameSdkSetup = defineEntry({
       text: [
         `Added the game SDK: ${client}, its guide ${relative(path.join(sdk, "AGENT_GUIDE.md"))}${made ? `, and ${relative(manifest)}` : ` (kept ${relative(manifest)})`}.`,
         `Use it: import { init } from ${client} (relative to the importing file); const game = await init({ allowLocalhost: ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) }); then game.storage.set/get, game.leaderboard, game.auth. The guide has the rules and limits.`,
-        "Keep that allowLocalhost check as written: the preview's manifest names the game service on this computer (test accounts: any name signs in; everything is gone when the engine stops), and `omg share publish` replaces it with OhMyGame's in the shared copy, so the same code runs locally while published builds accept HTTPS only. Don't edit cloud or account in manifest.json.",
+        "Keep that allowLocalhost check as written: the preview's manifest names the game service on this computer (test accounts: any name signs in; everything is gone when the engine stops), and `omg share publish` replaces it with Tibum's in the shared copy, so the same code runs locally while published builds accept HTTPS only. Don't edit cloud or account in manifest.json.",
       ].join("\n"),
       data: { client, guide: relative(path.join(sdk, "AGENT_GUIDE.md")), manifest: relative(manifest), madeManifest: made },
     };
   },
 });
 
-/** The game service shared games use: the setting, or OhMyGame's for OhMyGame's own cloud; HTTPS only. */
+/** The game service shared games use: the setting, or Tibum's for Tibum's own cloud; HTTPS only. */
 export function gameService(configured: string | undefined, cloudUrl: string): string | undefined {
   const url = configured?.trim() || (cloudUrl.replace(/\/+$/, "") === PRODUCTION_CLOUD ? PRODUCTION_GAMES : undefined);
   if (!url) return undefined;
@@ -100,7 +100,7 @@ export function localMultiplayer(manifest: unknown): MultiplayerManifestConfig |
 }
 
 /**
- * Registers a game's rooms with the game service as its publisher, as OhMyGame does when publishing: the service checks
+ * Registers a game's rooms with the game service as its publisher, as Tibum does when publishing: the service checks
  * with the cloud that the game is theirs, and the same settings get the same deployment again. Returns the deployment
  * the uploaded manifest names.
  */
@@ -128,22 +128,22 @@ export async function registerDeployment(
   } catch (cause) {
     if (cause instanceof EngineError) throw cause;
     if (signal?.aborted) throw new EngineError("cancelled", "Cancelled.");
-    throw new EngineError("unavailable", `OhMyGame's game service couldn't be reached to put the game's rooms online: ${cause instanceof Error ? cause.message : String(cause)}`);
+    throw new EngineError("unavailable", `Tibum's game service couldn't be reached to put the game's rooms online: ${cause instanceof Error ? cause.message : String(cause)}`);
   }
   const value: unknown = await response.json().catch(() => undefined);
   if (!response.ok) {
     const why = typeof (value as { error?: unknown } | undefined)?.error === "string" ? (value as { error: string }).error : `HTTP ${response.status}`;
-    throw new EngineError("failed", `OhMyGame's game service refused the game's rooms: ${why}`);
+    throw new EngineError("failed", `Tibum's game service refused the game's rooms: ${why}`);
   }
   const same = (url: string) => url.replace(/\/+$/, "");
   if (!isMultiplayerManifestConfig(value) || value.gameId !== gameId || same(value.serverUrl) !== same(gamesUrl) || value.adapterId !== adapterId || value.mode !== mode || value.maxClients !== maxClients || value.roomPolicy !== roomPolicy || value.tickMs !== tickMs)
-    throw new EngineError("failed", "OhMyGame's game service answered with different rooms than the game's.");
+    throw new EngineError("failed", "Tibum's game service answered with different rooms than the game's.");
   return value;
 }
 
 /**
  * The manifest.json to upload for a game that has one: its own, with `cloud` naming the game and the game service,
- * and `account` OhMyGame's sign-in (both only over HTTPS). Entries pointing at this computer are dropped; rooms set up
+ * and `account` Tibum's sign-in (both only over HTTPS). Entries pointing at this computer are dropped; rooms set up
  * on this computer become the deployment `register` gets online. Undefined when the game has no manifest.json.
  */
 export async function sharedManifest(
@@ -170,7 +170,7 @@ export async function sharedManifest(
   for (const key of ["account", "cloud"]) if (local(manifest[key])) delete manifest[key];
   const rooms = localMultiplayer(manifest);
   if (rooms) {
-    if (!game.gamesUrl || !register) throw new EngineError("unavailable", "This game has multiplayer rooms, and sharing them needs OhMyGame's game service, which this cloud has none of. Set games.url (omg config set games.url https://…).");
+    if (!game.gamesUrl || !register) throw new EngineError("unavailable", "This game has multiplayer rooms, and sharing them needs Tibum's game service, which this cloud has none of. Set games.url (omg config set games.url https://…).");
     manifest.multiplayer = await register(rooms, game.gamesUrl);
   }
   if (game.gamesUrl) manifest.cloud = { serverUrl: game.gamesUrl, gameId: game.id };
@@ -187,8 +187,8 @@ export async function sharedManifest(
       } catch {}
     }
     if (issuer === PRODUCTION_CLOUD) {
-      origins.add("https://ohmygame.ai");
-      origins.add("https://www.ohmygame.ai");
+      origins.add("https://tibum.app");
+      origins.add("https://www.tibum.app");
     }
     const hostOrigins = [...origins];
     manifest.account = hostOrigins.length > 1 ? { issuer, hostOrigins } : { issuer };

@@ -1,4 +1,4 @@
-// Copied from OhMyGame packages/server/src/index.ts (without dev.ts) at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
+// Copied from Tibum packages/server/src/index.ts (without dev.ts) at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
 export { createMultiplayerServer, type MultiplayerServerOptions } from "./service.ts";
 export { compileGame } from "./define-game.ts";
 export { ConflictError, MemoryGameDataStore, QuotaError, type GuestMerge, type ServerStore } from "./game-data.ts";
@@ -18,4 +18,4 @@ export {
   type MoveDefinition,
   type MoveFunction,
   type MoveOptions,
-} from "@ohmygame/game-sdk/game";
+} from "@tibum/game-sdk/game";

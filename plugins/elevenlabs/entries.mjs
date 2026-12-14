@@ -1,4 +1,4 @@
-// ElevenLabs for OhMyGame Next: each entry is an `omg elevenlabs …` command and an agent tool.
+// ElevenLabs for Tibum Next: each entry is an `omg elevenlabs …` command and an agent tool.
 // The engine adds the key to requests for api.elevenlabs.io; this code only writes the placeholder.
 const API = "https://api.elevenlabs.io";
 const KEY = { "xi-api-key": "{{secret:apiKey}}" };

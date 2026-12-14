@@ -1,4 +1,4 @@
-// Settings › MCP connections, as OhMyGame's: MCP servers every project's agents get (`omg mcp-server`), each an
+// Settings › MCP connections, as Tibum's: MCP servers every project's agents get (`omg mcp-server`), each an
 // address or a command, on or off. Added by address, by command, or by pasting another app's `mcpServers`. Values of
 // headers and variables are secrets: they're never shown again, and a name alone keeps the saved value. The
 // commands run on this computer, so a paired phone sees the list, but doesn't add, change, or toggle them.

@@ -1,7 +1,7 @@
 // A stand-in for the Unity Editor's command line, for the Unity plugin's tests (log lines as Unity 6 prints them):
 //   -batchmode -quit           compiles: a .cs file under Assets/ containing BUG is a compile error (exit 1)
 //   -batchmode -runTests       writes NUnit results to -testResults: two passed, one failed (exit 2, as Unity does)
-//   -batchmode -executeMethod  needs the plugin's build package; writes a small web build to -ohmygameOutput
+//   -batchmode -executeMethod  needs the plugin's build package; writes a small web build to -tibumOutput
 //   no -batchmode              the Editor: leaves editor-opened in -projectPath
 // FAKE_UNITY_LOG names a file each call appends its arguments to; FAKE_UNITY_OPEN answers as when the Editor has the
 // project open; FAKE_UNITY_NO_WEBGL as when the WebGL module isn't installed.
@@ -55,14 +55,14 @@ if (args.includes("-executeMethod")) {
     console.log("Build target WebGL is not supported in this Unity Editor.");
     process.exit(1);
   }
-  if (!existsSync(path.join(project, "Packages/ai.ohmygame.webbuild/Editor/Builder.cs"))) {
+  if (!existsSync(path.join(project, "Packages/app.tibum.webbuild/Editor/Builder.cs"))) {
     console.log(`executeMethod class '${after("-executeMethod")}' could not be found.`);
     process.exit(1);
   }
-  const output = after("-ohmygameOutput");
+  const output = after("-tibumOutput");
   mkdirSync(path.join(output, "Build"), { recursive: true });
   writeFileSync(path.join(output, "index.html"), '<!doctype html><title>Unity game</title><canvas id="unity-canvas"></canvas>\n');
-  console.log("OHMYGAME: Succeeded with Assets/Scenes/Main.unity, 0 errors");
+  console.log("TIBUM: Succeeded with Assets/Scenes/Main.unity, 0 errors");
   process.exit(0);
 }
 console.log("Exiting batchmode successfully now!");

@@ -71,7 +71,7 @@ const pictureType = (bytes: Buffer) => {
   return mime === "image/png" ? "png" : mime === "image/jpeg" ? "jpg" : mime === "image/webp" ? "webp" : undefined;
 };
 
-const SCOPE_WORDS: Record<Skill["scope"], string> = { builtin: "comes with OhMyGame", plugin: "comes with a plugin", global: "every project", project: "this project" };
+const SCOPE_WORDS: Record<Skill["scope"], string> = { builtin: "comes with Tibum", plugin: "comes with a plugin", global: "every project", project: "this project" };
 
 export function skillsModule(): EngineModule {
   return ({ home, catalog, config, publish: emit }) => {
@@ -175,8 +175,8 @@ export function skillsModule(): EngineModule {
       defineEntry({
         name: "skill_list",
         command: ["skill", "list"],
-        summary: "List the Skills agents get here: OhMyGame's own, installed plugins', the ones for every project and this project's",
-        description: "A project's own Skills are in .agents/skills; one of the same name hides the one for every project, which hides a plugin's, and the project's ohmygame.json can turn any but its own off. Outside a project, all but a project's own.",
+        summary: "List the Skills agents get here: Tibum's own, installed plugins', the ones for every project and this project's",
+        description: "A project's own Skills are in .agents/skills; one of the same name hides the one for every project, which hides a plugin's, and the project's tibum.json can turn any but its own off. Outside a project, all but a project's own.",
         risk: "read",
         scope: "global",
         input: Type.Object({ everywhere: Type.Optional(Type.Boolean({ description: "Also each known project's own Skills, by project" })) }),
@@ -237,7 +237,7 @@ export function skillsModule(): EngineModule {
         command: ["skill", "publish"],
         summary: "Publish your own Skills to the Skills market from your GitHub account",
         description:
-          "One Skill goes to the public repository <your GitHub login>/<name>; several go together as a collection in --repository, with --title (and --description, --cover). The repository gets the ohmygame-skill topic and a release; the market lists it as <login>/<name> in about half an hour. Publishing again unchanged does nothing. Only Skills you made or added from your own files, not ones from the market or GitHub. Needs omg github login.",
+          "One Skill goes to the public repository <your GitHub login>/<name>; several go together as a collection in --repository, with --title (and --description, --cover). The repository gets the tibum-skill topic and a release; the market lists it as <login>/<name> in about half an hour. Publishing again unchanged does nothing. Only Skills you made or added from your own files, not ones from the market or GitHub. Needs omg github login.",
         risk: "public",
         scope: "global",
         positional: ["names"],
@@ -275,7 +275,7 @@ export function skillsModule(): EngineModule {
         name: "skill_market",
         command: ["skill", "market"],
         summary: "List the Skills market's Skills and collections, which `omg skill add <publisher/name>` installs",
-        description: "OhMyGame's Skills market (skills.url; off turns it off): official Skills and the community's from GitHub, by category. The last one read serves for half an hour, and when the market can't be reached, saying so. Pictures are addresses on the market's own host.",
+        description: "Tibum's Skills market (skills.url; off turns it off): official Skills and the community's from GitHub, by category. The last one read serves for half an hour, and when the market can't be reached, saying so. Pictures are addresses on the market's own host.",
         risk: "read",
         scope: "global",
         input: Type.Object({ refresh: Type.Optional(Type.Boolean({ description: "Read the market again now" })) }),
@@ -461,7 +461,7 @@ export function skillsModule(): EngineModule {
         name: "skill_enable",
         command: ["skill", "enable"],
         agents: false,
-        summary: "Enable or disable a shared Skill (global, plugin, or built-in) for this project in ohmygame.json",
+        summary: "Enable or disable a shared Skill (global, plugin, or built-in) for this project in tibum.json",
         risk: "write",
         scope: "project",
         positional: ["name"],
@@ -478,7 +478,7 @@ export function skillsModule(): EngineModule {
             skills.find((skill) => skill.name === input.name && skill.scope !== "project" && skill.off !== "shadowed") ??
             skills.find((skill) => skill.name === input.name && skill.scope !== "project");
           if (!input.enabled && own && !shared) {
-            throw new EngineError("invalid_input", `${input.name} is this project's own Skill; remove or move it instead of turning it off in ohmygame.json`, { next: `omg skill remove ${input.name} --project` });
+            throw new EngineError("invalid_input", `${input.name} is this project's own Skill; remove or move it instead of turning it off in tibum.json`, { next: `omg skill remove ${input.name} --project` });
           }
           if (!shared) {
             throw new EngineError("not_found", `No shared Skill ${input.name} to ${input.enabled ? "enable" : "turn off"} here`, { next: "omg skill list" });

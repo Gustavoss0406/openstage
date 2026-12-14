@@ -42,7 +42,7 @@ interface Agent {
 
 export type ChatState = ReturnType<typeof useChat>;
 
-/** `chat_instructions`' data: OhMyGame's instructions for the agent, the person's own, and what else it gets. */
+/** `chat_instructions`' data: Tibum's instructions for the agent, the person's own, and what else it gets. */
 export interface ChatInstructions {
   agent: string;
   instructions?: string;
@@ -122,7 +122,7 @@ export function useChat(client: EngineClient, root: string, { fresh = false, ini
   const [later, setLater] = useState<ChatLater[]>([]);
   const [failed, setFailed] = useState<string>();
   const [stopping, setStopping] = useState(false);
-  /** Plan mode, as OhMyGame's composer: on until turned off, for an agent that has one. */
+  /** Plan mode, as Tibum's composer: on until turned off, for an agent that has one. */
   const [planning, setPlanning] = useState(false);
   const [defaultPermission, setDefaultPermission] = useState<ChatPermissionMode>("accept-edits");
   const rememberedPermission = useChoiceValue(readPermissionChoice);
@@ -650,7 +650,7 @@ export function useChat(client: EngineClient, root: string, { fresh = false, ini
     restore: (id: string) => client.run("chat_archive", { chat: id, restore: true }).then(() => undefined),
     /** For good: asked first in the menu. */
     remove: (id: string) => client.run("chat_delete", { chat: id }, { yes: true }).then(() => undefined),
-    /** What OhMyGame tells the chat's agent (`omg chat instructions`). */
+    /** What Tibum tells the chat's agent (`omg chat instructions`). */
     instructions: (id: string) => client.run("chat_instructions", { chat: id }).then((result) => result.data as ChatInstructions),
     /** A new chat with the conversation through the turn `item` is in; it is shown. */
     branch: (item: string) =>
@@ -671,11 +671,11 @@ export function chatTitle(state: ChatState): string {
   return state.chat?.title || t("chat.newConversation");
 }
 
-/** The chat panel's toolbar, as OhMyGame's: the history and a new conversation. */
+/** The chat panel's toolbar, as Tibum's: the history and a new conversation. */
 export function ChatActions({ state }: { state: ChatState }) {
   return (
     <div className="chat-header-actions">
-      {/* As OhMyGame's: history is always there, empty while there is none. */}
+      {/* As Tibum's: history is always there, empty while there is none. */}
       {state.chats && <ChatHistory state={state} />}
       <IconButton size="sm" label={t("chat.newConversation")} onClick={state.startNew} disabled={!state.current}>
         <MessageSquarePlus size="md" />
@@ -684,7 +684,7 @@ export function ChatActions({ state }: { state: ChatState }) {
   );
 }
 
-/** The chat panel, as OhMyGame's agent pane: the timeline, then a question waiting for an answer, then the composer. */
+/** The chat panel, as Tibum's agent pane: the timeline, then a question waiting for an answer, then the composer. */
 export function ChatPane({ state, input, onOpenFile }: { state: ChatState; input: ReactNode; onOpenFile?: (file: string) => void }) {
   const { chats, agents, items, failed } = state;
   const body = useRef<HTMLDivElement>(null);
@@ -810,9 +810,9 @@ export function ChatInput({ state, autoFocus, focus, picks, asks }: { state: Cha
   const open = isWaiting ? items.filter((item): item is ChatItem & { kind: "confirm" } => item.kind === "confirm" && !item.answer) : [];
   const waiting = open[0];
   const asking = isWaiting ? items.find((item): item is ChatItem & { kind: "questions" } => item.kind === "questions" && !item.answers && !item.skipped) : undefined;
-  // OhMyGame's models run without the agent's own sign-in.
+  // Tibum's models run without the agent's own sign-in.
   const agent = state.agents.find((candidate) => candidate.name === state.agent);
-  const needs = agent?.needs === "key" || (agent?.needs === "signIn" && !state.model?.startsWith("ohmygame/")) ? agent.needs : undefined;
+  const needs = agent?.needs === "key" || (agent?.needs === "signIn" && !state.model?.startsWith("tibum/")) ? agent.needs : undefined;
   return (
     <>
       {waiting ? <Question item={waiting} agentTitle={agentTitle} more={open.length - 1} onAnswer={state.answer} /> : asking ? <Questions key={`${state.current ?? ""}:${asking.id}`} chatId={state.current ?? ""} item={asking} onAnswer={state.answerQuestions} onHold={state.holdQuestions} /> : null}
@@ -864,7 +864,7 @@ function AgentSetup({ agent, needs, onCheck }: { agent: Agent; needs: "signIn" |
   );
 }
 
-/** OhMyGame's approval card, above the composer while it waits. */
+/** Tibum's approval card, above the composer while it waits. */
 /** Neither Claude Code nor Codex is on this computer: how to get one, from their own install commands. */
 function NoAgent({ agents, onCheck }: { agents: Agent[]; onCheck: () => void }) {
   return (

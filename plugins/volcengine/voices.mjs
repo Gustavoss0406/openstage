@@ -1,4 +1,4 @@
-// Doubao Speech 2.0 voices, from the OhMyGame app (src/shared/doubao-voices.ts, synced from the official list).
+// Doubao Speech 2.0 voices, from the Tibum app (src/shared/doubao-voices.ts, synced from the official list).
 // `dialects`: takes a dialect; `noInstructions`: ignores how-to-speak instructions.
 export default [
   {"id":"zh_female_vv_uranus_bigtts","name":"Vivi","gender":"female","language":"zh-cn","dialects":true},

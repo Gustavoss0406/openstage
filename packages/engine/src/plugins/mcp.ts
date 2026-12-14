@@ -55,7 +55,7 @@ class McpConnection {
     readRecords(this.#child.stdout!, (record) => this.#handle(record));
     this.ready = (async () => {
       const timer = AbortSignal.timeout(START_MS);
-      await this.request("initialize", { protocolVersion: PROTOCOL, capabilities: { roots: {} }, clientInfo: { name: "ohmygame", version: "1" } }, timer);
+      await this.request("initialize", { protocolVersion: PROTOCOL, capabilities: { roots: {} }, clientInfo: { name: "tibum", version: "1" } }, timer);
       this.#send({ jsonrpc: "2.0", method: "notifications/initialized" });
     })();
     this.ready.catch(() => this.close());

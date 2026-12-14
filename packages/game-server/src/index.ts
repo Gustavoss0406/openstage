@@ -1,14 +1,14 @@
-// Next's own part of the game service: starts OhMyGame's game service (copied in src/server and src/games, see
-// NOTICE.md) on this computer for the engine, as the OhMyGame app's local-multiplayer.ts did. It listens on
+// Next's own part of the game service: starts Tibum's game service (copied in src/server and src/games, see
+// NOTICE.md) on this computer for the engine, as the Tibum app's local-multiplayer.ts did. It listens on
 // 127.0.0.1 only and keeps everything in memory: rooms, guests, test accounts (anyone signs in as any name), saves
 // and leaderboards. It ends with the engine.
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:net";
-import type { MultiplayerManifestConfig } from "@ohmygame/game-sdk/protocol";
+import type { MultiplayerManifestConfig } from "@tibum/game-sdk/protocol";
 import { createBuiltInAdapters, BUILT_IN_ADAPTER_IDS, type BuiltInAdapterId } from "./games/index.ts";
 import { createMultiplayerServer, MemoryGameDataStore, type GameAdapter } from "./server/exports.ts";
 
-/** The OhMyGame app's port, so a game set up there finds the service here too; another one when it's taken. */
+/** The Tibum app's port, so a game set up there finds the service here too; another one when it's taken. */
 export const GAME_SERVICE_PORT = 43139;
 export { BUILT_IN_ADAPTER_IDS, createBuiltInAdapters, type BuiltInAdapterId };
 export { describePlayerRange } from "./server/adapters.ts";

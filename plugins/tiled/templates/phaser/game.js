@@ -112,4 +112,4 @@ new Phaser.Game({
 });
 
 // What `omg play` reports as the game's state.
-window.__OHMYGAME_PLAYTEST__ = () => ({ ...state });
+window.__TIBUM_PLAYTEST__ = () => ({ ...state });

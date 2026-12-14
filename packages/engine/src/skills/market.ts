@@ -1,6 +1,6 @@
-// The Skills market OhMyGame reads (WhiteTowerAI/ohmygame-skills): a pointer at
+// The Skills market Tibum reads (tibumhq/tibum-skills): a pointer at
 // `skills.url` names index v2 by its digest; the index lists categories, publishers, collections and Skills. Each
-// Skill is one zip (`<name>/…`), signed with the market's own key over `ohmygame-skill-release:2\n<id>\n<version>\n
+// Skill is one zip (`<name>/…`), signed with the market's own key over `tibum-skill-release:2\n<id>\n<version>\n
 // <sha256>`. The index itself isn't signed, so only Skills whose signature checks are listed, and archives come only
 // from the index's own host, without following redirects. The last index is kept for when the network is down.
 import { createHash, createPublicKey, verify } from "node:crypto";
@@ -11,7 +11,7 @@ import { netFetch } from "../core/network.ts";
 import { writeStoredAsync } from "../core/stored.ts";
 import { SKILL_NAME, SKILL_NAME_MAX } from "./library.ts";
 
-export const SKILLS_INDEX = "https://skills.ohmygame.ai/skills/v2/index.json";
+export const SKILLS_INDEX = "https://skills.tibum.app/skills/v2/index.json";
 export const MAX_SKILL_BYTES = 50 * 1024 * 1024;
 const MAX_INDEX_BYTES = 20 * 1024 * 1024;
 /** Read again after this long; until then the kept one serves. */
@@ -20,7 +20,7 @@ const TIMEOUT_MS = 15_000;
 const ARCHIVE_TIMEOUT_MS = 120_000;
 
 /** The market's key (public, Ed25519). `OMG_SKILLS_KEYS` (`{"<id>": "<base64 SPKI>"}`) replaces it, for tests. */
-const KEYS: Record<string, string> = { "ohmygame-skills-1": "MCowBQYDK2VwAyEAUpEcRV7qtO5SMuLibqxMY/c/qpEzswqXmmk75EJhKDs=" };
+const KEYS: Record<string, string> = { "tibum-skills-1": "MCowBQYDK2VwAyEAUpEcRV7qtO5SMuLibqxMY/c/qpEzswqXmmk75EJhKDs=" };
 const keys = (): Record<string, string> => (process.env.OMG_SKILLS_KEYS ? (JSON.parse(process.env.OMG_SKILLS_KEYS) as Record<string, string>) : KEYS);
 
 export interface MarketRelease {
@@ -81,7 +81,7 @@ export function signed(release: MarketRelease): boolean {
   const key = keys()[release.key];
   if (!key) return false;
   try {
-    return verify(null, Buffer.from(`ohmygame-skill-release:2\n${release.id}\n${release.version}\n${release.sha256}`), createPublicKey({ key: Buffer.from(key, "base64"), format: "der", type: "spki" }), Buffer.from(release.signature, "base64"));
+    return verify(null, Buffer.from(`tibum-skill-release:2\n${release.id}\n${release.version}\n${release.sha256}`), createPublicKey({ key: Buffer.from(key, "base64"), format: "der", type: "spki" }), Buffer.from(release.signature, "base64"));
   } catch {
     return false;
   }
@@ -90,7 +90,7 @@ export function signed(release: MarketRelease): boolean {
 /** The index without what can't be trusted: Skills whose signature, id or archive address doesn't check. */
 function trusted(raw: unknown, url: string): MarketIndex {
   const index = raw as Partial<MarketIndex> & { schemaVersion?: number };
-  if (!index || index.schemaVersion !== 2 || !Array.isArray(index.skills)) throw new Error("the market's index isn't one OhMyGame reads");
+  if (!index || index.schemaVersion !== 2 || !Array.isArray(index.skills)) throw new Error("the market's index isn't one Tibum reads");
   const origin = new URL(url).origin;
   const skills = index.skills.filter((skill) => {
     const release = skill?.release;

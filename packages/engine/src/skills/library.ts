@@ -1,7 +1,7 @@
-// Skills: standard Agent Skills folders (agentskills.io), as OhMyGame's. OhMyGame's
-// own comes with OhMyGame; an installed plugin brings its own (its manifest's `skills`); one for every project is in the
+// Skills: standard Agent Skills folders (agentskills.io), as Tibum's. Tibum's
+// own comes with Tibum; an installed plugin brings its own (its manifest's `skills`); one for every project is in the
 // engine's `skills/`; a project's own is in its `.agents/skills/`. A project turns one of the others off in its
-// ohmygame.json (`"skills": { "name": false }`). Of the same name, the project's wins, then the one for every project,
+// tibum.json (`"skills": { "name": false }`). Of the same name, the project's wins, then the one for every project,
 // then a plugin's. Each chat hands the ones in effect to its agent (`sessionSkills`, then the drivers).
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
@@ -14,7 +14,7 @@ export const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const SKILL_NAME_MAX = 64;
 export const PROJECT_SKILLS = path.join(".agents", "skills");
 
-/** Where a Skill comes from: with OhMyGame, with a plugin, for every project, this project's own. */
+/** Where a Skill comes from: with Tibum, with a plugin, for every project, this project's own. */
 export type SkillScope = "builtin" | "plugin" | "global" | "project";
 
 export interface Skill {
@@ -29,7 +29,7 @@ export interface Skill {
   on: boolean;
   /** Why it isn't, when it isn't. */
   off?: "turned-off" | "shadowed" | "unstarred";
-  /** The agents that get it: every one for those OhMyGame hands over, only Claude Code for a project's `.claude/skills`. */
+  /** The agents that get it: every one for those Tibum hands over, only Claude Code for a project's `.claude/skills`. */
   agents: AgentName[];
 }
 
@@ -85,9 +85,9 @@ function frontMatter(yaml: string): Record<string, string> {
   return fields;
 }
 
-/** OhMyGame's own Skill (how to use `omg`): in a source checkout the repository's, in the package a copy beside the bundle. */
+/** Tibum's own Skill (how to use `omg`): in a source checkout the repository's, in the package a copy beside the bundle. */
 export function builtinSkill(): string | undefined {
-  for (const candidate of ["../../../../skills/ohmygame/", "./skills/ohmygame/"]) {
+  for (const candidate of ["../../../../skills/tibum/", "./skills/tibum/"]) {
     const folder = fileURLToPath(new URL(candidate, import.meta.url));
     if (existsSync(path.join(folder, "SKILL.md"))) return path.resolve(folder);
   }
@@ -112,29 +112,29 @@ function skillsIn(root: string): Found[] {
   });
 }
 
-/** Explicit per-Skill overrides from a project's ohmygame.json `skills` (`false` turns off; `true` turns an unstarred plugin's Skill on). */
+/** Explicit per-Skill overrides from a project's tibum.json `skills` (`false` turns off; `true` turns an unstarred plugin's Skill on). */
 function skillOverrides(project: string): { on: Set<string>; off: Set<string> } {
   const on = new Set<string>();
   const off = new Set<string>();
   try {
-    const skills = (JSON.parse(readFileSync(path.join(project, "ohmygame.json"), "utf8")) as { skills?: unknown }).skills;
+    const skills = (JSON.parse(readFileSync(path.join(project, "tibum.json"), "utf8")) as { skills?: unknown }).skills;
     if (!skills || typeof skills !== "object") return { on, off };
     for (const [name, value] of Object.entries(skills)) {
       if (value === false) off.add(name);
       else if (value === true) on.add(name);
     }
   } catch {
-    // Missing or unreadable ohmygame.json leaves defaults in place.
+    // Missing or unreadable tibum.json leaves defaults in place.
   }
   return { on, off };
 }
 
-/** The Skills a project turns off, from its ohmygame.json's `skills`. */
+/** The Skills a project turns off, from its tibum.json's `skills`. */
 export function turnedOff(project: string): Set<string> {
   return skillOverrides(project).off;
 }
 
-/** Plugins active on `project`'s workbench: starred in ohmygame.json or currently open as a project panel. */
+/** Plugins active on `project`'s workbench: starred in tibum.json or currently open as a project panel. */
 export function activeProjectPlugins(home: string, project: string): Set<string> {
   return new Set([...projectPlugins(project), ...openProjectPlugins(home, project)]);
 }
@@ -178,9 +178,9 @@ export function listSkills(home: string, project?: string): Skill[] {
   const overrides = project ? skillOverrides(project) : { on: new Set<string>(), off: new Set<string>() };
   const activePlugins = project ? activeProjectPlugins(home, project) : undefined;
   const builtin = builtinSkill();
-  const builtins: Found[] = builtin ? [{ ...(readSkill(builtin) ?? { name: "ohmygame", description: "" }), name: "ohmygame", folder: builtin }] : [];
-  const plugins = pluginSkills(home).filter((skill) => skill.name !== "ohmygame");
-  const globals = skillsIn(globalSkills(home)).filter((skill) => skill.name !== "ohmygame");
+  const builtins: Found[] = builtin ? [{ ...(readSkill(builtin) ?? { name: "tibum", description: "" }), name: "tibum", folder: builtin }] : [];
+  const plugins = pluginSkills(home).filter((skill) => skill.name !== "tibum");
+  const globals = skillsIn(globalSkills(home)).filter((skill) => skill.name !== "tibum");
   const own = project ? skillsIn(path.join(project, PROJECT_SKILLS)) : [];
   const pluginActive = (skill: Found & { plugin: string }) => !activePlugins || activePlugins.has(skill.plugin) || overrides.on.has(skill.name);
   // Of the same name the first here wins: the project's, then global, then active plugins', then built-in, then unstarred plugins'.
@@ -199,7 +199,7 @@ export function listSkills(home: string, project?: string): Skill[] {
             : undefined;
     return { ...skill, scope, on: !why, ...(why ? { off: why } : {}), agents: EVERY_AGENT };
   };
-  // Claude Code reads a project's .claude/skills itself (`omg setup claude` puts OhMyGame's there): listed, not handed over.
+  // Claude Code reads a project's .claude/skills itself (`omg setup claude` puts Tibum's there): listed, not handed over.
   const claudes = project ? skillsIn(path.join(project, ".claude", "skills")).filter((skill) => !winners.has(skill.name)) : [];
   return [
     ...builtins.map(shared("builtin")),

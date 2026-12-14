@@ -1,4 +1,4 @@
-// OhMyGame's cloud, the parts sharing uses: the publish v1 API that OhMyGame
+// Tibum's cloud, the parts sharing uses: the publish v1 API that Tibum
 // already calls (POST /v1/games, POST /v1/games/:id/deployments, …). Signed in
 // with the engine's account; nothing here changes the cloud.
 import { randomUUID } from "node:crypto";
@@ -51,7 +51,7 @@ export interface CloudComment {
   author: { id: string; displayName: string; avatarUrl?: string };
 }
 
-/** A game listed in OhMyGame's community, as `GET /v1/community/games` gives it (the cloud's PublishCommunityGame). */
+/** A game listed in Tibum's community, as `GET /v1/community/games` gives it (the cloud's PublishCommunityGame). */
 export interface CommunityGame {
   id: string;
   title: string;
@@ -83,7 +83,7 @@ export class Cloud {
   /** The cloud's address; throws when there is none. */
   url(): string {
     const url = this.#config.get("cloud.url").value?.replace(/\/+$/, "");
-    if (!url) throw new EngineError("unavailable", "OhMyGame's cloud isn't set up on this engine.", { next: "omg config set cloud.url <url>", retryable: false });
+    if (!url) throw new EngineError("unavailable", "Tibum's cloud isn't set up on this engine.", { next: "omg config set cloud.url <url>", retryable: false });
     return url;
   }
 
@@ -124,9 +124,9 @@ export class Cloud {
   /** Throws unless both the cloud and a sign-in are there, before anything is built. */
   ready(): { url: string; user: NonNullable<ReturnType<AccountAccess["user"]>> } {
     const url = this.#config.get("cloud.url").value?.replace(/\/+$/, "");
-    if (!url) throw new EngineError("unavailable", "Sharing isn't set up on this engine: it needs OhMyGame's cloud address.", { next: "omg config set cloud.url <url>", retryable: false });
+    if (!url) throw new EngineError("unavailable", "Sharing isn't set up on this engine: it needs Tibum's cloud address.", { next: "omg config set cloud.url <url>", retryable: false });
     const user = this.#account.user();
-    if (!user) throw new EngineError("auth_required", "Sharing needs you signed in to OhMyGame.", { next: "omg account login" });
+    if (!user) throw new EngineError("auth_required", "Sharing needs you signed in to Tibum.", { next: "omg account login" });
     return { url, user };
   }
 
@@ -238,7 +238,7 @@ export class Cloud {
     } catch (cause) {
       if (cause instanceof EngineError) throw cause;
       if (options.signal?.aborted) throw new EngineError("cancelled", "Cancelled.");
-      throw new EngineError("unavailable", `Couldn't reach OhMyGame's cloud (${cause instanceof Error ? cause.message : String(cause)}).`, { retryable: true });
+      throw new EngineError("unavailable", `Couldn't reach Tibum's cloud (${cause instanceof Error ? cause.message : String(cause)}).`, { retryable: true });
     }
     if (response.status === 204) return undefined as T;
     const body = (await response.json().catch(() => undefined)) as { error?: { code?: string; message?: string } | string } | undefined;
@@ -260,7 +260,7 @@ export class CloudError extends Error {
   }
 
   toEngineError(): EngineError {
-    if (this.status === 401) return new EngineError("auth_required", `OhMyGame's cloud didn't take the sign-in: ${this.message}`, { next: "omg account login" });
+    if (this.status === 401) return new EngineError("auth_required", `Tibum's cloud didn't take the sign-in: ${this.message}`, { next: "omg account login" });
     if (this.status === 413) return new EngineError("invalid_input", `The game is too large to share: ${this.message}`);
     if (this.status === 429 || this.status >= 500) return new EngineError("unavailable", this.message, { retryable: true });
     if (this.status === 400) return new EngineError("invalid_input", this.message);

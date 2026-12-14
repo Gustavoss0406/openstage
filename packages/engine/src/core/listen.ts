@@ -29,7 +29,7 @@ export async function listenHttp(server: Server, host: string, port = 0): Promis
   throw new Error("No free port that browsers will open.");
 }
 
-/** The engine's port in the usual home (~/.ohmygame) the first time it starts, when that's free. */
+/** The engine's port in the usual home (~/.tibum) the first time it starts, when that's free. */
 export const DEFAULT_PORT = 4399;
 
 /**

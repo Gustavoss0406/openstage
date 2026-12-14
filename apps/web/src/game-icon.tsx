@@ -1,5 +1,5 @@
-// OhMyGame's GameIcon (game-icon.tsx): an icon from the game icon pack in a rounded tile of its tone, for content
-// such as an empty state; interface icons stay in icons.ts. Its styles come with OhMyGame's game-icon.css.
+// Tibum's GameIcon (game-icon.tsx): an icon from the game icon pack in a rounded tile of its tone, for content
+// such as an empty state; interface icons stay in icons.ts. Its styles come with Tibum's game-icon.css.
 import book from "./game-icons/book.svg";
 import controller from "./game-icons/controller.svg";
 import ghost from "./game-icons/ghost.svg";

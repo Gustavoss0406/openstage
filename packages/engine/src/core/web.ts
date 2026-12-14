@@ -189,7 +189,7 @@ async function compressedFile(file: string, modified: number, encoding: "br" | "
 export async function serveApp(folder: string | undefined, pathname: string, response: ServerResponse, acceptEncoding = ""): Promise<void> {
   if (!folder) {
     response.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
-    response.end("The web UI is not built. Run `bun run --cwd apps/web build` in the OhMyGame checkout.");
+    response.end("The web UI is not built. Run `bun run --cwd apps/web build` in the Tibum checkout.");
     return;
   }
   let file = path.join(folder, decodeURIComponent(pathname));
@@ -249,7 +249,7 @@ export function webEntries(access: WebAccess, engineUrl: () => string): Entry[] 
       command: ["open"],
       agents: false,
       localOnly: true,
-      summary: "Open OhMyGame in the browser",
+      summary: "Open Tibum in the browser",
       description: "Opens the web UI, signed in. The address works once, within two minutes; run it again for a new one. With --no-browser it is only printed, to open elsewhere on this computer.",
       risk: "write",
       scope: "global",

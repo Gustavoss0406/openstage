@@ -1,4 +1,4 @@
-// OpenAI image generation for OhMyGame Next: GPT Image through the Images API, as the OhMyGame app sends it.
+// OpenAI image generation for Tibum Next: GPT Image through the Images API, as the Tibum app sends it.
 // With reference pictures it edits (/v1/images/edits), else it generates. The engine adds the key to requests for
 // api.openai.com; this code only writes the placeholder.
 import { crc32 } from "node:zlib";
@@ -50,7 +50,7 @@ export default [
       type: "object",
       properties: {
         prompt: { type: "string", minLength: 1, maxLength: 32000, description: "What to draw" },
-        model: { enum: ["gpt-image-2.5-flare", "gpt-image-2"], default: "gpt-image-2.5-flare", description: "The OhMyGame app's default is gpt-image-2.5-flare" },
+        model: { enum: ["gpt-image-2.5-flare", "gpt-image-2"], default: "gpt-image-2.5-flare", description: "The Tibum app's default is gpt-image-2.5-flare" },
         aspectRatio: { enum: RATIOS, description: "Width to height; 1:1 when left out" },
         resolution: { enum: ["1K", "2K", "4K"], description: "1K when left out" },
         images: { type: "array", items: { type: "string", minLength: 1 }, minItems: 1, maxItems: 16, description: "Reference pictures in the project" },

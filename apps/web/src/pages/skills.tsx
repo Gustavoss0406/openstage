@@ -1,7 +1,7 @@
-// Skills (/skills): OhMyGame's page (skills.tsx, skill-detail.tsx) over `omg skill list --everywhere`, `show` and
+// Skills (/skills): Tibum's page (skills.tsx, skill-detail.tsx) over `omg skill list --everywhere`, `show` and
 // `remove`; Discover and Add are in skill-discover.tsx. The tabs show at once, as the plugins page's, Discover first
 // (Installed when the address names a Skill); each says while it loads. Installed lists the Skills for every project,
-// then each project's own, then, folded, the ones that come with plugins and with OhMyGame; the open one shows its
+// then each project's own, then, folded, the ones that come with plugins and with Tibum; the open one shows its
 // SKILL.md and files beside the list. Removing is for this computer, as plugins' is. A plugin's Skills go with the
 // plugin, so they're managed on the plugins page.
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useMemo, useState } from "react";
@@ -128,7 +128,7 @@ export function Skills() {
   const global = (listed?.skills ?? []).filter((skill) => skill.scope === "global" && matches(skill));
   const projects = (listed?.projects ?? []).map((project) => ({ ...project, skills: project.skills.filter(matches) })).filter((project) => project.skills.length);
   const bundled = (listed?.skills ?? []).filter((skill) => (skill.scope === "plugin" || skill.scope === "builtin") && matches(skill));
-  // The ones that come with plugins and OhMyGame are folded until opened, while a search finds some, when none of the user's own exist, or when one is targeted directly.
+  // The ones that come with plugins and Tibum are folded until opened, while a search finds some, when none of the user's own exist, or when one is targeted directly.
   const bundledShown = bundledOpen ?? ((global.length === 0 && projects.length === 0) || (!!words && bundled.length > 0) || chosen?.scope === "plugin" || chosen?.scope === "builtin");
 
   // The open one: the one chosen while it's still listed, else (beside the list) the first.
@@ -150,7 +150,7 @@ export function Skills() {
             {skill.update ? <span className="plugin-mark-quiet">{t("skills.update")}</span> : null}
           </span>
           <span className="installed-plugin-meta">
-            <span className="discover-row-text">{skill.scope === "plugin" ? pluginName(skill.plugin!) : skill.scope === "builtin" ? "OhMyGame" : skill.description || t("skills.noDescription")}</span>
+            <span className="discover-row-text">{skill.scope === "plugin" ? pluginName(skill.plugin!) : skill.scope === "builtin" ? "Tibum" : skill.description || t("skills.noDescription")}</span>
           </span>
         </span>
       </button>
@@ -291,7 +291,7 @@ export function Skills() {
   );
 }
 
-/** One Skill, as OhMyGame's: its head with ⋯ (remove), About (its SKILL.md) and Files, and Information. */
+/** One Skill, as Tibum's: its head with ⋯ (remove), About (its SKILL.md) and Files, and Information. */
 /** Claude-only `.claude/skills` items are read-only here: move, publish, and remove operate on `.agents/skills`. */
 const isClaudeOnly = (skill: Skill) => skill.agents.length === 1 && skill.agents[0] === "claude";
 /** One the person made or added from their own files, which they may publish: not from the market or someone's GitHub. */
@@ -625,7 +625,7 @@ function MoveToProjectDialog({ name, projects, onClose, onMoved }: { name: strin
   );
 }
 
-/** A Skill's files beside the one chosen, as OhMyGame's: Markdown, text, and images previewed inline. */
+/** A Skill's files beside the one chosen, as Tibum's: Markdown, text, and images previewed inline. */
 function SkillFiles({ client, skill, files }: { client: typeof engine; skill: Skill; files: string[] }) {
   const [file, setFile] = useState("SKILL.md");
   const activeFile = files.includes(file) ? file : (files[0] ?? "SKILL.md");

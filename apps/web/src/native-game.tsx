@@ -1,4 +1,4 @@
-// The game panel in the desktop shell, as OhMyGame's (desktop-game-preview.tsx): the game is a view of its own the
+// The game panel in the desktop shell, as Tibum's (desktop-game-preview.tsx): the game is a view of its own the
 // shell places over the panel (apps/desktop/src/game_view.rs), not a frame in this page, because WebKit holds a frame
 // from another port to 30 frames a second until it is clicked and runs it on this page's thread. A native view sits
 // above the page, so it is clipped to what scrolls the panel and hidden under menus and dialogs, with a still of the

@@ -1,17 +1,17 @@
 /**
- * OhMyGame's game_use opens a game with this query parameter, and reads
- * `globalThis.__OHMYGAME_PLAYTEST__.snapshot()` as the game's state.
+ * Tibum's game_use opens a game with this query parameter, and reads
+ * `globalThis.__TIBUM_PLAYTEST__.snapshot()` as the game's state.
  */
-export const PLAYTEST_PARAMETER = "ohmygamePlaytest";
+export const PLAYTEST_PARAMETER = "tibumPlaytest";
 
 interface PlaytestBridge {
   snapshot?: () => unknown;
   [method: string]: unknown;
 }
 
-type PlaytestScope = { __OHMYGAME_PLAYTEST__?: unknown; location?: { search?: string } };
+type PlaytestScope = { __TIBUM_PLAYTEST__?: unknown; location?: { search?: string } };
 
-/** Whether this page is one of OhMyGame's playtests. */
+/** Whether this page is one of Tibum's playtests. */
 export function inPlaytest(scope: PlaytestScope = globalThis as PlaytestScope): boolean {
   try {
     return new URLSearchParams(scope.location?.search ?? "").get(PLAYTEST_PARAMETER) === "1";
@@ -27,15 +27,15 @@ export function inPlaytest(scope: PlaytestScope = globalThis as PlaytestScope): 
  */
 export function offerPlaytestSnapshot(snapshot: () => unknown, scope: PlaytestScope = globalThis as PlaytestScope): () => void {
   if (!inPlaytest(scope)) return () => {};
-  const existing = scope.__OHMYGAME_PLAYTEST__;
+  const existing = scope.__TIBUM_PLAYTEST__;
   if (existing !== undefined && (typeof existing !== "object" || existing === null)) return () => {};
   const bridge = (existing ?? {}) as PlaytestBridge;
   if (typeof bridge.snapshot === "function") return () => {};
   bridge.snapshot = snapshot;
-  if (existing === undefined) scope.__OHMYGAME_PLAYTEST__ = bridge;
+  if (existing === undefined) scope.__TIBUM_PLAYTEST__ = bridge;
   return () => {
     if (bridge.snapshot !== snapshot) return;
     delete bridge.snapshot;
-    if (scope.__OHMYGAME_PLAYTEST__ === bridge && Object.keys(bridge).length === 0) delete scope.__OHMYGAME_PLAYTEST__;
+    if (scope.__TIBUM_PLAYTEST__ === bridge && Object.keys(bridge).length === 0) delete scope.__TIBUM_PLAYTEST__;
   };
 }

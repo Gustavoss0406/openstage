@@ -1,5 +1,5 @@
 {
-  "name": "ohmygame",
+  "name": "tibum",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -10,6 +10,7 @@
     "node": ">=22.18.0"
   },
   "scripts": {
+    "setup": "cd sdk && bun install --frozen-lockfile && bun run build && cd .. && bun install",
     "omg": "cargo run -q --manifest-path crates/omg/Cargo.toml --",
     "dev": "node --env-file-if-exists=.env scripts/dev.ts",
     "build:cli": "cargo build --release --manifest-path crates/omg/Cargo.toml",

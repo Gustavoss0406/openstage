@@ -21,7 +21,7 @@ if (!args.some((arg) => arg.startsWith("model_providers."))) {
   });
 } else {
   const settings = new Map(args.flatMap((arg, index) => (args[index - 1] === "-c" ? [[arg.slice(0, arg.indexOf("=")), arg.slice(arg.indexOf("=") + 1)] as const] : [])));
-  const provider = settings.get("model_providers.ohmygame") ?? "";
+  const provider = settings.get("model_providers.tibum") ?? "";
   const base = /base_url = "([^"]+)"/.exec(provider)?.[1];
   const key = process.env[/env_key = "([^"]+)"/.exec(provider)?.[1] ?? ""];
   answer = await fetch(`${base}/responses`, {

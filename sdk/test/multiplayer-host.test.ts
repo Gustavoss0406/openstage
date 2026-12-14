@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { HostLoop, mergeHostState, runHostRequest } from "@ohmygame/game-sdk/host";
-import { compileGame, defineGame, defineRealtimeGame } from "@ohmygame/server";
-import type { LockstepFrame, MultiplayerGameState } from "@ohmygame/game-sdk/protocol";
+import { HostLoop, mergeHostState, runHostRequest } from "@tibum/game-sdk/host";
+import { compileGame, defineGame, defineRealtimeGame } from "@tibum/server";
+import type { LockstepFrame, MultiplayerGameState } from "@tibum/game-sdk/protocol";
 import { LockstepRunner } from "../game-sdk/src/lockstep.js";
 import { OwnPrediction } from "../game-sdk/src/prediction.js";
-import { createBuiltInAdapter } from "@ohmygame/games";
+import { createBuiltInAdapter } from "@tibum/games";
 
 function room(phase: MultiplayerGameState["phase"]): MultiplayerGameState {
   return {

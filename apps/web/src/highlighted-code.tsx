@@ -1,4 +1,4 @@
-// Code with line numbers and syntax colours, as OhMyGame's code panel shows a file. The colours come from a worker
+// Code with line numbers and syntax colours, as Tibum's code panel shows a file. The colours come from a worker
 // (code-highlight.worker.ts) loaded the first time a file needs them, so the page carries none of Prism; until it
 // answers, and for a language it doesn't know or a very large file, the code shows as plain text.
 import { useEffect, useMemo, useState } from "react";

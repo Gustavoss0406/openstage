@@ -2,12 +2,12 @@
  * Stable reasons a game can branch on. Messages are for people and may change;
  * codes only gain new members.
  */
-export type OhMyGameErrorCode =
+export type TibumErrorCode =
   /** The game has no deployment for this feature, or its manifest is invalid. */
   | "not_configured"
   /** An option passed to the SDK is outside its allowed range. */
   | "invalid_option"
-  /** The deployment requires an OhMyGame account and no player is signed in. */
+  /** The deployment requires a Tibum account and no player is signed in. */
   | "sign_in_required"
   /** The call needs a connected room. */
   | "not_connected"
@@ -41,10 +41,10 @@ export type OhMyGameErrorCode =
   /** A newer call replaced this one, or the client was disposed. */
   | "cancelled";
 
-export class OhMyGameError extends Error {
-  override readonly name = "OhMyGameError";
+export class TibumError extends Error {
+  override readonly name = "TibumError";
   constructor(
-    readonly code: OhMyGameErrorCode,
+    readonly code: TibumErrorCode,
     message: string,
     options?: { cause?: unknown },
   ) {
@@ -52,6 +52,6 @@ export class OhMyGameError extends Error {
   }
 }
 
-export function isOhMyGameError(value: unknown, code?: OhMyGameErrorCode): value is OhMyGameError {
-  return value instanceof OhMyGameError && (code === undefined || value.code === code);
+export function isTibumError(value: unknown, code?: TibumErrorCode): value is TibumError {
+  return value instanceof TibumError && (code === undefined || value.code === code);
 }

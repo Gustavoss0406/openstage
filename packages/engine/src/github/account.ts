@@ -1,5 +1,5 @@
 // The person's GitHub account, for publishing their own Skills (`omg skill publish`). They sign in with GitHub's
-// device flow, as OhMyGame's Plugin Builder does and with its OAuth App: GitHub shows a code page, the engine asks
+// device flow, as Tibum's Plugin Builder does and with its OAuth App: GitHub shows a code page, the engine asks
 // until they have entered the code. The token, with the login, is a secret of the engine home (secrets.ts); only
 // public repositories (`public_repo`).
 //
@@ -9,7 +9,7 @@ import { EngineError } from "../core/errors.ts";
 import { netFetch } from "../core/network.ts";
 import { Secret } from "../core/secrets.ts";
 
-/** WhiteTowerAI's OAuth App "OhMyGame Plugin Publisher". The device flow needs no secret. */
+/** WhiteTowerAI's OAuth App "Tibum Plugin Publisher". The device flow needs no secret. */
 const CLIENT_ID = "Ov23liAF11z3jirdi7hJ";
 const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_EXPIRES_IN_SECONDS = 1_800;

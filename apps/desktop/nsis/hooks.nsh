@@ -1,4 +1,4 @@
-; Tauri v2 NSIS lifecycle hooks for OhMyGame (included by Tauri's built-in installer.nsi).
+; Tauri v2 NSIS lifecycle hooks for Tibum (included by Tauri's built-in installer.nsi).
 
 Var OmgDesktopWasRunning
 
@@ -11,7 +11,7 @@ Var OmgDesktopWasRunning
   ${EndIf}
   System::Call 'kernel32::SetEnvironmentVariableW(w "OMG_SETUP_DIR", w "${DIR}")'
   System::Call 'kernel32::SetEnvironmentVariableW(w "OMG_DESKTOP_EXE", w "${MAINBINARYNAME}.exe")'
-  nsExec::Exec 'powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "$$d = $$env:OMG_SETUP_DIR.TrimEnd([char[]]\"\\/\") + \"\\\"; $$app = Join-Path $$env:OMG_SETUP_DIR $$env:OMG_DESKTOP_EXE; $$ps = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $$_.Path -and $$_.Path.StartsWith($$d, \"OrdinalIgnoreCase\") }); $$had = @(($$ps | Where-Object { $$_.Path.Equals($$app, \"OrdinalIgnoreCase\") })).Count -gt 0; if ($$ps.Count) { $$signaled = @(); foreach ($$p in $$ps) { $$ev = $$null; try { $$ev = [System.Threading.EventWaitHandle]::OpenExisting(\"Local\OhMyGameDesktopQuit_\" + $$p.Id); $$null = $$ev.Set(); $$ev.Dispose(); $$signaled += $$p } catch { if ($$p.CloseMainWindow()) { $$signaled += $$p } } }; if ($$signaled.Count) { $$end = (Get-Date).AddMilliseconds(2500); while ((Get-Date) -lt $$end -and (@($$signaled | Where-Object { -not $$_.HasExited }).Count -gt 0)) { Start-Sleep -Milliseconds 100 } }; $$left = @($$ps | Where-Object { -not $$_.HasExited }); if ($$left.Count) { $$left | Stop-Process -Force -ErrorAction SilentlyContinue; $$left | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue } }; if ($$had) { exit 2 } else { exit 0 }"'
+  nsExec::Exec 'powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "$$d = $$env:OMG_SETUP_DIR.TrimEnd([char[]]\"\\/\") + \"\\\"; $$app = Join-Path $$env:OMG_SETUP_DIR $$env:OMG_DESKTOP_EXE; $$ps = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $$_.Path -and $$_.Path.StartsWith($$d, \"OrdinalIgnoreCase\") }); $$had = @(($$ps | Where-Object { $$_.Path.Equals($$app, \"OrdinalIgnoreCase\") })).Count -gt 0; if ($$ps.Count) { $$signaled = @(); foreach ($$p in $$ps) { $$ev = $$null; try { $$ev = [System.Threading.EventWaitHandle]::OpenExisting(\"Local\TibumDesktopQuit_\" + $$p.Id); $$null = $$ev.Set(); $$ev.Dispose(); $$signaled += $$p } catch { if ($$p.CloseMainWindow()) { $$signaled += $$p } } }; if ($$signaled.Count) { $$end = (Get-Date).AddMilliseconds(2500); while ((Get-Date) -lt $$end -and (@($$signaled | Where-Object { -not $$_.HasExited }).Count -gt 0)) { Start-Sleep -Milliseconds 100 } }; $$left = @($$ps | Where-Object { -not $$_.HasExited }); if ($$left.Count) { $$left | Stop-Process -Force -ErrorAction SilentlyContinue; $$left | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue } }; if ($$had) { exit 2 } else { exit 0 }"'
 !macroend
 
 ; Adds or removes DIR in HKCU\Environment\Path without truncating long PATH values or expanding %VAR%.
@@ -47,8 +47,8 @@ Var OmgDesktopWasRunning
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
-  ; Keep `ohmygame` as an alias for `omg` alongside bin\omg.exe (docs/decisions.md).
-  FileOpen $0 "$INSTDIR\bin\ohmygame.cmd" w
+  ; Keep `tibum` as an alias for `omg` alongside bin\omg.exe (docs/decisions.md).
+  FileOpen $0 "$INSTDIR\bin\tibum.cmd" w
   FileWrite $0 '@"%~dp0omg.exe" %*$\r$\n'
   FileClose $0
 
@@ -61,7 +61,7 @@ Var OmgDesktopWasRunning
     Pop $0
     RMDir /r "$LOCALAPPDATA\omg"
     !insertmacro OMG_EDIT_PATH "remove" "$LOCALAPPDATA\omg\bin"
-    System::Call 'kernel32::SetEnvironmentVariableW(w "OMG_LEGACY_SHORTCUT", w "$SMPROGRAMS\OhMyGame.lnk")'
+    System::Call 'kernel32::SetEnvironmentVariableW(w "OMG_LEGACY_SHORTCUT", w "$SMPROGRAMS\Tibum.lnk")'
     System::Call 'kernel32::SetEnvironmentVariableW(w "OMG_LEGACY_TARGET", w "$LOCALAPPDATA\omg\bin\omg-desktop.exe")'
     nsExec::Exec 'powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "if (Test-Path -LiteralPath $$env:OMG_LEGACY_SHORTCUT) { $$t = (New-Object -ComObject WScript.Shell).CreateShortcut($$env:OMG_LEGACY_SHORTCUT).TargetPath; if ($$t -and $$t.Equals($$env:OMG_LEGACY_TARGET, \"OrdinalIgnoreCase\")) { Remove-Item -LiteralPath $$env:OMG_LEGACY_SHORTCUT -Force -ErrorAction SilentlyContinue } }"'
     Pop $0
@@ -87,7 +87,7 @@ Var OmgDesktopWasRunning
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro OMG_STOP_RUNNING "$INSTDIR"
   Pop $0
-  Delete "$INSTDIR\bin\ohmygame.cmd"
+  Delete "$INSTDIR\bin\tibum.cmd"
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL

@@ -1,4 +1,4 @@
-// MiniMax (Hailuo) video for OhMyGame Next, as the OhMyGame app runs it (minimax-provider.ts, minimax-models.ts): H3
+// MiniMax (Hailuo) video for Tibum Next, as the Tibum app runs it (minimax-provider.ts, minimax-models.ts): H3
 // and H3 Max, from a prompt, a first frame (and a last), or up to nine reference pictures. The international service
 // (api.minimax.io) and the China one (api.minimax.cn) are separate accounts with separate keys, so each model comes
 // twice. A video is a task: submit, poll until it succeeds or fails, download the MP4. The engine puts the key in for

@@ -1,22 +1,24 @@
-// `t` as OhMyGame's components call it, so src/ui/ stays a copy of OhMyGame's src/renderer/ui/. The language follows
+// `t` as Tibum's components call it, so src/ui/ stays a copy of Tibum's src/renderer/ui/. The language follows
 // the browser's unless the account menu sets one; the choice is kept for this computer's pages (choices.ts). Text from the engine and for
 // agents stays English.
 import en from "./locales/en.ts";
+import ptBR from "./locales/pt-BR.ts";
 import zhCN from "./locales/zh-CN.ts";
 import { keepChoice, readChoice } from "./choices.ts";
 
 type Tree = { [key: string]: string | Tree };
-export type Language = "en" | "zh-CN";
+export type Language = "en" | "pt-BR" | "zh-CN";
 export type LanguageChoice = Language | "system";
 
-const TEXT: Record<Language, Tree> = { en: en as Tree, "zh-CN": zhCN as Tree };
+const TEXT: Record<Language, Tree> = { en: en as Tree, "pt-BR": ptBR as Tree, "zh-CN": zhCN as Tree };
 /** Each language named in itself, as language menus do. */
-export const LANGUAGE_NAMES: Record<Language, string> = { en: "English", "zh-CN": "简体中文" };
+export const LANGUAGE_NAMES: Record<Language, string> = { en: "English", "pt-BR": "Português (Brasil)", "zh-CN": "简体中文" };
 const KEY = "omg.language";
 
 /** The browser's first language this UI has. */
 function systemLanguage(): Language {
   for (const tag of navigator.languages ?? [navigator.language]) {
+    if (/^pt\b/i.test(tag)) return "pt-BR";
     if (/^zh\b/i.test(tag)) return "zh-CN";
     if (/^en\b/i.test(tag)) return "en";
   }
@@ -25,7 +27,7 @@ function systemLanguage(): Language {
 
 export function languageChoice(): LanguageChoice {
   const kept = readChoice(KEY);
-  return kept === "en" || kept === "zh-CN" ? kept : "system";
+  return kept === "en" || kept === "pt-BR" || kept === "zh-CN" ? kept : "system";
 }
 
 let current: Language = "en";

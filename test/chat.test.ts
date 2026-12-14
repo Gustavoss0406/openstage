@@ -1,4 +1,4 @@
-// Chats (M6): entries, events and the record in .ohmygame/chats/, driven by the scripted fake agent.
+// Chats (M6): entries, events and the record in .tibum/chats/, driven by the scripted fake agent.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -28,7 +28,7 @@ beforeEach(async () => {
   temp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-chat-")));
   project = path.join(temp, "game");
   mkdirSync(project);
-  writeFileSync(path.join(project, "ohmygame.json"), "{}\n");
+  writeFileSync(path.join(project, "tibum.json"), "{}\n");
   await start();
 });
 
@@ -118,7 +118,7 @@ describe("chats", () => {
       "status:idle",
     ]);
 
-    const file = path.join(project, ".ohmygame/chats", `${turn.chat.id}.jsonl`);
+    const file = path.join(project, ".tibum/chats", `${turn.chat.id}.jsonl`);
     const lines = readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line));
     expect(lines[0].meta).toMatchObject({ version: 1, id: turn.chat.id, agent: "fake" });
     expect(lines.filter((line) => line.item).map((line) => texts([line.item])[0])).toEqual(["user:hello there", "agent:You said: hello there"]);
@@ -134,9 +134,9 @@ describe("chats", () => {
   });
 
   test("a message about the open canvas board tells the agent the board and the selected nodes", async () => {
-    mkdirSync(path.join(project, ".ohmygame/canvas/boards"), { recursive: true });
-    writeFileSync(path.join(project, ".ohmygame/canvas/index.json"), JSON.stringify({ version: 1, boards: [{ id: "b1", name: "Levels" }], documents: [] }));
-    writeFileSync(path.join(project, ".ohmygame/canvas/boards/b1.json"), JSON.stringify({ version: 2, viewport: { width: 1280, height: 720 }, nodes: [{ id: "hero", type: "image", title: "Hero", position: { x: 0, y: 0 }, data: {} }, { id: "note", type: "text", position: { x: 0, y: 0 }, data: {} }], edges: [] }));
+    mkdirSync(path.join(project, ".tibum/canvas/boards"), { recursive: true });
+    writeFileSync(path.join(project, ".tibum/canvas/index.json"), JSON.stringify({ version: 1, boards: [{ id: "b1", name: "Levels" }], documents: [] }));
+    writeFileSync(path.join(project, ".tibum/canvas/boards/b1.json"), JSON.stringify({ version: 2, viewport: { width: 1280, height: 720 }, nodes: [{ id: "hero", type: "image", title: "Hero", position: { x: 0, y: 0 }, data: {} }, { id: "note", type: "text", position: { x: 0, y: 0 }, data: {} }], edges: [] }));
     const turn = await send("make it bigger", { board: "b1", nodes: ["hero", "gone"] });
     expect(turn.items[0]).toMatchObject({ kind: "user", text: "make it bigger", canvas: { name: "Levels", selected: 1 } });
     expect(texts(turn.items)[1]).toBe('agent:You said: make it bigger\n\n(The person has canvas board "Levels" (b1) open, with this node selected: hero "Hero" (image). The selection shows what the message is about; it doesn\'t limit the work. canvas_read (`omg canvas read --board b1`) reads it.)');
@@ -145,11 +145,11 @@ describe("chats", () => {
     expect(gone.items[0]).not.toHaveProperty("canvas");
     expect(texts(gone.items)[1]).toBe("agent:You said: and now?");
 
-    // The main design document (`design` in ohmygame.json): told when new to the agent and when it changes, not every turn.
+    // The main design document (`design` in tibum.json): told when new to the agent and when it changes, not every turn.
     mkdirSync(path.join(project, "docs"), { recursive: true });
     writeFileSync(path.join(project, "docs/gdd.md"), "# Meteor Run\n\nDodge the rocks.");
     writeFileSync(path.join(project, "docs/notes.md"), "Faster rocks.");
-    writeFileSync(path.join(project, "ohmygame.json"), JSON.stringify({ design: "docs/gdd.md" }));
+    writeFileSync(path.join(project, "tibum.json"), JSON.stringify({ design: "docs/gdd.md" }));
     const told = '\n\n(The game\'s main design document is "docs/gdd.md" (read it directly). Follow it where the work touches the game\'s design.)';
     expect(texts((await send("one")).items)[1]).toBe(`agent:You said: one${told}`);
     expect(texts((await send("two")).items)[1]).toBe("agent:You said: two");
@@ -194,10 +194,10 @@ describe("chats", () => {
     expect(said).toContain("\n- @kit is the plugin kit (bundled Skill: `omg skill show kit-maps --plugin kit`)");
     expect(said).toContain("\n- @kit-maps is the Skill kit-maps (from plugin kit; read it with `omg skill show kit-maps --plugin kit`): use it)");
     // Starring a skills-only plugin still tells the agent which bundled Skill to use when `@kit` is mentioned.
-    writeFileSync(path.join(project, "ohmygame.json"), JSON.stringify({ plugins: ["kit"] }));
+    writeFileSync(path.join(project, "tibum.json"), JSON.stringify({ plugins: ["kit"] }));
     const starredSaid = texts((await send("try @kit")).items)[1]!;
     expect(starredSaid).toContain("- @kit is the plugin kit (use Skill: kit-maps)");
-    writeFileSync(path.join(project, "ohmygame.json"), "{}");
+    writeFileSync(path.join(project, "tibum.json"), "{}");
     expect(said.split("(The person names")[1]).not.toMatch(/nobody|example/);
     // Quoted or in code, it's what was said, not asked for.
     expect(texts((await send("> try @level-tips\nwhat does `@preview` do?")).items)[1]).not.toContain("(The person names");
@@ -271,11 +271,11 @@ describe("chats", () => {
     await client.run("chat_archive", { chat: chat.id });
     // The latest chat is one in use: none is left.
     expect(await failure(client.run("chat_show"))).toMatchObject({ code: "not_found" });
-    const attachmentDir = path.join(project, ".ohmygame", "chats", chat.id, "files");
+    const attachmentDir = path.join(project, ".tibum", "chats", chat.id, "files");
     mkdirSync(attachmentDir, { recursive: true });
     writeFileSync(path.join(attachmentDir, "orphan.txt"), "bye");
     await client.run("chat_delete", { chat: chat.id }, { yes: true });
-    expect(existsSync(path.join(project, ".ohmygame", "chats", chat.id))).toBe(false);
+    expect(existsSync(path.join(project, ".tibum", "chats", chat.id))).toBe(false);
     const changes = (await eventsUntil((event) => event.type === "chat.changed" && !!(event.data as { deleted?: true }).deleted)).filter((event) => event.type === "chat.changed").map((event) => event.data);
     expect(changes).toEqual([
       { chat: chat.id, project, summary: expect.objectContaining({ title: "A greeting" }) },
@@ -292,7 +292,7 @@ describe("chats", () => {
     const { chat, items } = first.data as { chat: ChatSummary; items: ChatItem[] };
     const userItem = items.find((item) => item.kind === "user");
     const relImage = userItem?.kind === "user" ? userItem.images?.[0] : undefined;
-    expect(relImage).toMatch(new RegExp(`^\\.ohmygame/chats/${chat.id}/files/`));
+    expect(relImage).toMatch(new RegExp(`^\\.tibum/chats/${chat.id}/files/`));
     const fullImage = path.join(project, relImage!);
     expect(existsSync(fullImage)).toBe(true);
 
@@ -305,7 +305,7 @@ describe("chats", () => {
     await client.run("chat_archive", { chat: branched.chat.id });
     await client.run("chat_delete", { chat: branched.chat.id }, { yes: true });
     // Deleting the last chat referencing that folder cleans it up if re-checked; deleting parent after branch removes it.
-    expect(existsSync(path.join(project, ".ohmygame", "chats", `${branched.chat.id}.jsonl`))).toBe(false);
+    expect(existsSync(path.join(project, ".tibum", "chats", `${branched.chat.id}.jsonl`))).toBe(false);
   });
 
   // On Windows nothing keeps it awake yet (keep-awake.ts), and a killed program can't say it stopped.
@@ -420,8 +420,8 @@ describe("chats", () => {
 
   test("a chat file that can't be written ends the turn with what to do, and the chat carries on once it can", async () => {
     const first = await send("hi");
-    const file = path.join(project, ".ohmygame/chats", `${first.chat.id}.jsonl`);
-    const cant = `Can't write .ohmygame/chats/${first.chat.id}.jsonl: there's no permission. Check that the folder isn't read-only, then try again.`;
+    const file = path.join(project, ".tibum/chats", `${first.chat.id}.jsonl`);
+    const cant = `Can't write .tibum/chats/${first.chat.id}.jsonl: there's no permission. Check that the folder isn't read-only, then try again.`;
     chmodSync(file, 0o444);
     expect(await failure(send("kept?"))).toMatchObject({ code: "failed", message: cant });
     // Mid-reply: the reply still shows and ends, with a note that it isn't kept.
@@ -499,8 +499,8 @@ describe("chats", () => {
     await client.run("chat_undo", { item: first.id });
     expect(existsSync(file)).toBe(false);
     expect(await failure(client.run("chat_undo", { item: "1" }))).toMatchObject({ code: "not_found" });
-    const removed = (await send("write src/game.js again delete ohmygame.json")).items.at(-1)!;
-    expect(removed).toMatchObject({ files: [{ path: "ohmygame.json", change: "removed" }, { path: "src/game.js", change: "added" }] });
+    const removed = (await send("write src/game.js again delete tibum.json")).items.at(-1)!;
+    expect(removed).toMatchObject({ files: [{ path: "src/game.js", change: "added" }, { path: "tibum.json", change: "removed" }] });
 
     // Older chat records refer to the same checkpoint by two independent file rows.
     if (moved.kind !== "changes") throw new Error("Expected the move's checkpoint");
@@ -525,7 +525,7 @@ describe("chats", () => {
 
   test("in a Git repository, turn checkpoints skip untracked .gitignore entries while keeping tracked files, negations, canvas files and project_files browsing", async () => {
     execFileSync("git", ["init", "-q"], { cwd: project });
-    writeFileSync(path.join(project, ".gitignore"), "scratch/\n*.log\nmixed/*\n!mixed/keep.txt\n.ohmygame/\n");
+    writeFileSync(path.join(project, ".gitignore"), "scratch/\n*.log\nmixed/*\n!mixed/keep.txt\n.tibum/\n");
     writeFileSync(path.join(project, "tracked.log"), "before");
     execFileSync("git", ["add", "-f", "tracked.log"], { cwd: project });
     mkdirSync(path.join(project, "scratch"), { recursive: true });
@@ -538,15 +538,15 @@ describe("chats", () => {
     expect(((await client.run("project_files", {})).data as { files: { path: string }[] }).files.map((file) => file.path)).toContain("debug.log");
     expect((await send("write mixed/drop.txt noisy")).items.some((item) => item.kind === "changes")).toBe(false);
 
-    // Negated paths, tracked files matching .gitignore, and OhMyGame's own canvas files stay checkpointed.
+    // Negated paths, tracked files matching .gitignore, and Tibum's own canvas files stay checkpointed.
     expect((await send("write mixed/keep.txt kept")).items.at(-1)).toMatchObject({ kind: "changes", files: [{ path: "mixed/keep.txt", change: "added" }] });
     expect((await send("write tracked.log after")).items.at(-1)).toMatchObject({ kind: "changes", files: [{ path: "tracked.log", change: "modified" }] });
-    expect((await send("write .ohmygame/canvas/boards/b1.json {}")).items.at(-1)).toMatchObject({ kind: "changes", files: [{ path: ".ohmygame/canvas/boards/b1.json", change: "added" }] });
+    expect((await send("write .tibum/canvas/boards/b1.json {}")).items.at(-1)).toMatchObject({ kind: "changes", files: [{ path: ".tibum/canvas/boards/b1.json", change: "added" }] });
   });
 
   test("the file history keeps every turn until cleared: cleared turns can't be undone, later ones can; files.historyDays clears it after a turn", async () => {
     const turn = async (text: string) => (await send(text)).items.at(-1) as ChatItem & { kind: "changes"; checkpoint: string };
-    const checkpoint = (item: { checkpoint: string }) => path.join(project, ".ohmygame/checkpoints", `${item.checkpoint}.json`);
+    const checkpoint = (item: { checkpoint: string }) => path.join(project, ".tibum/checkpoints", `${item.checkpoint}.json`);
     /** Makes a turn's history as old as `days`. */
     const age = (item: { checkpoint: string }, days: number) => {
       const stored = JSON.parse(readFileSync(checkpoint(item), "utf8"));
@@ -634,7 +634,7 @@ describe("chats", () => {
 
     // A chat with nothing noted about its turns starts a new session told what was said.
     await engine.close();
-    const record = path.join(project, ".ohmygame/chats", `${branched.chat.id}.jsonl`);
+    const record = path.join(project, ".tibum/chats", `${branched.chat.id}.jsonl`);
     writeFileSync(record, readFileSync(record, "utf8").split("\n").filter((line) => !line.startsWith('{"turn"')).join("\n"));
     await start();
     const told = (await client.run("chat_edit", { item: "3", text: "recall told", chat: branched.chat.id })).data as Turn;
@@ -693,8 +693,8 @@ describe("chats", () => {
     expect(afterNetErr.items.findLast((item) => item.kind === "note")).toMatchObject({ text: "Connection reset by peer (502).", about: "error" });
     expect(afterNetErr.later.some((item) => item.afterLimit)).toBe(false);
 
-    // On an OhMyGame relay model, an agent's own exhausted subscription window never classifies turns as `about: "limit"` or schedules autoContinue.
-    await client.run("chat_send", { text: "exhausted", model: "ohmygame/claude-sonnet" }).catch(() => undefined);
+    // On a Tibum relay model, an agent's own exhausted subscription window never classifies turns as `about: "limit"` or schedules autoContinue.
+    await client.run("chat_send", { text: "exhausted", model: "tibum/claude-sonnet" }).catch(() => undefined);
     const afterOwnErr = await shown();
     expect(afterOwnErr.items.findLast((item) => item.kind === "note")).toMatchObject({ text: "You've hit your usage limit.", about: "error" });
     expect(afterOwnErr.later.some((item) => item.afterLimit)).toBe(false);
@@ -709,10 +709,10 @@ describe("chats", () => {
   test("slash control commands receive clean text without design, canvas, or handoff context and preserve designTold", async () => {
     mkdirSync(path.join(project, "docs"), { recursive: true });
     writeFileSync(path.join(project, "docs/design.md"), "# Game Design\nJump higher.\n");
-    writeFileSync(path.join(project, "ohmygame.json"), JSON.stringify({ design: "docs/design.md" }));
-    mkdirSync(path.join(project, ".ohmygame/canvas"), { recursive: true });
-    writeFileSync(path.join(project, ".ohmygame/canvas/index.json"), JSON.stringify({ version: 1, boards: [{ id: "b1", name: "Levels", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" }] }));
-    writeFileSync(path.join(project, ".ohmygame/canvas/b1.json"), JSON.stringify({ version: 1, id: "b1", name: "Levels", nodes: [{ id: "n1", type: "text", title: "Note" }], edges: [] }));
+    writeFileSync(path.join(project, "tibum.json"), JSON.stringify({ design: "docs/design.md" }));
+    mkdirSync(path.join(project, ".tibum/canvas"), { recursive: true });
+    writeFileSync(path.join(project, ".tibum/canvas/index.json"), JSON.stringify({ version: 1, boards: [{ id: "b1", name: "Levels", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" }] }));
+    writeFileSync(path.join(project, ".tibum/canvas/b1.json"), JSON.stringify({ version: 1, id: "b1", name: "Levels", nodes: [{ id: "n1", type: "text", title: "Note" }], edges: [] }));
 
     // /compact and /review stay completely clean (no design doc or canvas context appended) and leave designTold untouched.
     const compact = await send("/compact", { board: "b1", nodes: ["n1"] });
@@ -773,11 +773,11 @@ describe("chats", () => {
     await sendLater("then this");
     for (let tries = 0; tries < 100 && !((await client.run("chat_show")).data as Turn).chat.queued; tries++) await new Promise((resolve) => setTimeout(resolve, 10));
     await engine.close();
-    appendFileSync(path.join(project, ".ohmygame/chats", `${turn.chat.id}.jsonl`), `${JSON.stringify({ item: { id: "50", at: new Date().toISOString(), kind: "note", text: "Gap marker." } })}\n{"item": {"id": "9", "ki`);
+    appendFileSync(path.join(project, ".tibum/chats", `${turn.chat.id}.jsonl`), `${JSON.stringify({ item: { id: "50", at: new Date().toISOString(), kind: "note", text: "Gap marker." } })}\n{"item": {"id": "9", "ki`);
     await start();
     expect((await client.run("chats")).data).toMatchObject({ chats: [{ id: turn.chat.id, status: "off", title: "remember me" }] });
     const { items } = (await client.run("chat_show")).data as Turn;
-    expect(texts(items).slice(-3)).toEqual([expect.stringMatching(/^agent:1\n/), 'note:OhMyGame closed during this reply; send again to carry on. Not sent before OhMyGame closed: "then this".', "note:Gap marker."]);
+    expect(texts(items).slice(-3)).toEqual([expect.stringMatching(/^agent:1\n/), 'note:Tibum closed during this reply; send again to carry on. Not sent before Tibum closed: "then this".', "note:Gap marker."]);
     const resumed = await send("and now?");
     expect(Number(resumed.items[0]!.id)).toBeGreaterThan(50);
     expect(texts(resumed.items)[1]).toMatch(/^agent:Resumed fake-\d+\.$/);
@@ -836,11 +836,11 @@ describe("chats", () => {
     const picture = pictured.items.find((item) => item.kind === "user");
     const { data } = await client.run("preview");
     const url = (data as { url: string }).url;
-    expect((await fetch(new URL(`.ohmygame/chats/${turn.chat.id}.jsonl`, url))).status).toBe(404);
+    expect((await fetch(new URL(`.tibum/chats/${turn.chat.id}.jsonl`, url))).status).toBe(404);
     // Pictures sent in a chat are for the engine's pages only.
     expect(picture?.kind === "user" && picture.images?.length).toBe(1);
     expect((await fetch(new URL(picture?.kind === "user" ? picture.images![0]! : "", url))).status).toBe(404);
-    expect((await fetch(new URL("ohmygame.json", url))).status).toBe(200);
+    expect((await fetch(new URL("tibum.json", url))).status).toBe(200);
   });
 
   test("producedMediaFiles attaches only newly created project media and skips reads, untouched files, and playtests", () => {
@@ -855,12 +855,12 @@ describe("chats", () => {
       return full;
     };
     const oldAsset = put("assets/existing.png", "png", 60_000);
-    const freshMedia = put(".ohmygame/media/gen/hero.png", "png");
+    const freshMedia = put(".tibum/media/gen/hero.png", "png");
     const freshAsset = put("assets/boss.png", "png");
     const emptyAsset = put("assets/empty.png", "");
-    const playShot = put(".ohmygame/playtest/run-1/1.png", "png");
-    const browserShot = put(".ohmygame/browser/screenshot.png", "png");
-    const chatUpload = put(".ohmygame/chats/c1/files/a.png", "png");
+    const playShot = put(".tibum/playtest/run-1/1.png", "png");
+    const browserShot = put(".tibum/browser/screenshot.png", "png");
+    const chatUpload = put(".tibum/chats/c1/files/a.png", "png");
     const tmpScratch = put(".tmp/scratch.png", "png");
 
     const now = Date.now();
@@ -870,18 +870,18 @@ describe("chats", () => {
     expect(producedMediaFiles(project, { action: "search", target: "png" }, freshAsset, now, now)).toEqual([]);
 
     // Commands/MCP tools skip pre-existing untouched files, empty files, playtest/browser/chats/.tmp screenshots,
-    // and keep newly created assets and .ohmygame/media/ outputs.
+    // and keep newly created assets and .tibum/media/ outputs.
     const detail = [oldAsset, freshMedia, freshAsset, emptyAsset, playShot, browserShot, chatUpload, tmpScratch].join("\n");
     expect(producedMediaFiles(project, { action: "command", target: "omg gen image hero" }, detail, now - 5_000, now)).toEqual([
-      ".ohmygame/media/gen/hero.png",
+      ".tibum/media/gen/hero.png",
       "assets/boss.png",
     ]);
 
     // Async `omg job wait` picks up media created earlier in the same turn (after turnStartedAt, before toolStartedAt).
-    const asyncMedia = put(".ohmygame/media/gen/async.png", "png", 4_000);
-    expect(producedMediaFiles(project, { action: "command", target: "ls .ohmygame/media/gen" }, asyncMedia, now - 10_000, now)).toEqual([]);
-    expect(producedMediaFiles(project, { action: "command", target: "omg job wait j1" }, asyncMedia, now - 10_000, now)).toEqual([".ohmygame/media/gen/async.png"]);
-    expect(producedMediaFiles(project, { action: "mcp", server: "ohmygame", name: "job_wait" }, asyncMedia, now - 10_000, now)).toEqual([".ohmygame/media/gen/async.png"]);
+    const asyncMedia = put(".tibum/media/gen/async.png", "png", 4_000);
+    expect(producedMediaFiles(project, { action: "command", target: "ls .tibum/media/gen" }, asyncMedia, now - 10_000, now)).toEqual([]);
+    expect(producedMediaFiles(project, { action: "command", target: "omg job wait j1" }, asyncMedia, now - 10_000, now)).toEqual([".tibum/media/gen/async.png"]);
+    expect(producedMediaFiles(project, { action: "mcp", server: "tibum", name: "job_wait" }, asyncMedia, now - 10_000, now)).toEqual([".tibum/media/gen/async.png"]);
   });
 
   test("sendNow runs slash commands as their own turn, stop catches a queued handoff, missing fork sessions recover with handoff, and failed limit polls preserve live limits", async () => {

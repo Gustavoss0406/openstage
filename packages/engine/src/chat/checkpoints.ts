@@ -1,10 +1,10 @@
 // What a chat turn changed in the project, so it can be taken back (`omg chat undo`) and put again (`omg chat redo`).
 // Before each turn the engine notes every project file's content (as `omg project files` lists them: not .git,
-// node_modules, dist, .vite or .ohmygame), the canvas's (.ohmygame/canvas), the media it shows (.ohmygame/media),
-// their record (.ohmygame/assets.json) and the pictures sent in chats (.ohmygame/chats/<id>/files), and again after it; contents are kept once each, by their SHA-256, in
-// .ohmygame/checkpoints/objects/ (large ones as clones, where the disk can make them), and a turn's two lists in
-// .ohmygame/checkpoints/<id>.json. Undoing puts back what the turn changed, but only files still as the turn left
-// them: one edited since is a conflict, and the person chooses to keep it or overwrite it. OhMyGame keeps a git-like
+// node_modules, dist, .vite or .tibum), the canvas's (.tibum/canvas), the media it shows (.tibum/media),
+// their record (.tibum/assets.json) and the pictures sent in chats (.tibum/chats/<id>/files), and again after it; contents are kept once each, by their SHA-256, in
+// .tibum/checkpoints/objects/ (large ones as clones, where the disk can make them), and a turn's two lists in
+// .tibum/checkpoints/<id>.json. Undoing puts back what the turn changed, but only files still as the turn left
+// them: one edited since is a conflict, and the person chooses to keep it or overwrite it. Tibum keeps a git-like
 // store of about 4,000 lines for this; this is the part people use.
 import { createHash, randomBytes } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -19,7 +19,7 @@ import { gitIgnored } from "../project/git.ts";
 import { ASSETS_FILE, CANVAS_FOLDER } from "../canvas/store.ts";
 import { CHATS_FOLDER } from "./store.ts";
 
-export const CHECKPOINTS_FOLDER = path.join(".ohmygame", "checkpoints");
+export const CHECKPOINTS_FOLDER = path.join(".tibum", "checkpoints");
 /** Larger files aren't kept, so a turn's change to one can't be undone. */
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const VERSION = 1;
@@ -127,7 +127,7 @@ async function keep(file: string, source: string, size: number): Promise<void> {
   }
 }
 
-/** The pictures and files sent with chats' messages (`.ohmygame/chats/<id>/files/`), not the chats' records. */
+/** The pictures and files sent with chats' messages (`.tibum/chats/<id>/files/`), not the chats' records. */
 async function chatFiles(root: string): Promise<ProjectFile[]> {
   const chats = await readdir(path.join(root, CHATS_FOLDER), { withFileTypes: true }).catch(() => []);
   const lists = await Promise.all(chats.filter((entry) => entry.isDirectory()).map((entry) => filesUnder(root, [...CHATS_FOLDER.split(path.sep), entry.name, "files"].join("/"))));

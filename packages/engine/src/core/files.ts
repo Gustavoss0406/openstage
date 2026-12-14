@@ -116,10 +116,10 @@ export async function serveFile(
   if (!inside(real)) return fail(404, "Not found");
   // Chats can hold anything a person pasted; frontends read them through the chat entries. Only their pictures are
   // served: a page sent as a file would run as the engine's own. Told by where the file really is, in any case, as a
-  // case-insensitive disk reads .OHMYGAME/CHATS as the same folder.
+  // case-insensitive disk reads .TIBUM/CHATS as the same folder.
   const parts = path.relative(root, real).toLowerCase().split(path.sep);
   const picture = options.chatPictures && parts.length === 5 && parts[3] === "files" && /\.(png|jpe?g|webp|gif)$/.test(real.toLowerCase());
-  if (parts.slice(0, 2).join("/") === ".ohmygame/chats" && !picture) return fail(404, "Not found");
+  if (parts.slice(0, 2).join("/") === ".tibum/chats" && !picture) return fail(404, "Not found");
   if (options.inject && /\.html?$/i.test(file)) {
     const page = await readFile(file, "utf8").catch(() => undefined);
     if (page === undefined) return fail(404, "Not found");

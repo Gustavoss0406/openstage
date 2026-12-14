@@ -1,17 +1,17 @@
-# @ohmygame/game-sdk — guide for coding agents
+# @tibum/game-sdk — guide for coding agents
 
 This guide is for an agent writing or changing a browser game that uses
-`@ohmygame/game-sdk`. It says what to call, in what order, and what not to do. Type
+`@tibum/game-sdk`. It says what to call, in what order, and what not to do. Type
 signatures are in the package's `.d.ts` files; the repository's
-[multiplayer](https://github.com/WhiteTowerAI/ohmygame/blob/main/sdk/multiplayer.md),
-[cloud saves](https://github.com/WhiteTowerAI/ohmygame/blob/main/sdk/cloud-saves.md)
-and [game sign-in](https://github.com/WhiteTowerAI/ohmygame/blob/main/sdk/game-sign-in.md)
+[multiplayer](https://github.com/tibumhq/tibum/blob/main/sdk/multiplayer.md),
+[cloud saves](https://github.com/tibumhq/tibum/blob/main/sdk/cloud-saves.md)
+and [game sign-in](https://github.com/tibumhq/tibum/blob/main/sdk/game-sign-in.md)
 guides describe the service side.
 
 ## Rules that always apply
 
 - Call `init()` once at startup. Every feature comes from the object it returns.
-- `init()` reads `manifest.json` beside the page. OhMyGame writes that file when
+- `init()` reads `manifest.json` beside the page. Tibum writes that file when
   it sets up or publishes a game. **Never edit `multiplayer`, `account` or
   `cloud` in it by hand**: publishing replaces them and checks that the build and
   the registered deployment match. Ship `public/manifest.json` in the build output.
@@ -20,7 +20,7 @@ guides describe the service side.
   never unconditionally in a published build.
 - The SDK runs in browsers (and WebViews). It does not run in Node, mini-program
   or native runtimes.
-- Every error the SDK throws or reports is an `OhMyGameError`. Branch on
+- Every error the SDK throws or reports is an `TibumError`. Branch on
   `error.code` (see [errors](#errors)); messages are for people and may change.
 - Rules code (`defineGame`, `defineRealtimeGame`) uses neither the DOM nor Node
   APIs, and never `Math.random` or `Date.now`: use `ctx.random()`, `ctx.shuffle()`
@@ -30,21 +30,21 @@ guides describe the service side.
 
 | Import                           | Use it for                                            |
 | -------------------------------- | ----------------------------------------------------- |
-| `@ohmygame/game-sdk`                  | `init`, `auth`, `storage`, `leaderboard`, `shareUrl`, errors |
-| `@ohmygame/game-sdk/multiplayer`      | `createMultiplayerClient` and the room client         |
-| `@ohmygame/game-sdk/game`             | `defineGame`, `defineRealtimeGame` for a game's rules |
-| `@ohmygame/game-sdk/protocol`         | Manifest, snapshot and room types and limits          |
-| `@ohmygame/game-sdk/cloud-protocol`   | Save and leaderboard limits and types                 |
-| `@ohmygame/game-sdk/account-protocol` | Account settings and player types                     |
-| `@ohmygame/game-sdk/testing`          | `simulateRoom`: play a game's own rules in a test     |
-| `@ohmygame/game-sdk/rules`, `/host`   | Runtime internals; games do not import them           |
+| `@tibum/game-sdk`                  | `init`, `auth`, `storage`, `leaderboard`, `shareUrl`, errors |
+| `@tibum/game-sdk/multiplayer`      | `createMultiplayerClient` and the room client         |
+| `@tibum/game-sdk/game`             | `defineGame`, `defineRealtimeGame` for a game's rules |
+| `@tibum/game-sdk/protocol`         | Manifest, snapshot and room types and limits          |
+| `@tibum/game-sdk/cloud-protocol`   | Save and leaderboard limits and types                 |
+| `@tibum/game-sdk/account-protocol` | Account settings and player types                     |
+| `@tibum/game-sdk/testing`          | `simulateRoom`: play a game's own rules in a test     |
+| `@tibum/game-sdk/rules`, `/host`   | Runtime internals; games do not import them           |
 
-A single-player game imports only `@ohmygame/game-sdk`, so it carries no room client.
+A single-player game imports only `@tibum/game-sdk`, so it carries no room client.
 
 ## Startup
 
 ```ts
-import { init, isOhMyGameError } from "@ohmygame/game-sdk";
+import { init, isTibumError } from "@tibum/game-sdk";
 
 const game = await init(); // { auth, storage, leaderboard, multiplayer?, cloud? }
 ```
@@ -57,9 +57,9 @@ back and closes, so do not start the game before `init()` resolves.
 
 | Member       | Behaviour                                                               |
 | ------------ | ----------------------------------------------------------------------- |
-| `available`  | `true` in games published to OhMyGame; `false` in local builds          |
+| `available`  | `true` in games published to Tibum; `false` in local builds          |
 | `player`     | `{ id, name }` when signed in, else `undefined` (the player is a guest) |
-| `signIn()`   | Opens OhMyGame sign-in (popup, or a redirect where popups are blocked)  |
+| `signIn()`   | Opens Tibum sign-in (popup, or a redirect where popups are blocked)  |
 | `getToken()` | The current game token, or `undefined` for a guest                      |
 | `signOut()`  | Signs out in every tab; the player is a guest                       |
 | `onAuthChange(listener)` | Calls `listener(player \| undefined)` on each change; returns a stop function |
@@ -69,7 +69,7 @@ if (game.auth.available && !game.auth.player) {
   try {
     await game.auth.signIn();
   } catch (error) {
-    if (!isOhMyGameError(error, "cancelled")) throw error;
+    if (!isTibumError(error, "cancelled")) throw error;
   }
 }
 ```
@@ -127,7 +127,7 @@ if (game.leaderboard.available) {
 
 ### Pick a mode
 
-The manifest's `multiplayer.adapterId` decides who runs the rules. OhMyGame's
+The manifest's `multiplayer.adapterId` decides who runs the rules. Tibum's
 `multiplayer_setup` tool writes it; the game code must match it.
 
 | `adapterId`                         | Who runs the game                           | Use for                                                   | Pass `rules`? |
@@ -156,8 +156,8 @@ run in players' browsers, so a player can cheat; use them for casual play.
 ### Client lifecycle
 
 ```ts
-import { init } from "@ohmygame/game-sdk";
-import { createMultiplayerClient } from "@ohmygame/game-sdk/multiplayer";
+import { init } from "@tibum/game-sdk";
+import { createMultiplayerClient } from "@tibum/game-sdk/multiplayer";
 import rules from "../server/rules"; // only for host and lockstep
 
 const game = await init();
@@ -191,8 +191,8 @@ if (!(await client.reconnect())) await client.createRoom({ displayName });
 | `tickMs`                                                             | The room's tick: how often others' updates arrive at most          |
 | `emit(message)`                                                      | One-off message to the room's other players; see below             |
 
-Build invite links with `shareUrl({ room: inviteCode })` from `@ohmygame/game-sdk`,
-never from `location`: a published game runs inside its OhMyGame page, which
+Build invite links with `shareUrl({ room: inviteCode })` from `@tibum/game-sdk`,
+never from `location`: a published game runs inside its Tibum page, which
 passes the query on to the game.
 
 Try `reconnect()` first on page load: one browser is one player across tabs
@@ -229,8 +229,8 @@ snapshot.state = {
 Render from `snapshot.state`; never keep a second copy of the game state that
 the page changes itself (owner mode's `setState` is the exception).
 
-In OhMyGame's playtests (the page's URL has `ohmygamePlaytest=1`), the client
-offers this page's room as `globalThis.__OHMYGAME_PLAYTEST__.snapshot()`, so
+In Tibum's playtests (the page's URL has `tibumPlaytest=1`), the client
+offers this page's room as `globalThis.__TIBUM_PLAYTEST__.snapshot()`, so
 the agent can compare what every player's page received: `{ multiplayer: {
 playerId, status, roomId, roomCode, sequence, confirmedSequence, phase,
 ownerId, currentPlayerId, winnerPlayerId, players, game } }`. It is the room's
@@ -242,7 +242,7 @@ replacing it. `dispose()` takes it away.
 
 ```ts
 // server/rules.ts
-import { defineGame } from "@ohmygame/game-sdk/game";
+import { defineGame } from "@tibum/game-sdk/game";
 
 export default defineGame({
   players: { min: 2, max: 4 },
@@ -268,7 +268,7 @@ then sends each player only their view.
 ### Realtime rules (`host` or `lockstep`)
 
 ```ts
-import { defineRealtimeGame } from "@ohmygame/game-sdk/game";
+import { defineRealtimeGame } from "@tibum/game-sdk/game";
 
 export default defineRealtimeGame({
   players: { min: 1, max: 8 },
@@ -327,7 +327,7 @@ actions; rules with `playerView` are not predicted.
 ### Testing rules
 
 Test a game's own rules (`host` and `lockstep`) in memory with
-`simulateRoom(rules, { players: ["a", "b"] })` from `@ohmygame/game-sdk/testing`:
+`simulateRoom(rules, { players: ["a", "b"] })` from `@tibum/game-sdk/testing`:
 the same code a room runs, a clock only the test moves, and seeded random
 numbers. Check at least that legal moves are accepted, illegal ones and moves
 out of turn are refused with a clear message, the match ends with the right
@@ -335,8 +335,8 @@ winners, each player's `view(id)` holds nothing hidden from them, timeouts do
 what the rules say, and, for realtime rules, ticks, `join` and `leave`.
 
 Register tests with `test(name, fn)` from the same module; a test fails when
-it throws, for example from `node:assert`. In OhMyGame, put them in
-`server/rules.test.ts`, import from `../src/ohmygame/testing.js`, and run them
+it throws, for example from `node:assert`. In Tibum, put them in
+`server/rules.test.ts`, import from `../src/tibum/testing.js`, and run them
 with the `multiplayer_rules_test` tool.
 
 ```ts
@@ -396,7 +396,7 @@ arrives, or sliding toward each over a fixed time, makes them stop and jump; fee
 them to a `Smoother` and draw what it gives each frame:
 
 ```ts
-import { Smoother } from "./ohmygame/multiplayer.js";
+import { Smoother } from "./tibum/multiplayer.js";
 const others = new Smoother({ intervalMs: client.tickMs });
 // onSnapshot: for each other player, others.push(playerId, { x, y });
 // every frame: const drawn = others.get(playerId); // { x, y }, or undefined at first
@@ -437,14 +437,14 @@ const others = new Smoother({ intervalMs: client.tickMs });
 
 ## Local and published
 
-- **In OhMyGame**: `game_sdk_setup` adds saves and leaderboards and
+- **In Tibum**: `game_sdk_setup` adds saves and leaderboards and
   `multiplayer_setup` adds rooms; both write `manifest.json` for the local game
   service. Publishing rewrites it for the online service. Do not copy production
   URLs into it to "test online"; publish instead.
-- **Outside OhMyGame**: run the open-source service from this repository's
-  `sdk/server` yourself (`ohmygame-server dev <game-directory>`, or
-  `createMultiplayerServer` in your own code) and write `manifest.json` for it. OhMyGame accounts and OhMyGame's hosted
-  service are available only to games published on OhMyGame.
+- **Outside Tibum**: run the open-source service from this repository's
+  `sdk/server` yourself (`tibum-server dev <game-directory>`, or
+  `createMultiplayerServer` in your own code) and write `manifest.json` for it. Tibum accounts and Tibum's hosted
+  service are available only to games published on Tibum.
 
 ## Checklist before finishing a change
 

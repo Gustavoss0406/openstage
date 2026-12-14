@@ -1,5 +1,5 @@
-// Copied from OhMyGame packages/games/src/gomoku-board.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
-import { isRecord } from "@ohmygame/game-sdk/protocol";
+// Copied from Tibum packages/games/src/gomoku-board.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
+import { isRecord } from "@tibum/game-sdk/protocol";
 
 export const GOMOKU_SIZE = 15;
 export type GomokuCell = 0 | 1 | 2;

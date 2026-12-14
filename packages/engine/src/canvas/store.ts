@@ -1,5 +1,5 @@
-// Writing the canvas's files in .ohmygame/canvas: index.json, boards/<id>.json, and tables/<id>.json;
-// the asset registry .ohmygame/assets.json and a record per generation in .ohmygame/jobs/.
+// Writing the canvas's files in .tibum/canvas: index.json, boards/<id>.json, and tables/<id>.json;
+// the asset registry .tibum/assets.json and a record per generation in .tibum/jobs/.
 // Each file is written beside and renamed into place; one change at a time per project, in this engine.
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -71,20 +71,20 @@ async function writeAtomic(file: string, text: string): Promise<void> {
 }
 const writeJson = (file: string, value: unknown) => writeAtomic(file, `${JSON.stringify(value, null, 2)}\n`);
 
-/** Where a project's canvas is: OhMyGame's, beside its other files in .ohmygame, apart from the game's. */
-export const CANVAS_FOLDER = path.join(".ohmygame", "canvas");
+/** Where a project's canvas is: Tibum's, beside its other files in .tibum, apart from the game's. */
+export const CANVAS_FOLDER = path.join(".tibum", "canvas");
 
 const indexFile = (root: string) => path.join(root, CANVAS_FOLDER, "index.json");
 const boardFile = (root: string, id: string) => path.join(root, CANVAS_FOLDER, "boards", `${id}.json`);
 /** The asset registry: the project's media the canvas knows, by id. */
-export const ASSETS_FILE = path.join(".ohmygame", "assets.json");
+export const ASSETS_FILE = path.join(".tibum", "assets.json");
 const assetsFile = (root: string) => path.join(root, ASSETS_FILE);
-const jobsFolder = (root: string) => path.join(root, ".ohmygame", "jobs");
+const jobsFolder = (root: string) => path.join(root, ".tibum", "jobs");
 
 export async function readIndex(root: string): Promise<CanvasIndex | undefined> {
   const value = (await readJson(indexFile(root))) as CanvasIndex | undefined;
   if (value === undefined) return undefined;
-  if (value.version !== 1 || !Array.isArray(value.boards)) throw new EngineError("conflict", ".ohmygame/canvas/index.json isn't a canvas index this version knows.");
+  if (value.version !== 1 || !Array.isArray(value.boards)) throw new EngineError("conflict", ".tibum/canvas/index.json isn't a canvas index this version knows.");
   return value;
 }
 
@@ -102,13 +102,13 @@ export async function ensureIndex(root: string): Promise<CanvasIndex> {
 
 const emptyBoard = (id: string): Board => ({ id, version: 2, viewport: { width: 1280, height: 720 }, nodes: [], edges: [] });
 
-/** The most boards a canvas holds, as OhMyGame's. */
+/** The most boards a canvas holds, as Tibum's. */
 export const MAX_BOARDS = 100;
 
 export type BoardChange = { add: string } | { board: string; rename: string } | { board: string; move: "up" | "down" } | { board: string; remove: true };
 
 /**
- * Adds, renames, moves or removes a board as OhMyGame's app does: an empty name is "Untitled", there are at most
+ * Adds, renames, moves or removes a board as Tibum's app does: an empty name is "Untitled", there are at most
  * MAX_BOARDS and always one, and a removed board's documents, tables and files stay. Call inside the canvas lock.
  * Returns the board changed (or added) and the index after.
  */
@@ -151,8 +151,8 @@ export async function readBoard(root: string, id: string): Promise<Board> {
   if (!ID.test(id)) throw new EngineError("invalid_input", `Board id ${id} isn't a file name`);
   const value = (await readJson(boardFile(root, id))) as Board | undefined;
   if (value === undefined) return { id, version: 2, viewport: { width: 1280, height: 720 }, nodes: [], edges: [] };
-  if (typeof value !== "object" || !Array.isArray(value.nodes)) throw new EngineError("conflict", `.ohmygame/canvas/boards/${id}.json isn't a board.`);
-  if (value.version !== 2) throw new EngineError("conflict", `.ohmygame/canvas/boards/${id}.json is from another version of OhMyGame, so it was left as it is.`);
+  if (typeof value !== "object" || !Array.isArray(value.nodes)) throw new EngineError("conflict", `.tibum/canvas/boards/${id}.json isn't a board.`);
+  if (value.version !== 2) throw new EngineError("conflict", `.tibum/canvas/boards/${id}.json is from another version of Tibum, so it was left as it is.`);
   return { ...value, edges: Array.isArray(value.edges) ? value.edges : [] };
 }
 
@@ -185,7 +185,7 @@ export async function readTable(root: string, id: string): Promise<CanvasTable |
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id)) return undefined;
   const value = await readJson(tableFile(root, id));
   if (value === undefined) return undefined;
-  if (!isTable(value) || value.id !== id) throw new EngineError("conflict", `.ohmygame/canvas/tables/${id}.json isn't a table this version knows.`);
+  if (!isTable(value) || value.id !== id) throw new EngineError("conflict", `.tibum/canvas/tables/${id}.json isn't a table this version knows.`);
   return value;
 }
 
@@ -193,7 +193,7 @@ export async function readAssets(root: string): Promise<Record<string, Asset>> {
   const value = (await readJson(assetsFile(root))) as { version?: number; assets?: Record<string, Asset> } | undefined;
   if (value === undefined) return {};
   if (value.version === 2 && typeof value.assets === "object" && value.assets) return value.assets;
-  throw new EngineError("conflict", ".ohmygame/assets.json is from another version of OhMyGame or damaged, so it was left as it is.");
+  throw new EngineError("conflict", ".tibum/assets.json is from another version of Tibum or damaged, so it was left as it is.");
 }
 
 /** Records a project file (project-relative) and returns its id; a file already recorded keeps its id, name, and non-generic provenance. */

@@ -1,4 +1,4 @@
-import type { GameAdapter } from "@ohmygame/server";
+import type { GameAdapter } from "@tibum/server";
 import { createArenaAdapter } from "./arena.js";
 import { createGomokuAdapter } from "./gomoku.js";
 import { createRoamAdapter } from "./roam.js";
@@ -11,7 +11,7 @@ export { createRoamAdapter, ROAM_UNITS_PER_SECOND, spawnRoamPlayer, stepRoam } f
 export { createStonesAdapter } from "./stones.js";
 export { MATCH_WINS } from "./match-board.js";
 
-/** The rules OhMyGame offers its games. The service runs only the rules it is given. */
+/** The rules Tibum offers its games. The service runs only the rules it is given. */
 export type BuiltInAdapterId = "gomoku" | "stones" | "arena" | "roam";
 export const BUILT_IN_ADAPTER_IDS: readonly BuiltInAdapterId[] = ["gomoku", "stones", "arena", "roam"];
 

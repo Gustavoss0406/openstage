@@ -170,24 +170,24 @@ describe("applying an update", () => {
   });
 
   test("Windows NSIS update arguments keep /D= last and unquoted and toggle post-update restart", () => {
-    expect(setupName("0.2.0")).toBe("OhMyGame-0.2.0-win-x64-setup.exe");
-    const withRestart = setupUpdateArgs("C:\\Users\\demo\\AppData\\Local\\OhMyGame", { afterPid: 4242, restart: true });
+    expect(setupName("0.2.0")).toBe("Tibum-0.2.0-win-x64-setup.exe");
+    const withRestart = setupUpdateArgs("C:\\Users\\demo\\AppData\\Local\\Tibum", { afterPid: 4242, restart: true });
     expect(withRestart).toEqual([
       "/S",
       "/UPDATE",
       "/NS",
       "/AFTER=4242",
       "/OMG_RESTART",
-      "/D=C:\\Users\\demo\\AppData\\Local\\OhMyGame",
+      "/D=C:\\Users\\demo\\AppData\\Local\\Tibum",
     ]);
     // NSIS GetOptions prefix-matches Tauri's built-in /R flag; never emit a /R* flag.
     expect(withRestart.some((arg) => arg.toUpperCase().startsWith("/R"))).toBe(false);
-    expect(setupUpdateArgs("C:\\Users\\demo\\AppData\\Local\\OhMyGame", { afterPid: 4242, restart: false })).toEqual([
+    expect(setupUpdateArgs("C:\\Users\\demo\\AppData\\Local\\Tibum", { afterPid: 4242, restart: false })).toEqual([
       "/S",
       "/UPDATE",
       "/NS",
       "/AFTER=4242",
-      "/D=C:\\Users\\demo\\AppData\\Local\\OhMyGame",
+      "/D=C:\\Users\\demo\\AppData\\Local\\Tibum",
     ]);
   });
 
@@ -261,9 +261,9 @@ describe("omg update", () => {
     const started = Date.now();
     const updating = client.run("update", {});
     await new Promise((resolve) => setTimeout(resolve, 300));
-    await expect(client.run("update", {})).rejects.toMatchObject({ body: { code: "conflict", message: "OhMyGame is already being updated." } });
+    await expect(client.run("update", {})).rejects.toMatchObject({ body: { code: "conflict", message: "Tibum is already being updated." } });
     expect((await updating).text).toBe("Updated omg 0.1.0 → 0.2.0. The engine starts again with it.");
-    await expect(client.run("status", {})).rejects.toMatchObject({ body: { code: "unavailable", message: "OhMyGame is updating to 0.2.0 and starts again in a moment." } });
+    await expect(client.run("status", {})).rejects.toMatchObject({ body: { code: "unavailable", message: "Tibum is updating to 0.2.0 and starts again in a moment." } });
     expect(seen).toContainEqual({});
     expect(Date.now() - started).toBeGreaterThan(1000);
     expect(await client.job((slow as { job: { id: string } }).job.id)).toMatchObject({ result: { text: "Done after 1500 ms" } });
@@ -396,7 +396,7 @@ describe("self-contained macOS .app bundle updates", () => {
     mkdirSync(path.join(appPath, "Contents/MacOS"), { recursive: true });
     mkdirSync(path.join(appPath, "Contents/Resources/omg/engine"), { recursive: true });
     writeFileSync(path.join(appPath, "Contents/MacOS/omg"), `#!/bin/sh\necho ${version}\n`, { mode: 0o755 });
-    writeFileSync(path.join(appPath, "Contents/MacOS/ohmygame-desktop"), `#!/bin/sh\necho ${version}\n`, { mode: 0o755 });
+    writeFileSync(path.join(appPath, "Contents/MacOS/tibum-desktop"), `#!/bin/sh\necho ${version}\n`, { mode: 0o755 });
     writeFileSync(path.join(appPath, "Contents/Resources/omg/VERSION"), `${version}\n`);
     if (pubkey) writeFileSync(path.join(appPath, "Contents/Resources/omg/update-pubkey"), `${pubkey}\n`);
   }
@@ -404,11 +404,11 @@ describe("self-contained macOS .app bundle updates", () => {
   function publishMac(version: string, options: { signer?: ReturnType<typeof makeMinisignKey>; signedVersion?: string; omitSig?: boolean; mirrorUrl?: string } = {}) {
     const staging = path.join(temp, "mac-staging");
     rmSync(staging, { recursive: true, force: true, maxRetries: 20 });
-    makeApp(path.join(staging, "OhMyGame.app"), version, options.signer?.pubkey);
+    makeApp(path.join(staging, "Tibum.app"), version, options.signer?.pubkey);
     const arch = process.arch === "arm64" ? "arm64" : "x64";
-    const file = `OhMyGame-${version}-${arch}.app.tar.gz`;
+    const file = `Tibum-${version}-${arch}.app.tar.gz`;
     const archive = path.join(release, file);
-    execFileSync(TAR, ["-czf", archive, "-C", staging, "OhMyGame.app"], { env: { ...process.env, COPYFILE_DISABLE: "1" } });
+    execFileSync(TAR, ["-czf", archive, "-C", staging, "Tibum.app"], { env: { ...process.env, COPYFILE_DISABLE: "1" } });
     const sha = createHash("sha256").update(readFileSync(archive)).digest("hex");
     writeFileSync(`${archive}.sha256`, `${sha}  ${file}\n`);
     const signature =
@@ -429,14 +429,14 @@ describe("self-contained macOS .app bundle updates", () => {
     writeFileSync(path.join(release, "macos-update.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   }
 
-  test("verifies signed version, streams download progress, swaps OhMyGame.app in place, and relaunches its bundled CLI", async () => {
+  test("verifies signed version, streams download progress, swaps Tibum.app in place, and relaunches its bundled CLI", async () => {
     const signer = makeMinisignKey();
     const appDir = path.join(temp, "external-volume");
-    const appPath = path.join(appDir, "OhMyGame.app");
+    const appPath = path.join(appDir, "Tibum.app");
     makeApp(appPath, "0.1.0", signer.pubkey);
     expect(isMacApp(appPath)).toBe(true);
 
-    // Reject a mismatched signed version (downgrade attempt) without modifying OhMyGame.app.
+    // Reject a mismatched signed version (downgrade attempt) without modifying Tibum.app.
     publishMac("0.2.0", { signer, signedVersion: "0.1.5" });
     await expect(applyUpdate(appPath, release, undefined, { verifyCodesign: false })).rejects.toThrow("is for version 0.1.5, not 0.2.0");
     expect(readFileSync(path.join(appPath, "Contents/Resources/omg/VERSION"), "utf8")).toBe("0.1.0\n");
@@ -446,7 +446,7 @@ describe("self-contained macOS .app bundle updates", () => {
     await expect(applyUpdate(appPath, release, undefined, { verifyCodesign: false })).rejects.toThrow("missing its signature");
     expect(readFileSync(path.join(appPath, "Contents/Resources/omg/VERSION"), "utf8")).toBe("0.1.0\n");
 
-    // Reject malformed manifests, invalid URLs, and path-traversal archive names without modifying OhMyGame.app.
+    // Reject malformed manifests, invalid URLs, and path-traversal archive names without modifying Tibum.app.
     writeFileSync(path.join(release, "macos-update.json"), "null\n");
     await expect(applyUpdate(appPath, release, undefined, { verifyCodesign: false })).rejects.toThrow("manifest is invalid");
     writeFileSync(path.join(release, "macos-update.json"), JSON.stringify({ version: "0.2.0", platforms: { [macPlatformKey()]: { url: "not-a-url" } } }));
@@ -493,7 +493,7 @@ describe("self-contained macOS .app bundle updates", () => {
       void downloading;
       expect(readFileSync(path.join(appPath, "Contents/Resources/omg/VERSION"), "utf8")).toBe("0.2.0\n");
       expect(engine.relaunch).toBe(path.join(appPath, "Contents/MacOS/omg"));
-      expect(readdirSync(appDir)).toEqual(["OhMyGame.app"]);
+      expect(readdirSync(appDir)).toEqual(["Tibum.app"]);
     } finally {
       server.close();
     }

@@ -1,4 +1,4 @@
-// Settings › Account: signed-in identity (avatar + inline display-name edit), sign-in methods link, OhMyGame
+// Settings › Account: signed-in identity (avatar + inline display-name edit), sign-in methods link, Tibum
 // subscription (plan, monthly included quota, Stripe Checkout / Portal), 30-day usage history, daily free 3D quotas,
 // and GitHub publishing account status.
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
@@ -12,7 +12,7 @@ import { Alert, Avatar, Badge, Button, Dialog, IconButton, Input, Loading } from
 import { GitHubIcon, openSignIn, renameAccount, signOut, useUser } from "./account.tsx";
 import { failure, Group, Row } from "./settings.tsx";
 
-const DEFAULT_ACCOUNT_URL = "https://account.ohmygame.ai";
+const DEFAULT_ACCOUNT_URL = "https://account.tibum.app";
 const FOCUS_COOLDOWN_MS = 30_000;
 const BILLING_RETURN_MIN_MS = 2_000;
 const ACTIVATION_POLL_DELAYS_MS = [4_000, 8_000, 15_000, 30_000] as const;
@@ -233,7 +233,7 @@ function AccountName({ name }: { name: string }) {
   );
 }
 
-/** Modal listing Free + monthly plans (aligned grid modeled after account.ohmygame.ai) with direct Stripe Checkout. */
+/** Modal listing Free + monthly plans (aligned grid modeled after account.tibum.app) with direct Stripe Checkout. */
 function PlansDialog({
   open,
   onClose,
@@ -457,7 +457,7 @@ function PlansDialog({
                   </ul>
                   <div className="settings-plan-action">
                     {isCurrent && granted ? (
-                      <p className="settings-plan-status">{t("settings.account.grantedByOhMyGame")}</p>
+                      <p className="settings-plan-status">{t("settings.account.grantedByTibum")}</p>
                     ) : isCurrent && activating ? (
                       <p className="settings-plan-status">
                         <Spinner size="xs" />
@@ -738,7 +738,7 @@ function SubscriptionAndUsage({ onDashboardUrl }: { onDashboardUrl: (url: string
     : granted
       ? renewalDate
         ? t("settings.account.grantedEndsOn", { date: renewalDate })
-        : t("settings.account.grantedByOhMyGame")
+        : t("settings.account.grantedByTibum")
       : !renewalDate
         ? undefined
         : current.cancel_at_period_end

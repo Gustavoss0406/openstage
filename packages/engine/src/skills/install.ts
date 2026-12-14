@@ -1,4 +1,4 @@
-// Installing Skills (`omg skill add`), as OhMyGame's: a source holds one Skill or many, each a folder with a SKILL.md.
+// Installing Skills (`omg skill add`), as Tibum's: a source holds one Skill or many, each a folder with a SKILL.md.
 // Sources: a folder or a zip on this computer, a market Skill by `publisher/name` (with the Skills it links to), or
 // GitHub (`github:owner/repo[@tag]`, a github.com address, or `owner/repo` the market doesn't know): a release, else
 // the repository as it is, or the folder an address names. A Skill goes to the engine's `skills/` (every project) or
@@ -278,7 +278,7 @@ interface Records {
 const recordsFile = (home: string) => path.join(home, "skills.json");
 const placeKey = (place: Place) => (place.scope === "global" ? "global" : place.root);
 
-/** Where Skills came from; a file OhMyGame can't read is left as it is, and installing waits. */
+/** Where Skills came from; a file Tibum can't read is left as it is, and installing waits. */
 function loadRecords(home: string): Stored<Records> {
   return readStored<Records>(recordsFile(home), { version: 1, places: {} }, (value) => {
     if (value.version !== 1 || !value.places || typeof value.places !== "object" || Array.isArray(value.places)) return undefined;
@@ -286,7 +286,7 @@ function loadRecords(home: string): Stored<Records> {
   });
 }
 
-/** Where an installed Skill came from, if OhMyGame installed it. */
+/** Where an installed Skill came from, if Tibum installed it. */
 export function recordOf(home: string, place: Place, name: string): Record_ | undefined {
   return loadRecords(home).value.places[placeKey(place)]?.[name];
 }
@@ -296,7 +296,7 @@ export function recordsAt(home: string, place: Place): Record<string, Record_> {
   return { ...loadRecords(home).value.places[placeKey(place)] };
 }
 
-/** The market ids of the Skills OhMyGame installed from the market, anywhere. */
+/** The market ids of the Skills Tibum installed from the market, anywhere. */
 export function installedIds(home: string): Set<string> {
   return new Set(Object.values(loadRecords(home).value.places).flatMap((place) => Object.values(place).flatMap((record) => (record.id ? [record.id] : []))));
 }
@@ -323,7 +323,7 @@ export function install(home: string, place: Place, staged: Staged, skills: Foun
   mkdirSync(folder, { recursive: true });
   for (const skill of skills) {
     // Copied beside it first, so a Skill is either the old one or the whole new one.
-    const temporary = path.join(folder, `.ohmygame-staging-${randomBytes(4).toString("hex")}`);
+    const temporary = path.join(folder, `.tibum-staging-${randomBytes(4).toString("hex")}`);
     cpSync(skill.folder, temporary, { recursive: true });
     const installedFolder = path.join(folder, skill.name);
     rmSync(installedFolder, { recursive: true, force: true });
@@ -357,7 +357,7 @@ export function move(home: string, from: Place, to: Place, name: string, replace
   if (existsSync(target) && !replace) throw new EngineError("conflict", `${name} is already there`, { next: "add --replace to replace it" });
   mkdirSync(folder, { recursive: true });
   // Copied beside it first, so the one there is either the old one or the whole moved one.
-  const temporary = path.join(folder, `.ohmygame-staging-${randomBytes(4).toString("hex")}`);
+  const temporary = path.join(folder, `.tibum-staging-${randomBytes(4).toString("hex")}`);
   cpSync(source, temporary, { recursive: true, verbatimSymlinks: true });
   rmSync(target, { recursive: true, force: true });
   renameSync(temporary, target);

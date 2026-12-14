@@ -1,4 +1,4 @@
-// One project, in OhMyGame's project frame (project-frame.tsx): the rail of projects, the title bar with the
+// One project, in Tibum's project frame (project-frame.tsx): the rail of projects, the title bar with the
 // project's name and Share, and the panels in four areas that tabs drag between (panels.tsx): the chat on the left,
 // the game, the canvas and whatever else is open in the middle until moved. On a phone the panels share one area,
 // the game first.
@@ -111,7 +111,7 @@ export interface ProjectFile {
   modifiedAt?: string;
 }
 
-const RAIL_HIDDEN_KEY = "ohmygame:project-rail-hidden";
+const RAIL_HIDDEN_KEY = "tibum:project-rail-hidden";
 
 export function Project({ name, paid }: { name: string; paid: Set<string> }) {
   const { projects, error, retry } = useProjectsState();
@@ -326,7 +326,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
       },
     );
   }, [client]);
-  // A plugin project (its ohmygame.json names the plugin's folder) opens on its first declared page or Plugin panel.
+  // A plugin project (its tibum.json names the plugin's folder) opens on its first declared page or Plugin panel.
   const [pluginProject, setPluginProject] = useState(kind === "plugin" || Boolean(project.plugin));
   const ownPluginState = useProjectPlugin(client, project.root, project.pluginInfo?.name);
   const ownPlugin = ownPluginState.plugin;
@@ -395,7 +395,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
       return updated;
     });
   }, [ownPlugin, ownPages, ownPageIds, pluginProject, project.root, firstOpen, openChatOnLoad]);
-  // One area filling the body for a while, as OhMyGame's Maximize; the others stay mounted out of sight.
+  // One area filling the body for a while, as Tibum's Maximize; the others stay mounted out of sight.
   const [maximized, setMaximized] = useState<AreaId>();
   // Where panels open when they aren't in the layout, as the registry has it (plugin pages say so themselves).
   const homes = useRef(new Map<PanelId, AreaId>());
@@ -484,7 +484,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
     setPlaying(false);
   };
   // The game follows its files: reloaded a moment after they change, or, while an agent is at work, once its turn
-  // ends. Assets and files refresh immediately on `project.changed` (including `.ohmygame/media/` and even while an
+  // ends. Assets and files refresh immediately on `project.changed` (including `.tibum/media/` and even while an
   // agent is working or preview hasn't built). Every `omg play` run refreshes the Playtest panel at once.
   useEffect(() => {
     let working = false;
@@ -503,7 +503,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
         const changed = event.data as ProjectChangedEvent;
         if (changed.project !== project.root) return;
         const files = changed.files ?? [];
-        const touchedGame = !files.length || files.some((file) => !file.startsWith(".ohmygame/"));
+        const touchedGame = !files.length || files.some((file) => !file.startsWith(".tibum/"));
         if (touchedGame) loadContents();
         else loadAssets();
         return;
@@ -542,7 +542,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
   };
 
   // The canvas board open and what is selected on it, which the chat sends with a message while the canvas is in
-  // sight (as OhMyGame's). On a phone the chat takes the place of what was shown: the canvas just left still counts.
+  // sight (as Tibum's). On a phone the chat takes the place of what was shown: the canvas just left still counts.
   const [canvasFocus, setCanvasFocus] = useState<CanvasFocus>();
   const phoneBeside = useRef<PanelId>(phoneActive);
   if (phoneActive !== "chat") phoneBeside.current = phoneActive;
@@ -581,7 +581,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
   });
   const makerPage = pluginPages?.find((page) => page.plugin === "taptap-maker");
 
-  // Picking an element in the game, as OhMyGame's: the preview's bridge (preview/bridge.ts) says it is there, takes
+  // Picking an element in the game, as Tibum's: the preview's bridge (preview/bridge.ts) says it is there, takes
   // the next click as a pick while asked to, and posts it back. Only a pick asked of the game shown here is taken;
   // picks go with the next message.
   const gameFrame = useRef<HTMLIFrameElement>(null);
@@ -599,14 +599,14 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
   useEffect(
     () =>
       game.listen((said) => {
-        const data = said as { ohmygame?: string; pick?: unknown } | null;
+        const data = said as { tibum?: string; pick?: unknown } | null;
         if (!data || typeof data !== "object") return;
         // Every document the game loads says so first, a reload from inside the game too: its errors start clean.
-        if (data.ohmygame === "bridge") {
+        if (data.tibum === "bridge") {
           setPickable(true);
           setGameErrors([]);
         }
-        if (data.ohmygame === "game-error" && typeof (data as { message?: unknown }).message === "string" && (data as { message: string }).message.trim()) {
+        if (data.tibum === "game-error" && typeof (data as { message?: unknown }).message === "string" && (data as { message: string }).message.trim()) {
           const { message, where } = data as { message: string; where?: unknown };
           const whereText = typeof where === "string" && where.trim() ? where.trim() : undefined;
           const text = `${message}${whereText && !message.includes(whereText) ? `\n    at ${whereText}` : ""}`;
@@ -615,7 +615,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
             return [...list, { text, ...(whereText ? { where: whereText } : {}) }];
           });
         }
-        if (data.ohmygame !== "picked" || !pickingNow.current) return;
+        if (data.tibum !== "picked" || !pickingNow.current) return;
         setPicking(false);
         const pick = pickedElement(data.pick);
         if (!pick) return;
@@ -632,7 +632,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
     setGameErrors([]);
   }, [gameMounted]);
   useEffect(() => {
-    game.post({ ohmygame: "pick", active: picking });
+    game.post({ tibum: "pick", active: picking });
     if (!picking) return;
     const escape = (event: globalThis.KeyboardEvent) => event.key === "Escape" && setPicking(false);
     window.addEventListener("keydown", escape);
@@ -656,7 +656,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
     setPicking(false);
     setGameErrors([]);
   }, [preview, reloads]);
-  // The Design panel, as OhMyGame's: a document the next message carries whole, text picked in it quoted into the box,
+  // The Design panel, as Tibum's: a document the next message carries whole, text picked in it quoted into the box,
   // and "Save style as Skill" asked from the canvas, which the box puts on the next message.
   const toast = useToast();
   const [quote, setQuote] = useState<{ text: string; at: number }>();
@@ -835,7 +835,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
         </IconButton>
       </div>
     ),
-    // As OhMyGame's code panel: the file opens in its default app, an editor or its folder on this computer; a page
+    // As Tibum's code panel: the file opens in its default app, an editor or its folder on this computer; a page
     // anywhere can open it in a tab of its own.
     ...(codeFile && files?.some((file) => file.path === codeFile)
       ? {
@@ -871,7 +871,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
         <DropdownMenu
           placement="bottom-end"
           items={[
-            // As OhMyGame's: recording in the More menu, once the game's page can record (its bridge said so).
+            // As Tibum's: recording in the More menu, once the game's page can record (its bridge said so).
             ...(pickable && preview && !noPage && recording.status === "idle" ? [{ label: t("gameRecording.start"), icon: <Circle size="md" />, onSelect: recording.start }] : []),
             ...(preview && !noPage ? [{ label: t("game.openInBrowser"), icon: <ExternalLink size="md" />, onSelect: () => void open(preview, "_blank", "noreferrer") }] : []),
             ...(preview && !noPage && previewLan ? [{ label: t("game.playOnPhone"), icon: <Smartphone size="sm" />, onSelect: () => setPhoneQrOpen(true) }] : []),
@@ -1230,7 +1230,7 @@ function Rail({ current, projects, chatContext }: { current: ProjectInfo; projec
   );
 }
 
-/** OhMyGame's game panel: the preview filling the panel. */
+/** Tibum's game panel: the preview filling the panel. */
 /** A picked element as the bridge sent it, if it is one: a page can post anything. */
 function pickedElement(value: unknown): PickedElement | undefined {
   if (!value || typeof value !== "object") return undefined;

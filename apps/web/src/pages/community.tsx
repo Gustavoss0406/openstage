@@ -1,7 +1,7 @@
-// Community (/community): the games people published to OhMyGame, as OhMyGame's Community pages list them
+// Community (/community): the games people published to Tibum, as Tibum's Community pages list them
 // (games.tsx, community-filters.tsx, community-game-card.tsx, community-profile.tsx, community-comments.tsx): the sort
 // chips, the time and the search over cover cards with the maker and likes, over `omg community` (every listed game,
-// filtered and sorted here as OhMyGame's are, revealed incrementally). A card opens the game's page (/community/<id>,
+// filtered and sorted here as Tibum's are, revealed incrementally). A card opens the game's page (/community/<id>,
 // `omg community <id>`), where it plays, with its views, likes (`omg like`), comments (`omg comment`), F fullscreen,
 // Share dialog (link + QR), and More games; a maker's name opens their page (/community/creators/<id>, `omg creator <id>`),
 // and My games is the account's own, unlisted ones too.
@@ -90,7 +90,7 @@ const day = (value: string) => new Date(value).toLocaleDateString(language(), { 
 const creatorPath = (id: string) => `/community/creators/${encodeURIComponent(id)}`;
 const readable = (url: string) => url.replace(/^https?:\/\//, "");
 
-/** OhMyGame's filterCommunityGames: words in the title, description or maker; first listed in the period; sorted. */
+/** Tibum's filterCommunityGames: words in the title, description or maker; first listed in the period; sorted. */
 function filtered(games: Game[], filters: Filters, now = Date.now()): Game[] {
   const query = filters.search.trim().toLocaleLowerCase();
   const since = filters.period === "all" ? -Infinity : now - (filters.period === "week" ? 7 : 30) * 86_400_000;
@@ -212,7 +212,7 @@ function goneEverywhere(account: string, game: Game) {
   keptAt.delete(`community-game:${account}:${game.id}`);
 }
 
-// The list's filters and scroll stay while the app is open, as OhMyGame's.
+// The list's filters and scroll stay while the app is open, as Tibum's.
 let lastFilters = DEFAULT_FILTERS;
 let lastScroll = 0;
 // The games playing in a window of their own (by address), so coming back to one's page doesn't start a second copy;
@@ -361,7 +361,7 @@ function GridSkeleton({ count: cards }: { count: number }) {
   );
 }
 
-/** Empty and error states, centered where the grid would be, as OhMyGame's CommunityState. */
+/** Empty and error states, centered where the grid would be, as Tibum's CommunityState. */
 function State({ children, tone, art, icon, action }: { children: ReactNode; tone?: "error"; art?: ReactNode; icon?: ReactNode; action?: ReactNode }) {
   return (
     <div className="community-state">
@@ -610,7 +610,7 @@ function useSharedProjects(on: boolean, account: string | undefined): Map<string
 }
 
 /**
- * One's own game's menu, on its page and its card, as OhMyGame's (community-game-actions.tsx): edit its title and
+ * One's own game's menu, on its page and its card, as Tibum's (community-game-actions.tsx): edit its title and
  * description (`omg share edit`), open the project it came from, publish an update from it, and unpublish it (`omg share remove`).
  */
 function OwnerMenu({ game, project, onChange, onGone }: { game: Game; project?: string; onChange: (game: Game) => void; onGone: () => void }) {
@@ -781,7 +781,7 @@ function NativePlayer({ url, title }: { url: string; title: string }) {
 
 /**
  * A game's page (/community/<id>): it plays here, under its title, maker, views and likes, then its comments and More
- * games, as on OhMyGame's. F toggles fullscreen; Share opens link + QR; the play button gives it a window of its own.
+ * games, as on Tibum's. F toggles fullscreen; Share opens link + QR; the play button gives it a window of its own.
  */
 export function CommunityGame({ id }: { id: string }) {
   const account = useAccount();
@@ -972,7 +972,7 @@ export function CommunityGame({ id }: { id: string }) {
                     src={game.playUrl}
                     title={game.title}
                     onLoad={() => setLoaded(game.playUrl)}
-                    // A published game may open the OhMyGame sign-in popup, and save and copy what players make.
+                    // A published game may open the Tibum sign-in popup, and save and copy what players make.
                     sandbox="allow-downloads allow-forms allow-modals allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts"
                     allow="autoplay; fullscreen; gamepad; clipboard-write"
                   />
@@ -1117,7 +1117,7 @@ function GameShareDialog({ game, onClose }: { game: Game; onClose: () => void })
   );
 }
 
-/** "5 minutes ago" for the last week, then the date, as OhMyGame's commentTime. */
+/** "5 minutes ago" for the last week, then the date, as Tibum's commentTime. */
 function commentTime(value: string, now = Date.now()): string {
   const seconds = Math.round((Date.parse(value) - now) / 1000);
   const relative = new Intl.RelativeTimeFormat(language(), { numeric: "auto" });

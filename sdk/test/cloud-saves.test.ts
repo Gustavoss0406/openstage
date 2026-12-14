@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { init, isOhMyGameError, SAVE_MAX_BYTES, SAVE_MAX_KEYS, SCORE_SUBMITS_PER_MINUTE, type CloudConfig } from "@ohmygame/game-sdk";
-import { gameTokenAudience } from "@ohmygame/game-sdk/account-protocol";
+import { init, isTibumError, SAVE_MAX_BYTES, SAVE_MAX_KEYS, SCORE_SUBMITS_PER_MINUTE, type CloudConfig } from "@tibum/game-sdk";
+import { gameTokenAudience } from "@tibum/game-sdk/account-protocol";
 import type { AccountEnvironment } from "../game-sdk/src/account.js";
 import type { CloudStorage } from "../game-sdk/src/cloud.js";
-import { createMultiplayerServer, MemoryGameDataStore } from "@ohmygame/server";
+import { createMultiplayerServer, MemoryGameDataStore } from "@tibum/server";
 
 /** A browser's localStorage, one per simulated browser. */
 function browser(): Storage {
@@ -42,7 +42,7 @@ beforeAll(async () => {
       .setIssuedAt()
       .setExpirationTime("15m")
       .sign(privateKey);
-  directory = await mkdtemp(path.join(tmpdir(), "ohmygame-cloud-saves-"));
+  directory = await mkdtemp(path.join(tmpdir(), "tibum-cloud-saves-"));
   service = createMultiplayerServer({
     deployments: [],
     auth: { guestSecret: "a".repeat(32), accountIssuer: ISSUER, accountKeys },
@@ -123,15 +123,15 @@ describe("cloud saves in the browser SDK", () => {
     // Another tab of the same browser reads the copy the service now has.
     const service = (await open(browser())).storage;
     expect(await service.get("progress")).toBeUndefined();
-    const guestToken = JSON.parse(storage.getItem(`ohmygame:multiplayer:guest:${cloud.serverUrl}`)!).token as string;
+    const guestToken = JSON.parse(storage.getItem(`tibum:multiplayer:guest:${cloud.serverUrl}`)!).token as string;
     const response = await fetch(`${cloud.serverUrl}/v1/games/puzzle/saves/progress`, { headers: { Authorization: `Bearer ${guestToken}` } });
     expect(await response.json()).toMatchObject({ value: { level: 1 }, version: 1 });
 
     // An expired guest session renews as the same guest, who still has the save.
-    const key = `ohmygame:multiplayer:guest:${cloud.serverUrl}`;
+    const key = `tibum:multiplayer:guest:${cloud.serverUrl}`;
     storage.setItem(key, JSON.stringify({ ...JSON.parse(storage.getItem(key)!), expiresAt: Date.now() - 1000 }));
     for (const name of Object.keys(Object.fromEntries(Array.from({ length: storage.length }, (_, index) => [storage.key(index)!, 1]))))
-      if (name.startsWith("ohmygame:save:")) storage.removeItem(name);
+      if (name.startsWith("tibum:save:")) storage.removeItem(name);
     expect(await (await open(storage)).storage.get("progress")).toEqual({ level: 1 });
   });
 
@@ -163,18 +163,18 @@ describe("cloud saves in the browser SDK", () => {
     expect(await signedIn.storage.get("settings")).toBeUndefined();
   });
 
-  it("gives everything a guest kept to the OhMyGame account they sign in to, and a new guest after signing out", async () => {
+  it("gives everything a guest kept to the Tibum account they sign in to, and a new guest after signing out", async () => {
     const laptop = browser();
     const guest = await open(laptop);
     await guest.storage.set("progress", { level: 7 });
     await guest.storage.set("settings", { music: 0.5 });
     await guest.leaderboard.submit("guest-points", 42);
-    const guestKey = `ohmygame:multiplayer:guest:${cloud.serverUrl}`;
+    const guestKey = `tibum:multiplayer:guest:${cloud.serverUrl}`;
     expect(laptop.getItem(guestKey)).not.toBeNull();
 
-    // OhMyGame signs the player in: a session in this browser, as game.auth keeps it.
+    // Tibum signs the player in: a session in this browser, as game.auth keeps it.
     const signIn = async (storage: Storage) => {
-      storage.setItem(`ohmygame:account:${ISSUER}`, JSON.stringify({
+      storage.setItem(`tibum:account:${ISSUER}`, JSON.stringify({
         accessToken: await sign("dee", "Dee"),
         expiresAt: Date.now() + 600_000,
         player: { id: "dee", name: "Dee" },
@@ -205,9 +205,9 @@ describe("cloud saves in the browser SDK", () => {
     const guest = await open(laptop);
     await guest.storage.set("progress", { level: 30 });
     await guest.storage.set("settings", { music: 1 });
-    const guestKey = `ohmygame:multiplayer:guest:${cloud.serverUrl}`;
+    const guestKey = `tibum:multiplayer:guest:${cloud.serverUrl}`;
     const session = async (storage: Storage, accessToken: string) => {
-      storage.setItem(`ohmygame:account:${ISSUER}`, JSON.stringify({ accessToken, expiresAt: Date.now() + 600_000, player: { id: "eve", name: "Eve" } }));
+      storage.setItem(`tibum:account:${ISSUER}`, JSON.stringify({ accessToken, expiresAt: Date.now() + 600_000, player: { id: "eve", name: "Eve" } }));
       return init({ manifest: { cloud, account: { issuer: ISSUER } }, allowLocalhost: true, storage, accountEnvironment: page(storage) });
     };
 
@@ -231,7 +231,7 @@ describe("cloud saves in the browser SDK", () => {
     const game = await open(browser(), { token: () => sign("hoarder", "Hoarder") });
     for (let index = 0; index < SAVE_MAX_KEYS; index++) await game.storage.set(`slot-${index}`, index);
     const refused = await game.storage.set("one-more", 1).catch((cause: unknown) => cause);
-    expect(isOhMyGameError(refused, "quota_exceeded")).toBe(true);
+    expect(isTibumError(refused, "quota_exceeded")).toBe(true);
     // A refused save does not wait to be sent again.
     await game.storage.sync();
     expect(await game.storage.keys()).toHaveLength(SAVE_MAX_KEYS);

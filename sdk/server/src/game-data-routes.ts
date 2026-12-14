@@ -10,8 +10,8 @@ import {
   SCORE_SUBMITS_PER_MINUTE,
   type CloudErrorCode,
   type LeaderboardOrder,
-} from "@ohmygame/game-sdk/cloud-protocol";
-import { isRecord } from "@ohmygame/game-sdk/protocol";
+} from "@tibum/game-sdk/cloud-protocol";
+import { isRecord } from "@tibum/game-sdk/protocol";
 import type { MultiplayerAuth, MultiplayerIdentity } from "./auth.js";
 import { ConflictError, QuotaError, type ServerStore } from "./game-data.js";
 
@@ -21,8 +21,8 @@ export interface GameDataOptions {
   store: ServerStore;
   /**
    * Whether the service keeps data for this game. Defaults to every game, for local
-   * development and a service that runs only its own games. OhMyGame's service allows
-   * only games published to OhMyGame; see publishedGameCheck.
+   * development and a service that runs only its own games. Tibum's service allows
+   * only games published to Tibum; see publishedGameCheck.
    */
   allowGame?(gameId: string): boolean | Promise<boolean>;
   /** Days a guest's data stays after their last visit. Defaults to 30. */
@@ -42,7 +42,7 @@ export interface GameDataRateLimit {
 }
 
 /**
- * Allows a game when OhMyGame has it published, listed in Community or not:
+ * Allows a game when Tibum has it published, listed in Community or not:
  * GET {cloudApiUrl}/v1/published-games/{id} answers 200. Answers are cached, and a listed game is not checked again for cacheMs.
  */
 export function publishedGameCheck(cloudApiUrl: string, options: { cacheMs?: number; fetch?: typeof fetch } = {}) {

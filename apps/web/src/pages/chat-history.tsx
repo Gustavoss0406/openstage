@@ -1,4 +1,4 @@
-// The chat panel's history, as OhMyGame's (conversation-menu.tsx): the project's chats to switch between, rename and
+// The chat panel's history, as Tibum's (conversation-menu.tsx): the project's chats to switch between, rename and
 // archive, a search once there are many, the archived ones to bring back or delete for good, and what the shown chat's
 // agent is told (conversation-instructions-dialog.tsx).
 import type { ChatSummary } from "@omg/protocol";
@@ -261,7 +261,7 @@ export function ChatHistory({ state }: { state: ChatState }) {
   );
 }
 
-/** What OhMyGame tells the chat's agent, the person's own instructions, and the Skills and MCP servers it gets. */
+/** What Tibum tells the chat's agent, the person's own instructions, and the Skills and MCP servers it gets. */
 function InstructionsDialog({ load, onClose }: { load: () => Promise<ChatInstructions>; onClose: () => void }) {
   const [shown, setShown] = useState<ChatInstructions>();
   const [error, setError] = useState<string>();

@@ -7,7 +7,7 @@ import { language, onLanguage } from "./i18n.ts";
 import { startPath } from "./preferences.ts";
 import { ToastProvider, TooltipLayer } from "./ui/index.ts";
 import { WindowControls } from "./shell.tsx";
-import "./ohmygame.css";
+import "./tibum.css";
 import "./app.css";
 
 followAppearance();

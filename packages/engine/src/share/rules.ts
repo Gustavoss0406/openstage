@@ -3,8 +3,8 @@
 // players' browsers, never in the engine; here they load in a worker, so their top-level code doesn't run in the
 // engine, a hang is cut off, and whatever they start ends with the worker.
 //
-// OhMyGame bundled them with esbuild first. Node 24 reads TypeScript itself (types stripped), so the worker imports
-// the files as they are, with two of a bundler's habits: `./x.js` and `./x` find `./x.ts`, and `@ohmygame/game-sdk`'s
+// Tibum bundled them with esbuild first. Node 24 reads TypeScript itself (types stripped), so the worker imports
+// the files as they are, with two of a bundler's habits: `./x.js` and `./x` find `./x.ts`, and `@tibum/game-sdk`'s
 // rules entries (and the game's copy of them, before setup writes it) resolve to the engine's copy.
 import { access } from "node:fs/promises";
 import path from "node:path";
@@ -49,8 +49,8 @@ registerHooks({
     } catch (error) {
       if (!/^\\.{1,2}\\//.test(specifier)) throw error;
       // The game's copy of the SDK, which setup writes after reading the rules.
-      const copy = /(?:^|\\/)ohmygame\\/(define-game|testing)(?:\\.js)?$/.exec(specifier);
-      if (copy) return { url: workerData.sdk["@ohmygame/game-sdk/" + (copy[1] === "define-game" ? "game" : "testing")], shortCircuit: true };
+      const copy = /(?:^|\\/)tibum\\/(define-game|testing)(?:\\.js)?$/.exec(specifier);
+      if (copy) return { url: workerData.sdk["@tibum/game-sdk/" + (copy[1] === "define-game" ? "game" : "testing")], shortCircuit: true };
       for (const other of [specifier.replace(/\\.js$/, ".ts"), specifier + ".ts", specifier + ".js"]) {
         if (other === specifier) continue;
         try {
@@ -63,7 +63,7 @@ registerHooks({
 });
 const fail = (error) => parentPort.postMessage({ error: String((error && error.stack) || error) });
 if (workerData.mode === "inspect") {
-  Promise.all([import(workerData.file), import(workerData.sdk["@ohmygame/game-sdk/rules"])]).then(([module, { compileGame, tickMsOf }]) => {
+  Promise.all([import(workerData.file), import(workerData.sdk["@tibum/game-sdk/rules"])]).then(([module, { compileGame, tickMsOf }]) => {
     const rules = module.default ?? module.rules;
     const isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
     const fn = (value) => typeof value === "function";
@@ -83,11 +83,11 @@ if (workerData.mode === "inspect") {
     } });
   }, fail);
 } else {
-  globalThis.__OHMYGAME_RULES_TESTS__ = { tests: [] };
+  globalThis.__TIBUM_RULES_TESTS__ = { tests: [] };
   let current;
   process.on("unhandledRejection", (error) => parentPort.postMessage({ stray: current, error: String((error && error.message) || error) }));
   import(workerData.file).then(async () => {
-    for (const { name, run } of globalThis.__OHMYGAME_RULES_TESTS__.tests) {
+    for (const { name, run } of globalThis.__TIBUM_RULES_TESTS__.tests) {
       current = name;
       parentPort.postMessage({ start: name });
       const started = Date.now();
@@ -107,12 +107,12 @@ if (workerData.mode === "inspect") {
 async function sdkEntries(): Promise<Record<string, string>> {
   const entries: Record<string, string> = {};
   for (const [spec, file] of [
-    ["@ohmygame/game-sdk/game", "define-game.js"],
-    ["@ohmygame/game-sdk/testing", "testing.js"],
-    ["@ohmygame/game-sdk/rules", "rules.js"],
+    ["@tibum/game-sdk/game", "define-game.js"],
+    ["@tibum/game-sdk/testing", "testing.js"],
+    ["@tibum/game-sdk/rules", "rules.js"],
   ] as const) {
-    const found = await packageFile(`@ohmygame/game-sdk/dist/${file}`);
-    if (!found) throw new EngineError("unavailable", "This installation has no @ohmygame/game-sdk.");
+    const found = await packageFile(`@tibum/game-sdk/dist/${file}`);
+    if (!found) throw new EngineError("unavailable", "This installation has no @tibum/game-sdk.");
     entries[spec] = pathToFileURL(found).href;
   }
   return entries;

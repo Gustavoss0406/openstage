@@ -19,7 +19,7 @@ import { resolveProjectInput } from "../project/paths.ts";
 const TIMEOUT_MS = 5 * 60_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_BYTES = 32 * 1024 * 1024;
-const PROFILE = "ohmygame-image";
+const PROFILE = "tibum-image";
 const INSTRUCTIONS =
   "Generate exactly one image using your built-in image generation tool. Use the supplied reference images in their given order if present. Do not ask questions, run commands, edit files, use external tools or delegate. Do not substitute SVG, code, text or an API script for a generated image. If image generation is unavailable, report that failure.";
 /** Codex features that give a thread tools or run the person's own code; Codex ignores names it doesn't know. */
@@ -146,7 +146,7 @@ async function generate(command: string[], prompt: string, images: string[], sig
   });
   done.catch(() => {});
   try {
-    await Promise.race([server.request("initialize", { clientInfo: { name: "ohmygame", title: "OhMyGame", version: "0.1.0" }, capabilities: { experimentalApi: true } }), done]);
+    await Promise.race([server.request("initialize", { clientInfo: { name: "tibum", title: "Tibum", version: "0.1.0" }, capabilities: { experimentalApi: true } }), done]);
     server.notify("initialized");
     const read = (await Promise.race([server.request("config/read", { cwd: folder }), done])) as Message;
     const started = await Promise.race([
@@ -202,7 +202,7 @@ export function codexImageEntry(options: CodexImageOptions = {}): Entry {
     name: "codex_image",
     command: ["codex", "image"],
     summary: "Make a picture with your Codex CLI, on the Codex plan you already have",
-    description: "Runs Codex's built-in image generation in a sealed thread: it can't run commands or read the project, only see the pictures given as --images. No cost beyond your Codex plan's usage. Saves a PNG in the project's .ohmygame/media/codex/.",
+    description: "Runs Codex's built-in image generation in a sealed thread: it can't run commands or read the project, only see the pictures given as --images. No cost beyond your Codex plan's usage. Saves a PNG in the project's .tibum/media/codex/.",
     risk: "paid",
     scope: "project",
     provides: "image",
@@ -242,7 +242,7 @@ export function codexImageEntry(options: CodexImageOptions = {}): Entry {
         }
       }
       const name = `codex-${new Date().toLocaleDateString("sv-SE")}-${createHash("sha256").update(bytes).digest("hex").slice(0, 10)}.${type}`;
-      const file = path.join(root, ".ohmygame", "media", "codex", name);
+      const file = path.join(root, ".tibum", "media", "codex", name);
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, bytes);
       // The file follows the text in every frontend.

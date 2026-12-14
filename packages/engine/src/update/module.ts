@@ -24,8 +24,8 @@ import { readStored, writeStored } from "../core/stored.ts";
 import { verifyMinisignFile } from "./minisign.ts";
 import type { UpdateChangedEvent } from "@omg/protocol";
 
-/** Where packages come from without update.url: OhMyGame's mirror, then the latest GitHub release if it can't be reached. */
-export const DEFAULT_DOWNLOADS = ["https://updates.ohmygame.ai/desktop/omg/latest", "https://github.com/WhiteTowerAI/ohmygame/releases/latest/download"];
+/** Where packages come from without update.url: Tibum's mirror, then the latest GitHub release if it can't be reached. */
+export const DEFAULT_DOWNLOADS = ["https://updates.tibum.app/desktop/omg/latest", "https://github.com/tibumhq/tibum/releases/latest/download"];
 const EXE = process.platform === "win32" ? ".exe" : "";
 const UPDATE_PREFIX = ".omg-update-";
 /** How often a running engine looks for a newer version. */
@@ -42,7 +42,7 @@ function assertValidVersion(version: string, label: string): string {
   return trimmed;
 }
 
-/** True when `root` is a self-contained macOS `OhMyGame.app` bundle. */
+/** True when `root` is a self-contained macOS `Tibum.app` bundle. */
 export function isMacApp(root: string | undefined): root is string {
   return Boolean(root && root.endsWith(".app") && existsSync(path.join(root, "Contents", "MacOS", "omg")) && existsSync(path.join(root, "Contents", "Resources", "omg")));
 }
@@ -86,7 +86,7 @@ export function macUpdatePubkey(root: string | undefined): string | undefined {
 
 export const packageName = () => `omg-${process.platform}-${process.arch === "x64" ? "x64" : process.arch}`;
 /** Windows NSIS installer file name for `version`. */
-export const setupName = (version: string) => `OhMyGame-${assertValidVersion(version, "The update version")}-win-x64-setup.exe`;
+export const setupName = (version: string) => `Tibum-${assertValidVersion(version, "The update version")}-win-x64-setup.exe`;
 /** Whether `root` was installed by the Windows installer (has `uninstall.exe`), so updates go through it. */
 export const bySetup = (root: string): boolean => process.platform === "win32" && existsSync(path.join(root, "uninstall.exe"));
 
@@ -346,7 +346,7 @@ export async function newest(sources: string[], signal?: AbortSignal, options: {
 /** A package downloaded, checked and unpacked beside the install, waiting to be put in its place. */
 export interface Staged {
   version: string;
-  /** The work folder beside the install; the package is `folder`/unpacked/<name> (or `OhMyGame.app`). */
+  /** The work folder beside the install; the package is `folder`/unpacked/<name> (or `Tibum.app`). */
   folder: string;
   /** The source URL/path it was downloaded from, when recorded. */
   source?: string;
@@ -414,9 +414,9 @@ async function stageFromSource(
       await mkdir(unpacked);
       await untar(archive, unpacked);
       await rm(archive, { force: true });
-      const bundle = path.join(unpacked, "OhMyGame.app");
-      if (!existsSync(path.join(bundle, "Contents", "MacOS", "omg")) || !existsSync(path.join(bundle, "Contents", "MacOS", "ohmygame-desktop"))) {
-        throw new EngineError("failed", "The download has no valid OhMyGame.app bundle. Nothing was changed.");
+      const bundle = path.join(unpacked, "Tibum.app");
+      if (!existsSync(path.join(bundle, "Contents", "MacOS", "omg")) || !existsSync(path.join(bundle, "Contents", "MacOS", "tibum-desktop"))) {
+        throw new EngineError("failed", "The download has no valid Tibum.app bundle. Nothing was changed.");
       }
       if (process.platform === "darwin" && options.verifyCodesign !== false) await verifyCodesign(bundle);
     } else {
@@ -473,12 +473,12 @@ export async function stageUpdate(
   throw failure;
 }
 
-const stagedRoot = (root: string, folder: string) => (isMacApp(root) ? path.join(folder, "unpacked", "OhMyGame.app") : path.join(folder, "unpacked", packageName()));
+const stagedRoot = (root: string, folder: string) => (isMacApp(root) ? path.join(folder, "unpacked", "Tibum.app") : path.join(folder, "unpacked", packageName()));
 const stagedReady = (root: string, folder: string) =>
   bySetup(root)
     ? existsSync(path.join(folder, "setup.exe"))
     : isMacApp(root)
-      ? existsSync(path.join(stagedRoot(root, folder), "Contents", "MacOS", "omg")) && existsSync(path.join(stagedRoot(root, folder), "Contents", "MacOS", "ohmygame-desktop"))
+      ? existsSync(path.join(stagedRoot(root, folder), "Contents", "MacOS", "omg")) && existsSync(path.join(stagedRoot(root, folder), "Contents", "MacOS", "tibum-desktop"))
       : existsSync(path.join(stagedRoot(root, folder), "bin", `omg${EXE}`));
 
 /** A whole download an earlier engine left beside `root`, to put in place without downloading it again. */
@@ -735,7 +735,7 @@ export function updateEntries(options: {
     agents: false,
     localOnly: true,
     summary: "Update omg to the newest version",
-    description: `Downloads the newest package for this computer from where install.sh does (the update.url setting; OhMyGame's mirror, else the latest GitHub release, by default), checks its SHA-256 and puts it in place of this one once nothing else is running (it waits for chats and generations to finish); the engine then starts again with it. --download only downloads it, to put in place later. --check only says whether there is one. Your games and settings stay as they are.`,
+    description: `Downloads the newest package for this computer from where install.sh does (the update.url setting; Tibum's mirror, else the latest GitHub release, by default), checks its SHA-256 and puts it in place of this one once nothing else is running (it waits for chats and generations to finish); the engine then starts again with it. --download only downloads it, to put in place later. --check only says whether there is one. Your games and settings stay as they are.`,
     risk: "write",
     scope: "global",
     input: Type.Object({
@@ -764,7 +764,7 @@ export function updateEntries(options: {
         return { text, data: { current, latest, available: later, installed: Boolean(root), ...(staged ? { downloaded: staged.version } : {}) } };
       }
       if (!root) throw new EngineError("invalid_input", `omg ${latest} is available, but this engine runs from the source repository; update that with git, or install the package with install.sh.`);
-      if (installing) throw new EngineError("conflict", "OhMyGame is already being updated.");
+      if (installing) throw new EngineError("conflict", "Tibum is already being updated.");
       installing = true;
       try {
         await stopAutoDownload();
@@ -798,7 +798,7 @@ export function updateEntries(options: {
           await new Promise((resolve) => setTimeout(resolve, 1000));
           context.signal.throwIfAborted();
         }
-        options.hold(`OhMyGame is updating to ${latest} and starts again in a moment.`);
+        options.hold(`Tibum is updating to ${latest} and starts again in a moment.`);
         context.progress(`Installing omg ${latest}`);
         let version: string;
         const managedBySetup = bySetup(root);

@@ -3,7 +3,7 @@
 // can answer the agent's questions. One agent process per chat, started when the chat is, stopped after a while
 // with nothing to do; the next message resumes the agent's own session.
 import { isOwnModel } from "../gateway/module.ts";
-import { OHMYGAME_PROVIDER, readDisabledProviders, readHiddenModels } from "../providers/custom.ts";
+import { TIBUM_PROVIDER, readDisabledProviders, readHiddenModels } from "../providers/custom.ts";
 import { randomBytes } from "node:crypto";
 import { readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -255,7 +255,7 @@ export class Chats {
     // The person's own instructions reach agents as they start: each starts over, now or after its turn.
     context.config.onChange((changed) => {
       if (changed === "chat.instructions") this.#restartAgents();
-      if (changed === "chat.claude.identifyAsOhMyGame") this.#restartAgents((agent) => agent === "claude");
+      if (changed === "chat.claude.identifyAsTibum") this.#restartAgents((agent) => agent === "claude");
     });
     this.#unwatch = () => {
       unwatchKeys();
@@ -285,9 +285,9 @@ export class Chats {
 
   /** A provider key changed: agents that read them list their models again, and their processes start over (now, or after the turn). */
   #keysChanged(id: string): void {
-    // OhMyGame's models are in every agent's list.
+    // Tibum's models are in every agent's list.
     const drivers = this.#drivers;
-    for (const [agent, driver] of Object.entries(drivers)) if (driver.providerKeys || id === OHMYGAME_PROVIDER) this.#models.delete(agent);
+    for (const [agent, driver] of Object.entries(drivers)) if (driver.providerKeys || id === TIBUM_PROVIDER) this.#models.delete(agent);
     this.#restartAgents((agent) => drivers[agent]?.providerKeys === true);
     if (id === "pi-catalog") this.#context.publish("providers.changed", { provider: "pi-catalog" });
   }
@@ -306,8 +306,8 @@ export class Chats {
     return Object.keys(this.#drivers);
   }
 
-  get identifyClaudeAsOhMyGame(): boolean {
-    return this.#context.config.get("chat.claude.identifyAsOhMyGame").value !== "off";
+  get identifyClaudeAsTibum(): boolean {
+    return this.#context.config.get("chat.claude.identifyAsTibum").value !== "off";
   }
 
   /** Whether an agent's program is on this computer now. */
@@ -349,7 +349,7 @@ export class Chats {
     const hidden = this.hidden;
     const chosen = this.#context.config.get("chat.agent").value;
     if (chosen && this.agents.includes(chosen) && this.installed(chosen) && !hidden.has(chosen)) return chosen;
-    // Pi, listed first, is always here but answers only with a model's key or OhMyGame's sign-in: an agent the person
+    // Pi, listed first, is always here but answers only with a model's key or Tibum's sign-in: an agent the person
     // installed comes before it. Hidden ones only when no other is installed.
     const pick = (agents: string[]) => agents.find((agent) => this.installed(agent) && !this.signedOut(agent)) ?? agents.find((agent) => this.installed(agent));
     const shown = this.agents.filter((agent) => !hidden.has(agent));
@@ -414,7 +414,7 @@ export class Chats {
     }
     if (!chatExists(project, id)) throw new EngineError("not_found", `No chat ${id} in ${project}`, { next: "omg chat list" });
     const stored = readChat(project, id);
-    if (!stored) throw new EngineError("failed", `Chat ${id} was saved by a newer OhMyGame, or is damaged; it is left as it is.`);
+    if (!stored) throw new EngineError("failed", `Chat ${id} was saved by a newer Tibum, or is damaged; it is left as it is.`);
     const chat = new Chat(project, stored.meta, stored.items, stored.updatedAt, stored.turns);
     const idKey = key(project, id);
     this.#chats.set(idKey, chat);
@@ -504,7 +504,7 @@ export class Chats {
     this.#changed(chat, true);
   }
 
-  /** What OhMyGame tells the chat's agent, with the person's own instructions, and what else it gets (Skills, MCP servers). */
+  /** What Tibum tells the chat's agent, with the person's own instructions, and what else it gets (Skills, MCP servers). */
   instructions(chat: Chat): { agent: string; instructions?: string; own?: string; skills: string[]; mcp: string[] } {
     const own = this.#ownInstructions();
     const plugins = this.#pluginInstructions(chat.project);
@@ -527,7 +527,7 @@ export class Chats {
 
   /**
    * Summary of installed command plugins: expands commands and descriptions only for plugins active in `project`
-   * (starred in ohmygame.json or open as a panel), listing the rest by bare name so unstarred plugins stay discoverable
+   * (starred in tibum.json or open as a panel), listing the rest by bare name so unstarred plugins stay discoverable
    * without bloating every turn.
    */
   #pluginInstructions(project?: string): string | undefined {
@@ -731,7 +731,7 @@ export class Chats {
     if (signal.aborted) throw new EngineError("failed", "Cancelled before it was sent.");
     const switched = message.agent && message.agent !== chat.meta.agent ? await this.#switchAgent(chat, message.agent) : undefined;
     if (message.model && message.model !== chat.meta.model) {
-      // From the person's own sign-in to OhMyGame's models or back: the agent starts again, set up for the other.
+      // From the person's own sign-in to Tibum's models or back: the agent starts again, set up for the other.
       if (chat.agent && !chat.turn && !this.#drivers[chat.meta.agent]?.providerKeys && isOwnModel(message.model) !== isOwnModel(chat.meta.model ?? undefined)) this.#letGo(chat);
       chat.meta.model = message.model;
       appendMeta(chat.project, chat.meta.id, { model: message.model });
@@ -743,7 +743,7 @@ export class Chats {
       const owner = chat.meta.model.slice(0, chat.meta.model.indexOf("/"));
       if (
         (this.#drivers[chat.meta.agent]?.providerKeys && disabledProviderOwners(this.#context.home, "pi").has(owner)) ||
-        (owner === OHMYGAME_PROVIDER && readDisabledProviders(this.#context.home).has(OHMYGAME_PROVIDER))
+        (owner === TIBUM_PROVIDER && readDisabledProviders(this.#context.home).has(TIBUM_PROVIDER))
       ) {
         throw new EngineError("invalid_input", `Provider ${owner} is disabled in Settings › Providers. Enable it or choose another model.`);
       }
@@ -1007,7 +1007,7 @@ export class Chats {
         this.#context.publish("project.changed", { project: chat.project, files: [PROJECT_FILE] } satisfies ProjectChangedEvent);
       }
       const checkpoint = await saveCheckpoint(chat.project, before, after);
-      // The lines, as OhMyGame's summary shows them (+36 −1), kept per file as well as for the whole turn.
+      // The lines, as Tibum's summary shows them (+36 −1), kept per file as well as for the whole turn.
       const diffs = await checkpointDiff(chat.project, checkpoint);
       const lines = diffs.reduce((sum, file) => ({ added: sum.added + file.added, removed: sum.removed + file.removed }), { added: 0, removed: 0 });
       const summary = diffs.slice(0, 200).map((file) => ({
@@ -1067,7 +1067,7 @@ export class Chats {
   async #autoClear(project: string): Promise<void> {
     const days = Number(this.#context.config.get("files.historyDays").value ?? 0);
     if (!days || this.working(project)) return;
-    const marker = path.join(project, ".ohmygame", "checkpoints", "cleared");
+    const marker = path.join(project, ".tibum", "checkpoints", "cleared");
     const last = Date.parse((await readFile(marker, "utf8").catch(() => "")).trim());
     if (Date.now() - last < DAY_MS) return;
     try {
@@ -1369,7 +1369,7 @@ export class Chats {
       this.#closeQuestions(chat);
       this.#finishRunningTools(chat, "failed");
       const waiting = chat.queue.map((each) => `"${oneLine(each.text, TITLE_LENGTH)}"`);
-      const text = [chat.turn ? "OhMyGame closed during this reply; send again to carry on." : "", waiting.length ? `Not sent before OhMyGame closed: ${waiting.join(", ")}.` : ""];
+      const text = [chat.turn ? "Tibum closed during this reply; send again to carry on." : "", waiting.length ? `Not sent before Tibum closed: ${waiting.join(", ")}.` : ""];
       this.#add(chat, { kind: "note", text: text.filter(Boolean).join(" ") });
       chat.closing = true;
     }
@@ -1426,8 +1426,8 @@ export class Chats {
     return item;
   }
 
-  /** Agent-exposed OhMyGame MCP tool names (matching `omg mcp`'s `command.join("_").replace('-', "_")`). */
-  #ohmygameTools(): Set<string> {
+  /** Agent-exposed Tibum MCP tool names (matching `omg mcp`'s `command.join("_").replace('-', "_")`). */
+  #tibumTools(): Set<string> {
     const tools = new Set<string>();
     for (const entry of this.#context.catalog.document().entries) {
       if (entry.agents === false) continue;
@@ -1475,9 +1475,9 @@ export class Chats {
         ...(chat.meta.fork ? { fork: chat.meta.fork, ...(fallbackHandoff ? { fallbackHandoff } : {}) } : chat.meta.session ? { resume: chat.meta.session, ...(fallbackHandoff ? { fallbackHandoff } : {}) } : {}),
         ...(chat.meta.model ? { model: chat.meta.model } : {}),
         permission: permissionOf(chat.meta),
-        ohmygameTools: () => this.#ohmygameTools(),
+        tibumTools: () => this.#tibumTools(),
         env: { OMG_HOME: this.#context.home, OMG_CHAT: chat.meta.id, ...agentPath() },
-        ...(chat.meta.agent === "claude" ? { identifyAsOhMyGame: this.identifyClaudeAsOhMyGame } : {}),
+        ...(chat.meta.agent === "claude" ? { identifyAsTibum: this.identifyClaudeAsTibum } : {}),
         skills: { folders: sessionSkills(this.#context.home, chat.project), staging: stagingFolder(this.#context.home, chat.meta.id) },
         mcp: mcpServers(this.#context.home).forAgents(),
         ...(this.#ownInstructions() ? { instructions: this.#ownInstructions() } : {}),
@@ -1560,7 +1560,7 @@ export class Chats {
           this.#closeQuestions(chat);
           this.#finishRunningTools(chat, outcome.stopped || outcome.error ? "failed" : "done");
           if (outcome.stopped && !chat.closing) this.#add(chat, { kind: "note", text: "Stopped.", about: "stopped" });
-          // At a usage limit only on the agent's own subscription (never OhMyGame relay models) and when the turn itself
+          // At a usage limit only on the agent's own subscription (never Tibum relay models) and when the turn itself
           // hit a limit (or reported a limit-related error), so stale cached 100% windows never misclassify network/403 errors.
           const limitResets =
             outcome.error && !outcome.signedOut && !isOwnModel(chat.meta.model ?? undefined) && (chat.turn?.limitHit || LIMIT_ERROR.test(outcome.error))
@@ -1781,7 +1781,7 @@ function isJobWaitStep(step?: ChatStep): boolean {
 /**
  * Media files newly created or modified by a completed tool step (project-relative, at most 8).
  * Skips read-only steps, untouched pre-existing files, empty files, and ephemeral internal folders
- * (such as `.ohmygame/playtest/`, `.ohmygame/browser/`, `.ohmygame/chats/`, and `.tmp/`).
+ * (such as `.tibum/playtest/`, `.tibum/browser/`, `.tibum/chats/`, and `.tmp/`).
  */
 export function producedMediaFiles(
   project: string,
@@ -1804,8 +1804,8 @@ export function producedMediaFiles(
       if (!relative) continue;
       const normalized = relative.split(path.sep).join("/");
       const lower = normalized.toLowerCase();
-      // Inside .ohmygame/, only .ohmygame/media/ holds generated assets; playtest/browser/chats/checkpoints are ephemeral or internal.
-      if ((lower.startsWith(".ohmygame/") && !lower.startsWith(".ohmygame/media/")) || lower.startsWith(".tmp/")) continue;
+      // Inside .tibum/, only .tibum/media/ holds generated assets; playtest/browser/chats/checkpoints are ephemeral or internal.
+      if ((lower.startsWith(".tibum/") && !lower.startsWith(".tibum/media/")) || lower.startsWith(".tmp/")) continue;
       const st = statSync(full, { throwIfNoEntry: false });
       if (!st?.isFile() || st.size === 0 || st.mtimeMs < since) continue;
       found.add(normalized);

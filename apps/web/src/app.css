@@ -1,6 +1,6 @@
-/* The web UI's own rules, after those taken over from the old app (ohmygame.css). Values come from ui/tokens.css. */
+/* The web UI's own rules, after those taken over from the old app (tibum.css). Values come from ui/tokens.css. */
 
-/* OhMyGame's sidebar items and cards are buttons; here they are links, so the page's address follows them. :where()
+/* Tibum's sidebar items and cards are buttons; here they are links, so the page's address follows them. :where()
    keeps their own colours (a sidebar item not chosen is quieter) above this. */
 :where(a:is(.sidebar-item, .sidebar-brand, .sidebar-app, .project-card-open, .ui-icon-button, .ui-button)) {
   color: inherit;
@@ -38,7 +38,7 @@
   font-weight: var(--weight-medium);
 }
 
-/* Panels OhMyGame doesn't have, in its panel look: a padded column on the panel's surface. */
+/* Panels Tibum doesn't have, in its panel look: a padded column on the panel's surface. */
 .playtest,
 .assets {
   height: 100%;
@@ -205,7 +205,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The code panel's tree draws its own rows (OhMyGame's was virtualized), so it scrolls itself. */
+/* The code panel's tree draws its own rows (Tibum's was virtualized), so it scrolls itself. */
 .file-tree {
   overflow-y: auto;
   padding-bottom: var(--space-2);
@@ -260,12 +260,12 @@
 }
 
 /* Publish: the dialog is the old app's (publish-*, publication-*); these are the parts added here. */
-/* OhMyGame's fields sit in the dialog body; here the form wraps them, so it spaces them as the body does. */
+/* Tibum's fields sit in the dialog body; here the form wraps them, so it spaces them as the body does. */
 .publish-form {
   gap: var(--space-3);
 }
 
-/* OhMyGame's 280px cover, which a phone's dialog can't fit beside the title. */
+/* Tibum's 280px cover, which a phone's dialog can't fit beside the title. */
 .publication-summary > img {
   width: min(280px, 45%);
 }
@@ -283,7 +283,7 @@
   background: #fff;
 }
 
-/* A phone's one area holds every panel: its tabs take what the front panel's controls leave, and scroll. OhMyGame
+/* A phone's one area holds every panel: its tabs take what the front panel's controls leave, and scroll. Tibum
    keeps 40% for the toolbar, whose controls then run under the tabs. */
 @media (max-width: 720px) {
   .dock-tab-list {
@@ -419,7 +419,7 @@ textarea.prompt-editor {
 }
 
 /* The canvas, on the old app's canvas classes. What this one adds: notes take the size the board gives them, groups, the
-   board picker (OhMyGame's sits in its pane header), and the board's problems. */
+   board picker (Tibum's sits in its pane header), and the board's problems. */
 .canvas-surface {
   height: 100%;
   --canvas-grid: var(--color-grid-dot);
@@ -582,7 +582,7 @@ textarea.prompt-editor {
   color: var(--color-text);
 }
 
-/* The board menu, as OhMyGame's: each board a row with its "…" for rename, move and delete. */
+/* The board menu, as Tibum's: each board a row with its "…" for rename, move and delete. */
 .canvas-board-menu .ui-menu {
   min-width: 180px;
 }
@@ -718,7 +718,7 @@ textarea.prompt-editor {
 
 /* Home's new-project cards stay one row of three while each keeps room for its name (the cards' own rules shorten the
    hint as they narrow); in a narrow window they are short rows, one under another, so the projects stay on the first
-   screen. OhMyGame's auto-fit wrapped them two and one, then made each a card as tall as half the window. */
+   screen. Tibum's auto-fit wrapped them two and one, then made each a card as tall as half the window. */
 .home-new-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -1794,7 +1794,7 @@ button.project-name > svg {
   display: block;
 }
 
-/* Run selected: over the nodes picked together, as OhMyGame's group toolbar. */
+/* Run selected: over the nodes picked together, as Tibum's group toolbar. */
 .canvas-batch-toolbar {
   display: flex;
   padding: var(--space-1);
@@ -1867,7 +1867,7 @@ button.project-name > svg {
   container-type: inline-size;
 }
 
-/* The assets panel's toolbar, as OhMyGame's: the kinds on the left, the search on the right. */
+/* The assets panel's toolbar, as Tibum's: the kinds on the left, the search on the right. */
 .assets-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -2231,7 +2231,7 @@ button.project-name > svg {
   cursor: default;
 }
 
-/* Community: a card's title is a link to the game's page (OhMyGame's is a button), so it drops a link's underline. */
+/* Community: a card's title is a link to the game's page (Tibum's is a button), so it drops a link's underline. */
 .community-card-open {
   text-decoration: none;
 }
@@ -2241,7 +2241,7 @@ button.project-name > svg {
   pointer-events: auto;
 }
 
-/* A node's ports, from OhMyGame's game-design.css: the copy script skips rules keyed on React Flow's side classes.
+/* A node's ports, from Tibum's game-design.css: the copy script skips rules keyed on React Flow's side classes.
    The + keeps about the same size on screen at any zoom. */
 .canvas-node .react-flow__handle.canvas-port {
   --canvas-port-size: clamp(28px, calc(44px / var(--canvas-zoom, 1)), 72px);
@@ -2266,7 +2266,7 @@ button.project-name > svg {
   scale: 1;
 }
 
-/* A file node: OhMyGame's empty media stage holding the file's path, size and a way to it. */
+/* A file node: Tibum's empty media stage holding the file's path, size and a way to it. */
 .canvas-file-node .canvas-media-empty {
   max-width: 100%;
   padding: 0 16px;
@@ -2397,7 +2397,7 @@ a.project-row-open {
   color: var(--color-text);
 }
 
-/* OhMyGame's rows put a description before the kinds; these have none, so the first kind has no dot. */
+/* Tibum's rows put a description before the kinds; these have none, so the first kind has no dot. */
 .settings-provider-details > .settings-meta > .settings-cap:first-child::before {
   content: none;
 }
@@ -2463,7 +2463,7 @@ a.project-row-open {
   font-size: var(--text-xs);
 }
 
-/* The publish dialog's text, at the dialog's size: OhMyGame's page sets it on the body. */
+/* The publish dialog's text, at the dialog's size: Tibum's page sets it on the body. */
 .skill-publish {
   font-size: var(--text-md);
 }
@@ -2663,7 +2663,7 @@ a.project-row-open {
 }
 .media-picker-count { color: var(--color-text-secondary); font-size: var(--text-sm); }
 
-/* Settings › Usage additions on top of ohmygame.css's .usage-* rules. */
+/* Settings › Usage additions on top of tibum.css's .usage-* rules. */
 .usage-heatmap-head > span:first-child {
   white-space: nowrap;
 }
@@ -2792,7 +2792,7 @@ a.project-row-open {
   gap: var(--space-2);
 }
 
-/* The project menu's Change icon: the default icons and their backgrounds, as OhMyGame's appearance settings. */
+/* The project menu's Change icon: the default icons and their backgrounds, as Tibum's appearance settings. */
 .project-icon-picker {
   display: flex;
   flex-direction: column;
@@ -2871,7 +2871,7 @@ a.project-row-open {
 }
 
 /* The picture viewer (image-viewer.tsx): the picture as large as fits, the crop box and grid lines over it, as
-   OhMyGame's canvas crop (asset-inline-crop), and a row of actions under it. */
+   Tibum's canvas crop (asset-inline-crop), and a row of actions under it. */
 .image-viewer {
   display: flex;
   flex-direction: column;
@@ -2983,14 +2983,14 @@ a.project-row-open {
   font-size: var(--text-sm);
 }
 
-/* The game's recording in its toolbar (game-recording.tsx): the time in red while it records, as OhMyGame's. */
+/* The game's recording in its toolbar (game-recording.tsx): the time in red while it records, as Tibum's. */
 .preview-record-button.is-recording,
 .preview-record-button.is-recording:not(:disabled):hover {
   color: var(--color-danger);
   font-variant-numeric: tabular-nums;
 }
 
-/* The Design panel (pages/design.tsx), as OhMyGame's design-document-panel.css: the outline beside a reading column,
+/* The Design panel (pages/design.tsx), as Tibum's design-document-panel.css: the outline beside a reading column,
    or the Markdown source, or both. */
 .design-doc-panel {
   position: relative;
@@ -3169,7 +3169,7 @@ a.project-row-open {
 .canvas-media-node-label > .canvas-document-main,
 .canvas-document-main { display: grid; flex: 0 0 auto; place-items: center; width: 20px; height: 20px; color: var(--color-accent); }
 
-/* A plugin's Try it picker dialog (plugins.tsx); .plugin-prompt-list/.plugin-prompt come from ohmygame.css. */
+/* A plugin's Try it picker dialog (plugins.tsx); .plugin-prompt-list/.plugin-prompt come from tibum.css. */
 .plugin-try-body { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .plugin-try-words { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-raised); color: var(--color-text-secondary); font-size: var(--text-sm); line-height: 1.5; }
 .plugin-try-projects { display: flex; flex-direction: column; gap: 2px; max-height: 280px; overflow: auto; overscroll-behavior: contain; }
@@ -3293,7 +3293,7 @@ a:not(:where(.markdown-content, .assistant-message, .user-message, .skill-markdo
 
 /* The desktop shell's WebKit can't hide a scrollbar by colour (scrollbar-color), and a `scrollbar-width` makes it
    ignore the ::-webkit-scrollbar rules, so its bars stayed wide and always shown. There the copied ::-webkit-scrollbar
-   rules draw them, as thin as OhMyGame's, and a scroll-on-hover area shows its thumb only under the pointer.
+   rules draw them, as thin as Tibum's, and a scroll-on-hover area shows its thumb only under the pointer.
    :where() keeps this under the rules that hide a bar (scrollbar-width: none); the copied rules that ask for a thin
    bar by class are named, or WebKit draws its own bar, track and all, beside the chat. */
 :where(.desktop-macos) *,
@@ -3322,7 +3322,7 @@ a:not(:where(.markdown-content, .assistant-message, .user-message, .skill-markdo
   border-top: 1px solid var(--color-border);
 }
 
-/* The sidebar's edge, reached with Tab, shows it has focus as every control does (OhMyGame's line only darkens). */
+/* The sidebar's edge, reached with Tab, shows it has focus as every control does (Tibum's line only darkens). */
 .sidebar-resizer:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;

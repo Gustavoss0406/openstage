@@ -94,8 +94,8 @@ export function projectFile(
   file = file.replace(/\\/g, "/");
   if (!file || /^[a-z][a-z0-9+.-]*:/i.test(file) || file.startsWith("/")) return undefined;
   const dir = !fromRoot && baseDir ? baseDir.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "") : "";
-  // Engine media paths (.ohmygame/...) are always project-root-relative even from a document in a subfolder.
-  if (!dir || file.toLowerCase().startsWith(".ohmygame/")) return normalizeRelative(file);
+  // Engine media paths (.tibum/...) are always project-root-relative even from a document in a subfolder.
+  if (!dir || file.toLowerCase().startsWith(".tibum/")) return normalizeRelative(file);
   const explicitRelative = file.startsWith("./") || file.startsWith("../") || file === "." || file === "..";
   const againstDir = normalizeRelative(`${dir}/${file}`);
   if (explicitRelative) return againstDir;

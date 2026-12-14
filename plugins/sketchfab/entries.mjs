@@ -1,6 +1,6 @@
-// Sketchfab for OhMyGame: downloadable 3D models under licenses that allow commercial use and changes (CC0, CC BY and
+// Sketchfab for Tibum: downloadable 3D models under licenses that allow commercial use and changes (CC0, CC BY and
 // CC BY-SA), with `omg sketchfab search|add` and a project panel. Searching and thumbnails need no account; downloading
-// a model needs the person's Sketchfab API token, which only goes to api.sketchfab.com. OhMyGame's sign-in with
+// a model needs the person's Sketchfab API token, which only goes to api.sketchfab.com. Tibum's sign-in with
 // Sketchfab is left out: its OAuth app was never registered.
 
 const API = "https://api.sketchfab.com/v3";

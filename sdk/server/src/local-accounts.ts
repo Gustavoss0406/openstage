@@ -1,12 +1,12 @@
 import { createHash, generateKeyPairSync, randomBytes, type KeyObject } from "node:crypto";
 import express, { type Application, type Request, type Response } from "express";
 import { exportJWK, SignJWT } from "jose";
-import { normalizeDisplayName } from "@ohmygame/game-sdk/protocol";
+import { normalizeDisplayName } from "@tibum/game-sdk/protocol";
 import { LOCAL_ACCOUNT_AUDIENCE } from "./auth.js";
 import type { MemoryGameDataStore } from "./game-data.js";
 
 /**
- * A stand-in for the OhMyGame account service on a local game service, for local previews
+ * A stand-in for the Tibum account service on a local game service, for local previews
  * and playtests. It speaks the same sign-in protocol as the real one (docs/game-sign-in.md),
  * so a game's sign-in code runs exactly as it will once published, but anyone signs in as
  * any test player by typing a name: the same name is the same player in every browser.
@@ -54,7 +54,7 @@ export function createLocalAccounts(): LocalAccounts {
     return {
       access_token: await new SignJWT({ name: player.name })
         .setProtectedHeader({ alg: "ES256" })
-        .setIssuer("ohmygame-local")
+        .setIssuer("tibum-local")
         .setAudience(LOCAL_ACCOUNT_AUDIENCE)
         .setSubject(player.id)
         .setIssuedAt()
@@ -87,7 +87,7 @@ h1{font-size:18px;margin:0}p{margin:0;color:#52525b;font-size:13px}input[type=te
 div{display:flex;gap:8px}button{flex:1;font:inherit;padding:9px;border-radius:8px;border:0;background:#18181b;color:#fff;cursor:pointer}button[value=cancel]{background:#e4e4e7;color:#18181b}</style></head>
 <body><form method="post" action="/v1/game-auth/local-sign-in">
 <h1>Local test sign-in</h1>
-<p>This stands in for OhMyGame sign-in while the game runs on this computer. Choose any name: the same name is the same test player in every browser.</p>
+<p>This stands in for Tibum sign-in while the game runs on this computer. Choose any name: the same name is the same test player in every browser.</p>
 <input type="text" name="name" value="Test player" maxlength="40" required autofocus>
 ${field("redirect_uri", redirectUri)}${field("state", state)}${field("code_challenge", challenge)}
 <div><button type="submit" name="decision" value="cancel">Cancel</button><button type="submit" name="decision" value="continue">Continue</button></div>
@@ -162,7 +162,7 @@ export function mountGameDataViewer(app: Application, store: MemoryGameDataStore
     response.type("html").set("cache-control", "no-store").send(`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <title>${escape(gameId)} · local game data</title><meta http-equiv="refresh" content="5">
 <style>body{font:14px system-ui,sans-serif;margin:32px;color:#18181b}table{border-collapse:collapse;margin:8px 0 24px}td,th{border:1px solid #e4e4e7;padding:6px 10px;text-align:left}small{color:#71717a;font-weight:400;font-size:12px}</style></head>
-<body><h1>Local game data: ${escape(gameId)}</h1><p>Kept in memory by OhMyGame's local game service until OhMyGame quits. Refreshes every five seconds.</p>
+<body><h1>Local game data: ${escape(gameId)}</h1><p>Kept in memory by Tibum's local game service until Tibum quits. Refreshes every five seconds.</p>
 <h1>Leaderboards</h1>${boardHtml}<h1>Saves</h1>${saveHtml}</body></html>`);
   });
 }

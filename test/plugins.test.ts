@@ -94,7 +94,7 @@ beforeEach(async () => {
   source = path.join(home, "source");
   game = path.join(home, "game");
   mkdirSync(game);
-  writeFileSync(path.join(game, "ohmygame.json"), "{}");
+  writeFileSync(path.join(game, "tibum.json"), "{}");
   seen = [];
   server = createServer((request, response) => {
     const key = request.headers["xi-api-key"];
@@ -167,7 +167,7 @@ describe("installing", () => {
     expect((await client().run("plugin_list", {})).text).toContain("problem: Plugin broken couldn't load: nope");
   });
 
-  test("categories keep the words OhMyGame knows and must be a list", async () => {
+  test("categories keep the words Tibum knows and must be a list", async () => {
     await start();
     writePlugin(path.join(home, "sorted"), { ...manifest, name: "sorted", categories: ["art", "someday-new"] });
     await client().run("plugin_add", { source: path.join(home, "sorted") }, { yes: true });
@@ -200,7 +200,7 @@ describe("installing", () => {
     await client().run("plugin_add", { source: path.join(home, "pictured") }, { yes: true });
     const listed = (await client().run("plugin_list", { all: true })).data as { plugins: { name: string; icon?: string; builtIn?: true }[] };
     expect(listed.plugins.find((plugin) => plugin.name === "pictured")?.icon).toBe(`data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString("base64")}`);
-    // The plugins that come with OhMyGame have OhMyGame's icons.
+    // The plugins that come with Tibum have Tibum's icons.
     expect(listed.plugins.find((plugin) => plugin.name === "fal")?.icon).toMatch(/^data:image\/svg\+xml;base64,/);
     expect(listed.plugins.filter((plugin) => plugin.builtIn).every((plugin) => plugin.icon?.startsWith("data:image/"))).toBe(true);
     writePlugin(path.join(home, "unpictured"), { ...manifest, name: "unpictured", icon: "../icon.svg" });
@@ -257,8 +257,8 @@ describe("installing", () => {
     const listed = (await client(home).run("project_templates", {})).data as { templates: { name: string; plugin?: string }[] };
     expect(listed.templates.map((template) => template.name)).toEqual(["canvas", "phaser", "three", "kit/godot-2d"]);
     const made = await client(home).run("project_new", { folder: "made", template: "kit/godot-2d" });
-    expect(made.data).toMatchObject({ template: "kit/godot-2d", files: [".gitignore", "ohmygame.json", "project.godot"] });
-    expect(JSON.parse(readFileSync(path.join(home, "made", "ohmygame.json"), "utf8"))).toEqual({ plugins: ["kit"] });
+    expect(made.data).toMatchObject({ template: "kit/godot-2d", files: [".gitignore", "project.godot", "tibum.json"] });
+    expect(JSON.parse(readFileSync(path.join(home, "made", "tibum.json"), "utf8"))).toEqual({ plugins: ["kit"] });
     // One whose words don't read is said by the check, not dropped quietly.
     mkdirSync(path.join(folder, "starts/zh-only"));
     writeFileSync(path.join(folder, "starts/zh-only/template.json"), JSON.stringify({ title: "Only Chinese", description: { "zh-CN": "只有中文" } }));
@@ -307,7 +307,7 @@ describe("installing", () => {
     expect((await skills()).find((each) => each.name === "pixel" && each.scope === "global")).toMatchObject({ on: false, off: "turned-off" });
     await client().run("skill_enable", { name: "pixel", enabled: true });
     await expect(client().run("skill_enable", { name: "no-such-skill", enabled: true })).rejects.toMatchObject({ body: { code: "not_found" } });
-    // Starring the plugin for this project activates its Skills and records it in ohmygame.json; AI model / agent plugins are refused.
+    // Starring the plugin for this project activates its Skills and records it in tibum.json; AI model / agent plugins are refused.
     await expect(client().run("plugin_star", { name: "openai" })).rejects.toMatchObject({ body: { code: "invalid_input", message: expect.stringContaining("omg project models") } });
     await expect(client().run("plugin_star", { name: "opencode" })).rejects.toMatchObject({ body: { code: "invalid_input", message: expect.stringContaining("coding agent") } });
     await client().run("plugin_star", { name: "kit" });
@@ -321,16 +321,16 @@ describe("installing", () => {
     // The project turns one off.
     await client().run("skill_enable", { name: "level-design", enabled: false });
     expect((await skills())[0]).toMatchObject({ name: "level-design", on: false, off: "turned-off" });
-    // Unstarring cleans ohmygame.json, while skill_enable can still turn a single unstarred plugin Skill on and off cleanly.
+    // Unstarring cleans tibum.json, while skill_enable can still turn a single unstarred plugin Skill on and off cleanly.
     await client().run("skill_enable", { name: "level-design", enabled: true });
     await client().run("plugin_star", { name: "kit", starred: false });
-    expect(JSON.parse(readFileSync(path.join(game, "ohmygame.json"), "utf8"))).toEqual({});
+    expect(JSON.parse(readFileSync(path.join(game, "tibum.json"), "utf8"))).toEqual({});
     expect((await skills())[0]).toMatchObject({ name: "level-design", on: false, off: "unstarred" });
     await client().run("skill_enable", { name: "level-design", enabled: true });
     expect((await skills())[0]).toMatchObject({ name: "level-design", on: true });
     await client().run("skill_enable", { name: "level-design", enabled: false });
-    expect(JSON.parse(readFileSync(path.join(game, "ohmygame.json"), "utf8"))).toEqual({});
-    // A missing starred plugin in ohmygame.json is reported by plugin_list inside the project.
+    expect(JSON.parse(readFileSync(path.join(game, "tibum.json"), "utf8"))).toEqual({});
+    // A missing starred plugin in tibum.json is reported by plugin_list inside the project.
     await client().run("plugin_star", { name: "kit" });
     await client().run("plugin_remove", { name: "kit" });
     expect((await client().run("plugin_list", {})).text).toContain("not installed): kit");
@@ -442,15 +442,15 @@ describe("updating", () => {
     await client().run("plugin_config", { plugin: "demo", key: "apiKey", value: "sk-test" });
     expect((await client().run("demo_ask", { url: `${origin}/data` }, { yes: true })).text).toBe("200 key ok");
     // Up to date: nothing to say yes to.
-    expect((await client().run("plugin_update", {})).text).toBe("demo 0.1.0 is the newest that comes with this OhMyGame.");
+    expect((await client().run("plugin_update", {})).text).toBe("demo 0.1.0 is the newest that comes with this Tibum.");
 
     // A newer Next brings demo 0.2.0, which sends its key to one more host, has one more key and calls an entry.
     writePlugin(path.join(shipped, "demo"), { ...manifest, version: "0.2.0", uses: ["project_files"], secrets: { apiKey: { about: "The demo key", hosts: ["127.0.0.1", "example.test"] }, region: { about: "Where it runs", hosts: ["example.test"] } } });
-    expect((await client().run("plugin_list", {})).text).toContain("  0.2.0 comes with this OhMyGame: omg plugin update demo");
+    expect((await client().run("plugin_list", {})).text).toContain("  0.2.0 comes with this Tibum: omg plugin update demo");
     expect((await client().run("plugin_list", {})).data).toMatchObject({ plugins: [{ name: "demo", version: "0.1.0", update: "0.2.0" }] });
     const preview = (await client().run("plugin_update", {}).catch((cause: unknown) => cause)) as ConfirmRequired;
     expect(preview).toBeInstanceOf(ConfirmRequired);
-    expect(preview.confirm.text).toBe("Update demo 0.1.0 → 0.2.0, which comes with OhMyGame: A plugin for tests\nNew keys: region (Where it runs; sent only to example.test)\napiKey is now also sent to example.test\nNow calls: omg project files\nIts keys and settings stay.");
+    expect(preview.confirm.text).toBe("Update demo 0.1.0 → 0.2.0, which comes with Tibum: A plugin for tests\nNew keys: region (Where it runs; sent only to example.test)\napiKey is now also sent to example.test\nNow calls: omg project files\nIts keys and settings stay.");
     expect(preview.confirm.data).toEqual({ updates: [{ name: "demo", from: "0.1.0", to: "0.2.0", source: "demo", secrets: ["region"], keyHosts: { apiKey: ["example.test"] }, programs: [], uses: ["project_files"] }] });
     const updated = await client().run("plugin_update", { name: "demo" }, { yes: true });
     expect(updated.text).toContain("Updated demo 0.1.0 → 0.2.0: 7 entries");
@@ -468,7 +468,7 @@ describe("updating", () => {
     await start();
     await client().run("plugin_add", { source: "maker/demo@v1" }, { yes: true });
     // Without a name only what comes with Next is looked at, so GitHub isn't asked.
-    expect((await client().run("plugin_update", {})).text).toBe("None of the installed plugins comes with OhMyGame; name one to update it from GitHub (omg plugin update <name>).");
+    expect((await client().run("plugin_update", {})).text).toBe("None of the installed plugins comes with Tibum; name one to update it from GitHub (omg plugin update <name>).");
     expect((await client().run("plugin_update", { name: "demo" })).text).toBe("demo 0.1.0 is the newest release of maker/demo.");
     writePlugin(source, { ...manifest, version: "0.3.0" });
     execFileSync(TAR, ["-czf", path.join(home, "demo.tar.gz"), "-C", home, "source"]);
@@ -567,7 +567,7 @@ describe("running", () => {
 
   test("host.save and host.write put files in the project and the result lists them; host.data is the plugin's own", async () => {
     const made = await client().run("demo_make", {});
-    const file = path.join(game, ".ohmygame", "media", "plugins", "demo", "notes", "hello.txt");
+    const file = path.join(game, ".tibum", "media", "plugins", "demo", "notes", "hello.txt");
     expect(made).toMatchObject({ text: `saved ${game} kept`, files: [file, path.join(game, "assets", "hello.txt")] });
     expect(readFileSync(file, "utf8")).toBe("hi");
     expect(readFileSync(path.join(home, "plugin-data", "demo", "cache.txt"), "utf8")).toBe("kept");
@@ -846,7 +846,7 @@ describe("working on a plugin", () => {
       const published = await client(home).run("plugin_publish", { folder: "tinter" }, { yes: true });
       expect(published.data).toEqual({ id: "octo/tinter", repository: "https://github.com/Octo/tinter", tag: "v0.1.0", release: "https://github.com/Octo/tinter/releases/tag/v0.1.0", asset: "tinter-0.1.0.tar.gz" });
       const repo = fake.repos.get("octo/tinter")!;
-      expect(repo.topics).toEqual(["ohmygame-plugin"]);
+      expect(repo.topics).toEqual(["tibum-plugin"]);
       expect([...repo.files.keys()].sort()).toEqual(["README.md", "entries.mjs", "omg-plugin.json", "pages/dot.png", "pages/panel.html", "pages/panel.js"]);
       expect(repo.files.get("pages/dot.png")).toEqual(dot);
       expect(repo.files.get("pages/panel.js")).toEqual(readFileSync(path.join(folder, "pages/panel.js")));
@@ -889,15 +889,15 @@ describe("working on a plugin", () => {
     await start();
     const made = await client(home).run("project_new", { folder: "Lamp Maker", kind: "plugin" });
     const root = path.join(home, "Lamp Maker");
-    expect(made.data).toMatchObject({ kind: "plugin", files: expect.arrayContaining(["AGENTS.md", ".gitignore", "ohmygame.json", "plugin"]) });
+    expect(made.data).toMatchObject({ kind: "plugin", files: expect.arrayContaining(["AGENTS.md", ".gitignore", "tibum.json", "plugin"]) });
     expect(existsSync(path.join(root, "CLAUDE.md"))).toBe(false);
-    expect(readFileSync(path.join(root, ".gitignore"), "utf8")).toContain(".ohmygame/");
-    expect(JSON.parse(readFileSync(path.join(root, "ohmygame.json"), "utf8"))).toEqual({ plugin: "plugin" });
+    expect(readFileSync(path.join(root, ".gitignore"), "utf8")).toContain(".tibum/");
+    expect(JSON.parse(readFileSync(path.join(root, "tibum.json"), "utf8"))).toEqual({ plugin: "plugin" });
     expect(JSON.parse(readFileSync(path.join(root, "plugin", "omg-plugin.json"), "utf8"))).toMatchObject({ name: "lamp-maker", pages: [{ id: "panel", place: "project" }] });
-    const skill = readFileSync(path.join(root, ".agents", "skills", "ohmygame-plugin", "SKILL.md"), "utf8");
-    expect(skill).toContain("name: ohmygame-plugin");
+    const skill = readFileSync(path.join(root, ".agents", "skills", "tibum-plugin", "SKILL.md"), "utf8");
+    expect(skill).toContain("name: tibum-plugin");
     expect(skill).toContain('"name": "palette"');
-    // Every component it names is one OhMyGame's page components have.
+    // Every component it names is one Tibum's page components have.
     const elements = JSON.parse(readFileSync(path.join(import.meta.dirname, "../sdk/plugin-ui/ui/1/custom-elements.json"), "utf8"));
     const declarations = elements.modules.flatMap((module: { declarations?: { tagName?: string; events?: { name: string }[]; cssProperties?: { name: string }[] }[] }) => module.declarations ?? []);
     const known = new Set([
@@ -944,9 +944,9 @@ describe("working on a plugin", () => {
     await client(root).run("plugin_dev", { folder: "plugin" }, { yes: true });
     expect((await client(root).run("project_plugin", {})).data).toMatchObject({ plugin: { linked: true, entries: ["lamp_maker_hello"], problems: [] } });
 
-    // `project_plugin` refreshes an older ohmygame-plugin Skill snapshot in place and reports saved secret states (`keys`) for Plugin Builder configuration.
-    const skillPath = path.join(root, ".agents", "skills", "ohmygame-plugin", "SKILL.md");
-    writeFileSync(skillPath, "---\nname: ohmygame-plugin\ndescription: stale\n---\n");
+    // `project_plugin` refreshes an older tibum-plugin Skill snapshot in place and reports saved secret states (`keys`) for Plugin Builder configuration.
+    const skillPath = path.join(root, ".agents", "skills", "tibum-plugin", "SKILL.md");
+    writeFileSync(skillPath, "---\nname: tibum-plugin\ndescription: stale\n---\n");
     const withSecret = { ...JSON.parse(readFileSync(path.join(root, "plugin", "omg-plugin.json"), "utf8")), secrets: { apiKey: { about: "Lamp API key", hosts: ["api.lamp.test"] } } };
     writeFileSync(path.join(root, "plugin", "omg-plugin.json"), `${JSON.stringify(withSecret, null, 2)}\n`);
     expect((await client(root).run("project_plugin", {})).data).toMatchObject({ plugin: { keys: { apiKey: false } } });
@@ -961,8 +961,8 @@ describe("working on a plugin", () => {
     expect((await client(autoPlugin2.root).run("project_plugin", {})).data).toMatchObject({ plugin: { name: "my-plugin-2", linked: true } });
 
     // `omg plugin check` ignores dev-only node_modules/ files, while catching unbundled runtime imports from node_modules/.
-    mkdirSync(path.join(root, "plugin", "node_modules", "@ohmygame", "plugin-ui"), { recursive: true });
-    writeFileSync(path.join(root, "plugin", "node_modules", "@ohmygame", "plugin-ui", "index.d.ts"), "export {};\n");
+    mkdirSync(path.join(root, "plugin", "node_modules", "@tibum", "plugin-ui"), { recursive: true });
+    writeFileSync(path.join(root, "plugin", "node_modules", "@tibum", "plugin-ui", "index.d.ts"), "export {};\n");
     await client(root).run("plugin_check", { folder: "plugin" });
     mkdirSync(path.join(root, "plugin", "node_modules", "unbundled-dep"), { recursive: true });
     writeFileSync(path.join(root, "plugin", "node_modules", "unbundled-dep", "package.json"), JSON.stringify({ name: "unbundled-dep", type: "module", main: "index.js" }));
@@ -1144,33 +1144,33 @@ describe("the plugin index", () => {
     await index.close();
   });
 
-  test("one that came with OhMyGame and is now OhMyGame's in the index updates from there, keeping its keys; its name finds it before a folder", async () => {
+  test("one that came with Tibum and is now Tibum's in the index updates from there, keeping its keys; its name finds it before a folder", async () => {
     const shipped = path.join(home, "shipped");
     process.env.OMG_PLUGINS_DIR = shipped;
     writePlugin(path.join(shipped, "sprites"), { ...manifest, name: "sprites", version: "1.0.0" });
     await start();
     await client().run("plugin_add", { source: "sprites" }, { yes: true });
     await client().run("plugin_config", { plugin: "sprites", key: "apiKey", value: "sk-test" });
-    // A later OhMyGame leaves it out (plugins/market.json names it); the index has ohmygame/sprites 2.0.0.
+    // A later Tibum leaves it out (plugins/market.json names it); the index has tibum/sprites 2.0.0.
     writeFileSync(path.join(shipped, "market.json"), JSON.stringify(["sprites"]));
     await client().run("plugin_market", { refresh: true });
     expect((await client().run("plugin_list", {})).text).toContain("  2.0.0 is in the plugin index: omg plugin update sprites");
     expect((await client().run("plugin_update", { name: "sprites" }, { yes: true })).text).toContain("Updated sprites 1.0.0 → 2.0.0");
-    expect(JSON.parse(readFileSync(path.join(home, "plugins.json"), "utf8")).plugins.sprites).toMatchObject({ source: "market:ohmygame/sprites", version: "2.0.0" });
+    expect(JSON.parse(readFileSync(path.join(home, "plugins.json"), "utf8")).plugins.sprites).toMatchObject({ source: "market:tibum/sprites", version: "2.0.0" });
     expect((await client().run("plugin_config", { plugin: "sprites" })).text).toContain("apiKey  set");
     // A folder named sprites where the command runs doesn't stand in for it; ./sprites would.
     await client().run("plugin_remove", { name: "sprites" }, { yes: true });
     mkdirSync(path.join(game, "sprites"), { recursive: true });
     const preview = (await client().run("plugin_add", { source: "sprites" }).catch((cause: unknown) => cause)) as ConfirmRequired;
-    expect(preview.confirm.data).toMatchObject({ source: "market:ohmygame/sprites", version: "2.0.0" });
+    expect(preview.confirm.data).toMatchObject({ source: "market:tibum/sprites", version: "2.0.0" });
   });
 
   test("lists the newest signed version of each plugin; installs one from the mirror or GitHub only as signed, and updates it", async () => {
     await start();
     const market = await client().run("plugin_market", {});
-    // ada/forged's signature doesn't check, eve/bad was rejected and ohmygame/fake isn't from WhiteTowerAI: none is listed.
-    expect((market.data as { plugins: { id: string }[] }).plugins.map((plugin) => plugin.id)).toEqual(["ada/tint", "bob/openai", "ohmygame/sprites"]);
-    expect(market.data).toMatchObject({ featured: ["ada/tint"], plugins: [{ id: "ada/tint", version: "0.1.0", stars: 12, icon: expect.stringMatching(/^data:image\/svg\+xml;base64,/), keyNotes: { apiKey: "Tint API key, from tint.test" }, keyHosts: { apiKey: ["api.tint.test"] }, uses: [{ name: "project_files", command: "project files" }] }, { id: "bob/openai" }, { id: "ohmygame/sprites" }] });
+    // ada/forged's signature doesn't check, eve/bad was rejected and tibum/fake isn't from WhiteTowerAI: none is listed.
+    expect((market.data as { plugins: { id: string }[] }).plugins.map((plugin) => plugin.id)).toEqual(["ada/tint", "bob/openai", "tibum/sprites"]);
+    expect(market.data).toMatchObject({ featured: ["ada/tint"], plugins: [{ id: "ada/tint", version: "0.1.0", stars: 12, icon: expect.stringMatching(/^data:image\/svg\+xml;base64,/), keyNotes: { apiKey: "Tint API key, from tint.test" }, keyHosts: { apiKey: ["api.tint.test"] }, uses: [{ name: "project_files", command: "project files" }] }, { id: "bob/openai" }, { id: "tibum/sprites" }] });
     expect(market.text).toContain("ada/tint 0.1.0  Tints sprites");
 
     // Abroad, GitHub first; the mirror when GitHub fails.
@@ -1183,7 +1183,7 @@ describe("the plugin index", () => {
     expect((await client().run("plugin_add", { source: "ada/tint" }, { yes: true })).text).toContain("Installed tint 0.1.0: 1 entry");
     expect(index.requests).toEqual(["/plugins/v3/index.json", expect.stringMatching(/^\/plugins\/v3\/index\./), "/github/ada/tint/0.1.0.tar.gz", "/plugins/mirror/ada/tint/0.1.0.tar.gz"]);
     expect((await client().run("tint_hello", {})).text).toBe("Hello from ada/tint 0.1.0");
-    expect((await client().run("plugin_market", {})).data).toMatchObject({ plugins: [{ id: "ada/tint", installed: "0.1.0" }, { id: "bob/openai" }, { id: "ohmygame/sprites" }] });
+    expect((await client().run("plugin_market", {})).data).toMatchObject({ plugins: [{ id: "ada/tint", installed: "0.1.0" }, { id: "bob/openai" }, { id: "tibum/sprites" }] });
 
     // A new release: the list says so from the index as last read, and the update downloads it as signed.
     index.release("0.2.0");
@@ -1197,8 +1197,8 @@ describe("the plugin index", () => {
     expect(JSON.parse(readFileSync(path.join(home, "plugins.json"), "utf8")).plugins.tint).toMatchObject({ source: "market:ada/tint", version: "0.2.0" });
   });
 
-  test("an installed OhMyGame lists and installs only plugins made for it or older; from source, any", async () => {
-    // A package of OhMyGame 0.1.0 (lib/omg/VERSION, as installed); it doesn't look for updates here.
+  test("an installed Tibum lists and installs only plugins made for it or older; from source, any", async () => {
+    // A package of Tibum 0.1.0 (lib/omg/VERSION, as installed); it doesn't look for updates here.
     const installed = path.join(home, "package");
     mkdirSync(path.join(installed, "lib", "omg"), { recursive: true });
     writeFileSync(path.join(installed, "lib", "omg", "VERSION"), "0.1.0\n");
@@ -1208,18 +1208,18 @@ describe("the plugin index", () => {
       engine = await startEngine({ home, installRoot: root, modules: [projectModule(), pluginsModule()] });
     };
     try {
-      // ada/tint 0.3.0 needs OhMyGame 0.2.0: Discover keeps offering 0.1.0, and an update doesn't come up.
-      index.add("ada/tint", "0.3.0", "Tints sprites with what OhMyGame 0.2.0 brings", { minAppVersion: "0.2.0" }, "ada/tint-plugin");
+      // ada/tint 0.3.0 needs Tibum 0.2.0: Discover keeps offering 0.1.0, and an update doesn't come up.
+      index.add("ada/tint", "0.3.0", "Tints sprites with what Tibum 0.2.0 brings", { minAppVersion: "0.2.0" }, "ada/tint-plugin");
       await startAt(installed);
-      expect((await client().run("plugin_market", {})).data).toMatchObject({ plugins: [{ id: "ada/tint", version: "0.1.0" }, { id: "bob/openai" }, { id: "ohmygame/sprites" }] });
-      // A folder made for a newer OhMyGame doesn't install, and says how to move on.
+      expect((await client().run("plugin_market", {})).data).toMatchObject({ plugins: [{ id: "ada/tint", version: "0.1.0" }, { id: "bob/openai" }, { id: "tibum/sprites" }] });
+      // A folder made for a newer Tibum doesn't install, and says how to move on.
       const newer = path.join(home, "newer");
       writePlugin(newer, { ...manifest, minAppVersion: "0.2.0" });
-      await expect(client().run("plugin_add", { source: newer }, { yes: true })).rejects.toMatchObject({ body: { code: "conflict", message: "demo needs OhMyGame 0.2.0 or newer; this is 0.1.0. Update OhMyGame first.", next: "omg update" } });
+      await expect(client().run("plugin_add", { source: newer }, { yes: true })).rejects.toMatchObject({ body: { code: "conflict", message: "demo needs Tibum 0.2.0 or newer; this is 0.1.0. Update Tibum first.", next: "omg update" } });
       writePlugin(path.join(home, "odd"), { ...manifest, minAppVersion: "soon" });
-      await expect(client().run("plugin_add", { source: path.join(home, "odd") }, { yes: true })).rejects.toMatchObject({ body: { message: expect.stringContaining('"minAppVersion" must be an OhMyGame version, such as "0.1.0"') } });
+      await expect(client().run("plugin_add", { source: path.join(home, "odd") }, { yes: true })).rejects.toMatchObject({ body: { message: expect.stringContaining('"minAppVersion" must be a Tibum version, such as "0.1.0"') } });
 
-      // Linked with omg plugin dev, it goes off as soon as a save asks for a newer OhMyGame.
+      // Linked with omg plugin dev, it goes off as soon as a save asks for a newer Tibum.
       const linked = path.join(home, "linked");
       writePlugin(linked, { ...manifest, minAppVersion: "0.1.0" });
       await client().run("plugin_dev", { folder: linked }, { yes: true });
@@ -1231,14 +1231,14 @@ describe("the plugin index", () => {
 
       // From source the engine is newer than any release: it lists 0.3.0 (the index read for 0.1.0 isn't reused) and installs both.
       await startAt(undefined);
-      expect((await client().run("plugin_market", {})).data).toMatchObject({ plugins: [{ id: "ada/tint", version: "0.3.0" }, { id: "bob/openai" }, { id: "ohmygame/sprites" }] });
+      expect((await client().run("plugin_market", {})).data).toMatchObject({ plugins: [{ id: "ada/tint", version: "0.3.0" }, { id: "bob/openai" }, { id: "tibum/sprites" }] });
       await client().run("plugin_add", { source: newer }, { yes: true });
       expect((await client().run("demo_echo", { text: "hi" })).text).toContain("hi");
 
-      // Back on 0.1.0 (an older OhMyGame opened the same data): the plugin stays, its entries are off and it says why.
+      // Back on 0.1.0 (an older Tibum opened the same data): the plugin stays, its entries are off and it says why.
       await startAt(installed);
       expect(engine!.catalog.get("demo_echo")).toBeUndefined();
-      expect((await client().run("plugin_list", {})).text).toContain("demo needs OhMyGame 0.2.0 or newer; this is 0.1.0, so its entries are off");
+      expect((await client().run("plugin_list", {})).text).toContain("demo needs Tibum 0.2.0 or newer; this is 0.1.0, so its entries are off");
     } finally {
       delete process.env.OMG_NO_UPDATE_CHECK;
     }
@@ -1252,7 +1252,7 @@ describe("the plugin index", () => {
     index.fail.index = true;
     const offline = await client().run("plugin_market", { refresh: true });
     expect(offline.text).toContain("The plugin index can't be reached");
-    expect(offline.data).toMatchObject({ saved: true, plugins: [{ id: "ada/tint" }, { id: "bob/openai" }, { id: "ohmygame/sprites" }] });
+    expect(offline.data).toMatchObject({ saved: true, plugins: [{ id: "ada/tint" }, { id: "bob/openai" }, { id: "tibum/sprites" }] });
     // Turned off, there is no index to read, and owner/name is a GitHub repository again.
     process.env.OMG_PLUGINS_URL = "off";
     expect((await client().run("plugin_market", {})).data).toMatchObject({ off: true, plugins: [] });
@@ -1280,10 +1280,10 @@ export default [
     await client().run("plugin_add", { source: folder }, { yes: true });
 
     await client().run("stock_save_one", { name: "Ship" });
-    expect(readFileSync(path.join(game, ".ohmygame/media/plugins/stock/Ship.png"), "utf8")).toBe("png");
-    expect(readFileSync(path.join(game, "CREDITS.md"), "utf8")).toBe("# Credits\n\nAssets from others, with the credit their licenses ask for.\n\n- `.ohmygame/media/plugins/stock/Ship.png`: Ship.png by Ada Ignore, CC BY 4.0, <https://example.com/ship>\n");
-    const registry = JSON.parse(readFileSync(path.join(game, ".ohmygame/assets.json"), "utf8")) as { assets: Record<string, unknown> };
-    expect(Object.values(registry.assets)).toEqual([{ name: "Ship.png", path: ".ohmygame/media/plugins/stock/Ship.png", sourcedFrom: { source: "Stock pictures", author: "Ada Ignore", license: "CC BY 4.0", url: "https://example.com/ship" } }]);
+    expect(readFileSync(path.join(game, ".tibum/media/plugins/stock/Ship.png"), "utf8")).toBe("png");
+    expect(readFileSync(path.join(game, "CREDITS.md"), "utf8")).toBe("# Credits\n\nAssets from others, with the credit their licenses ask for.\n\n- `.tibum/media/plugins/stock/Ship.png`: Ship.png by Ada Ignore, CC BY 4.0, <https://example.com/ship>\n");
+    const registry = JSON.parse(readFileSync(path.join(game, ".tibum/assets.json"), "utf8")) as { assets: Record<string, unknown> };
+    expect(Object.values(registry.assets)).toEqual([{ name: "Ship.png", path: ".tibum/media/plugins/stock/Ship.png", sourcedFrom: { source: "Stock pictures", author: "Ada Ignore", license: "CC BY 4.0", url: "https://example.com/ship" } }]);
 
     // Saving the same path again doesn't duplicate the CREDITS.md line; replacing with another author updates it, and CC0 removes it.
     await client().run("stock_save_one", { name: "Ship" });
@@ -1297,7 +1297,7 @@ export default [
     // CC0 asks for no credit in CREDITS.md, and host.write also records assets.json.
     await client().run("stock_save_one", { name: "coin", license: "CC0 1.0", asFile: "assets/coin.png" });
     expect(readFileSync(path.join(game, "CREDITS.md"), "utf8")).not.toContain("coin.png");
-    const after = JSON.parse(readFileSync(path.join(game, ".ohmygame/assets.json"), "utf8")) as { assets: Record<string, { path: string; sourcedFrom?: Record<string, string> }> };
+    const after = JSON.parse(readFileSync(path.join(game, ".tibum/assets.json"), "utf8")) as { assets: Record<string, { path: string; sourcedFrom?: Record<string, string> }> };
     expect(Object.values(after.assets).find((asset) => asset.path === "assets/coin.png")?.sourcedFrom).toEqual({ source: "Stock pictures", author: "Ada Ignore", license: "CC0 1.0", url: "https://example.com/ship" });
 
     // Non-https URLs are dropped.
@@ -1342,7 +1342,7 @@ describe("the Sketchfab plugin", () => {
         progress() {},
         save: async (file: string, bytes: Uint8Array, options?: { credit?: unknown }) => {
           saved.push({ file, bytes, credit: options?.credit });
-          return path.join(game, ".ohmygame/media/plugins/sketchfab", file);
+          return path.join(game, ".tibum/media/plugins/sketchfab", file);
         },
         write: async (file: string, bytes: Uint8Array, options?: { credit?: unknown }) => {
           saved.push({ file, bytes, credit: options?.credit });
@@ -1388,7 +1388,7 @@ describe("the Sketchfab plugin", () => {
       return Response.json(model(uid("a"), "by", { name: "Big: Ship?", isDownloadable: true }));
     });
     const added = await addModel({ id: uid("a") }, host);
-    expect(added.data).toEqual({ file: path.join(game, ".ohmygame/media/plugins/sketchfab/Big Ship-aaaaaaaa.glb"), name: "Big Ship-aaaaaaaa.glb", author: "Ada", license: "CC BY", url: `https://sketchfab.com/3d-models/${uid("a")}` });
+    expect(added.data).toEqual({ file: path.join(game, ".tibum/media/plugins/sketchfab/Big Ship-aaaaaaaa.glb"), name: "Big Ship-aaaaaaaa.glb", author: "Ada", license: "CC BY", url: `https://sketchfab.com/3d-models/${uid("a")}` });
     expect(saved).toEqual([{ file: "Big Ship-aaaaaaaa.glb", bytes: body, credit: { source: "Sketchfab", author: "Ada", license: "CC BY", url: `https://sketchfab.com/3d-models/${uid("a")}` } }]);
     // The token goes only to the API's download, never to the file's own address.
     expect(asked.map(({ url, token }) => `${new URL(url).hostname}${new URL(url).pathname} ${token ?? "-"}`)).toEqual([`api.sketchfab.com/v3/models/${uid("a")} -`, `api.sketchfab.com/v3/models/${uid("a")}/download Token {{secret:apiToken}}`, "files.example.com/model.glb -"]);
@@ -1456,7 +1456,7 @@ describe("the Godot plugin", () => {
     await client().run("plugin_add", { source: path.resolve("plugins/godot") }, { yes: true });
     const folder = path.join(home, "space");
     await client(home).run("project_new", { folder, template: "godot/2d" });
-    expect(["project.godot", "main.gd", "main.tscn", "export_presets.cfg", "AGENTS.md", "ohmygame.json"].every((file) => existsSync(path.join(folder, file)))).toBe(true);
+    expect(["project.godot", "main.gd", "main.tscn", "export_presets.cfg", "AGENTS.md", "tibum.json"].every((file) => existsSync(path.join(folder, file)))).toBe(true);
     expect(existsSync(path.join(folder, "template.json"))).toBe(false);
 
     expect((await client(folder).run("godot_status", {})).text).toBe(`Godot 4.6.1.stable: ${programFile(path.join(home, "bin", "godot"))}\nWeb templates: Godot's own if it has them; the export downloads them otherwise.`);
@@ -1541,7 +1541,7 @@ describe("the Unity plugin", () => {
     for (const folder of ["Assets/Scripts", "ProjectSettings", "Packages", "Library/Artifacts"]) mkdirSync(path.join(project, folder), { recursive: true });
     writeFileSync(path.join(project, "ProjectSettings/ProjectVersion.txt"), "m_EditorVersion: 6000.0.23f1\nm_EditorVersionWithRevision: 6000.0.23f1 (1c4764c07fb4)\n");
     writeFileSync(path.join(project, "Assets/Scripts/Player.cs"), "using UnityEngine;\npublic class Player : MonoBehaviour {}\n");
-    writeFileSync(path.join(project, "ohmygame.json"), "{}");
+    writeFileSync(path.join(project, "tibum.json"), "{}");
     log = path.join(home, "unity.log");
     process.env.FAKE_UNITY_LOG = log;
   });
@@ -1567,7 +1567,7 @@ describe("the Unity plugin", () => {
 
     const tested = await client(project).run("unity_test", { filter: "Tests.PlayerTests" });
     expect(tested.text).toBe("EditMode: 2 passed, 1 failed of 3.\n✗ Tests.PlayerTests.Lands & stops\n  Expected: 0\n    But was:  3");
-    expect(calls().at(-1)).toBe(`-batchmode -nographics -projectPath ${project} -logFile - -runTests -testPlatform EditMode -testResults ${project}/.ohmygame/build/unity-tests.xml -testFilter Tests.PlayerTests`);
+    expect(calls().at(-1)).toBe(`-batchmode -nographics -projectPath ${project} -logFile - -runTests -testPlatform EditMode -testResults ${project}/.tibum/build/unity-tests.xml -testFilter Tests.PlayerTests`);
 
     process.env.FAKE_UNITY_OPEN = "1";
     await expect(client(project).run("unity_check", {})).rejects.toMatchObject({ body: { message: expect.stringContaining("Unity already has this project open. Close the Editor first") } });
@@ -1590,8 +1590,8 @@ describe("the Unity plugin", () => {
     const served = (await client(project).run("preview", {})).data as { url: string };
     expect(await (await fetch(served.url)).text()).toContain("<title>Unity game</title>");
     expect(builds()).toBe(1);
-    expect(calls()[0]).toBe(`-batchmode -projectPath ${project} -logFile - -quit -buildTarget WebGL -executeMethod OhMyGame.WebBuild.Builder.Run -ohmygameOutput ${project}/.ohmygame/build/web`);
-    expect(readFileSync(path.join(project, "Packages/ai.ohmygame.webbuild/Editor/Builder.cs"), "utf8")).toContain("BuildTarget.WebGL");
+    expect(calls()[0]).toBe(`-batchmode -projectPath ${project} -logFile - -quit -buildTarget WebGL -executeMethod Tibum.WebBuild.Builder.Run -tibumOutput ${project}/.tibum/build/web`);
+    expect(readFileSync(path.join(project, "Packages/app.tibum.webbuild/Editor/Builder.cs"), "utf8")).toContain("BuildTarget.WebGL");
 
     // Unity's own Library changing (it does on every open) isn't the project changing; a script is.
     const later = new Date(Date.now() + 5000);
@@ -1629,7 +1629,7 @@ describe("the Cocos Creator plugin", () => {
     writeFileSync(path.join(project, "package.json"), JSON.stringify({ name: "flappy", creator: { version: "3.8.6" } }));
     writeFileSync(path.join(project, "settings/v2/packages/project.json"), "{}");
     writeFileSync(path.join(project, "assets/scripts/Bird.ts"), "import { _decorator, Component } from 'cc';\nexport class Bird extends Component {}\n");
-    writeFileSync(path.join(project, "ohmygame.json"), "{}");
+    writeFileSync(path.join(project, "tibum.json"), "{}");
     log = path.join(home, "cocos.log");
     process.env.FAKE_COCOS_LOG = log;
   });
@@ -1648,7 +1648,7 @@ describe("the Cocos Creator plugin", () => {
 
     writeFileSync(path.join(project, "wechat.json"), "{}");
     expect((await client(project).run("cocos_creator_build", { platform: "wechatgame", config: "wechat.json" })).text).toBe("Built wechatgame with Cocos Creator 3.8.6 (wechat.json).");
-    expect(calls()[0]).toBe(`3.8.6 --project ${project} --build platform=wechatgame;debug=false;logDest=${project}/.ohmygame/build/cocos-build.log;configPath=${project}/wechat.json`);
+    expect(calls()[0]).toBe(`3.8.6 --project ${project} --build platform=wechatgame;debug=false;logDest=${project}/.tibum/build/cocos-build.log;configPath=${project}/wechat.json`);
     expect(readFileSync(path.join(project, "build/wechatgame/index.html"), "utf8")).toContain("wechatgame wechat.json");
     await expect(client(project).run("cocos_creator_build", { config: "missing.json" })).rejects.toMatchObject({ body: { message: "There's no missing.json in the project. Export the build settings from Creator's Build panel first." } });
     await expect(client(project).run("cocos_creator_build", { platform: "ps5" })).rejects.toMatchObject({ body: { message: "Cocos Creator 3.8.6: Creator didn't accept the build's parameters.\n[info] Start build\nInvalid platform ps5" } });
@@ -1680,7 +1680,7 @@ describe("the Cocos Creator plugin", () => {
     const builds = () => calls().filter((call) => call.includes("--build")).length;
     const served = (await client(project).run("preview", {})).data as { url: string };
     expect(await (await fetch(served.url)).text()).toContain("<title>Cocos game</title>");
-    expect(calls()[0]).toBe(`3.8.6 --project ${project} --build platform=web-mobile;debug=true;logDest=${project}/.ohmygame/build/cocos-build.log;buildPath=${project}/.ohmygame/build;outputName=web`);
+    expect(calls()[0]).toBe(`3.8.6 --project ${project} --build platform=web-mobile;debug=true;logDest=${project}/.tibum/build/cocos-build.log;buildPath=${project}/.tibum/build;outputName=web`);
 
     // Creator's library and temp change whenever it opens the project; that isn't the project changing, a script is.
     const later = new Date(Date.now() + 5000);
@@ -1723,7 +1723,7 @@ describe("the Unreal plugin", () => {
     for (const folder of ["Content", "Source/Tanks", "Config"]) mkdirSync(path.join(project, folder), { recursive: true });
     writeFileSync(path.join(project, "Tanks.uproject"), JSON.stringify({ FileVersion: 3, EngineAssociation: "5.4", Modules: [{ Name: "Tanks", Type: "Runtime", LoadingPhase: "Default" }] }));
     writeFileSync(path.join(project, "Source/Tanks/Tank.cpp"), '#include "Tank.h"\n');
-    writeFileSync(path.join(project, "ohmygame.json"), "{}");
+    writeFileSync(path.join(project, "tibum.json"), "{}");
     log = path.join(home, "unreal.log");
     process.env.FAKE_UNREAL_LOG = log;
     engine = await startEngine({ home, modules: [projectModule(), pluginsModule()] });
@@ -1801,7 +1801,7 @@ describe("the WeChat mini game plugin", () => {
     mkdirSync(path.join(project, "build/wechatgame"), { recursive: true });
     writeFileSync(path.join(project, "build/wechatgame/project.config.json"), JSON.stringify({ appid: "wx0123456789abcdef", projectname: "Flappy", compileType: "game" }));
     writeFileSync(path.join(project, "build/wechatgame/game.json"), "{}");
-    writeFileSync(path.join(project, "ohmygame.json"), "{}");
+    writeFileSync(path.join(project, "tibum.json"), "{}");
     log = path.join(home, "wechat.log");
     process.env.FAKE_WECHAT_LOG = log;
   });
@@ -1821,17 +1821,17 @@ describe("the WeChat mini game plugin", () => {
     await client(project).run("wechat_minigame_open", {});
     expect(calls().at(-1)).toBe(`open --project ${minigame} --lang en`);
     expect((await client(project).run("wechat_minigame_preview", {})).text).toBe("Sent to your phone's WeChat (package 200 KB): it opens there.");
-    expect(calls().at(-1)).toBe(`auto-preview --project ${minigame} --auto-preview-type mobile --info-output ${project}/.ohmygame/build/wechat-info.json --lang en`);
+    expect(calls().at(-1)).toBe(`auto-preview --project ${minigame} --auto-preview-type mobile --info-output ${project}/.tibum/build/wechat-info.json --lang en`);
     const qr = await client(project).run("wechat_minigame_preview", { on: "qr" });
-    expect(qr.text).toBe("Scan .ohmygame/build/wechat-preview.png with WeChat to play it (package 200 KB).");
-    expect(readFileSync(path.join(project, ".ohmygame/build/wechat-preview.png"), "utf8")).toBe("PNG");
+    expect(qr.text).toBe("Scan .tibum/build/wechat-preview.png with WeChat to play it (package 200 KB).");
+    expect(readFileSync(path.join(project, ".tibum/build/wechat-preview.png"), "utf8")).toBe("PNG");
 
     // Uploading is public: asked for first; then it says where the version went.
     await expect(client(project).run("wechat_minigame_upload", { release: "1.0.3" })).rejects.toBeInstanceOf(ConfirmRequired);
     expect((await client(project).run("wechat_minigame_upload", { release: "1.0.3", description: "Faster pipes" }, { yes: true })).text).toBe(
       "Uploaded 1.0.3 for AppID wx0123456789abcdef (package 200 KB). It's a development version: make it the trial version, or submit it for review, at mp.weixin.qq.com › Management › Version management.",
     );
-    expect(calls().at(-1)).toBe(`upload --project ${minigame} --version 1.0.3 --desc Faster pipes --info-output ${project}/.ohmygame/build/wechat-info.json --lang en`);
+    expect(calls().at(-1)).toBe(`upload --project ${minigame} --version 1.0.3 --desc Faster pipes --info-output ${project}/.tibum/build/wechat-info.json --lang en`);
 
     process.env.FAKE_WECHAT_FAIL = "port";
     await expect(client(project).run("wechat_minigame_preview", {})).rejects.toMatchObject(message("Turn on WeChat DevTools' service port first: Settings › Security › Service port. Then try again."));
@@ -1858,7 +1858,7 @@ describe("the Douyin mini game plugin", () => {
   const calls = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []);
   const message = (text: string | RegExp) => ({ body: { message: typeof text === "string" ? text : expect.stringMatching(text) } });
   beforeEach(() => {
-    // Where npm installs it, run with OhMyGame's Node, as the plugin runs it.
+    // Where npm installs it, run with Tibum's Node, as the plugin runs it.
     const tmg = path.join(home, "npm/lib/node_modules/tt-minigame-ide-cli/bin/tmg.js");
     mkdirSync(path.dirname(tmg), { recursive: true });
     cpSync(path.resolve("test/fixtures/fake-tmg.mjs"), tmg);
@@ -1873,7 +1873,7 @@ describe("the Douyin mini game plugin", () => {
     mkdirSync(path.join(project, "build/bytedance-mini-game"), { recursive: true });
     writeFileSync(path.join(project, "build/bytedance-mini-game/project.config.json"), JSON.stringify({ appid: "tt0123456789abcdef" }));
     writeFileSync(path.join(project, "build/bytedance-mini-game/game.json"), "{}");
-    writeFileSync(path.join(project, "ohmygame.json"), "{}");
+    writeFileSync(path.join(project, "tibum.json"), "{}");
     log = path.join(home, "tmg.log");
     process.env.FAKE_TMG_LOG = log;
   });
@@ -1892,7 +1892,7 @@ describe("the Douyin mini game plugin", () => {
     const previewed = await client(project).run("douyin_minigame_preview", {});
     const qr = (previewed.data as { qr: string }).qr;
     expect(previewed.text).toBe(`Scan ${qr} with Douyin to play it.`);
-    expect(qr).toMatch(/^\.ohmygame\/build\/douyin-preview-\w+\.png$/);
+    expect(qr).toMatch(/^\.tibum\/build\/douyin-preview-\w+\.png$/);
     expect(readFileSync(path.join(project, qr), "utf8")).toBe("PNG");
     expect(calls().at(-1)).toBe(`preview ${minigame} --output ${project}/${qr}`);
     // A failed preview exits 0: the missing image tells, and an earlier one isn't taken for it.
@@ -1928,7 +1928,7 @@ describe("the Bilibili mini game plugin", () => {
   const calls = () => lines().filter((line) => !line.startsWith("PATH ") && line !== "end");
   const message = (text: string | RegExp) => ({ body: { message: typeof text === "string" ? text : expect.stringMatching(text) } });
   beforeEach(() => {
-    // Where npm installs it, run with OhMyGame's Node, as the plugin runs it.
+    // Where npm installs it, run with Tibum's Node, as the plugin runs it.
     const bili = path.join(home, "npm/lib/node_modules/bili-sgame-cli/index.js");
     mkdirSync(path.dirname(bili), { recursive: true });
     cpSync(path.resolve("test/fixtures/fake-bili.mjs"), bili);
@@ -1941,7 +1941,7 @@ describe("the Bilibili mini game plugin", () => {
     project = path.join(home, "Flappy");
     mkdirSync(path.join(project, "minigame"), { recursive: true });
     writeFileSync(path.join(project, "minigame/game.json"), JSON.stringify({ appId: "biligame0123", version: "1.0.4" }));
-    writeFileSync(path.join(project, "ohmygame.json"), "{}");
+    writeFileSync(path.join(project, "tibum.json"), "{}");
     log = path.join(home, "bili.log");
     process.env.FAKE_BILI_LOG = log;
   });
@@ -1961,7 +1961,7 @@ describe("the Bilibili mini game plugin", () => {
     const uploaded = await client(project).run("bilibili_minigame_upload", { uid: "42", folder: "minigame", description: "Faster pipes", playable: true }, { yes: true });
     expect(uploaded.text).toBe("Uploaded 1.0.4 for appId biligame0123. Test it on your phone: https://miniapp.bilibili.com/playable/predev-biligame0123?_biliFrom=testdev&pkgVersion=1.0.4");
     expect(calls().at(-1)).toBe(`${realpathSync(path.join(project, "minigame"))}: upload 42 Faster pipes --playable 1`);
-    // Its build runs npm and node: npm's folder beside the global install, then OhMyGame's Node.
+    // Its build runs npm and node: npm's folder beside the global install, then Tibum's Node.
     if (process.platform !== "win32") expect(lines().find((line) => line.startsWith("PATH "))).toMatch(new RegExp(`^PATH ${home}/npm/bin:${path.dirname(process.execPath)}:/opt/homebrew/bin:`));
 
     // It echoes the description: that's never taken for its own lines.
@@ -1997,7 +1997,7 @@ describe("the Xiaohongshu plugin", () => {
     await client().run("plugin_add", { source: path.resolve("plugins/xiaohongshu") }, { yes: true });
     const project = path.join(home, "Moth");
     mkdirSync(path.join(project, "assets"), { recursive: true });
-    writeFileSync(path.join(project, "ohmygame.json"), "{}");
+    writeFileSync(path.join(project, "tibum.json"), "{}");
     writeFileSync(path.join(project, "index.html"), '<!doctype html><link rel="stylesheet" href="style.css"><canvas id="game"></canvas><script src="game.js"></script>');
     writeFileSync(path.join(project, "style.css"), "body { background: url(assets/sky.png); }");
     writeFileSync(path.join(project, "game.js"), "const best = localStorage.getItem('best');");
@@ -2007,12 +2007,12 @@ describe("the Xiaohongshu plugin", () => {
     writeFileSync(path.join(project, "assets/wind.ogg"), "OGG");
 
     const packed = await client(project).run("xiaohongshu_pack", {});
-    expect(packed.text).toMatch(/^Packed 4 files into \.ohmygame\/build\/xiaohongshu\.zip \(\d+ KB\)\.\nCheck these:\n/);
+    expect(packed.text).toMatch(/^Packed 4 files into \.tibum\/build\/xiaohongshu\.zip \(\d+ KB\)\.\nCheck these:\n/);
     expect(packed.text).toContain("- assets/wind.ogg: mini tools don't take .ogg files; convert it to .mp3 if the game plays it.");
     expect(packed.text).toContain("- game.js: browser storage (localStorage, sessionStorage or IndexedDB)");
     expect(packed.text).toMatch(/\nUpload it at creator\.xiaohongshu\.com\/new\/red-app/);
     const out = path.join(home, "unpacked");
-    const unpacked = await unzip(readFileSync(path.join(project, ".ohmygame/build/xiaohongshu.zip")), out, { maxFiles: 100, maxBytes: 1_000_000 });
+    const unpacked = await unzip(readFileSync(path.join(project, ".tibum/build/xiaohongshu.zip")), out, { maxFiles: 100, maxBytes: 1_000_000 });
     expect(unpacked.sort()).toEqual(["assets/sky.png", "game.js", "index.html", "style.css"]);
     expect(readFileSync(path.join(out, "game.js"), "utf8")).toBe("const best = localStorage.getItem('best');");
 
@@ -2045,7 +2045,7 @@ describe("the Xiaohongshu plugin", () => {
         ].join("\n"),
       },
     });
-    expect(existsSync(path.join(project, ".ohmygame/build/xiaohongshu.zip"))).toBe(false);
+    expect(existsSync(path.join(project, ".tibum/build/xiaohongshu.zip"))).toBe(false);
   });
 });
 
@@ -2743,8 +2743,8 @@ export default [
     const projectB = path.join(home, "ProjB");
     mkdirSync(projectA, { recursive: true });
     mkdirSync(projectB, { recursive: true });
-    writeFileSync(path.join(projectA, "ohmygame.json"), "{}");
-    writeFileSync(path.join(projectB, "ohmygame.json"), "{}");
+    writeFileSync(path.join(projectA, "tibum.json"), "{}");
+    writeFileSync(path.join(projectB, "tibum.json"), "{}");
 
     engine = await startEngine({ home, modules: [projectModule(), pluginsModule()] });
     const events: { event: string; plugin?: string; project?: string; data: Record<string, unknown> }[] = [];
@@ -2948,7 +2948,7 @@ export default [
     );
     const project = path.join(home, "ScopeProj");
     mkdirSync(project, { recursive: true });
-    writeFileSync(path.join(project, "ohmygame.json"), "{}");
+    writeFileSync(path.join(project, "tibum.json"), "{}");
 
     engine = await startEngine({ home, modules: [projectModule(), pluginsModule()] });
     await client().run("plugin_dev", { folder: dir }, { yes: true });
@@ -3039,7 +3039,7 @@ export default [
     ).rejects.toMatchObject({ code: "cancelled" });
   });
 
-  test("plugin_star refuses to overwrite a legacy non-array plugins object in ohmygame.json, plugin_config auto-installs bundled provider plugins on secondary keys, and environment strips OMG_* case-insensitively", async () => {
+  test("plugin_star refuses to overwrite a legacy non-array plugins object in tibum.json, plugin_config auto-installs bundled provider plugins on secondary keys, and environment strips OMG_* case-insensitively", async () => {
     // 1. environment() strips OMG_* case-insensitively and rejects lowercase omg_* in extra env.
     const prevLower = process.env.omg_test_leak;
     const prevUpper = process.env.OMG_TEST_LEAK;
@@ -3059,17 +3059,17 @@ export default [
       else process.env.OMG_TEST_LEAK = prevUpper;
     }
 
-    // 2. plugin_star leaves non-array ohmygame.json "plugins" untouched and throws conflict.
+    // 2. plugin_star leaves non-array tibum.json "plugins" untouched and throws conflict.
     const legacyProject = path.join(home, "LegacyProj");
     mkdirSync(legacyProject, { recursive: true });
     const legacyText = `${JSON.stringify({ plugins: { godot: { enabled: true } } }, null, 2)}\n`;
-    writeFileSync(path.join(legacyProject, "ohmygame.json"), legacyText);
+    writeFileSync(path.join(legacyProject, "tibum.json"), legacyText);
 
     engine = await startEngine({ home, modules: [projectModule(), providersModule(), pluginsModule()] });
     await expect(client(legacyProject).run("plugin_star", { name: "godot", starred: true })).rejects.toMatchObject({
-      body: { code: "conflict", message: expect.stringContaining('"plugins" in ohmygame.json') },
+      body: { code: "conflict", message: expect.stringContaining('"plugins" in tibum.json') },
     });
-    expect(readFileSync(path.join(legacyProject, "ohmygame.json"), "utf8")).toBe(legacyText);
+    expect(readFileSync(path.join(legacyProject, "tibum.json"), "utf8")).toBe(legacyText);
 
     // 3. plugin_config auto-installs bundled provider plugin on secondary secret (e.g. minimax chinaKey).
     const saved = (await client().run("plugin_config", { plugin: "minimax", key: "chinaKey", value: "sk-minimax-cn-test" })).data as { set: boolean; installed?: string };

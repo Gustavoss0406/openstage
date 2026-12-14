@@ -1,4 +1,4 @@
-// What every OhMyGame page component shares. Components draw in their own
+// What every Tibum page component shares. Components draw in their own
 // Shadow DOM from the app's tokens, which the bridge sets on the page's
 // :root and which reach every shadow tree. A plugin customizes them only
 // through their attributes, CSS custom properties and `::part()`.
@@ -48,7 +48,7 @@ const warned = new Set();
 function warnOnce(message) {
   if (warned.has(message)) return;
   warned.add(message);
-  console.warn(`[OhMyGame] ${message}`);
+  console.warn(`[Tibum] ${message}`);
 }
 
 const ARROW_NAV_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"]);
@@ -183,6 +183,20 @@ const UI_WORDS = {
     rejectedFiles: "Check the file type and number of files.",
     previewImage: "Preview image",
   },
+  "pt-BR": {
+    close: "Fechar",
+    loading: "Carregando…",
+    noResults: "Nenhum resultado",
+    noData: "Sem dados",
+    pagination: "Paginação",
+    previous: "Anterior",
+    next: "Próxima",
+    chooseFiles: "Escolher arquivos",
+    dropFiles: "ou solte os arquivos aqui",
+    clear: "Limpar",
+    rejectedFiles: "Confira o tipo e a quantidade de arquivos.",
+    previewImage: "Pré-visualizar imagem",
+  },
   "zh-CN": {
     close: "关闭",
     loading: "加载中…",
@@ -199,9 +213,9 @@ const UI_WORDS = {
   },
 };
 
-/** Built-in fallback label for `doc`'s `<html lang>` (`en` or `zh-CN`). */
+/** Built-in fallback label for `doc`'s `<html lang>` (`en`, `pt-BR` or `zh-CN`). */
 export function uiText(doc, key) {
   const lang = doc?.documentElement?.lang ?? "";
-  const table = lang.startsWith("zh") ? UI_WORDS["zh-CN"] : UI_WORDS.en;
+  const table = lang.startsWith("zh") ? UI_WORDS["zh-CN"] : lang.startsWith("pt") ? UI_WORDS["pt-BR"] : UI_WORDS.en;
   return table[key] ?? UI_WORDS.en[key] ?? key;
 }

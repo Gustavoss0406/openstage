@@ -1,5 +1,5 @@
 // A project's Git changes for the code panel, the CLI and agents (`omg file changes`, `omg file diff <file>`), as
-// OhMyGame's: what changed since the last commit (or, before one, everything), files Git doesn't know yet included.
+// Tibum's: what changed since the last commit (or, before one, everything), files Git doesn't know yet included.
 // Only read: git runs without optional locks or the fsmonitor, so a person's own Git never finds the index locked,
 // and nothing is staged or committed for them. A project inside another repository isn't one: its parent's changes
 // aren't its own.
@@ -111,7 +111,7 @@ async function baseline(root: string, head: string | undefined): Promise<string>
 }
 
 /** The engine's own work is not the game's, as in the file tree. */
-const own = (file: string) => file === ".ohmygame" || file.startsWith(".ohmygame/");
+const own = (file: string) => file === ".tibum" || file.startsWith(".tibum/");
 
 const DIFF = ["diff", "-z", "--no-renames", "--no-ext-diff", "--no-textconv"];
 
@@ -191,7 +191,7 @@ export function gitEntries(): Entry[] {
       command: ["file", "changes"],
       agents: false,
       summary: "List the project's files changed since its last Git commit",
-      description: `When the project is the top of a Git repository: files changed, added (new ones Git doesn't know yet too) or removed since the last commit, or every file before a first commit, with lines added and removed. Leaves out .ohmygame; at most ${MAX_CHANGES}. Reads only: nothing is staged or committed.`,
+      description: `When the project is the top of a Git repository: files changed, added (new ones Git doesn't know yet too) or removed since the last commit, or every file before a first commit, with lines added and removed. Leaves out .tibum; at most ${MAX_CHANGES}. Reads only: nothing is staged or committed.`,
       risk: "read",
       scope: "project",
       input: Type.Object({}),

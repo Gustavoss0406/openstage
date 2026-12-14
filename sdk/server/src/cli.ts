@@ -2,7 +2,7 @@
 import path from "node:path";
 import { startDevServer } from "./dev.js";
 
-const USAGE = `Usage: ohmygame-server dev [game-directory]
+const USAGE = `Usage: tibum-server dev [game-directory]
 
 Runs the game's multiplayer deployment from multiplayer.json on its local port,
 with its own rules from server/rules.ts when it has them, and restarts when

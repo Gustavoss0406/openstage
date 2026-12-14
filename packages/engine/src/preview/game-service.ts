@@ -1,4 +1,4 @@
-// The game service on this computer (packages/game-server, OhMyGame's own): rooms, test accounts, saves and
+// The game service on this computer (packages/game-server, Tibum's own): rooms, test accounts, saves and
 // leaderboards for games before they're shared. It starts the first time a preview or playtest of a game with the
 // SDK asks for its manifest.json, listens on 127.0.0.1 only, keeps everything in memory, and stops with the engine.
 //
@@ -8,7 +8,7 @@
 import { createHash } from "node:crypto";
 import { access } from "node:fs/promises";
 import path from "node:path";
-import { isMultiplayerManifestConfig, type MultiplayerManifestConfig } from "@ohmygame/game-sdk/protocol";
+import { isMultiplayerManifestConfig, type MultiplayerManifestConfig } from "@tibum/game-sdk/protocol";
 import type { GameService } from "@omg/game-server";
 
 const LOCAL_HOSTS = ["127.0.0.1", "localhost", "[::1]"];
@@ -52,9 +52,9 @@ async function start(): Promise<GameService> {
 /** The id a game has on the local service: the same for a project folder every time. */
 export const localGameId = (root: string): string => `local-${createHash("sha256").update(path.resolve(root)).digest("hex").slice(0, 16)}`;
 
-/** Whether `omg sdk setup` put the SDK in the project (ohmygame/client.js, or src/ohmygame/ for a game with a build script). */
+/** Whether `omg sdk setup` put the SDK in the project (tibum/client.js, or src/tibum/ for a game with a build script). */
 export async function hasSdk(root: string): Promise<boolean> {
-  const found = await Promise.all(["ohmygame/client.js", "src/ohmygame/client.js"].map((file) => access(path.join(root, file)).then(() => true, () => false)));
+  const found = await Promise.all(["tibum/client.js", "src/tibum/client.js"].map((file) => access(path.join(root, file)).then(() => true, () => false)));
   return found.includes(true);
 }
 

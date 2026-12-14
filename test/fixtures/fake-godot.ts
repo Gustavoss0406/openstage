@@ -25,7 +25,7 @@ if (args.includes("--version")) {
   }
   const target = args[args.indexOf("--export-release") + 2]!;
   mkdirSync(path.dirname(target), { recursive: true });
-  writeFileSync(target, `<!doctype html><title>Godot game</title><canvas width="320" height="200"></canvas><script>window.__OHMYGAME_PLAYTEST__ = { home: ${JSON.stringify(process.env.HOME?.endsWith("godot-home") ? "plugin" : "own")} };</script>\n`);
+  writeFileSync(target, `<!doctype html><title>Godot game</title><canvas width="320" height="200"></canvas><script>window.__TIBUM_PLAYTEST__ = { home: ${JSON.stringify(process.env.HOME?.endsWith("godot-home") ? "plugin" : "own")} };</script>\n`);
 } else if (args.includes("--quit-after")) {
   if (existsSync("main.gd") && readFileSync("main.gd", "utf8").includes("BUG")) {
     console.log("Godot Engine v4.6.1.stable.official.fake - https://godotengine.org");

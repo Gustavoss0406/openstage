@@ -106,7 +106,7 @@ describe("account", () => {
 
     const page = await fetch(authorize);
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain("Signed in to OhMyGame as Pat Example. You can close this tab.");
+    expect(await page.text()).toContain("Signed in to Tibum as Pat Example. You can close this tab.");
     expect((await client().job(job.id, 5000)) as unknown).toMatchObject({ ok: true, result: { text: "Signed in as Pat Example (pat@example.com)." } });
     // The verifier went to the service, which checks it against the challenge it was given.
     const exchange = auth.seen.find((request) => request.path === "/auth/v1/token?grant_type=pkce")!;
@@ -225,14 +225,14 @@ describe("account", () => {
       await client().run("account_login", { with: "pat@example.com", code: "123456" });
       expect((await client().run("account_whoami", {})).data).toMatchObject({ signedIn: true, keptIn: "macOS Keychain" });
       expect(existsSync(path.join(home, "account.json"))).toBe(false);
-      const item = spawnSync("security", ["find-generic-password", "-s", "OhMyGame", "-a", home, "-w", keychain], { encoding: "utf8" });
+      const item = spawnSync("security", ["find-generic-password", "-s", "Tibum", "-a", home, "-w", keychain], { encoding: "utf8" });
       expect(JSON.parse(Buffer.from(item.stdout.trim(), "base64").toString())).toMatchObject({ accessToken: "access-1", user: { id: "user-1" } });
 
       await engine.close();
       engine = await start();
       expect(await account.accessToken()).toBe("access-1");
       await client().run("account_logout", {});
-      expect(spawnSync("security", ["find-generic-password", "-s", "OhMyGame", "-a", home, keychain]).status).toBe(44);
+      expect(spawnSync("security", ["find-generic-password", "-s", "Tibum", "-a", home, keychain]).status).toBe(44);
     } finally {
       spawnSync("security", ["delete-keychain", keychain]);
     }
@@ -253,7 +253,7 @@ describe("account", () => {
     expect((await client().run("account_whoami", {})).data).toMatchObject({ signedIn: true, keptIn: "a file only you can read" });
     if (process.platform !== "win32") expect(statSync(path.join(home, "account.json")).mode & 0o777).toBe(0o600);
     // `security` sent to a missing keychain used to write to the login keychain instead.
-    if (process.platform === "darwin") expect(spawnSync("security", ["find-generic-password", "-s", "OhMyGame", "-a", home]).status).toBe(44);
+    if (process.platform === "darwin") expect(spawnSync("security", ["find-generic-password", "-s", "Tibum", "-a", home]).status).toBe(44);
   });
 
   test.skipIf(windows)("on Linux the session goes to the Secret Service through secret-tool, by stdin", async () => {
@@ -275,7 +275,7 @@ describe("account", () => {
     expect(JSON.parse(readFileSync(kept, "utf8"))).toMatchObject({ refreshToken: "refresh-1" });
     expect(existsSync(path.join(home, "account.json"))).toBe(false);
     const args = readFileSync(`${kept}.args`, "utf8");
-    expect(args).toContain(`store --label=OhMyGame sign-in service OhMyGame account ${home}`);
+    expect(args).toContain(`store --label=Tibum sign-in service Tibum account ${home}`);
     expect(args).not.toMatch(/access-\d|refresh-\d/);
     await client().run("account_logout", {});
     expect(existsSync(kept)).toBe(false);

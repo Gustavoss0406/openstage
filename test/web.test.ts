@@ -181,11 +181,11 @@ describe("web UI", () => {
     expect(await (await choices()).json()).toEqual({ ok: true, values: {}, event: expect.any(Number) });
     const put = (values: unknown, headers: Record<string, string> = { "x-omg-web": "1" }) => choices({ method: "PUT", headers, body: JSON.stringify({ values }) });
     expect((await put({ "omg.language": "zh-CN" }, {})).status).toBe(401);
-    expect(await (await put({ "omg.language": "zh-CN", "ohmygame:layout:/games/duel": '{"version":1}' })).json()).toEqual({ ok: true, changed: { "omg.language": "zh-CN", "ohmygame:layout:/games/duel": '{"version":1}' } });
-    expect(await (await put({ "omg.language": null, "ohmygame:layout:/games/duel": '{"version":1}' })).json()).toEqual({ ok: true, changed: { "omg.language": null } });
+    expect(await (await put({ "omg.language": "zh-CN", "tibum:layout:/games/duel": '{"version":1}' })).json()).toEqual({ ok: true, changed: { "omg.language": "zh-CN", "tibum:layout:/games/duel": '{"version":1}' } });
+    expect(await (await put({ "omg.language": null, "tibum:layout:/games/duel": '{"version":1}' })).json()).toEqual({ ok: true, changed: { "omg.language": null } });
     expect((await put({ "": "x" })).status).toBe(400);
-    expect(JSON.parse(readFileSync(path.join(home, "ui.json"), "utf8"))).toEqual({ version: 1, values: { "ohmygame:layout:/games/duel": '{"version":1}' } });
-    expect(await (await choices()).json()).toMatchObject({ ok: true, values: { "ohmygame:layout:/games/duel": '{"version":1}' } });
+    expect(JSON.parse(readFileSync(path.join(home, "ui.json"), "utf8"))).toEqual({ version: 1, values: { "tibum:layout:/games/duel": '{"version":1}' } });
+    expect(await (await choices()).json()).toMatchObject({ ok: true, values: { "tibum:layout:/games/duel": '{"version":1}' } });
   });
 
   test("the cookie reads freely, changes only with the web header, and never from another origin", async () => {
@@ -219,7 +219,7 @@ describe("web UI", () => {
     expect(within("/games/ship", "/games/ship/assets/a.png")).toBe("assets/a.png");
     expect(within("/games/ship", "/games/ship-2/a.png")).toBeUndefined();
     expect(within("/games/ship", "/games/ship\\a.png")).toBeUndefined();
-    expect(within("D:\\games\\ship", "D:\\games\\ship\\.ohmygame\\playtest\\1\\1.png")).toBe(".ohmygame/playtest/1/1.png");
+    expect(within("D:\\games\\ship", "D:\\games\\ship\\.tibum\\playtest\\1\\1.png")).toBe(".tibum/playtest/1/1.png");
     expect(within("D:\\games\\ship", "D:\\games\\ship/assets/a.png")).toBe("assets/a.png");
     expect(within("D:\\games\\ship", "d:/Games/Ship/assets\\a.png")).toBe("assets/a.png");
     expect(within("\\\\server\\games\\ship", "\\\\SERVER\\Games\\Ship/assets/a.png")).toBe("assets/a.png");
@@ -322,14 +322,14 @@ describe("web UI", () => {
     expect(formatTargetPath("AGENTS.md")).toEqual({ name: "AGENTS.md" });
   });
 
-  test("markdown projectFile resolves baseDir relative links, preserves .ohmygame paths, and blocks escapes", () => {
+  test("markdown projectFile resolves baseDir relative links, preserves .tibum paths, and blocks escapes", () => {
     const known = new Set(["assets/hero.png", "docs/design.md", "docs/notes.md", "README.md"]);
     expect(projectFile("../assets/hero.png", "/game", "docs/")).toBe("assets/hero.png");
     expect(projectFile("./notes.md", "/game", "docs/")).toBe("docs/notes.md");
     expect(projectFile("notes.md", "/game", "docs/", known)).toBe("docs/notes.md");
     expect(projectFile("assets/hero.png", "/game", "docs/", known)).toBe("assets/hero.png");
-    expect(projectFile(".ohmygame/media/gen/boss.png", "/game", "docs/")).toBe(".ohmygame/media/gen/boss.png");
-    expect(projectFile("../.ohmygame/media/gen/boss.png", "/game", "docs/")).toBe(".ohmygame/media/gen/boss.png");
+    expect(projectFile(".tibum/media/gen/boss.png", "/game", "docs/")).toBe(".tibum/media/gen/boss.png");
+    expect(projectFile("../.tibum/media/gen/boss.png", "/game", "docs/")).toBe(".tibum/media/gen/boss.png");
     expect(projectFile("../../secret.txt", "/game", "docs/")).toBeUndefined();
     expect(projectFile("/game/src/main.js", "/game", "docs/")).toBe("src/main.js");
     expect(projectFile("https://example.com/a.png", "/game", "docs/")).toBeUndefined();

@@ -104,11 +104,11 @@ export function nodeModel(name: string): { provider: string; id: string } {
 const CODEX_IMAGE = "codex/codex-image";
 /**
  * The order models are listed in, whose first is the default when none is set: what costs nothing extra (Codex
- * Image), then OhMyGame's account, then the person's own keys in the order their plugins came.
+ * Image), then Tibum's account, then the person's own keys in the order their plugins came.
  */
-const rank = (model: Model) => (model.name === CODEX_IMAGE ? 0 : model.name.startsWith("ohmygame/") ? 1 : 2);
+const rank = (model: Model) => (model.name === CODEX_IMAGE ? 0 : model.name.startsWith("tibum/") ? 1 : 2);
 
-/** A default set for `media`: the project's (`"gen"` in ohmygame.json) over this computer's (gen.<media>). */
+/** A default set for `media`: the project's (`"gen"` in tibum.json) over this computer's (gen.<media>). */
 interface Chosen {
   name: string;
   /** Where it is set, for a message when it isn't a model there is. */
@@ -116,7 +116,7 @@ interface Chosen {
   project: boolean;
 }
 
-/** The project's own defaults, `{ "gen": { "image": "<model>" } }` in ohmygame.json. */
+/** The project's own defaults, `{ "gen": { "image": "<model>" } }` in tibum.json. */
 async function projectDefaults(root: string | undefined): Promise<Partial<Record<GenMedia, string>>> {
   const gen = root ? await projectSetting(root, "gen") : undefined;
   if (!gen || typeof gen !== "object" || Array.isArray(gen)) return {};
@@ -161,12 +161,12 @@ function choose(catalog: EntryCatalog, ours: Model[], media: GenMedia, model: st
     throw new EngineError("not_found", `No ${media} model ${asked}${model ? "" : ` (set as ${set!.from})`}.${names.length ? ` Models: ${names.join(", ")}.` : ""}`, { next: `omg models ${media}` });
   }
   if (ours[0]) return pick(ours[0]);
-  // Signed in to OhMyGame, there are pictures and 3D from the account.
+  // Signed in to Tibum, there are pictures and 3D from the account.
   const signIn =
     media === "image"
-      ? ` Sign in to OhMyGame (\`omg account login\`) for its models, connect an image provider in Settings → Providers (\`omg provider key <provider> <key>\`), or install Codex (\`${CODEX_INSTALL.command}\`) to draw with your Codex sign-in.`
+      ? ` Sign in to Tibum (\`omg account login\`) for its models, connect an image provider in Settings → Providers (\`omg provider key <provider> <key>\`), or install Codex (\`${CODEX_INSTALL.command}\`) to draw with your Codex sign-in.`
       : media === "3d"
-        ? " Sign in to OhMyGame (`omg account login`) for its models, or connect a 3D provider in Settings → Providers (`omg provider key <provider> <key>`)."
+        ? " Sign in to Tibum (`omg account login`) for its models, or connect a 3D provider in Settings → Providers (`omg provider key <provider> <key>`)."
         : ` Connect a provider that makes ${media} in Settings → Providers (\`omg provider key <provider> <key>\`).`;
   throw new EngineError("unavailable", `Nothing here makes ${media === "3d" ? "3D models" : media === "image" ? "images" : media} yet.${signIn}`, { next: media === "image" || media === "3d" ? "omg account login" : "omg provider key <provider> <key>" });
 }
@@ -395,7 +395,7 @@ function fitted(choice: Choice, value: GenInput): GenInput {
 
 /** A generation goes into a project (its media folder and canvas), never into whatever folder it was asked from. */
 async function inProject(cwd: string | undefined): Promise<void> {
-  if (!(await findProject(cwd ?? process.cwd()))) throw new EngineError("not_found", "This folder isn't an OhMyGame project, so there's nowhere to put what's made.", { next: "omg init" });
+  if (!(await findProject(cwd ?? process.cwd()))) throw new EngineError("not_found", "This folder isn't a Tibum project, so there's nowhere to put what's made.", { next: "omg init" });
 }
 
 const MEDIA_WORD: Record<GenMedia, string> = { image: "an image", video: "a video", "3d": "a 3D model", audio: "a sound, music or speech" };
@@ -589,7 +589,7 @@ export function generateModule(options: GenerateOptions = {}): EngineModule {
         command: ["models"],
         summary: "List the models `omg gen` can use, and which one it uses by default",
         description:
-          "Models come from plugins that provide them, your OhMyGame account when you are signed in (pictures on its credits, 3D on its free daily quota) and Codex Image while Codex is installed (gen.codex-image off hides it). Use a name with `omg gen <media> --model <name>`, or make it the default: `omg project models <media> <name>` for this project, `omg config set gen.<media> <name>` for this computer. With neither, the first listed is the default.",
+          "Models come from plugins that provide them, your Tibum account when you are signed in (pictures on its credits, 3D on its free daily quota) and Codex Image while Codex is installed (gen.codex-image off hides it). Use a name with `omg gen <media> --model <name>`, or make it the default: `omg project models <media> <name>` for this project, `omg config set gen.<media> <name>` for this computer. With neither, the first listed is the default.",
         risk: "read",
         scope: "global",
         positional: ["media"],
@@ -640,7 +640,7 @@ export function generateModule(options: GenerateOptions = {}): EngineModule {
         }),
         async run(input, context) {
           const root = await findProject(context.cwd ?? process.cwd());
-          if (!root) throw new EngineError("not_found", "This folder isn't an OhMyGame project.", { next: "omg init" });
+          if (!root) throw new EngineError("not_found", "This folder isn't a Tibum project.", { next: "omg init" });
           if (input.model && !input.media) throw new EngineError("invalid_input", "Name the kind of media before the model: `omg project models image <model>`.");
           if (input.model && input.clear) throw new EngineError("invalid_input", "Give a model or --clear, not both.");
           if (input.model || input.clear) {

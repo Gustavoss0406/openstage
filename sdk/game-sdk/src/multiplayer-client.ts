@@ -34,7 +34,7 @@ import {
   type TurnCommand,
   type TurnCommandResult,
 } from "./multiplayer-protocol.js";
-import { isOhMyGameError, OhMyGameError, type OhMyGameErrorCode } from "./errors.js";
+import { isTibumError, TibumError, type TibumErrorCode } from "./errors.js";
 import { browserStorage, GuestIdentity, serviceRequest, type IdentityProvider } from "./identity.js";
 import type { ClientAction, ClientInput, ClientMoves } from "./define-game.js";
 import { compileGame, tickMsOf, type GameAdapter } from "./rules.js";
@@ -47,7 +47,7 @@ import {
   startTicker,
   type HostRequest,
 } from "./host.js";
-import type { OhMyGame } from "./index.js";
+import type { Tibum } from "./index.js";
 import { LockstepRunner } from "./lockstep.js";
 import { OwnerSession } from "./owner.js";
 import { PeerMesh, type PeerOptions, type PeerStatus } from "./peers.js";
@@ -119,7 +119,7 @@ export interface MultiplayerClientCallbacks {
   onReady?: (playerId: string, inviteCode?: string) => void;
   onCommandResult?: (result: TurnCommandResult) => void;
   onSnapshot?: (snapshot: MultiplayerSnapshot) => void;
-  onError?: (error: OhMyGameError) => void;
+  onError?: (error: TibumError) => void;
   /** This player's browser starts or stops running the game's rules for the room. */
   onHost?: (hosting: boolean) => void;
   /** Another player's message from emit, in any kind of room. */
@@ -233,7 +233,7 @@ export class MultiplayerClient<Game = unknown> {
         allowLocalhost: options.allowLocalhost,
       })
     )
-      throw new OhMyGameError(
+      throw new TibumError(
         "not_configured",
         "The multiplayer service is not configured. Supply a valid Colyseus deployment manifest.",
       );
@@ -242,7 +242,7 @@ export class MultiplayerClient<Game = unknown> {
       (!Number.isFinite(options.connectionTimeoutMs) ||
         options.connectionTimeoutMs <= 0)
     )
-      throw new OhMyGameError("invalid_option", "connectionTimeoutMs must be positive.");
+      throw new TibumError("invalid_option", "connectionTimeoutMs must be positive.");
     // Only owner rooms connect pages directly. Elsewhere the option is ignored, so a game
     // whose deployment stops being an owner one still connects through the service.
     const p2p = options.manifest.adapterId === OWNER_ADAPTER_ID ? options.p2p : undefined;
@@ -275,7 +275,7 @@ export class MultiplayerClient<Game = unknown> {
       this.prediction = this.predictionFor(options.rules);
     if (runsRules) {
       if (options.rules === undefined)
-        throw new OhMyGameError(
+        throw new TibumError(
           "not_configured",
           "This game runs its rules on the players' browsers. Pass { rules } from server/rules.ts to createMultiplayerClient.",
         );
@@ -283,14 +283,14 @@ export class MultiplayerClient<Game = unknown> {
       try {
         adapter = compileGame(options.rules as Parameters<typeof compileGame>[0]);
       } catch (cause) {
-        throw new OhMyGameError("invalid_option", `The game's rules are invalid: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
+        throw new TibumError("invalid_option", `The game's rules are invalid: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
       }
       if (adapter.mode !== options.manifest.mode)
-        throw new OhMyGameError("invalid_option", `The game's rules are ${adapter.mode}, but the deployment is ${options.manifest.mode}. Run multiplayer_setup again.`);
+        throw new TibumError("invalid_option", `The game's rules are ${adapter.mode}, but the deployment is ${options.manifest.mode}. Run multiplayer_setup again.`);
       if (options.manifest.adapterId === LOCKSTEP_ADAPTER_ID) {
         // Every page must step the rules at the tick the service numbers frames at.
         if (tickMsOf(adapter) !== options.manifest.tickMs || adapter.playerView)
-          throw new OhMyGameError("invalid_option", "The game's rules changed since its multiplayer deployment was set up. Run multiplayer_setup again.");
+          throw new TibumError("invalid_option", "The game's rules changed since its multiplayer deployment was set up. Run multiplayer_setup again.");
         this.lockstep = { adapter, runner: new LockstepRunner(adapter, this.lockstepHooks()) };
       } else this.hostRules = { adapter, playerView: hasPlayerView(options.rules) };
     }
@@ -301,7 +301,7 @@ export class MultiplayerClient<Game = unknown> {
       storage: options.identityStorage,
       endpoint: this.endpoint(),
     });
-    this.storageKey = `ohmygame:multiplayer:${options.manifest.serverUrl}:${options.manifest.gameId}:${options.manifest.deploymentId}`;
+    this.storageKey = `tibum:multiplayer:${options.manifest.serverUrl}:${options.manifest.gameId}:${options.manifest.deploymentId}`;
     try {
       const value: unknown = JSON.parse(
         this.storage?.getItem(this.storageKey) ?? "null",
@@ -328,7 +328,7 @@ export class MultiplayerClient<Game = unknown> {
     if (!options.transport) {
       preconnect(this.endpoint());
     }
-    // In OhMyGame's playtests, the agent reads each page's room without the game writing a snapshot.
+    // In Tibum's playtests, the agent reads each page's room without the game writing a snapshot.
     this.withdrawPlaytest = offerPlaytestSnapshot(() => this.playtestState());
   }
   /**
@@ -429,7 +429,7 @@ export class MultiplayerClient<Game = unknown> {
    */
   async quickPlay(options: { displayName?: string } = {}): Promise<void> {
     if (this.options.manifest.roomPolicy !== "drop-in")
-      throw new OhMyGameError("unsupported", "Quick play needs a drop-in deployment. Create or join a room instead.");
+      throw new TibumError("unsupported", "Quick play needs a drop-in deployment. Create or join a room instead.");
     this.displayName = options.displayName;
     await this.connect(async () => {
       const join = this.joinOptions(options);
@@ -439,12 +439,12 @@ export class MultiplayerClient<Game = unknown> {
         } catch (cause) {
           const full = isRecord(cause) && cause.code === MULTIPLAYER_ROOM_LIMIT_CODE;
           if (full && delay === undefined)
-            throw new OhMyGameError("room_limit", cause instanceof Error ? cause.message : "The multiplayer service is full.", { cause });
+            throw new TibumError("room_limit", cause instanceof Error ? cause.message : "The multiplayer service is full.", { cause });
           if (!full) throw cause;
           await new Promise((resolve) => setTimeout(resolve, delay));
         }
       }
-      throw new OhMyGameError("room_limit", "Quick play could not find a room.");
+      throw new TibumError("room_limit", "Quick play could not find a room.");
     });
   }
   async joinRoom(
@@ -494,9 +494,9 @@ export class MultiplayerClient<Game = unknown> {
       !this.current ||
       !this.saved
     )
-      throw new OhMyGameError("not_connected", "The multiplayer room is not connected.");
+      throw new TibumError("not_connected", "The multiplayer room is not connected.");
     if (this.saved.pending.length >= 32)
-      throw new OhMyGameError("busy", "Wait for pending commands to finish.");
+      throw new TibumError("busy", "Wait for pending commands to finish.");
     const value: TurnCommand = {
       commandId: crypto.randomUUID(),
       expectedSequence: this.current.sequence,
@@ -520,7 +520,7 @@ export class MultiplayerClient<Game = unknown> {
    */
   sendInput(input: ClientInput<Game>): void {
     if (!isRealtimeInput(input))
-      throw new OhMyGameError(
+      throw new TibumError(
         "invalid_option",
         "An input must be a small plain object of JSON data, without the key inputId.",
       );
@@ -554,11 +554,11 @@ export class MultiplayerClient<Game = unknown> {
    * own keys. Throws invalid_option for anything else, or outside an owner deployment.
    */
   setState(state: Record<string, unknown>): void {
-    if (!this.owner) throw new OhMyGameError("invalid_option", "setState is for owner deployments.");
+    if (!this.owner) throw new TibumError("invalid_option", "setState is for owner deployments.");
     try {
       this.owner.setState(state);
     } catch (cause) {
-      throw new OhMyGameError("invalid_option", cause instanceof Error ? cause.message : "The state is invalid.");
+      throw new TibumError("invalid_option", cause instanceof Error ? cause.message : "The state is invalid.");
     }
   }
   /**
@@ -568,7 +568,7 @@ export class MultiplayerClient<Game = unknown> {
    * gets it. Resolves true when the service applied them, false otherwise.
    */
   updateShared(changes: OwnerSharedChange[]): Promise<boolean> {
-    if (!this.owner) throw new OhMyGameError("invalid_option", "updateShared is for owner deployments.");
+    if (!this.owner) throw new TibumError("invalid_option", "updateShared is for owner deployments.");
     return this.owner.updateShared(changes);
   }
   /**
@@ -582,12 +582,12 @@ export class MultiplayerClient<Game = unknown> {
    * ROOM_MESSAGES_PER_SECOND.
    */
   emit(message: Record<string, unknown>): boolean {
-    if (!isOwnerMessage(message)) throw new OhMyGameError("invalid_option", "A message must be a small plain object of JSON data.");
+    if (!isOwnerMessage(message)) throw new TibumError("invalid_option", "A message must be a small plain object of JSON data.");
     if (!this.room || this.status !== "connected") return false;
     const second = Math.floor(Date.now() / 1000);
     this.messagesSent = this.messagesSent.second === second ? { second, count: this.messagesSent.count + 1 } : { second, count: 1 };
     if (this.messagesSent.count > ROOM_MESSAGES_PER_SECOND)
-      throw new OhMyGameError("rate_limited", `A player may send at most ${ROOM_MESSAGES_PER_SECOND} messages a second.`);
+      throw new TibumError("rate_limited", `A player may send at most ${ROOM_MESSAGES_PER_SECOND} messages a second.`);
     const emitted: OwnerEmit = { id: `${Date.now().toString(36)}.${(this.messageCount++).toString(36)}`, message };
     this.mesh?.sendMessage(emitted);
     this.room.send("owner.emit", emitted);
@@ -595,7 +595,7 @@ export class MultiplayerClient<Game = unknown> {
   }
   /** Owner rooms: ends the round with these winners; the first page to say so decides. */
   finishRound(winners: string[]): void {
-    if (!this.owner) throw new OhMyGameError("invalid_option", "finishRound is for owner deployments.");
+    if (!this.owner) throw new TibumError("invalid_option", "finishRound is for owner deployments.");
     this.room?.send("owner.finish", { winners });
   }
   /** Passes a message on once, whichever path brought it first. */
@@ -623,7 +623,7 @@ export class MultiplayerClient<Game = unknown> {
   }
   sendAction(action: ClientAction<Game>): boolean {
     if (!isRealtimeAction(action))
-      throw new OhMyGameError("invalid_option", "An action must be a small plain object of JSON data.");
+      throw new TibumError("invalid_option", "An action must be a small plain object of JSON data.");
     if (!this.room || this.status !== "connected") return false;
     const local = this.localLoop();
     if (local) {
@@ -632,7 +632,7 @@ export class MultiplayerClient<Game = unknown> {
         this.hostRules!.adapter.validateAction(action, local.playerId);
         local.loop.action(local.playerId, action);
       } catch (cause) {
-        this.error(new OhMyGameError("request_failed", cause instanceof Error ? cause.message : "The action is invalid."));
+        this.error(new TibumError("request_failed", cause instanceof Error ? cause.message : "The action is invalid."));
       }
       return true;
     }
@@ -643,7 +643,7 @@ export class MultiplayerClient<Game = unknown> {
         if (!validateAction) throw new Error("This game takes no actions.");
         validateAction(action, this.saved?.playerId ?? "");
       } catch (cause) {
-        this.error(new OhMyGameError("request_failed", cause instanceof Error ? cause.message : "The action is invalid."));
+        this.error(new TibumError("request_failed", cause instanceof Error ? cause.message : "The action is invalid."));
         return true;
       }
     }
@@ -662,7 +662,7 @@ export class MultiplayerClient<Game = unknown> {
         this.hostRules!.adapter.validateInput?.(input, local.playerId);
         local.loop.input(local.playerId, input);
       } catch (cause) {
-        this.error(new OhMyGameError("request_failed", cause instanceof Error ? cause.message : "The input is invalid."));
+        this.error(new TibumError("request_failed", cause instanceof Error ? cause.message : "The input is invalid."));
       }
       return;
     }
@@ -670,7 +670,7 @@ export class MultiplayerClient<Game = unknown> {
       try {
         this.lockstep.adapter.validateInput?.(input, this.saved?.playerId ?? "");
       } catch (cause) {
-        this.error(new OhMyGameError("request_failed", cause instanceof Error ? cause.message : "The input is invalid."));
+        this.error(new TibumError("request_failed", cause instanceof Error ? cause.message : "The input is invalid."));
         return;
       }
       // For the frame this page shows it in, which runs ahead of the service.
@@ -696,10 +696,10 @@ export class MultiplayerClient<Game = unknown> {
       try {
         adapter = compileGame(rules as Parameters<typeof compileGame>[0]);
       } catch (cause) {
-        throw new OhMyGameError("invalid_option", `The game's rules are invalid: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
+        throw new TibumError("invalid_option", `The game's rules are invalid: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
       }
       if (adapter.mode !== "realtime")
-        throw new OhMyGameError("invalid_option", "The game's rules are turn-based, but the deployment is realtime.");
+        throw new TibumError("invalid_option", "The game's rules are turn-based, but the deployment is realtime.");
     }
     if (adapter.playerView || adapter.viewFor) return undefined;
     return new OwnPrediction(adapter, { playerId: () => this.saved?.playerId, tickMs: () => this.roomTickMs });
@@ -880,7 +880,7 @@ export class MultiplayerClient<Game = unknown> {
       `/v1/games/${encodeURIComponent(gameId)}/rooms?deploymentId=${encodeURIComponent(deploymentId)}`,
     );
     const value: unknown = await response.json();
-    if (!Array.isArray(value)) throw new OhMyGameError("invalid_response", "Invalid public room list.");
+    if (!Array.isArray(value)) throw new TibumError("invalid_response", "Invalid public room list.");
     return value.filter(
       (room): room is PublicMultiplayerRoom =>
         isRecord(room) &&
@@ -935,7 +935,7 @@ export class MultiplayerClient<Game = unknown> {
     restoring = false,
   ): Promise<void> {
     if (this.busy || this.room || this.disposed)
-      throw new OhMyGameError("busy", "A room connection is already active.");
+      throw new TibumError("busy", "A room connection is already active.");
     this.busy = true;
     const generation = ++this.generation;
     this.setStatus(restoring ? "reconnecting" : "connecting");
@@ -944,13 +944,13 @@ export class MultiplayerClient<Game = unknown> {
       const opening = (async () => {
         const token = await this.token();
         if (generation !== this.generation)
-          throw new OhMyGameError("cancelled", "Room connection cancelled.");
+          throw new TibumError("cancelled", "Room connection cancelled.");
         this.client.auth.token = token;
         const room = await open();
         if (generation !== this.generation) {
           room.reconnection.enabled = false;
           await room.leave(true);
-          throw new OhMyGameError("cancelled", "Room connection cancelled.");
+          throw new TibumError("cancelled", "Room connection cancelled.");
         }
         return room;
       })();
@@ -960,7 +960,7 @@ export class MultiplayerClient<Game = unknown> {
           timer = setTimeout(
             () =>
               reject(
-                new OhMyGameError(
+                new TibumError(
                   "timeout",
                   "The multiplayer connection timed out. Check that the Colyseus service is running and try again.",
                 ),
@@ -994,7 +994,7 @@ export class MultiplayerClient<Game = unknown> {
       this.startPinging();
       this.scheduleMerge();
     } catch (cause) {
-      const error = toOhMyGameError(cause, "request_failed");
+      const error = toTibumError(cause, "request_failed");
       if (generation === this.generation) {
         this.generation++;
         this.error(error);
@@ -1132,7 +1132,7 @@ export class MultiplayerClient<Game = unknown> {
     });
     room.onMessage("input.error", (value: unknown) => {
       if (isRecord(value) && typeof value.message === "string")
-        this.error(new OhMyGameError("request_failed", value.message));
+        this.error(new TibumError("request_failed", value.message));
     });
     room.onDrop(() => {
       this.stopHosting();
@@ -1161,7 +1161,7 @@ export class MultiplayerClient<Game = unknown> {
     });
     room.onError((_code, message) =>
       this.error(
-        new OhMyGameError("request_failed", message ?? "The multiplayer room reported an error."),
+        new TibumError("request_failed", message ?? "The multiplayer room reported an error."),
       ),
     );
     room.onLeave((code, reason) => {
@@ -1180,9 +1180,9 @@ export class MultiplayerClient<Game = unknown> {
         this.persist();
       }
       this.setStatus("closed");
-      if (reason) this.error(new OhMyGameError("connection_closed", reason));
+      if (reason) this.error(new TibumError("connection_closed", reason));
       else if (code === 4002)
-        this.error(new OhMyGameError("connection_closed", "The multiplayer service closed the connection. Join again to keep playing."));
+        this.error(new TibumError("connection_closed", "The multiplayer service closed the connection. Join again to keep playing."));
     });
   }
   private receiveSnapshot(value: unknown): void {
@@ -1199,9 +1199,9 @@ export class MultiplayerClient<Game = unknown> {
       if (!this.reportedUnreadable) {
         this.reportedUnreadable = true;
         this.error(
-          new OhMyGameError(
+          new TibumError(
             "invalid_response",
-            "The multiplayer service sent a room update this game cannot read. The game's OhMyGame SDK may not match its multiplayer service.",
+            "The multiplayer service sent a room update this game cannot read. The game's Tibum SDK may not match its multiplayer service.",
           ),
         );
       }
@@ -1275,7 +1275,7 @@ export class MultiplayerClient<Game = unknown> {
       policy === "anonymous" ? undefined : await this.options.identity?.getToken();
     if (account) return account;
     if (policy === "account-required")
-      throw new OhMyGameError("sign_in_required", "Sign in with your OhMyGame account before joining.");
+      throw new TibumError("sign_in_required", "Sign in with your Tibum account before joining.");
     return this.guest.getToken();
   }
   private async resolveRoom(roomCode: string): Promise<string> {
@@ -1292,7 +1292,7 @@ export class MultiplayerClient<Game = unknown> {
     });
     const value: unknown = await response.json();
     if (!isRecord(value) || typeof value.roomId !== "string")
-      throw new OhMyGameError("invalid_response", "Invalid room invitation.");
+      throw new TibumError("invalid_response", "Invalid room invitation.");
     return value.roomId;
   }
   private request(path: string, options?: RequestInit): Promise<Response> {
@@ -1318,16 +1318,16 @@ export class MultiplayerClient<Game = unknown> {
       this.callbacks.onStatus?.(status);
     }
   }
-  private error(error: OhMyGameError): void {
+  private error(error: TibumError): void {
     if (!this.disposed) this.callbacks.onError?.(error);
   }
 }
 
 /** Errors from Colyseus or the browser keep their message under a stable code. */
-function toOhMyGameError(cause: unknown, code: OhMyGameErrorCode): OhMyGameError {
-  if (isOhMyGameError(cause)) return cause;
+function toTibumError(cause: unknown, code: TibumErrorCode): TibumError {
+  if (isTibumError(cause)) return cause;
   if (isRecord(cause) && cause.code === MULTIPLAYER_PROTOCOL_UNSUPPORTED_CODE) code = "protocol_unsupported";
-  return new OhMyGameError(code, cause instanceof Error ? cause.message : String(cause), { cause });
+  return new TibumError(code, cause instanceof Error ? cause.message : String(cause), { cause });
 }
 
 /**
@@ -1366,12 +1366,12 @@ export type MultiplayerOptions = Omit<MultiplayerClientOptions, "manifest" | "id
  * the game has no multiplayer deployment.
  */
 export function createMultiplayerClient<Game = unknown>(
-  game: OhMyGame,
+  game: Tibum,
   callbacks?: MultiplayerClientCallbacks,
   options: MultiplayerOptions & { rules?: Game } = {},
 ): MultiplayerClient<Game> {
   if (!game.multiplayer)
-    throw new OhMyGameError("not_configured", "This game has no multiplayer deployment in manifest.json.");
+    throw new TibumError("not_configured", "This game has no multiplayer deployment in manifest.json.");
   return new MultiplayerClient<Game>(
     { ...options, manifest: game.multiplayer, identity: game.identity, allowLocalhost: game.allowLocalhost },
     callbacks,

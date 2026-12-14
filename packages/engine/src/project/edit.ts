@@ -1,6 +1,6 @@
 // Changing a project's files from the code panel, the CLI and agents (`omg file new|rename|delete|restore|open`):
 // only inside the project, never through a symlink out of it. Deleting moves the file into the project's
-// `.ohmygame/trash/`, where it can be brought back for 7 days: the engine has no Electron to put it in the system's
+// `.tibum/trash/`, where it can be brought back for 7 days: the engine has no Electron to put it in the system's
 // trash, and a phone can undo it too. Opening in an editor is for the computer running the engine.
 import { onPath, openProgram, refreshUserPath } from "../core/process.ts";
 import { randomUUID } from "node:crypto";
@@ -18,10 +18,10 @@ import { moveAssets, registerAsset, withCanvasLock } from "../canvas/store.ts";
 import { UPLOADS } from "../core/server.ts";
 import { assetKind, IMPORTED_MEDIA } from "./contents.ts";
 
-const TRASH = path.join(".ohmygame", "trash");
+const TRASH = path.join(".tibum", "trash");
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 /** What the engine and tools keep for themselves: not files to change from here. */
-const OWN = new Set([".ohmygame", ".git"]);
+const OWN = new Set([".tibum", ".git"]);
 
 /** One thing in the project's recently deleted. */
 export interface Deleted {
@@ -39,7 +39,7 @@ const writeLock = keyedLock();
 
 /**
  * `given` (relative to the project, forward or back slashes) as a full path inside `root`: not the project itself,
- * not outside it, not in .ohmygame or .git (but for generated media, when `media`), not ohmygame.json, and the folder it is in really inside (no symlink out).
+ * not outside it, not in .tibum or .git (but for generated media, when `media`), not tibum.json, and the folder it is in really inside (no symlink out).
  */
 export async function insideProjectFile(root: string, given: string, media = false): Promise<{ full: string; relative: string }> {
   const full = await inside(root, given, media);
@@ -55,8 +55,8 @@ async function inside(root: string, given: string, media = false): Promise<strin
   const top = segments[0]!;
   const topLower = top.toLowerCase();
   // Generated media may be copied (a trimmed video beside the one it came from), renamed, deleted and brought back.
-  const inMedia = media && segments.length > 2 && topLower === ".ohmygame" && segments[1]!.toLowerCase() === "media";
-  if (OWN.has(topLower) && !inMedia) throw new EngineError("invalid_input", `${top} is kept by OhMyGame and Git; its files aren't changed from here.`);
+  const inMedia = media && segments.length > 2 && topLower === ".tibum" && segments[1]!.toLowerCase() === "media";
+  if (OWN.has(topLower) && !inMedia) throw new EngineError("invalid_input", `${top} is kept by Tibum and Git; its files aren't changed from here.`);
   if (relative.toLowerCase() === PROJECT_FILE) throw new EngineError("invalid_input", `${PROJECT_FILE} makes the folder a project; it isn't renamed or deleted from here.`);
   // The nearest folder that is there must really be in the project, and not, through a link, in what it keeps.
   let folder = path.dirname(full);
@@ -70,9 +70,9 @@ async function inside(root: string, given: string, media = false): Promise<strin
   const [realTop = "", second = ""] = real.split(path.sep);
   const realTopLower = realTop.toLowerCase();
   const secondLower = second.toLowerCase();
-  const isOhmygameDir = folder.toLowerCase() === path.join(root, ".ohmygame").toLowerCase() && real.toLowerCase() === ".ohmygame";
-  if (OWN.has(realTopLower) && !(inMedia && (isOhmygameDir || (realTopLower === ".ohmygame" && secondLower === "media"))))
-    throw new EngineError("invalid_input", `${realTop} is kept by OhMyGame and Git; its files aren't changed from here.`);
+  const isTibumDir = folder.toLowerCase() === path.join(root, ".tibum").toLowerCase() && real.toLowerCase() === ".tibum";
+  if (OWN.has(realTopLower) && !(inMedia && (isTibumDir || (realTopLower === ".tibum" && secondLower === "media"))))
+    throw new EngineError("invalid_input", `${realTop} is kept by Tibum and Git; its files aren't changed from here.`);
   return full;
 }
 
@@ -108,7 +108,7 @@ async function emptyOld(root: string, now = Date.now()): Promise<void> {
   }
 }
 
-/** The editors `file open --with` knows, in OhMyGame's order, with what finds them. */
+/** The editors `file open --with` knows, in Tibum's order, with what finds them. */
 const EDITORS = [
   { id: "code", name: "VS Code", mac: "Visual Studio Code", command: "code" },
   { id: "zed", name: "Zed", mac: "Zed", command: "zed" },
@@ -149,7 +149,7 @@ export function fileEntries(publish?: (type: EventType, data: unknown) => void):
       agents: false,
       summary: "Make a file or folder in the project, empty or a copy of another file",
       description:
-        "Makes an empty file (or with --folder, a folder) at a path in the project, with the folders it is in; with --from, a copy of that file (one on this computer, or one a page uploaded, as a trimmed video), which may also go in .ohmygame/media/. Never over something already there: with --free, a number is added to the name until it is free. Not elsewhere in .ohmygame, nor in .git.",
+        "Makes an empty file (or with --folder, a folder) at a path in the project, with the folders it is in; with --from, a copy of that file (one on this computer, or one a page uploaded, as a trimmed video), which may also go in .tibum/media/. Never over something already there: with --free, a number is added to the name until it is free. Not elsewhere in .tibum, nor in .git.",
       risk: "write",
       scope: "project",
       positional: ["path"],
@@ -221,7 +221,7 @@ export function fileEntries(publish?: (type: EventType, data: unknown) => void):
       command: ["file", "write"],
       agents: false,
       summary: "Save UTF-8 text to a file in the project, refusing to overwrite a newer edit when --base is given",
-      description: "Writes text to a file inside the project (creating parent folders when needed), atomically. Refuses .ohmygame, .git, ohmygame.json, symlinks and directories. With --base (the text this edit started from), fails with conflict if the file on disk has changed meanwhile.",
+      description: "Writes text to a file inside the project (creating parent folders when needed), atomically. Refuses .tibum, .git, tibum.json, symlinks and directories. With --base (the text this edit started from), fails with conflict if the file on disk has changed meanwhile.",
       risk: "write",
       scope: "project",
       positional: ["path"],
@@ -279,7 +279,7 @@ export function fileEntries(publish?: (type: EventType, data: unknown) => void):
         // Not over anything, not even a name that differs only in case on a case-insensitive disk.
         if (existsSync(to) && (await realpath(to)) !== (await realpath(from))) throw new EngineError("conflict", `${renamed} is already there; give another name.`);
         await rename(from, to);
-        // Media assets, canvas document/file nodes, and ohmygame.json's design/cover/icon follow the renamed path.
+        // Media assets, canvas document/file nodes, and tibum.json's design/cover/icon follow the renamed path.
         const canvasMoved = await moveAssets(root, relative, renamed);
         if (canvasMoved) publish?.("canvas.changed", { project: root } satisfies CanvasChangedEvent);
         let settingsChanged = false;
@@ -305,7 +305,7 @@ export function fileEntries(publish?: (type: EventType, data: unknown) => void):
       command: ["file", "delete"],
       agents: false,
       summary: "Delete a file or folder in the project, for 7 days undoable",
-      description: "Moves a file or folder (with everything in it) into the project's recently deleted (.ohmygame/trash/), where `omg file restore` brings it back for 7 days. References to it in the code aren't changed.",
+      description: "Moves a file or folder (with everything in it) into the project's recently deleted (.tibum/trash/), where `omg file restore` brings it back for 7 days. References to it in the code aren't changed.",
       risk: "write",
       scope: "project",
       positional: ["path"],
@@ -374,7 +374,7 @@ export function fileEntries(publish?: (type: EventType, data: unknown) => void):
         if (!input.path) {
           await refreshUserPath();
           const editors = installedEditors();
-          return { text: editors.length ? `Editors found: ${editors.map((editor) => `${editor.name} (--with ${editor.id})`).join(", ")}.` : "No editor OhMyGame knows was found; files open in their default app.", data: { root, editors } };
+          return { text: editors.length ? `Editors found: ${editors.map((editor) => `${editor.name} (--with ${editor.id})`).join(", ")}.` : "No editor Tibum knows was found; files open in their default app.", data: { root, editors } };
         }
         // The project's own folder opens too, as `omg project reveal .`.
         const full = input.path.trim() === "." ? root : await inside(root, input.path);

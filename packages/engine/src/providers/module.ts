@@ -1,4 +1,4 @@
-// Providers: the companies whose keys give OhMyGame its models. A language model's key goes to Pi (through its
+// Providers: the companies whose keys give Tibum its models. A language model's key goes to Pi (through its
 // environment, never into its files); a media one's to the plugin that speaks that company's API, installed when the
 // key is first given. A company with both (OpenAI: Pi's chats and GPT Image) keeps one key for the two.
 import path from "node:path";
@@ -26,7 +26,7 @@ import {
   keyVariable,
   lookupModelsDev,
   mergeModelConfigs,
-  OHMYGAME_PROVIDER,
+  TIBUM_PROVIDER,
   piProvider,
   piProviderHasModels,
   pruneModelConfigs,
@@ -146,14 +146,14 @@ export function providerKeys(home: string): ProviderKeys {
   return keys;
 }
 
-/** Whether Pi has a key for some enabled language model: one given here, one in the engine's own environment, a custom provider, or OhMyGame's models for the account signed in. */
+/** Whether Pi has a key for some enabled language model: one given here, one in the engine's own environment, a custom provider, or Tibum's models for the account signed in. */
 export function piHasKey(home: string): boolean {
   const keys = providerKeys(home).read();
   const disabled = readDisabledProviders(home);
   return (
     PROVIDERS.some((provider) => provider.pi && !disabled.has(provider.id) && (keys[provider.id] || process.env[provider.pi.env])) ||
     readCustom(home).some((provider) => !isImageApi(provider.api) && !disabled.has(provider.id)) ||
-    (!disabled.has(OHMYGAME_PROVIDER) && piProviderHasModels(home, OHMYGAME_PROVIDER)) ||
+    (!disabled.has(TIBUM_PROVIDER) && piProviderHasModels(home, TIBUM_PROVIDER)) ||
     piHasOwnModels(home, disabled)
   );
 }
@@ -161,7 +161,7 @@ export function piHasKey(home: string): boolean {
 /** Whether Pi's models.json has a non-built-in provider with models of its own (written there by hand): a model Pi can chat with. */
 function piHasOwnModels(home: string, disabled: ReadonlySet<string>): boolean {
   try {
-    const builtInPi = new Set([...PROVIDERS.flatMap((provider) => (provider.pi ? [provider.pi.provider] : [])), OHMYGAME_PROVIDER]);
+    const builtInPi = new Set([...PROVIDERS.flatMap((provider) => (provider.pi ? [provider.pi.provider] : [])), TIBUM_PROVIDER]);
     return Object.entries(readPiModels(home).providers ?? {}).some(
       ([id, provider]) => !builtInPi.has(id) && !disabled.has(id) && Array.isArray((provider as { models?: unknown }).models) && (provider as { models: unknown[] }).models.length > 0,
     );
@@ -191,7 +191,7 @@ interface Listed {
   extraModels?: BuiltInExtraModels;
   plugin?: string;
   pluginKey?: string;
-  /** Added by an installed plugin that makes media, not one of OhMyGame's: its name in the plugin's own words. */
+  /** Added by an installed plugin that makes media, not one of Tibum's: its name in the plugin's own words. */
   displayName?: Words;
   custom?: { url: string; api: string; models: string[]; modelConfigs?: Record<string, CustomModelConfig> };
 }
@@ -225,7 +225,7 @@ function sameOrigin(a: string, b: string): boolean {
   }
 }
 
-/** Maps only built-in Pi providers that have an active OhMyGame-managed Base URL override. */
+/** Maps only built-in Pi providers that have an active Tibum-managed Base URL override. */
 function piUrlMap(urls: Record<string, string>, disabled: Set<string>): Record<string, string> {
   const mapped: Record<string, string> = {};
   for (const provider of PROVIDERS) {
@@ -332,7 +332,7 @@ export function providersModule(): EngineModule {
       const installed = ((await catalog.get("plugin_list")?.run({}, context))?.data as { plugins?: InstalledPlugin[] } | undefined)?.plugins ?? [];
       // A provider's id is its address (`omg provider key <id>`, its page): a plugin named as another provider isn't one.
       const taken = new Set([...PROVIDERS.map((provider) => provider.id), ...PROVIDERS.flatMap((provider) => (provider.plugin ? [provider.plugin.name] : [])), ...state.custom.map((provider) => provider.id)]);
-      // Installed plugins that make media, besides OhMyGame's own: each is a provider of its own, its key the plugin's.
+      // Installed plugins that make media, besides Tibum's own: each is a provider of its own, its key the plugin's.
       const added = installed.flatMap((plugin): Listed[] => {
         if (!plugin.provides?.length || taken.has(plugin.name)) return [];
         const secrets = Object.keys(plugin.keys);
@@ -412,14 +412,14 @@ export function providersModule(): EngineModule {
           const text = providers
             .map((provider) => `${provider.id.padEnd(width)}  ${!provider.enabled ? "disabled" : provider.set ? "set     " : "not set "}  ${provider.title}${provider.custom ? ` (added: ${provider.custom.url})` : provider.baseUrl ? ` (${provider.baseUrl})` : ""}: ${provider.kinds.join(", ")}`)
             .join("\n");
-          // OhMyGame's own models, paid from the account: no key, only signing in (gateway.ts keeps Pi's provider).
-          const models = piProvider(home, OHMYGAME_PROVIDER)?.models;
-          const ohmygameEnabled = !state.disabled.includes(OHMYGAME_PROVIDER);
-          const ohmygame = { signedIn: Boolean(account.user()), enabled: ohmygameEnabled, models: Array.isArray(models) ? models.map((model: { id: string }) => model.id) : [] };
-          const own = ohmygame.signedIn
-            ? `OhMyGame's models from your account${ohmygameEnabled ? "" : " (disabled)"}: ${ohmygame.models.length ? ohmygame.models.join(", ") : "none yet"}`
-            : "OhMyGame's models: sign in to OhMyGame to use them (omg account login), no key needed";
-          return { text: `${own}\n${text}`, data: { providers, hiddenModels: state.hiddenModels, keptIn: keys.keptIn, ohmygame } };
+          // Tibum's own models, paid from the account: no key, only signing in (gateway.ts keeps Pi's provider).
+          const models = piProvider(home, TIBUM_PROVIDER)?.models;
+          const tibumEnabled = !state.disabled.includes(TIBUM_PROVIDER);
+          const tibum = { signedIn: Boolean(account.user()), enabled: tibumEnabled, models: Array.isArray(models) ? models.map((model: { id: string }) => model.id) : [] };
+          const own = tibum.signedIn
+            ? `Tibum's models from your account${tibumEnabled ? "" : " (disabled)"}: ${tibum.models.length ? tibum.models.join(", ") : "none yet"}`
+            : "Tibum's models: sign in to Tibum to use them (omg account login), no key needed";
+          return { text: `${own}\n${text}`, data: { providers, hiddenModels: state.hiddenModels, keptIn: keys.keptIn, tibum } };
         },
       }),
       defineEntry({
@@ -881,14 +881,14 @@ export function providersModule(): EngineModule {
           enabled: Type.Boolean({ default: true, description: "Use --no-enabled to disable" }),
         }),
         run: async (input, context) => {
-          if (input.provider === OHMYGAME_PROVIDER) {
+          if (input.provider === TIBUM_PROVIDER) {
             const state = readProvidersState(home);
             const disabled = new Set(state.disabled);
-            if (input.enabled) disabled.delete(OHMYGAME_PROVIDER);
-            else disabled.add(OHMYGAME_PROVIDER);
+            if (input.enabled) disabled.delete(TIBUM_PROVIDER);
+            else disabled.add(TIBUM_PROVIDER);
             saveState({ ...state, disabled: [...disabled] });
-            notify(OHMYGAME_PROVIDER);
-            return { text: `${input.enabled ? "Enabled" : "Disabled"} OhMyGame.`, data: { provider: OHMYGAME_PROVIDER, enabled: input.enabled } };
+            notify(TIBUM_PROVIDER);
+            return { text: `${input.enabled ? "Enabled" : "Disabled"} Tibum.`, data: { provider: TIBUM_PROVIDER, enabled: input.enabled } };
           }
           const found = (await listed(context)).find((each) => each.id === input.provider);
           if (!found) throw new EngineError("not_found", `No provider ${input.provider}.`, { next: "omg provider list" });
@@ -941,7 +941,7 @@ export function providersModule(): EngineModule {
         run: async (input) => {
           const state = readProvidersState(home);
           const found = state.custom.find((provider) => provider.id === input.provider);
-          if (!found) throw new EngineError("not_found", PROVIDERS.some((provider) => provider.id === input.provider) ? `${input.provider} comes with OhMyGame; clear its key instead: omg provider key ${input.provider} ""` : `No provider ${input.provider} was added`, { next: "omg provider list" });
+          if (!found) throw new EngineError("not_found", PROVIDERS.some((provider) => provider.id === input.provider) ? `${input.provider} comes with Tibum; clear its key instead: omg provider key ${input.provider} ""` : `No provider ${input.provider} was added`, { next: "omg provider list" });
           saveState(
             {
               ...state,

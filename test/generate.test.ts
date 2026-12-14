@@ -49,7 +49,7 @@ beforeEach(async () => {
   home = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-gen-")));
   game = path.join(home, "game");
   mkdirSync(game);
-  writeFileSync(path.join(game, "ohmygame.json"), "{}");
+  writeFileSync(path.join(game, "tibum.json"), "{}");
   const source = path.join(home, "pics");
   mkdirSync(source);
   writeFileSync(path.join(source, "omg-plugin.json"), JSON.stringify({ name: "pics", version: "1.0.0", description: "Pictures for tests", entries: "./entries.mjs" }));
@@ -80,9 +80,9 @@ describe("with plugins", () => {
 
     const first = await client().run("gen_image", { prompt: "a ship", model: "pics/sketch" });
     // What the picture is, so the agent doesn't open it to check.
-    expect(first.text).toBe("Drew drawing.png\n.ohmygame/media/plugins/pics/drawing.png: 32 × 32 PNG, no transparency.");
+    expect(first.text).toBe("Drew drawing.png\n.tibum/media/plugins/pics/drawing.png: 32 × 32 PNG, no transparency.");
     expect(first.data).toMatchObject({ model: "pics/sketch", prompt: "a ship", aspectRatio: null });
-    expect(first.files).toEqual([path.join(game, ".ohmygame/media/plugins/pics/drawing.png")]);
+    expect(first.files).toEqual([path.join(game, ".tibum/media/plugins/pics/drawing.png")]);
     expect((await client().run("gen_image", { prompt: "a ship", model: "pics/paint", aspectRatio: "16:9" })).data).toMatchObject({ model: "pics/paint", aspectRatio: "16:9" });
     // Each model's settings, for the canvas: what one model alone allows comes from the entry's allOf.
     const settings = (name: string) => ((models.data as { media: { models: { name: string; settings: object }[] }[] }).media[0]!.models.find((model) => model.name === name)!.settings);
@@ -98,17 +98,17 @@ describe("with plugins", () => {
     expect((await client().run("gen_image", { prompt: "a ship" })).data).toMatchObject({ model: "pics/paint" });
     expect((await client().run("models", { media: "image" })).text).toBe("image:\n  codex/codex-image  Codex Image\n  pics/sketch\n  pics/paint  (default)");
 
-    // The project's own default wins over this computer's, and is kept in ohmygame.json, as the model's full name.
+    // The project's own default wins over this computer's, and is kept in tibum.json, as the model's full name.
     expect((await client().run("project_models", { media: "image", model: "sketch" })).text).toMatch(/^image: pics\/sketch\nvideo: this computer's\n/);
-    expect(JSON.parse(readFileSync(path.join(game, "ohmygame.json"), "utf8")).gen).toEqual({ image: "pics/sketch" });
+    expect(JSON.parse(readFileSync(path.join(game, "tibum.json"), "utf8")).gen).toEqual({ image: "pics/sketch" });
     expect((await client().run("gen_image", { prompt: "a ship" })).data).toMatchObject({ model: "pics/sketch" });
     expect((await client().run("models", { media: "image" })).text).toBe("image:\n  codex/codex-image  Codex Image\n  pics/sketch  (this project's default)\n  pics/paint");
     await expect(client().run("project_models", { media: "image", model: "acme/x" })).rejects.toMatchObject({ body: { code: "not_found" } });
     expect((await client().run("project_models", { clear: true })).text).toMatch(/^image: this computer's \(pics\/paint\)\n/);
-    expect(JSON.parse(readFileSync(path.join(game, "ohmygame.json"), "utf8")).gen).toBeUndefined();
+    expect(JSON.parse(readFileSync(path.join(game, "tibum.json"), "utf8")).gen).toBeUndefined();
     // Two at once both stay.
     await Promise.all([client().run("project_models", { media: "image", model: "pics/sketch" }), client().run("project_models", { media: "audio", model: "pics/beep" })]);
-    expect(JSON.parse(readFileSync(path.join(game, "ohmygame.json"), "utf8")).gen).toEqual({ image: "pics/sketch", audio: "pics/beep" });
+    expect(JSON.parse(readFileSync(path.join(game, "tibum.json"), "utf8")).gen).toEqual({ image: "pics/sketch", audio: "pics/beep" });
     await client().run("project_models", { clear: true });
 
     // `off` turns off default generation (globally or per-project), while explicit --model and project overrides still work.
@@ -123,7 +123,7 @@ describe("with plugins", () => {
     await client().run("config_unset", { key: "gen.image" });
     await client().run("project_models", { media: "image", model: "off" });
     expect((await client().run("models", { media: "image" })).text).toBe("image: (off for this project)\n  codex/codex-image  Codex Image\n  pics/sketch\n  pics/paint");
-    await expect(client().run("gen_image", { prompt: "a ship" })).rejects.toMatchObject({ body: { code: "unavailable", message: expect.stringContaining("ohmygame.json is off") } });
+    await expect(client().run("gen_image", { prompt: "a ship" })).rejects.toMatchObject({ body: { code: "unavailable", message: expect.stringContaining("tibum.json is off") } });
     await client().run("project_models", { clear: true });
 
     // Turned off, Codex Image isn't a model at all.
@@ -142,7 +142,7 @@ describe("with plugins", () => {
       expect(JSON.stringify(added)).not.toContain("px-key");
       expect((await client().run("models", { media: "image" })).text).toContain("  pixel-place/px-1\n  pixel-place/px-2");
       const drawn = await client().run("gen_image", { prompt: "a cat", model: "pixel-place/px-2", aspectRatio: "3:2" });
-      expect(drawn.text).toMatch(/^Drew it with Pixel Place px-2:\n\.ohmygame\/media\/pixel-place\/px-2-[0-9a-f]{10}\.png: 1 × 1 PNG/);
+      expect(drawn.text).toMatch(/^Drew it with Pixel Place px-2:\n\.tibum\/media\/pixel-place\/px-2-[0-9a-f]{10}\.png: 1 × 1 PNG/);
       expect(service.requests.at(-1)).toMatchObject({ model: "px-2", key: "Bearer px-key", messages: [{ content: "a cat (1536x1024)" }] });
       expect(((await client().run("providers")).data as { providers: unknown[] }).providers).toContainEqual({ id: "pixel-place", title: "Pixel Place", kinds: ["image"], set: true, enabled: true, custom: { url: service.url, api: "openai-images", models: ["px-1", "px-2"] } });
 
@@ -159,7 +159,7 @@ describe("with plugins", () => {
 
       expect((await client().run("provider_remove", { provider: "pixel-place" })).text).toBe("Removed Pixel Place with its key");
       expect((await client().run("models", { media: "image" })).text).not.toContain("pixel-place");
-      await expect(client().run("provider_remove", { provider: "openai" })).rejects.toMatchObject({ body: { code: "not_found", message: expect.stringContaining("comes with OhMyGame") } });
+      await expect(client().run("provider_remove", { provider: "openai" })).rejects.toMatchObject({ body: { code: "not_found", message: expect.stringContaining("comes with Tibum") } });
     } finally {
       await service.close();
     }
@@ -199,8 +199,8 @@ describe("with plugins", () => {
 describe("on the canvas", () => {
   const json = (name: string) => JSON.parse(readFileSync(path.join(game, name), "utf8"));
   const boardFile = () => {
-    const index = json(".ohmygame/canvas/index.json");
-    return json(`.ohmygame/canvas/boards/${index.boards[0].id}.json`) as { nodes: { id: string; type: string; data: Record<string, any> }[] };
+    const index = json(".tibum/canvas/index.json");
+    return json(`.tibum/canvas/boards/${index.boards[0].id}.json`) as { nodes: { id: string; type: string; data: Record<string, any> }[] };
   };
 
   test("gen puts what it makes on the canvas, as a node with its prompt, model and file", async () => {
@@ -209,8 +209,8 @@ describe("on the canvas", () => {
     const node = boardFile().nodes[0]!;
     expect(made.data).toMatchObject({ node: node.id });
     expect(node).toMatchObject({ type: "image", title: "Ship", data: { prompt: "a ship", model: { provider: "pics", id: "sketch" }, params: { resolution: "1K", aspectRatio: "16:9" }, images: [] } });
-    expect(json(".ohmygame/assets.json").assets[node.data.assetId]).toEqual({ name: "drawing.png", path: ".ohmygame/media/plugins/pics/drawing.png", origin: "generated", prompt: "a ship" });
-    const [job] = readdirSync(path.join(game, ".ohmygame/jobs")).map((name) => json(`.ohmygame/jobs/${name}`));
+    expect(json(".tibum/assets.json").assets[node.data.assetId]).toEqual({ name: "drawing.png", path: ".tibum/media/plugins/pics/drawing.png", origin: "generated", prompt: "a ship" });
+    const [job] = readdirSync(path.join(game, ".tibum/jobs")).map((name) => json(`.tibum/jobs/${name}`));
     expect(job).toMatchObject({ toolId: "generate-image", status: "succeeded", title: "a ship", context: { nodeId: node.id }, model: { provider: "pics", id: "sketch" }, run: { files: [{ assetId: node.data.assetId }] } });
     // Codex Image is named as the app names it, so the app knows the node's model too.
     await client().run("gen_image", { prompt: "a rock", node: node.id });
@@ -236,15 +236,15 @@ describe("on the canvas", () => {
     });
     const ran = await client().run("canvas_gen", { nodes: ["hero", "odd", "later", "wide"] });
     expect(ran.text.split("\n")).toEqual([
-      "hero: .ohmygame/media/plugins/pics/drawing-12.png",
+      "hero: .tibum/media/plugins/pics/drawing-12.png",
       "odd: failed: No image model acme/x. Models: codex/codex-image, pics/sketch, pics/paint.",
       "later: skipped: odd failed",
-      expect.stringMatching(/^wide: \.ohmygame\/media\/codex\/codex-.+\.png$/),
+      expect.stringMatching(/^wide: \.tibum\/media\/codex\/codex-.+\.png$/),
     ]);
     const hero = boardFile().nodes.find((node) => node.id === "hero")!;
     // The node's own settings stay; what ran read the note too.
     expect(hero.data).toMatchObject({ prompt: "pixel art", promptSource: { type: "node", nodeId: "note" }, assetId: expect.any(String) });
-    expect(json(".ohmygame/assets.json").assets[hero.data.assetId].prompt).toBe("A red ship.\n\npixel art");
+    expect(json(".tibum/assets.json").assets[hero.data.assetId].prompt).toBe("A red ship.\n\npixel art");
     await expect(client().run("canvas_gen", { nodes: ["odd"] })).rejects.toMatchObject({ body: { code: "failed" } });
     await expect(client().run("canvas_gen", { nodes: ["note"] })).rejects.toMatchObject({ body: { message: expect.stringContaining("makes nothing to run") } });
   });
@@ -263,7 +263,7 @@ describe("on the canvas", () => {
     expect(cost).toMatchObject({ model: "3 runs on pics/sketch, pics/paint", free: false });
     // Named first, pose still waits for hero's picture, and reads it.
     const ran = await client().run("canvas_gen", { nodes: ["pose", "hero", "sky"] });
-    expect(ran.text.split("\n")).toEqual(["pose: .ohmygame/media/plugins/pics/drawing.png", "hero: .ohmygame/media/plugins/pics/drawing.png", "sky: .ohmygame/media/plugins/pics/drawing.png"]);
+    expect(ran.text.split("\n")).toEqual(["pose: .tibum/media/plugins/pics/drawing.png", "hero: .tibum/media/plugins/pics/drawing.png", "sky: .tibum/media/plugins/pics/drawing.png"]);
     const nodes = boardFile().nodes;
     const hero = nodes.find((node) => node.id === "hero")!;
     const pose = nodes.find((node) => node.id === "pose")!;
@@ -281,11 +281,11 @@ describe("on the canvas", () => {
     });
     const batch = client().run("canvas_gen", { nodes: ["first", "second"] });
     // Once first is generating, the batch has the board it began with.
-    const jobs = path.join(game, ".ohmygame/jobs");
+    const jobs = path.join(game, ".tibum/jobs");
     // Only the job files: a write goes through a .tmp file that is renamed away, maybe between listing and reading it.
     while (!(existsSync(jobs) && readdirSync(jobs).some((name) => name.endsWith(".json") && readFileSync(path.join(jobs, name), "utf8").includes('"running"')))) await new Promise((resolve) => setTimeout(resolve, 10));
     await client().run("canvas_edit", { edits: [{ op: "update", id: "second", data: { model: { provider: "pics", id: "paint" } } }] });
-    expect((await batch).text.split("\n")).toEqual(["first: .ohmygame/media/plugins/pics/drawing.png", "second: skipped: its model changed while the batch ran; run it again"]);
+    expect((await batch).text.split("\n")).toEqual(["first: .tibum/media/plugins/pics/drawing.png", "second: skipped: its model changed while the batch ran; run it again"]);
     // Nodes that read each other can't run.
     await client().run("canvas_edit", { edits: [{ op: "connect", from: "pose", to: "hero" }] });
     await expect(client().run("canvas_gen", { nodes: ["hero", "pose"] })).rejects.toMatchObject({ body: { code: "invalid_input", message: expect.stringContaining("read each other") } });
@@ -298,7 +298,7 @@ describe("on the canvas", () => {
         { op: "add", type: "image", id: "broken-ref", data: { prompt: "knight", model: { provider: "pics", id: "sketch" }, images: [{ type: "library", assetId: "missing-asset" }] } },
       ],
     });
-    expect((await client().run("canvas_gen", { nodes: ["styled"] })).text).toBe("styled: .ohmygame/media/plugins/pics/drawing.png");
+    expect((await client().run("canvas_gen", { nodes: ["styled"] })).text).toBe("styled: .tibum/media/plugins/pics/drawing.png");
     await expect(client().run("canvas_gen", { nodes: ["broken-ref"] })).rejects.toMatchObject({ body: { message: expect.stringContaining("references a missing file") } });
   });
 
@@ -366,8 +366,8 @@ describe("on the canvas", () => {
     // m2 listed first still waits for m1 via data.source, strips prompt on both, and receives m1's mesh as source.
     const ran = await client().run("canvas_gen", { nodes: ["m2", "m1"] });
     expect(ran.text.split("\n")).toEqual([
-      "m2: .ohmygame/media/plugins/pics/remesh.glb",
-      "m1: .ohmygame/media/plugins/pics/mesh.glb",
+      "m2: .tibum/media/plugins/pics/remesh.glb",
+      "m1: .tibum/media/plugins/pics/mesh.glb",
     ]);
 
     // data.source cycle is detected by runOrder.
@@ -383,11 +383,11 @@ describe("on the canvas", () => {
       ],
     });
     const batch = client().run("canvas_gen", { nodes: ["up", "down"] });
-    const jobs = path.join(game, ".ohmygame/jobs");
+    const jobs = path.join(game, ".tibum/jobs");
     while (!(existsSync(jobs) && readdirSync(jobs).some((name) => name.endsWith(".json") && readFileSync(path.join(jobs, name), "utf8").includes('"running"')))) await new Promise((resolve) => setTimeout(resolve, 10));
     await client().run("canvas_edit", { edits: [{ op: "remove", id: "down" }] });
     expect((await batch).text.split("\n")).toEqual([
-      "up: .ohmygame/media/plugins/pics/drawing.png",
+      "up: .tibum/media/plugins/pics/drawing.png",
       "down: skipped: node was removed while the batch ran",
     ]);
   });
@@ -405,12 +405,12 @@ describe("Codex Image", () => {
     mkdirSync(path.join(game, "art"));
     writeFileSync(path.join(game, "art/hero.png"), "not really");
     const made = await client().run("gen_image", { prompt: "a red ship", images: ["art/hero.png"] });
-    expect(made.text).toMatch(/^Drew it with Codex Image:\n\.ohmygame\/media\/codex\/codex-[\d-]+-[0-9a-f]+\.png: 1 × 1 PNG, transparent background\.$/);
-    expect(path.relative(game, made.files![0]!).split(path.sep).join("/")).toMatch(/^\.ohmygame\/media\/codex\/codex-\d{4}-\d\d-\d\d-[0-9a-f]{10}\.png$/);
+    expect(made.text).toMatch(/^Drew it with Codex Image:\n\.tibum\/media\/codex\/codex-[\d-]+-[0-9a-f]+\.png: 1 × 1 PNG, transparent background\.$/);
+    expect(path.relative(game, made.files![0]!).split(path.sep).join("/")).toMatch(/^\.tibum\/media\/codex\/codex-\d{4}-\d\d-\d\d-[0-9a-f]{10}\.png$/);
     expect(made.data).toMatchObject({ model: "codex/codex-image", revisedPrompt: "a red ship (pictures: hero.png)" });
     expect(readFileSync(made.files![0]!).subarray(1, 4).toString()).toBe("PNG");
     const thread = JSON.parse(readFileSync(path.join(home, "thread.json"), "utf8"));
-    expect(thread).toMatchObject({ ephemeral: true, approvalPolicy: "never", permissions: "ohmygame-image" });
+    expect(thread).toMatchObject({ ephemeral: true, approvalPolicy: "never", permissions: "tibum-image" });
     expect(thread.config).toMatchObject({ "features.shell_tool": false, "features.image_generation": true, "mcp_servers.mine.enabled": false, web_search: "disabled" });
     expect(thread.cwd).not.toBe(game);
     expect(await engine!.catalog.get("gen_image")!.cost!({ prompt: "a ship" }, context())).toEqual({ model: "Codex Image", free: true });
@@ -456,7 +456,7 @@ describe("Codex Image", () => {
       await engine!.close();
       engine = await startEngine({ home, modules: [projectModule(), generateModule({})] });
       await expect(client().run("gen_image", { prompt: "a ship" })).rejects.toMatchObject({
-        body: { message: "Nothing here makes images yet. Sign in to OhMyGame (`omg account login`) for its models, connect an image provider in Settings → Providers (`omg provider key <provider> <key>`), or install Codex (`npm install -g @openai/codex`) to draw with your Codex sign-in.", next: "omg account login" },
+        body: { message: "Nothing here makes images yet. Sign in to Tibum (`omg account login`) for its models, connect an image provider in Settings → Providers (`omg provider key <provider> <key>`), or install Codex (`npm install -g @openai/codex`) to draw with your Codex sign-in.", next: "omg account login" },
       });
     } finally {
       delete process.env.OMG_CODEX;

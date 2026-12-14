@@ -20,12 +20,12 @@ pub fn wait_stopped(home: &Path) {
     }
 }
 
-/// `OMG_HOME`, or `~/.ohmygame`.
+/// `OMG_HOME`, or `~/.tibum`.
 pub fn home() -> PathBuf {
     if let Some(home) = env::var_os("OMG_HOME").filter(|value| !value.is_empty()) {
         return PathBuf::from(home);
     }
-    user_dir().unwrap_or_default().join(".ohmygame")
+    user_dir().unwrap_or_default().join(".tibum")
 }
 
 /// The person's own folder: `HOME`, or `USERPROFILE` on Windows.
@@ -73,7 +73,7 @@ fn connect_with(home: &Path, start: bool, timeout: Duration, mut start_engine: i
     // In a chat the engine that runs it is up: not reaching it means the agent's sandbox blocks it, and an engine
     // started in there would be a stray one.
     if env::var_os("OMG_CHAT").is_some_and(|chat| !chat.is_empty()) {
-        return Err(CliError::new(Exit::Unavailable, "OhMyGame can't be reached from this sandbox.").next("the ohmygame MCP tools in this chat"));
+        return Err(CliError::new(Exit::Unavailable, "Tibum can't be reached from this sandbox.").next("the tibum MCP tools in this chat"));
     }
     let mut child = Some(start_engine()?);
     let mut respawns = 0u32;

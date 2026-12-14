@@ -1,4 +1,4 @@
-// An agent's subscription windows (`omg chat limits`), as OhMyGame's agent-usage.tsx shows them: a short label, a bar
+// An agent's subscription windows (`omg chat limits`), as Tibum's agent-usage.tsx shows them: a short label, a bar
 // that turns amber near the limit and red at it, and the share used; a window whose reset passed counts as empty.
 import type { AgentLimit } from "@omg/protocol";
 import { t } from "../i18n.ts";

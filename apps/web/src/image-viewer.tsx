@@ -1,4 +1,4 @@
-// A picture full size in a dialog, as OhMyGame's canvas media viewer: copy and download it, crop it (its
+// A picture full size in a dialog, as Tibum's canvas media viewer: copy and download it, crop it (its
 // canvas-image-crop.tsx's box: drag a new one, move it, or pull its edges, in an aspect ratio or free) or cut it into
 // a grid, or run a tool on it (Remove background, a plugin's). A crop or grid is done by the engine (`omg image
 // crop|grid`), as new PNGs beside the picture; the caller gets their paths, a tool's files too. Only PNG and JPEG can be

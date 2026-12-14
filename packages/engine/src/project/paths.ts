@@ -1,4 +1,4 @@
-// Where projects are: a folder with ohmygame.json, found from any folder inside it.
+// Where projects are: a folder with tibum.json, found from any folder inside it.
 import { existsSync, readFileSync } from "node:fs";
 import { lstat, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -7,31 +7,31 @@ import { EngineError } from "../core/errors.ts";
 import { keyedLock, writeStoredAsync } from "../core/stored.ts";
 import { PLUGIN_NAME } from "../plugins/manifest.ts";
 
-export const PROJECT_FILE = "ohmygame.json";
+export const PROJECT_FILE = "tibum.json";
 /** What `init` writes: the file marks the folder; its fields are settings, each written when one is chosen. */
 export const PROJECT_FILE_TEXT = "{}\n";
-/** Maximum length of a project's display title (`title` in ohmygame.json). */
+/** Maximum length of a project's display title (`title` in tibum.json). */
 export const MAX_PROJECT_TITLE = 60;
 
-/** Formats an initial ohmygame.json body; omits undefined entries so empty projects stay `{}`. */
+/** Formats an initial tibum.json body; omits undefined entries so empty projects stay `{}`. */
 export function projectFileText(fields: Record<string, unknown> = {}): string {
   const kept = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
   return Object.keys(kept).length ? `${JSON.stringify(kept, null, 2)}\n` : PROJECT_FILE_TEXT;
 }
 
-/** Validates and normalizes a project's display title from ohmygame.json or `omg project title`. */
+/** Validates and normalizes a project's display title from tibum.json or `omg project title`. */
 export function normalizeProjectTitle(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const title = value.trim();
   return title && [...title].length <= MAX_PROJECT_TITLE && !/[\p{Cc}\p{Cf}]/u.test(title) ? title : undefined;
 }
 
-/** The human-facing title ohmygame.json names (`"title": "Orbit Drift"`), when set and valid. */
+/** The human-facing title tibum.json names (`"title": "Orbit Drift"`), when set and valid. */
 export async function chosenTitle(root: string, settings?: Record<string, unknown>): Promise<string | undefined> {
   return normalizeProjectTitle(settings ? settings.title : await projectSetting(root, "title"));
 }
 
-/** The nearest folder from `cwd` up with ohmygame.json, if any. */
+/** The nearest folder from `cwd` up with tibum.json, if any. */
 export async function findProject(cwd: string): Promise<string | undefined> {
   const start = await realpath(cwd).catch(() => {
     throw new EngineError("invalid_input", `No such folder: ${cwd}`);
@@ -42,7 +42,7 @@ export async function findProject(cwd: string): Promise<string | undefined> {
   }
 }
 
-/** The project folder for `cwd`: the nearest folder with ohmygame.json, else `cwd` itself. */
+/** The project folder for `cwd`: the nearest folder with tibum.json, else `cwd` itself. */
 export async function projectRoot(cwd: string): Promise<string> {
   return (await findProject(cwd)) ?? (await realpath(cwd));
 }
@@ -51,24 +51,24 @@ export async function projectRoot(cwd: string): Promise<string> {
 export const COVER_IMAGE = /\.(png|jpe?g|webp|gif)$/i;
 
 /**
- * The picture ohmygame.json names as the project's cover (`"cover": "art/title.png"`), as a full path, when it's
+ * The picture tibum.json names as the project's cover (`"cover": "art/title.png"`), as a full path, when it's
  * there: a cover pointing outside the project or at a file since deleted counts as none.
  */
 export const chosenCover = (root: string, settings?: Record<string, unknown>) => chosenPicture(root, "cover", settings);
 
-/** The picture ohmygame.json names as the project's icon (`"icon": "art/logo.png"`), as `chosenCover` reads the cover. */
+/** The picture tibum.json names as the project's icon (`"icon": "art/logo.png"`), as `chosenCover` reads the cover. */
 export const chosenIcon = (root: string, settings?: Record<string, unknown>) => chosenPicture(root, "icon", settings);
 
-/** Whether a normalized POSIX project-relative path points at OhMyGame/Git metadata (`.ohmygame`, `.git`, `ohmygame.json`). */
+/** Whether a normalized POSIX project-relative path points at Tibum/Git metadata (`.tibum`, `.git`, `tibum.json`). */
 export function isReservedProjectPath(relative: string): boolean {
   const lower = relative.toLowerCase();
   const top = lower.split("/")[0]!;
-  return top === ".ohmygame" || top === ".git" || lower === PROJECT_FILE;
+  return top === ".tibum" || top === ".git" || lower === PROJECT_FILE;
 }
 
 /**
- * The Markdown/document file ohmygame.json names as the game's main design document (`"design": "docs/design.md"`),
- * as a normalized project-relative path when it exists inside the project (excluding `.ohmygame`, `.git`, `ohmygame.json`, and symlinks out).
+ * The Markdown/document file tibum.json names as the game's main design document (`"design": "docs/design.md"`),
+ * as a normalized project-relative path when it exists inside the project (excluding `.tibum`, `.git`, `tibum.json`, and symlinks out).
  */
 export async function chosenDesign(root: string, settings?: Record<string, unknown>): Promise<string | undefined> {
   const raw = settings ? settings.design : await projectSetting(root, "design");
@@ -90,7 +90,7 @@ export async function chosenDesign(root: string, settings?: Record<string, unkno
 }
 
 /**
- * The library icon and background ohmygame.json chose (`"symbol": {"icon": "rocket", "tone": 2}`, `omg project icon
+ * The library icon and background tibum.json chose (`"symbol": {"icon": "rocket", "tone": 2}`, `omg project icon
  * --symbol`), keeping only what this version knows: an icon or tone from a later one counts as not chosen.
  */
 export async function chosenSymbol(root: string, settings?: Record<string, unknown>): Promise<{ icon?: string; tone?: number } | undefined> {
@@ -104,7 +104,7 @@ export async function chosenSymbol(root: string, settings?: Record<string, unkno
   return Object.keys(known).length ? known : undefined;
 }
 
-/** Reads and parses ohmygame.json once (empty object when missing or malformed). */
+/** Reads and parses tibum.json once (empty object when missing or malformed). */
 export async function readProjectSettings(root: string): Promise<Record<string, unknown>> {
   const text = await readFile(path.join(root, PROJECT_FILE), "utf8").catch(() => undefined);
   if (text === undefined) return {};
@@ -116,12 +116,12 @@ export async function readProjectSettings(root: string): Promise<Record<string, 
   }
 }
 
-/** What ohmygame.json says under `key`. */
+/** What tibum.json says under `key`. */
 export async function projectSetting(root: string, key: string): Promise<unknown> {
   return (await readProjectSettings(root))[key];
 }
 
-/** Reads and deduplicates valid plugin names from a parsed ohmygame.json object's `plugins` field. */
+/** Reads and deduplicates valid plugin names from a parsed tibum.json object's `plugins` field. */
 export function projectPluginsFrom(settings: Record<string, unknown>): string[] {
   if (!Array.isArray(settings.plugins)) return [];
   const seen = new Set<string>();
@@ -134,7 +134,7 @@ export function projectPluginsFrom(settings: Record<string, unknown>): string[] 
   return names;
 }
 
-/** The plugins starred for `root` in its ohmygame.json (`"plugins": ["godot", "tiled"]`). */
+/** The plugins starred for `root` in its tibum.json (`"plugins": ["godot", "tiled"]`). */
 export function projectPlugins(root: string): string[] {
   try {
     const parsed: unknown = JSON.parse(readFileSync(path.join(root, PROJECT_FILE), "utf8"));
@@ -145,7 +145,7 @@ export function projectPlugins(root: string): string[] {
 }
 
 /**
- * A plugin project's plugin (`"plugin": "plugin"` in ohmygame.json, as `omg new --kind plugin` writes it): its folder
+ * A plugin project's plugin (`"plugin": "plugin"` in tibum.json, as `omg new --kind plugin` writes it): its folder
  * inside the project, as a full path, when it is there.
  */
 export async function chosenPlugin(root: string, settings?: Record<string, unknown>): Promise<string | undefined> {
@@ -165,7 +165,7 @@ async function chosenPicture(root: string, key: "cover" | "icon", settings?: Rec
 const settingsLock = keyedLock();
 
 /**
- * Changes ohmygame.json: only a file that reads as an object is written back, with everything else in it kept. Changes
+ * Changes tibum.json: only a file that reads as an object is written back, with everything else in it kept. Changes
  * to one project wait for each other, so two at once both stay.
  */
 export function changeSettings(root: string, change: (settings: Record<string, unknown>) => void): Promise<void> {

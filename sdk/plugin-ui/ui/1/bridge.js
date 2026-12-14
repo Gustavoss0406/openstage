@@ -1,6 +1,6 @@
-// How plugin pages and components talk to OhMyGame across the sandboxed iframe boundary (`docs/plugins.md`).
+// How plugin pages and components talk to Tibum across the sandboxed iframe boundary (`docs/plugins.md`).
 // `<omg-command-button>` and `<omg-image file>` use `host` below; plugin scripts use `window.omg` (or import `omg`
-// from `/_ohmygame/ui/1/index.js`) so pages don't hand-roll postMessage correlation, pointer-capture dragging, or
+// from `/_tibum/ui/1/index.js`) so pages don't hand-roll postMessage correlation, pointer-capture dragging, or
 // context-menu positioning.
 
 /** @typedef {(progress: { command?: string; message?: string; fraction?: number }) => void} Watcher */
@@ -235,7 +235,7 @@ export const omg = {
     return ask("copy", typeof payload === "string" ? { text: payload } : payload);
   },
   /**
-   * Binds pointer-capture dragging across the sandboxed iframe boundary into OhMyGame's chat or canvas.
+   * Binds pointer-capture dragging across the sandboxed iframe boundary into Tibum's chat or canvas.
    * @param {HTMLElement} element
    * @param {(() => { name: string; imageUrl?: string; text?: string } | null | undefined) | { name: string; imageUrl?: string; text?: string }} source
    */

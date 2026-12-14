@@ -1,4 +1,4 @@
-// The page components and styles of @ohmygame/plugin-ui, bundled by vite.config.ts for plugin pages.
+// The page components and styles of @tibum/plugin-ui, bundled by vite.config.ts for plugin pages.
 declare module "virtual:plugin-ui" {
   /** plugin-ui.css. */
   export const css: string;

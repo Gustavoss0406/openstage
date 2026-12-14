@@ -61,7 +61,7 @@ export const Actions = createContext<{
   /** The tools for files (Remove background, plugins'), and running one on a node's file. */
   tools: MediaTool[];
   applyTool(node: string, tool: string, path: string): Promise<void>;
-  /** The game's main design document's project-relative path (`design` in ohmygame.json), and changing it. */
+  /** The game's main design document's project-relative path (`design` in tibum.json), and changing it. */
   mainDocument?: string;
   setMain(filePath: string): Promise<void>;
   /** Saves edited Markdown directly to the referenced project file (`file_write`), refusing stale overwrites with `base`. */
@@ -198,7 +198,7 @@ export interface PortMenu {
   y: number;
 }
 
-/** A node's connection point, as OhMyGame's: drag it onto another node to connect them, or click it for a node to add connected. */
+/** A node's connection point, as Tibum's: drag it onto another node to connect them, or click it for a node to add connected. */
 function Port({ type, className = "" }: { type: "source" | "target"; className?: string }) {
   const node = useNodeId();
   const { readOnly, openPort } = useContext(Actions);
@@ -261,7 +261,7 @@ export const handles = (
 
 const MEDIA_ICON: Record<string, IconComponent> = { image: Image, video: Film, audio: Music2 };
 
-/** Image, video, audio and 3D nodes, as OhMyGame's: a label above the picture, and under a selected one its form. */
+/** Image, video, audio and 3D nodes, as Tibum's: a label above the picture, and under a selected one its form. */
 export const MediaNode = memo(function MediaNode({ data: { node, file, missing, run, versions, inputs }, selected }: NodeProps<Shown>) {
   const { readOnly, multiSelected, change, root, placeBeside, tools, renameNode } = useContext(Actions);
   const [trimming, setTrimming] = useState(false);
@@ -377,7 +377,7 @@ function Generating({ at, jobId }: { at: string; jobId?: string }) {
   );
 }
 
-/** Under a selected media node, as OhMyGame's: what to make, its inputs, model and shape, and Run. */
+/** Under a selected media node, as Tibum's: what to make, its inputs, model and shape, and Run. */
 function Form({ node, inputs, running, error }: { node: CanvasNode; inputs?: NodeInputs; running: boolean; error?: string }) {
   const { change, run, models, loadModels, openProjectModels, pickReferences, removeLibraryReference } = useContext(Actions);
   const saved = typeof node.data.prompt === "string" ? node.data.prompt : "";
@@ -581,7 +581,7 @@ function Form({ node, inputs, running, error }: { node: CanvasNode; inputs?: Nod
   );
 }
 
-/** A note on the board, as OhMyGame's: a selected one is written in place; leaving it saves (and Undo takes it back). */
+/** A note on the board, as Tibum's: a selected one is written in place; leaving it saves (and Undo takes it back). */
 export const TextNode = memo(function TextNode({ data: { node }, selected }: NodeProps<Shown>) {
   const { change, readOnly, renameNode } = useContext(Actions);
   const saved = typeof node.data.text === "string" ? node.data.text : "";
@@ -787,7 +787,7 @@ export const DocumentNode = memo(function DocumentNode({ data: { node, document 
 });
 
 /**
- * The corners and edges a selected text, document, table or group node is sized by, as OhMyGame's: letting go saves
+ * The corners and edges a selected text, document, table or group node is sized by, as Tibum's: letting go saves
  * the size (and the place, when a left or top edge moved), one change to undo. Not on a phone.
  */
 export function Resizer({ node, selected }: { node: CanvasNode; selected: boolean }) {
@@ -825,7 +825,7 @@ export const GroupNode = memo(function GroupNode({ data: { node }, selected }: N
 });
 
 /**
- * A file or folder in the project that isn't media, a document or a table, as OhMyGame's file node: its name and
+ * A file or folder in the project that isn't media, a document or a table, as Tibum's file node: its name and
  * kind, where it is and how big; this computer's page can show it in the file browser.
  */
 export const FileNode = memo(function FileNode({ data: { node, stats }, selected }: NodeProps<Shown>) {

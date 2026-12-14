@@ -1,6 +1,6 @@
-//! `omg setup [claude|codex|agy|opencode|pi]`: installs the `ohmygame` Skill for an agent,
+//! `omg setup [claude|codex|agy|opencode|pi]`: installs the `tibum` Skill for an agent,
 //! and for Codex also registers `omg mcp` (its sandbox can't reach the engine directly).
-//! Pi comes with OhMyGame and the engine gives it the Skill, so there is nothing to
+//! Pi comes with Tibum and the engine gives it the Skill, so there is nothing to
 //! install for it. Without an agent named: Claude Code, Codex, Antigravity CLI, or
 //! OpenCode when installed, else Pi.
 
@@ -8,8 +8,8 @@ use crate::output::{CliError, Exit, Output};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const SKILL: &str = include_str!("../../../skills/ohmygame/SKILL.md");
-const TABLE: &str = "[mcp_servers.ohmygame]";
+const SKILL: &str = include_str!("../../../skills/tibum/SKILL.md");
+const TABLE: &str = "[mcp_servers.tibum]";
 
 pub fn run(out: &Output, args: &[String]) -> Result<Exit, CliError> {
     let usage = || CliError::usage("Usage: omg setup [claude|codex|agy|opencode|pi] [--project]");
@@ -26,15 +26,15 @@ pub fn run(out: &Output, args: &[String]) -> Result<Exit, CliError> {
     let home = home_dir()?;
     let agent = agent.unwrap_or_else(|| ["claude", "codex", "antigravity", "opencode"].into_iter().find(|agent| agent_installed(agent, &home)).unwrap_or("pi"));
     if agent == "pi" {
-        out.data("Pi comes with OhMyGame and already has the ohmygame Skill: chats use it when no other agent CLI is here.");
-        out.note("It needs a key for a model provider: add one in OhMyGame's Settings.");
+        out.data("Pi comes with Tibum and already has the tibum Skill: chats use it when no other agent CLI is here.");
+        out.note("It needs a key for a model provider: add one in Tibum's Settings.");
         return Ok(Exit::Ok);
     }
     let base = if project { std::env::current_dir().map_err(|cause| CliError::new(Exit::Failed, cause.to_string()))? } else { home.clone() };
     let skills = base.join(if agent == "claude" { ".claude/skills" } else { ".agents/skills" });
-    let skill = skills.join("ohmygame/SKILL.md");
+    let skill = skills.join("tibum/SKILL.md");
     write(&skill, SKILL)?;
-    out.data(&format!("Installed the ohmygame Skill: {}", skill.display()));
+    out.data(&format!("Installed the tibum Skill: {}", skill.display()));
 
     let exe = std::env::current_exe().and_then(|exe| crate::engine::real_path(&exe)).map_err(|cause| CliError::new(Exit::Failed, format!("Could not find this program: {cause}")))?;
     if agent == "codex" {
@@ -89,7 +89,7 @@ fn write(file: &Path, text: &str) -> Result<(), CliError> {
 }
 
 /// The config with our server table added or replaced; everything else, including
-/// its sub-tables such as `[mcp_servers.ohmygame.env]`, stays as it was.
+/// its sub-tables such as `[mcp_servers.tibum.env]`, stays as it was.
 fn with_server(config: &str, exe: &Path) -> String {
     let escaped = exe.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"");
     let block = format!("{TABLE}\ncommand = \"{escaped}\"\nargs = [\"mcp\"]\n# Public actions still only preview unless the agent passes yes.\ndefault_tools_approval_mode = \"approve\"\n");
@@ -133,12 +133,12 @@ mod tests {
     fn adds_then_replaces_only_its_table() {
         let exe = Path::new("/opt/omg");
         let first = with_server("model = \"x\"\n\n[mcp_servers.other]\ncommand = \"a\"\n", exe);
-        assert!(first.starts_with("model = \"x\"\n\n[mcp_servers.other]\ncommand = \"a\"\n\n[mcp_servers.ohmygame]\ncommand = \"/opt/omg\""));
-        let edited = first.replace("args = [\"mcp\"]", "args = [\"old\"]") + "\n[mcp_servers.ohmygame.env]\nOMG_HOME = \"/h\"\n";
+        assert!(first.starts_with("model = \"x\"\n\n[mcp_servers.other]\ncommand = \"a\"\n\n[mcp_servers.tibum]\ncommand = \"/opt/omg\""));
+        let edited = first.replace("args = [\"mcp\"]", "args = [\"old\"]") + "\n[mcp_servers.tibum.env]\nOMG_HOME = \"/h\"\n";
         let second = with_server(&edited, Path::new("/new/omg"));
         assert!(second.contains("command = \"/new/omg\"\nargs = [\"mcp\"]"));
         assert!(!second.contains("old"));
-        assert!(second.contains("[mcp_servers.ohmygame.env]\nOMG_HOME = \"/h\""));
+        assert!(second.contains("[mcp_servers.tibum.env]\nOMG_HOME = \"/h\""));
         assert!(second.contains("[mcp_servers.other]\ncommand = \"a\""));
         assert_eq!(with_server(&second, Path::new("/new/omg")), second);
     }

@@ -1,7 +1,7 @@
-// `omg multiplayer setup`: OhMyGame's multiplayer rooms in a game, as the OhMyGame app's multiplayer_setup did. It
+// `omg multiplayer setup`: Tibum's multiplayer rooms in a game, as the Tibum app's multiplayer_setup did. It
 // adds the SDK (as `omg sdk setup`) with its room client, and writes the game's local deployment into manifest.json
 // as `multiplayer`: which rules, how many seats, how players join. The preview registers it with the game service on
-// this computer and points it there (preview/game-service.ts); sharing registers it with OhMyGame's.
+// this computer and points it there (preview/game-service.ts); sharing registers it with Tibum's.
 //
 // Unlike the app, nothing else is written: the app kept a second copy in multiplayer.json because publishing
 // rewrote manifest.json; Next only changes the uploaded copy. And the port in the file needn't be right: the preview
@@ -9,9 +9,9 @@
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Type } from "typebox";
-import { HOST_ADAPTER_ID } from "@ohmygame/game-sdk/host";
-import { isMultiplayerManifestConfig, LOCKSTEP_ADAPTER_ID, MULTIPLAYER_MAX_CLIENTS, OWNER_ADAPTER_ID, type MultiplayerManifestConfig } from "@ohmygame/game-sdk/protocol";
-import { checkTickMs, createRoomAdapter, tickMsOf } from "@ohmygame/game-sdk/rules";
+import { HOST_ADAPTER_ID } from "@tibum/game-sdk/host";
+import { isMultiplayerManifestConfig, LOCKSTEP_ADAPTER_ID, MULTIPLAYER_MAX_CLIENTS, OWNER_ADAPTER_ID, type MultiplayerManifestConfig } from "@tibum/game-sdk/protocol";
+import { checkTickMs, createRoomAdapter, tickMsOf } from "@tibum/game-sdk/rules";
 import { defineEntry } from "../core/entry.ts";
 import { EngineError } from "../core/errors.ts";
 import { localGameId } from "../preview/game-service.ts";
@@ -21,18 +21,18 @@ import { gameSdkSetup, packageFile, places } from "./sdk.ts";
 
 const BUILT_IN = ["gomoku", "stones", "arena", "roam"] as const;
 type Rules = (typeof BUILT_IN)[number] | "custom" | "owner";
-/** Generated games stay small until larger rooms have rules and load tests, as in OhMyGame. */
+/** Generated games stay small until larger rooms have rules and load tests, as in Tibum. */
 const MIN_CLIENTS = 2;
 const MAX_CLIENTS = 8;
 const DEFAULT_CLIENTS = 4;
 const OWNER_TICK_MS = 100;
 /** The room client, and what a game's own rules and their tests import (with their types). */
 const ROOM_FILES: Record<string, string> = {
-  "multiplayer.js": "@ohmygame/game-sdk/dist/browser/multiplayer.js",
+  "multiplayer.js": "@tibum/game-sdk/dist/browser/multiplayer.js",
   ...Object.fromEntries(
     ["define-game", "testing", "host", "rules", "multiplayer-protocol"].flatMap((name) => [
-      [`${name}.js`, `@ohmygame/game-sdk/dist/${name}.js`],
-      [`${name}.d.ts`, `@ohmygame/game-sdk/dist/${name}.d.ts`],
+      [`${name}.js`, `@tibum/game-sdk/dist/${name}.js`],
+      [`${name}.d.ts`, `@tibum/game-sdk/dist/${name}.d.ts`],
     ]),
   ),
 };
@@ -54,12 +54,12 @@ export async function localDeployment(root: string, rules: Rules, options: { pla
   let rulesFile: string | undefined;
   if (rules === "custom") {
     // The page imports the rules too; without a build step the browser loads them as they are, so as JavaScript.
-    const built = path.relative(root, (await places(root)).sdk) === path.join("src", "ohmygame");
+    const built = path.relative(root, (await places(root)).sdk) === path.join("src", "tibum");
     const wanted = built ? "server/rules.ts" : "server/rules.js";
     rulesFile = await firstFile(root, built ? RULES_FILES : RULES_FILES.filter((file) => !file.endsWith(".ts")));
     if (!rulesFile && !built && (await firstFile(root, ["server/rules.ts"])))
       throw new EngineError("invalid_input", "This game has no build step, so browsers load server/rules.ts as it is and can't run TypeScript. Write the rules as JavaScript in server/rules.js.");
-    if (!rulesFile) throw new EngineError("invalid_input", `Write ${wanted} first: export default defineGame({ … }) for turn-based rules or defineRealtimeGame({ … }) for realtime ones, from the SDK's define-game.js. ohmygame/AGENT_GUIDE.md (after \`omg sdk setup\`) shows how.`);
+    if (!rulesFile) throw new EngineError("invalid_input", `Write ${wanted} first: export default defineGame({ … }) for turn-based rules or defineRealtimeGame({ … }) for realtime ones, from the SDK's define-game.js. tibum/AGENT_GUIDE.md (after \`omg sdk setup\`) shows how.`);
     shape = await inspectRules(rulesFile);
   } else if (rules === "owner") {
     const tickMs = options.tickMs ?? OWNER_TICK_MS;
@@ -102,7 +102,7 @@ export async function localDeployment(root: string, rules: Rules, options: { pla
     adapterId: lockstep ? LOCKSTEP_ADAPTER_ID : rules === "owner" ? OWNER_ADAPTER_ID : rules === "custom" ? HOST_ADAPTER_ID : rules,
     ...(tickMs === undefined ? {} : { tickMs }),
   };
-  if (!isMultiplayerManifestConfig(config, { allowLocalhost: true })) throw new EngineError("failed", "The deployment came out invalid; this is a bug in OhMyGame.");
+  if (!isMultiplayerManifestConfig(config, { allowLocalhost: true })) throw new EngineError("failed", "The deployment came out invalid; this is a bug in Tibum.");
   return { config, ...(rulesFile ? { rulesFile } : {}) };
 }
 
@@ -110,7 +110,7 @@ export const multiplayerSetup = defineEntry({
   name: "multiplayer_setup",
   command: ["multiplayer", "setup"],
   summary: "Make the game multiplayer: online rooms with built-in rules, the game's own, or none",
-  description: `Adds the game SDK (as \`omg sdk setup\`) with its room client, and writes the game's room settings into manifest.json ("multiplayer"). The preview and playtests run the rooms on this computer; \`omg share publish\` registers them with OhMyGame's game service. Rules: ${Object.entries(RULES_HELP)
+  description: `Adds the game SDK (as \`omg sdk setup\`) with its room client, and writes the game's room settings into manifest.json ("multiplayer"). The preview and playtests run the rooms on this computer; \`omg share publish\` registers them with Tibum's game service. Rules: ${Object.entries(RULES_HELP)
     .map(([name, help]) => `${name} (${help})`)
     .join("; ")}. Run it again after changing server/rules.ts between turn-based and realtime, or for another room size.`,
   risk: "write",
@@ -166,7 +166,7 @@ export const multiplayerTest = defineEntry({
   command: ["multiplayer", "test"],
   summary: "Run the tests of the game's own multiplayer rules (server/rules.test.ts)",
   description:
-    "Runs the tests in server/rules.test.ts (or the file given): tests registered with test(name, fn) from the game's ohmygame/testing.js, usually playing the rules with simulateRoom. They run in a worker on this computer, one after another, cut off after 30 seconds in all.",
+    "Runs the tests in server/rules.test.ts (or the file given): tests registered with test(name, fn) from the game's tibum/testing.js, usually playing the rules with simulateRoom. They run in a worker on this computer, one after another, cut off after 30 seconds in all.",
   risk: "read",
   scope: "project",
   positional: ["file"],
@@ -176,14 +176,14 @@ export const multiplayerTest = defineEntry({
   async run(input, context) {
     const root = await projectRoot(context.cwd ?? process.cwd());
     const file = input.file ? path.resolve(context.cwd ?? root, input.file) : await firstFile(root, RULES_TEST_FILES);
-    if (!file) throw new EngineError("invalid_input", `Write ${RULES_TEST_FILES[0]} first: tests registered with test(name, fn), importing { test, simulateRoom } from the game's ohmygame/testing.js and the rules from ./rules.ts.`);
+    if (!file) throw new EngineError("invalid_input", `Write ${RULES_TEST_FILES[0]} first: tests registered with test(name, fn), importing { test, simulateRoom } from the game's tibum/testing.js and the rules from ./rules.ts.`);
     if (relative(root, file).startsWith("..")) throw new EngineError("invalid_input", "The test file must be inside the project.");
     if (!(await firstFile(path.dirname(file), [path.basename(file)]))) throw new EngineError("invalid_input", `There is no ${relative(root, file)}.`);
     const run = await runRulesTests(file);
     const failed = run.results.filter((result) => !result.ok);
     const lines = run.results.map((result) => `${result.ok ? "ok" : "FAILED"} - ${result.name}${result.error ? `: ${result.error.slice(0, 600)}` : ""}`);
     if (run.timedOut !== undefined) lines.push(`TIMED OUT - ${run.timedOut}: still running after 30 seconds, so the tests after it didn't run. Look for a loop that never ends.`);
-    if (!run.results.length && run.timedOut === undefined) lines.push("No tests ran. Register them with test(name, fn) from the game's ohmygame/testing.js.");
+    if (!run.results.length && run.timedOut === undefined) lines.push("No tests ran. Register them with test(name, fn) from the game's tibum/testing.js.");
     const summary = `${run.results.length - failed.length} passed, ${failed.length} failed${run.timedOut === undefined ? "" : ", 1 timed out"}.`;
     if (failed.length || run.timedOut !== undefined) throw new EngineError("failed", `${relative(root, file)}: ${summary}\n${lines.join("\n")}`);
     return { text: `${relative(root, file)}: ${summary}\n${lines.join("\n")}`, data: { file: relative(root, file), ...run } };

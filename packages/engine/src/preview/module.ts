@@ -36,8 +36,8 @@ interface Listening {
   url: string;
 }
 
-/** Not the game: the engine's and tools' own folders. A plugin's build lands in .ohmygame, so it can't loop. */
-const NOT_THE_GAME = /^(?:\.ohmygame|\.git|\.godot|\.vite|node_modules|dist|build|out)(?:[\\/]|$)/;
+/** Not the game: the engine's and tools' own folders. A plugin's build lands in .tibum, so it can't loop. */
+const NOT_THE_GAME = /^(?:\.tibum|\.git|\.godot|\.vite|node_modules|dist|build|out)(?:[\\/]|$)/;
 const SETTLE_MS = 400;
 /** Cap on open preview HTTP servers / recursive watchers across long uptimes; oldest unused previews close first. */
 const MAX_PREVIEWS = 16;
@@ -336,7 +336,7 @@ export function previewModule(): EngineModule {
         command: ["preview"],
         summary: "Serve this project's folder and print its address",
         description:
-          "Serves the project (the nearest folder with ohmygame.json, or this folder) on this computer, so a browser or `omg play` can open the game; a game a plugin builds (Godot) is built first when it changed, and its build is served. Running it again gives the same address; files are read fresh on every request. Previews stop with the engine.",
+          "Serves the project (the nearest folder with tibum.json, or this folder) on this computer, so a browser or `omg play` can open the game; a game a plugin builds (Godot) is built first when it changed, and its build is served. Running it again gives the same address; files are read fresh on every request. Previews stop with the engine.",
         risk: "write",
         scope: "project",
         input: Type.Object({
@@ -368,7 +368,7 @@ export function previewModule(): EngineModule {
         name: "play",
         command: ["play"],
         summary: "Playtest the game in a headless browser: act like a player, get screenshots and errors",
-        description: `Opens the project's preview in headless Chromium (or WebKit with --engine webkit to check Safari/iOS/macOS desktop issues), runs the steps in order, and reports screenshots (the last one is taken at the end), page errors, console errors and warnings, failed loads, and what the game exposes as window.__OHMYGAME_PLAYTEST__ (a function, or an object with snapshot()). Look at the screenshots. ${STEP_HELP} ${PLAYERS_HELP} The SDK's room client then reports each page's room, and the report says whether they agree.`,
+        description: `Opens the project's preview in headless Chromium (or WebKit with --engine webkit to check Safari/iOS/macOS desktop issues), runs the steps in order, and reports screenshots (the last one is taken at the end), page errors, console errors and warnings, failed loads, and what the game exposes as window.__TIBUM_PLAYTEST__ (a function, or an object with snapshot()). Look at the screenshots. ${STEP_HELP} ${PLAYERS_HELP} The SDK's room client then reports each page's room, and the report says whether they agree.`,
         risk: "write",
         scope: "project",
         input: Type.Object({

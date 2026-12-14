@@ -67,7 +67,7 @@ export function fileProblem(cause: unknown): string | undefined {
 /** A path inside a project relative to it; anything else from the home folder (~) on. */
 function shown(file: string): string {
   for (let folder = path.dirname(file); folder !== path.dirname(folder); folder = path.dirname(folder))
-    if (existsSync(path.join(folder, "ohmygame.json"))) return relativePath(folder, file);
+    if (existsSync(path.join(folder, "tibum.json"))) return relativePath(folder, file);
   const home = os.homedir();
   return file.startsWith(home + path.sep) ? `~${file.slice(home.length)}` : file;
 }

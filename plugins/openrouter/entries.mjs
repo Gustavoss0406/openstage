@@ -1,13 +1,13 @@
-// OpenRouter for OhMyGame Next, as the OhMyGame app runs it (openrouter-media.ts, image-adapters.ts, provider-videos.ts):
+// OpenRouter for Tibum Next, as the Tibum app runs it (openrouter-media.ts, image-adapters.ts, provider-videos.ts):
 // pictures in one request to /images, videos as a job on /videos to poll, both on many providers' models. OpenRouter's
 // models change often, so --model offers the app's preferred few, any other id goes in `other`, and `omg openrouter
-// models` lists what OpenRouter has now. Requests carry OhMyGame's attribution (openrouter.ai/docs/app-attribution),
+// models` lists what OpenRouter has now. Requests carry Tibum's attribution (openrouter.ai/docs/app-attribution),
 // as the app's did. The engine puts the key in; everything stays on openrouter.ai.
 const API = "https://openrouter.ai/api/v1";
 const HEADERS = {
   authorization: "Bearer {{secret:apiKey}}",
-  "HTTP-Referer": "https://ohmygame.ai/",
-  "X-OpenRouter-Title": "OhMyGame",
+  "HTTP-Referer": "https://tibum.app/",
+  "X-OpenRouter-Title": "Tibum",
   "X-OpenRouter-Categories": "game,native-app-builder",
 };
 const POLL_MS = 5000;

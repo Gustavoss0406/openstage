@@ -1,4 +1,4 @@
-/* OhMyGame plugin page styles, built on the app's design tokens
+/* Tibum plugin page styles, built on the app's design tokens
    (apps/web/src/ui/tokens.css). When the page loads, and whenever the theme or
    palette changes, the host sets each token on :root (apps/web/src/pages/plugin-panel.tsx).
    Until then these defaults keep the page readable. The page's root is
@@ -128,7 +128,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-/* Match OhMyGame's thin transparent-track scrollbars without setting scrollbar-width on WebKit, which would override ::-webkit-scrollbar. */
+/* Match Tibum's thin transparent-track scrollbars without setting scrollbar-width on WebKit, which would override ::-webkit-scrollbar. */
 *::-webkit-scrollbar { width: 8px; height: 8px; }
 *::-webkit-scrollbar-track { background: transparent; }
 *::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: var(--radius-pill, 999px); background: var(--scrollbar-thumb); background-clip: padding-box; }
@@ -191,7 +191,7 @@ a { color: var(--omg-accent, var(--color-link, var(--color-accent))); }
 
 /* Fields sit below the surface, outlined by a hairline that firms up on
    hover and while typing. Bare HTML fields normalize out of WebKit's native
-   Aqua chrome inside @layer ohmygame while yielding to any page styles. */
+   Aqua chrome inside @layer tibum while yielding to any page styles. */
 :where(
   input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"]),
   textarea,

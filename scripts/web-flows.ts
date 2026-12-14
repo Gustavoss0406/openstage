@@ -37,8 +37,8 @@ const cloud = await fakeCloud();
 const skillsMarket = await fakeSkillsMarket();
 // A fake plugin index, signed with its own key, with ada/tint on its mirror.
 const pluginIndex = await fakePluginIndex();
-// Godot, as OhMyGame's plugin in the index (it doesn't come with OhMyGame), for Discover's engine group.
-pluginIndex.add("ohmygame/godot", "2.0.0", "Godot games: run, export for the web, open the editor", { displayName: "Godot", categories: ["engine"], programs: ["godot"], secrets: undefined, uses: undefined }, "WhiteTowerAI/ohmygame-plugins");
+// Godot, as Tibum's plugin in the index (it doesn't come with Tibum), for Discover's engine group.
+pluginIndex.add("tibum/godot", "2.0.0", "Godot games: run, export for the web, open the editor", { displayName: "Godot", categories: ["engine"], programs: ["godot"], secrets: undefined, uses: undefined }, "tibumhq/tibum-plugins");
 const env: Record<string, string | undefined> = {
   ...process.env,
   OMG_HOME: path.join(work, "home"),
@@ -187,7 +187,7 @@ try {
   step("A project without a game page: the Game tab shows where the game will be");
   await page.goto(new URL("/projects", page.url()).href);
   await page.click(".sidebar a[href='/']");
-  // A kind's card opens the new project dialog on that kind, as OhMyGame's; Blank project makes it without a message.
+  // A kind's card opens the new project dialog on that kind, as Tibum's; Blank project makes it without a message.
   await page.click(".new-game-card:has-text('Web Game')");
   await page.waitForSelector(".new-game-dialog .new-game-type[aria-checked=true]:has-text('Web Game')");
   for (const scheme of ["dark", "light"] as const) {
@@ -203,21 +203,21 @@ try {
   await page.screenshot({ path: path.join(out, "new-web-game.png") });
   step("A kind's card opens the new project dialog; Blank project makes that kind beside the others and opens it (dark, light)");
   // From the dialog with a message (the rail's + opens it on the kind used last): keeps its stable folder (`my-game-2`)
-  // and updates its display title in `ohmygame.json` live when the agent sets it.
+  // and updates its display title in `tibum.json` live when the agent sets it.
   await page.click(".project-rail .sidebar-app-new");
   await page.fill(".new-game-dialog textarea", "a little racing game, call it second");
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/p\/my-game-2$/);
   if (!existsSync(path.join(work, "my-game"))) throw new Error("The dialog's project took my-game's folder");
   await page.waitForSelector(".project-name:has-text('second')");
-  if (JSON.parse(readFileSync(path.join(work, "my-game-2/ohmygame.json"), "utf8")).title !== "second") throw new Error("ohmygame.json didn't take the project title");
-  step("The project keeps its stable folder while its ohmygame.json display title updates live");
+  if (JSON.parse(readFileSync(path.join(work, "my-game-2/tibum.json"), "utf8")).title !== "second") throw new Error("tibum.json didn't take the project title");
+  step("The project keeps its stable folder while its tibum.json display title updates live");
   await page.click(".dock-area-left button[aria-label=Maximize]");
   await page.locator(".dock-area-center").waitFor({ state: "hidden" });
   await page.click(".dock-area-left button[aria-label=Restore]");
   await page.locator(".dock-area-center").waitFor();
   step("Maximize fills the page with the chat; Restore brings the game back");
-  // Panels drag between four areas, as OhMyGame's: the Game tab to the right side, which a drag shows; the game
+  // Panels drag between four areas, as Tibum's: the Game tab to the right side, which a drag shows; the game
   // keeps running, the page remembers it, and the tab's menu puts the default back.
   const secondPreview = omg(["preview"], path.join(work, "my-game-2"));
   const secondFrame = () => page.frames().find((frame) => frame.url().startsWith(secondPreview));
@@ -275,7 +275,7 @@ try {
   if ((await page.inputValue(".dock-area-left textarea[aria-label=Message]")) !== "half written") throw new Error("The chat panel's composer lost what was typed while hidden");
   await page.fill(".dock-area-left textarea[aria-label=Message]", "");
   step("Maximizing the game keeps the view unobstructed; when Chat is hidden and needs input, the top-bar pill returns to Chat keeping what was typed");
-  // Picking an element in the game, as OhMyGame's: the next click in the game names it for the chat instead of
+  // Picking an element in the game, as Tibum's: the next click in the game names it for the chat instead of
   // reaching the game; it goes with the next message, and the agent is told where it is.
   await page.click(".dock-area-center button[aria-label='Pick an element in the game']");
   await page.locator(".preview-pick-hint").waitFor();
@@ -313,7 +313,7 @@ try {
     await page.click(".dock-area-center .preview-record-button.is-recording");
     await page.waitForSelector("text=Recording saved to the project's assets", { timeout: 30_000 });
     await game!.evaluate(`window.__testTone && window.__testTone.close()`);
-    const saved = execFileSync("find", [work, "-path", "*/.ohmygame/media/recordings/recording-*"], { encoding: "utf8" }).trim().split("\n").filter(Boolean);
+    const saved = execFileSync("find", [work, "-path", "*/.tibum/media/recordings/recording-*"], { encoding: "utf8" }).trim().split("\n").filter(Boolean);
     if (saved.length !== 1) throw new Error(`Expected one recording, found ${saved.length}`);
     const video = readFileSync(saved[0]!);
     const mp4 = saved[0]!.endsWith(".mp4");
@@ -381,7 +381,7 @@ try {
     if (!first.visible || !first.url?.startsWith("http://localhost:") || Math.abs(first.x! - bounds.x) > 1 || Math.abs(first.y! - bounds.y) > 1 || Math.abs(first.width! - bounds.width) > 1 || Math.abs(first.height! - bounds.height) > 1)
       throw new Error(`The game's view went to ${JSON.stringify(first)}, not over its panel at ${JSON.stringify(bounds)}`);
     // A menu over the game hides the view, with a still of it standing in; closing the menu shows it again.
-    await desktop.evaluate(`dispatchEvent(new CustomEvent("omg-game", { detail: { ohmygame: "bridge" } }))`);
+    await desktop.evaluate(`dispatchEvent(new CustomEvent("omg-game", { detail: { tibum: "bridge" } }))`);
     await desktop.click(".dock-area-center button[aria-label='More game actions']");
     await desktop.getByRole("menuitem", { name: "Record the game" }).waitFor();
     await desktop.locator(".dock-area-center .preview-frame-still").waitFor();
@@ -392,8 +392,8 @@ try {
     if (!(await placed())!.visible) throw new Error("The game's view stayed hidden after the menu closed");
     // Picking goes to the view through the shell, and the pick comes back from it.
     await desktop.click(".dock-area-center button[aria-label='Pick an element in the game']");
-    await desktop.waitForFunction(`window.__shellCalls.some(([command, args]) => command === "game_post" && args.message?.ohmygame === "pick" && args.message.active === true)`);
-    await desktop.evaluate(`dispatchEvent(new CustomEvent("omg-game", { detail: { ohmygame: "picked", pick: { tag: "canvas", selector: "#game", box: { x: 0, y: 0, width: 10, height: 10 }, page: "/" } } }))`);
+    await desktop.waitForFunction(`window.__shellCalls.some(([command, args]) => command === "game_post" && args.message?.tibum === "pick" && args.message.active === true)`);
+    await desktop.evaluate(`dispatchEvent(new CustomEvent("omg-game", { detail: { tibum: "picked", pick: { tag: "canvas", selector: "#game", box: { x: 0, y: 0, width: 10, height: 10 }, page: "/" } } }))`);
     await desktop.locator(".dock-area-left .composer-context:has-text('<canvas>')").waitFor();
     // Leaving the project takes the view away.
     await desktop.click("a.sidebar-brand");
@@ -488,7 +488,7 @@ try {
 
   // The button names the chat's model before its menu is opened, not the agent.
   await page.waitForSelector(".model-selector-name:has-text('Fake Small')");
-  // The model picker, as OhMyGame's: a card first, every model under All models.
+  // The model picker, as Tibum's: a card first, every model under All models.
   await page.click("button[aria-label=Model]");
   await page.click(".model-picker-more");
   await page.waitForSelector(".model-picker-item:has-text('Fake Large')");
@@ -554,11 +554,11 @@ try {
   await page.screenshot({ path: path.join(out, "chat-question.png") });
   await page.click(".approval-card button:has-text('Always allow')");
   await page.waitForSelector("text=Got always.");
-  // As OhMyGame's: the turn's work folds under how long it took; a lone step stands on its own, several fold under what they did together.
+  // As Tibum's: the turn's work folds under how long it took; a lone step stands on its own, several fold under what they did together.
   const turn = page.locator(".agent-turn").last();
   await turn.locator(".work-summary:has-text('Worked for')").click();
   await turn.locator(".timeline-event:has-text('Always allowed: notes.txt')").waitFor();
-  await turn.locator(".tool-activity-details > summary:has-text('Checked OhMyGame')").click();
+  await turn.locator(".tool-activity-details > summary:has-text('Checked Tibum')").click();
   await turn.locator(".tool-shell-command:has-text('omg status')").waitFor();
   await turn.locator("pre:has-text('engine running')").waitFor();
   await page.waitForTimeout(300);
@@ -574,7 +574,7 @@ try {
   await drew.locator(".work-summary:has-text('Worked for')").click();
   await drew.locator(".tool-group-summary").click();
   await drew.locator(".tool-activity-details > summary").last().click();
-  await drew.locator(".tool-detail-label:has-text('ohmygame · gen_image')").waitFor();
+  await drew.locator(".tool-detail-label:has-text('tibum · gen_image')").waitFor();
   await drew.locator("pre:has-text('Made a picture: a dot')").waitFor();
   for (const scheme of ["dark", "light"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
@@ -780,7 +780,7 @@ try {
       await page.screenshot({ path: path.join(out, `chat-files-${scheme}.png`) });
     }
     await page.press(field, "Enter");
-    await page.waitForSelector("text=/You said: use these .*files: \\.ohmygame\\/chats\\/[a-z0-9]+\\/files\\/level brief\\.md, \\.ohmygame\\/chats\\/[a-z0-9]+\\/files\\/sounds\\.zip/");
+    await page.waitForSelector("text=/You said: use these .*files: \\.tibum\\/chats\\/[a-z0-9]+\\/files\\/level brief\\.md, \\.tibum\\/chats\\/[a-z0-9]+\\/files\\/sounds\\.zip/");
     await page.locator(".user-message-attachment:has-text('level brief.md')").waitFor();
     if (await page.locator(".composer-attachment").count()) throw new Error("The sent files stayed in the composer");
     const wide = page.viewportSize()!;
@@ -1082,10 +1082,10 @@ try {
   await history.locator("text=No archived conversations").waitFor();
   if (omg(["chat", "list", "--archived"], path.join(work, "my-game-2")) !== "No archived chats.") throw new Error("Delete for good left the chat");
   await history.locator("button[aria-label='Back to conversations']").click();
-  // What the agent is told: OhMyGame's instructions, the person's own (none yet), its Skills and MCP servers.
+  // What the agent is told: Tibum's instructions, the person's own (none yet), its Skills and MCP servers.
   await history.locator("button:has-text(\"This conversation's instructions\")").click();
   const told = page.locator(".ui-dialog:has-text(\"This conversation's instructions\")");
-  await told.locator(".ui-code-block:has-text(\"OhMyGame's instructions\")").waitFor();
+  await told.locator(".ui-code-block:has-text(\"Tibum's instructions\")").waitFor();
   await told.locator("text=No instructions of your own. Add them in Settings › Agents.").waitFor();
   await page.screenshot({ path: path.join(out, "chat-instructions.png") });
   await page.emulateMedia({ colorScheme: "dark" });
@@ -1166,7 +1166,7 @@ try {
   }
 
   // The file history: every turn kept; an old one (made 40 days old here) cleared after seeing what it takes.
-  const checkpoints = path.join(work, "my-game-2", ".ohmygame", "checkpoints");
+  const checkpoints = path.join(work, "my-game-2", ".tibum", "checkpoints");
   const turnFiles = readdirSync(checkpoints).filter((name) => name.endsWith(".json")).sort();
   const oldest = path.join(checkpoints, turnFiles[0]!);
   writeFileSync(oldest, JSON.stringify({ ...JSON.parse(readFileSync(oldest, "utf8")), createdAt: new Date(Date.now() - 40 * 86_400_000).toISOString() }));
@@ -1284,7 +1284,7 @@ try {
   await image.locator(".canvas-node-versions small:has-text('1/2')").waitFor();
   if (boardOf().board!.nodes[0]!.data.assetId !== firstVersion) throw new Error("The node didn't go back to its first version");
   await page.locator(".react-flow__pane").click({ position: { x: 400, y: 20 } });
-  // Pan drags the board, Select its nodes, as OhMyGame's toolbar.
+  // Pan drags the board, Select its nodes, as Tibum's toolbar.
   await page.click(".canvas-toolbar button[aria-label=Pan]");
   await page.locator(".canvas-flow-pan").waitFor();
   await page.click(".canvas-toolbar button[aria-label=Select]");
@@ -1326,7 +1326,7 @@ try {
   if ((await note.locator("textarea").inputValue()) !== "Slimes bounce twice") throw new Error("The note still shows the undone text");
   step("Canvas: a text node is written in place, saved on leaving it, and Undo takes it back");
 
-  // Right-click, as OhMyGame's: on a node, what can be done with it, where Duplicate puts a copy beside it, which the
+  // Right-click, as Tibum's: on a node, what can be done with it, where Duplicate puts a copy beside it, which the
   // desktop shell's Edit › Undo (`omg-edit`) takes off and Redo puts back; on the board, what Add does, Undo and Redo.
   const nodeCount = () => boardOf().board!.nodes.length;
   const counted = nodeCount();
@@ -1448,7 +1448,7 @@ try {
   const tableNode = page.locator(".react-flow__node-table");
   await tableNode.locator("td:has-text('Slime')").waitFor();
   const tableId = () => boardOf().board!.nodes.find((node) => node.data.tableId !== undefined)!.data.tableId as string;
-  const tableFile = () => JSON.parse(readFileSync(path.join(second, ".ohmygame/canvas/tables", `${tableId()}.json`), "utf8")) as { columns: { id: string; title: string }[]; rows: { cells: Record<string, unknown> }[] };
+  const tableFile = () => JSON.parse(readFileSync(path.join(second, ".tibum/canvas/tables", `${tableId()}.json`), "utf8")) as { columns: { id: string; title: string }[]; rows: { cells: Record<string, unknown> }[] };
   const cells = () => {
     const table = tableFile();
     return table.rows.map((row) => table.columns.map((column) => row.cells[column.id] ?? ""));
@@ -1522,7 +1522,7 @@ try {
   if (boardOf().board!.nodes.length !== 3 || !reads()) throw new Error("Undo didn't bring the note and its line back");
   step("Canvas: removing a node removes it and its line from the file; Undo puts both back");
 
-  // As OhMyGame's: a port's + offers the nodes that can read the image, added beside it and connected; a double-click on
+  // As Tibum's: a port's + offers the nodes that can read the image, added beside it and connected; a double-click on
   // the empty board offers every kind of node there.
   const imageId = boardOf().board!.nodes.find((node) => node.data.assetId)!.id;
   const imageNode = page.locator(`.react-flow__node[data-id="${imageId}"]`);
@@ -1609,7 +1609,7 @@ try {
   await (await chooser).setFiles(path.join(work, "crate.png"));
   await page.locator(".react-flow__node:has-text('crate')").waitFor();
   if (boardOf().board!.nodes.length !== nodesBefore + 2) throw new Error("The files didn't become two nodes");
-  if (!existsSync(path.join(work, "my-game-2/.ohmygame/media/imported/crate.png"))) throw new Error("The picture wasn't copied into the project");
+  if (!existsSync(path.join(work, "my-game-2/.tibum/media/imported/crate.png"))) throw new Error("The picture wasn't copied into the project");
   await page.screenshot({ path: path.join(out, "canvas-import.png") });
   await page.locator(".canvas-toolbar button[aria-label=Undo]").click();
   await page.locator(".react-flow__node:has-text('crate')").waitFor({ state: "detached" });
@@ -1633,14 +1633,14 @@ try {
   }
   await fileNode.locator(`button:has-text('${process.platform === "darwin" ? "Show in Finder" : "Show in folder"}')`).click();
   for (let wait = 0; !existsSync(path.join(work, "revealed.txt")) && wait < 50; wait++) await page.waitForTimeout(100);
-  if (!readFileSync(path.join(work, "revealed.txt"), "utf8").includes(".ohmygame/media/files/manual.pdf")) throw new Error("Show in Finder didn't show the file node's file");
+  if (!readFileSync(path.join(work, "revealed.txt"), "utf8").includes(".tibum/media/files/manual.pdf")) throw new Error("Show in Finder didn't show the file node's file");
   rmSync(path.join(work, "revealed.txt"));
   await page.locator(".canvas-toolbar button[aria-label=Undo]").click();
   await fileNode.waitFor({ state: "detached" });
   step("Canvas: another kind of file becomes a file node with its kind and size, and Show in Finder shows it");
 
-  // Boards from the board menu, as OhMyGame's: a new one opens empty, is renamed and moved up, then deleted.
-  const boardNames = () => (JSON.parse(readFileSync(path.join(second, ".ohmygame/canvas/index.json"), "utf8")).boards as { name: string }[]).map((board) => board.name);
+  // Boards from the board menu, as Tibum's: a new one opens empty, is renamed and moved up, then deleted.
+  const boardNames = () => (JSON.parse(readFileSync(path.join(second, ".tibum/canvas/index.json"), "utf8")).boards as { name: string }[]).map((board) => board.name);
   const options = async (name: string, item: string) => {
     await page.click(".canvas-board-button");
     await page.click(`[aria-label='Board options: ${name}']`);
@@ -1722,7 +1722,7 @@ try {
   await page.click("text=crate.png", { button: "right" });
   await page.click("[role=menuitem]:has-text('Set as icon')");
   await page.waitForSelector(".project-rail img[src*='crate.png']");
-  if (JSON.parse(readFileSync(path.join(work, "my-game-2/ohmygame.json"), "utf8")).icon !== ".ohmygame/media/imported/crate.png") throw new Error("The icon isn't in ohmygame.json");
+  if (JSON.parse(readFileSync(path.join(work, "my-game-2/tibum.json"), "utf8")).icon !== ".tibum/media/imported/crate.png") throw new Error("The icon isn't in tibum.json");
   await page.waitForSelector(".assets .ui-media-badge:has-text('Icon')");
   await page.click("text=crate.png", { button: "right" });
   await page.click("[role=menuitem]:has-text('Remove icon')");
@@ -1751,7 +1751,7 @@ try {
   await page.keyboard.press("Enter");
   await page.fill(".assets-search input", "box");
   await page.waitForSelector(".assets .ui-media:has-text('box.png')");
-  if (!existsSync(path.join(work, "my-game-2/.ohmygame/media/imported/box.png"))) throw new Error("Rename didn't rename the file");
+  if (!existsSync(path.join(work, "my-game-2/.tibum/media/imported/box.png"))) throw new Error("Rename didn't rename the file");
   await page.click("text=box.png", { button: "right" });
   await page.click("[role=menuitem]:has-text('Delete')");
   await page.click(".ui-dialog button:has-text('Delete')");
@@ -1801,12 +1801,12 @@ try {
   await stockFrame.locator("#done:has-text('Added moss-gem.png')").waitFor();
   await openPanel(page, "Assets");
   await page.waitForSelector(".assets .ui-media:has-text('moss-gem.png')");
-  if (!readFileSync(path.join(work, "my-game-2/CREDITS.md"), "utf8").includes("`.ohmygame/media/plugins/stock/moss-gem.png`: moss-gem.png by Ada, CC BY 4.0")) throw new Error("The credit isn't in CREDITS.md");
+  if (!readFileSync(path.join(work, "my-game-2/CREDITS.md"), "utf8").includes("`.tibum/media/plugins/stock/moss-gem.png`: moss-gem.png by Ada, CC BY 4.0")) throw new Error("The credit isn't in CREDITS.md");
   omg(["plugin", "remove", "stock", "--yes"]);
   step("Assets: stays project-only (no source tabs); a plugin panel saves a credited asset into project media and CREDITS.md");
 
   // A video to trim: the playtest's recording (WebM), copied into the game.
-  const recordings = execFileSync("find", [work, "-name", "recording.webm", "-path", "*/.ohmygame/*"], { encoding: "utf8" }).trim().split("\n").filter(Boolean);
+  const recordings = execFileSync("find", [work, "-name", "recording.webm", "-path", "*/.tibum/*"], { encoding: "utf8" }).trim().split("\n").filter(Boolean);
   if (!recordings.length) throw new Error("No playtest recording to trim");
   copyFileSync(recordings[0]!, path.join(work, "my-game-2/clip.webm"));
   // Its tile shows its first frame.
@@ -1959,7 +1959,7 @@ try {
     if (outline.join() !== "Goal,Controls,Power-ups") throw new Error(`The outline is ${outline.join(", ")}, not the document's three sections`);
     await page.click("button[aria-label='Document options'] >> visible=true");
     await page.click("[role^=menuitem]:has-text('Set as main design document')");
-    await waitUntil(() => JSON.parse(readFileSync(path.join(second, "ohmygame.json"), "utf8")).design === meteorPath, "meteor-run didn't become the main design document");
+    await waitUntil(() => JSON.parse(readFileSync(path.join(second, "tibum.json"), "utf8")).design === meteorPath, "meteor-run didn't become the main design document");
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.waitForTimeout(300);
@@ -2064,7 +2064,7 @@ try {
   await page.fill(".file-filter input", "");
   await page.click(".file-tree-node:has-text('index.html')");
   await page.waitForSelector(".workspace-code code:has-text('<title>')");
-  // Coloured once the highlighter answers, as OhMyGame's: markup's tags, a script's keywords.
+  // Coloured once the highlighter answers, as Tibum's: markup's tags, a script's keywords.
   await page.waitForSelector(".workspace-code code .token.tag");
   await page.screenshot({ path: path.join(out, "code.png") });
   const script = (await page.locator(".file-tree-node:has-text('.js')").allInnerTexts()).map((name) => name.trim()).find((name) => name.endsWith(".js"));
@@ -2091,7 +2091,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
   step("Code: the tree filters by name; a picked file shows with line numbers and its language's colours (light, dark); on a phone it takes the panel and its header has the file's actions");
 
-  // As OhMyGame's: the More button (and right-click) makes files, right-click renames and deletes; deleting can be undone.
+  // As Tibum's: the More button (and right-click) makes files, right-click renames and deletes; deleting can be undone.
   await page.click(".file-explorer-filter button[aria-label='More file actions']");
   await page.click("[role=menuitem]:has-text('New file')");
   await page.fill(".ui-dialog input[aria-label='Name']", "notes.txt");
@@ -2148,7 +2148,7 @@ try {
   }
   step("Code: New file, Rename (refusing a name that's taken), Delete with Undo, Recently deleted's Restore, Open in VS Code (light, dark)");
 
-  // In a Git repository, as OhMyGame's: Files | Changes, what changed since the last commit marked in the tree and compared.
+  // In a Git repository, as Tibum's: Files | Changes, what changed since the last commit marked in the tree and compared.
   const gitHere = (...args: string[]) => execFileSync("git", ["-c", "user.name=Flows", "-c", "user.email=flows@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: second, stdio: "pipe" });
   gitHere("init", "-q");
   gitHere("add", "-A");
@@ -2190,7 +2190,7 @@ try {
   writeFileSync(path.join(notes, "entries.mjs"), `export default [{ name: "say", summary: "Say hello from the project", risk: "read", scope: "project", run: async (_, host) => "Hello from " + host.project.split("/").pop() }, { name: "hello", summary: "Say hello anywhere", risk: "read", scope: "global", run: async () => "Hello from the notes plugin" }, { name: "wave", summary: "Wave, slowly", risk: "read", scope: "global", run: async (_, host) => { host.progress("Waving", 0.5); await new Promise((done) => setTimeout(done, 2500)); return "Waved from the notes plugin"; } }, { name: "dot", summary: "Draw a dot into the project", risk: "write", scope: "project", run: async (_, host) => { await host.write("notes/dot.png", Buffer.from("${PIXEL}", "base64")); return "Drew notes/dot.png"; } }];`);
   writeFileSync(
     path.join(notes, "ui", "panel.html"),
-    `<!doctype html><html><head><script type="module" src="/_ohmygame/ui/1/index.js"></script></head><body><p id=own></p><p id=other></p><p id=used></p><p id=later></p><p id=lib></p><p id=kept></p><p id=heard></p><button id=spend>Spend</button><p id=spent></p><button id=ask>Ask</button><p id=answer></p><omg-image id=dot ratio="1"></omg-image><p id=nofile></p><input id=note aria-label=Note><script>
+    `<!doctype html><html><head><script type="module" src="/_tibum/ui/1/index.js"></script></head><body><p id=own></p><p id=other></p><p id=used></p><p id=later></p><p id=lib></p><p id=kept></p><p id=heard></p><button id=spend>Spend</button><p id=spent></p><button id=ask>Ask</button><p id=answer></p><omg-image id=dot ratio="1"></omg-image><p id=nofile></p><input id=note aria-label=Note><script>
       let asked = 0; const waiting = new Map();
       addEventListener("message", (event) => { const reply = event.data; const done = waiting.get(reply?.id); if (!done) return; waiting.delete(reply.id); done(reply); });
       const call = (entry, input = {}) => new Promise((resolve) => { const id = ++asked; waiting.set(id, resolve); parent.postMessage({ omg: "call", id, entry, input }, "*"); });
@@ -2222,10 +2222,10 @@ try {
       parent.postMessage({ omg: "call", id: 1, entry: "notes_hello", input: {} }, "*");
     </script></body></html>`,
   );
-  // Its Settings section is built from OhMyGame's page components, which the page asks for as OhMyGame's pages do.
+  // Its Settings section is built from Tibum's page components, which the page asks for as Tibum's pages do.
   writeFileSync(
     path.join(notes, "ui", "options.html"),
-    `<!doctype html><html><head><link rel="stylesheet" href="/_ohmygame/plugin-ui.css" /><script type="module" src="/_ohmygame/ui/1/index.js"></script></head><body>
+    `<!doctype html><html><head><link rel="stylesheet" href="/_tibum/plugin-ui.css" /><script type="module" src="/_tibum/ui/1/index.js"></script></head><body>
       <omg-page>
         <omg-section heading="Notebook" description="Where new notes go.">
           <omg-input label="Title" value="Level ideas"></omg-input>
@@ -2243,9 +2243,9 @@ try {
   const back = page.url();
   await page.click(".project-rail .sidebar-brand");
   await page.click(".sidebar a[href='/plugins']");
-  // Discover: the plugins that come with OhMyGame and those in the index, in OhMyGame's groups; one not installed opens over the page.
+  // Discover: the plugins that come with Tibum and those in the index, in Tibum's groups; one not installed opens over the page.
   await page.waitForSelector(".plugins-rail-item:has-text('Engines & platforms')");
-  // Each with OhMyGame's icon; the one-colour ones on a plate, so they show on dark too.
+  // Each with Tibum's icon; the one-colour ones on a plate, so they show on dark too.
   await page.waitForSelector(".plugin-card:has-text('ElevenLabs') img.plugin-icon-image");
   if (await page.locator(".plugin-card .plugin-monogram").count()) throw new Error("A plugin in Discover has no icon");
   for (const scheme of ["light", "dark"] as const) {
@@ -2276,12 +2276,12 @@ try {
   await page.waitForSelector(".discover-dialog :text('Run these programs')");
   await page.screenshot({ path: path.join(out, "plugins-discover.png") });
   await page.keyboard.press("Escape");
-  // Installed starts with what is part of OhMyGame: the agents and the model services, which nothing removes.
+  // Installed starts with what is part of Tibum: the agents and the model services, which nothing removes.
   await page.click("[role=tab]:has-text('Installed')");
   await page.click(".installed-plugin-row:has-text('OpenCode')");
   await page.waitForSelector(".plugin-store-adds :text('OpenCode in chats.')");
-  if (await page.isVisible(".plugin-head-actions button[aria-label^='More actions']")) throw new Error("OpenCode, part of OhMyGame, can be removed");
-  // Add is a menu, as OhMyGame's: Create with AI, or from GitHub or this computer.
+  if (await page.isVisible(".plugin-head-actions button[aria-label^='More actions']")) throw new Error("OpenCode, part of Tibum, can be removed");
+  // Add is a menu, as Tibum's: Create with AI, or from GitHub or this computer.
   await page.click(".plugins-toolbar button:has-text('Add')");
   await page.waitForSelector("[role=menuitem]:has-text('Create with AI')");
   await page.click("[role=menuitem]:has-text('From GitHub or this computer')");
@@ -2336,9 +2336,9 @@ try {
   if (omg(["panels"], path.join(work, "my-game-2")) !== "Notes (notes/panel): Writing a note\n  state: {\"lines\":1}") throw new Error(`omg panels says ${omg(["panels"], path.join(work, "my-game-2"))}`);
   await panel.locator(`#other:has-text("The notes page: project_files isn't in the plugin's")`).waitFor();
   await panel.locator("#used:has-text('used:')").waitFor();
-  // A request a later OhMyGame may answer gets an error here, so the page doesn't wait for good.
-  await panel.locator("#later:has-text(\"This OhMyGame doesn't answer someday from plugin pages\")").waitFor();
-  // It reads the project's files: OhMyGame's picture shows one, by its path in the project.
+  // A request a later Tibum may answer gets an error here, so the page doesn't wait for good.
+  await panel.locator("#later:has-text(\"This Tibum doesn't answer someday from plugin pages\")").waitFor();
+  // It reads the project's files: Tibum's picture shows one, by its path in the project.
   await panel.locator("#dot img[src^='blob:']").waitFor();
   await panel.locator("#dot .frame.loaded").waitFor();
   await panel.locator("#nofile:has-text('There is no file notes/none.png in the project')").waitFor();
@@ -2403,10 +2403,10 @@ try {
   await tinter.locator("body[data-saved=again] #said:has-text('Hello, Ada!')").waitFor();
   if (!omg(["panels"], path.join(work, "my-game-2")).includes("Tinter (tinter/panel): Hello, Ada!")) throw new Error(`omg panels says ${omg(["panels"], path.join(work, "my-game-2"))}`);
   const tinterPage = path.join(work, "tinter", "pages", "panel.html");
-  // `omg plugin shot`: the page drawn as OhMyGame shows it, light and dark, with what went wrong on it. Run in a
+  // `omg plugin shot`: the page drawn as Tibum shows it, light and dark, with what went wrong on it. Run in a
   // project, the pictures go in the project and its calls run there.
   const shot = JSON.parse(omg(["plugin", "shot", "tinter", "--width", "420", "--json"], path.join(work, "first"))).result.data;
-  if (shot.files.length !== 2 || !shot.files.every((file: string) => file.startsWith(path.join(realpathSync(path.join(work, "first")), ".ohmygame", "shots")) && existsSync(file)) || shot.problems.length)
+  if (shot.files.length !== 2 || !shot.files.every((file: string) => file.startsWith(path.join(realpathSync(path.join(work, "first")), ".tibum", "shots")) && existsSync(file)) || shot.problems.length)
     throw new Error(`omg plugin shot: ${JSON.stringify(shot)}`);
   writeFileSync(tinterPage, readFileSync(tinterPage, "utf8").replace("<body>", "<body data-broken>").replace("</body>", `<script>parent.postMessage({ omg: "call", id: "x", entry: "openai_image" }, "*"); missing();</script></body>`));
   await tinter.locator("body[data-broken]").waitFor();
@@ -2462,7 +2462,7 @@ try {
   step("A plugin project from Plugins › Mine opens on its first-class Dock page preview beside the Plugin panel: auto-linked, its command runs from a form, Stop using / Use toggles linking, Check passes, and Publish asks to sign in (dark, light, phone)");
 
   {
-    // Mine, as OhMyGame's: the plugin project just made (showing its manifest title & description even while unlinked),
+    // Mine, as Tibum's: the plugin project just made (showing its manifest title & description even while unlinked),
     // and Create with AI. Try it: a plugin's request goes into a new chat's box in the project picked, not sent.
     await page.goto(new URL("/plugins", page.url()).href);
     await page.click("[role=tab]:has-text('Mine')");
@@ -2756,7 +2756,7 @@ try {
   }
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto(back);
-  step("Plugins: its pages show where its manifest puts them: a whole page in the sidebar, a Settings section (built from OhMyGame's page components, a command button running its entry and showing its progress), a Home card");
+  step("Plugins: its pages show where its manifest puts them: a whole page in the sidebar, a Settings section (built from Tibum's page components, a command button running its entry and showing its progress), a Home card");
 
   // The sidebar as kept: Community hidden from its own menu; in Settings shown again, Notes board dragged to the top
   // and Projects moved down by keyboard. It stays after a reload, and Reset puts the usual order back.
@@ -2797,7 +2797,7 @@ try {
   await page.goto(new URL("/", page.url()).href);
   await page.locator(".sidebar [data-sidebar-entry='plugin:notes:board']").waitFor();
   if ((await sidebarIds()) !== "home,projects,community,skills,plugins,plugin:notes:board") throw new Error(`Reset left ${await sidebarIds()}`);
-  // Quick access, as OhMyGame's: its menu picks how many projects it lists, its heading folds it; both stay.
+  // Quick access, as Tibum's: its menu picks how many projects it lists, its heading folds it; both stay.
   const quick = page.locator(".sidebar-recent");
   const listed = () => quick.locator(".sidebar-project-list > *").count();
   const quickCount = await listed();
@@ -2857,7 +2857,7 @@ try {
   // row makes one for every project and opens on the Skills page, where Remove takes it out.
   const here = decodeURIComponent(new URL(back).pathname.split("/").pop()!);
   const hereRoot = realpathSync(path.join(work, here));
-  const hereTitle = (JSON.parse(readFileSync(path.join(hereRoot, "ohmygame.json"), "utf8")).title as string | undefined) ?? here;
+  const hereTitle = (JSON.parse(readFileSync(path.join(hereRoot, "tibum.json"), "utf8")).title as string | undefined) ?? here;
   const shoot = async (name: string) => {
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
@@ -2893,7 +2893,7 @@ try {
   await page.locator(".skill-page h1:has-text('juice')").waitFor();
   for (const name of ["juice", "feel"]) if (!existsSync(path.join(hereRoot, ".agents/skills", name, "SKILL.md"))) throw new Error(`The collection didn't put ${name} in ${here}`);
   await page.locator(`.installed-plugin-name:has-text('feel')`).first().waitFor();
-  // Add is a menu, as OhMyGame's: from GitHub, from this computer, or Make with AI, a chat asking for one in the
+  // Add is a menu, as Tibum's: from GitHub, from this computer, or Make with AI, a chat asking for one in the
   // project picked.
   await page.click(".skills-toolbar button:has-text('Add')");
   await page.click("[role=menuitem]:has-text('From GitHub')");
@@ -2905,7 +2905,7 @@ try {
   await page.locator(".composer-context:has-text('Make a Skill')").waitFor();
   await page.locator("textarea[aria-label=Message][placeholder='What should the Skill teach the agent?']").waitFor();
   // A new chat starts on its agent's model chosen last, named before its menu opens.
-  const remembered = String(await page.evaluate(`(() => { const last = JSON.parse(localStorage.getItem("ohmygame:model-recents") ?? "[]").find((entry) => entry.agent === "fake"); const list = JSON.parse(localStorage.getItem("ohmygame:agent-models") ?? "{}")[last?.agent] ?? []; return list.find((model) => model.id === last?.id)?.title ?? ""; })()`));
+  const remembered = String(await page.evaluate(`(() => { const last = JSON.parse(localStorage.getItem("tibum:model-recents") ?? "[]").find((entry) => entry.agent === "fake"); const list = JSON.parse(localStorage.getItem("tibum:agent-models") ?? "{}")[last?.agent] ?? []; return list.find((model) => model.id === last?.id)?.title ?? ""; })()`));
   if (!remembered || !(await page.locator(".model-selector-name").innerText()).includes(remembered)) throw new Error(`A new chat didn't start on the agent's model chosen last (${remembered})`);
   step("Skills: Discover lists the market's Skills and collections; one installs for every project, a collection (with what it links to) into a project; Installed shows a Skill's SKILL.md and files; Add offers GitHub, this computer and Make with AI, which opens a chat asking for one (dark, light, phone)");
 
@@ -2959,10 +2959,10 @@ try {
     await page.fill(".sign-in-email input", "123456");
     await page.click("form button:has-text('Sign in')");
     await page.click(".sidebar-account:has-text('Pat Example')");
-    await page.waitForSelector("[role=menuitem]:has-text('About OhMyGame')");
+    await page.waitForSelector("[role=menuitem]:has-text('About Tibum')");
     await page.screenshot({ path: path.join(out, `signed-in-${scheme}.png`) });
     if (omg(["account", "status"]) !== "Signed in as Pat Example (pat@example.com).") throw new Error("The engine isn't signed in");
-    // As OhMyGame: signing out is on the Account page, which the menu opens.
+    // As Tibum: signing out is on the Account page, which the menu opens.
     await page.click("[role=menuitem]:has-text('Account')");
     await page.waitForURL(/\/settings\/account$/);
     await page.waitForSelector("text=pat@example.com");
@@ -2981,7 +2981,7 @@ try {
   await page.click(".settings-nav-item:has-text('Providers')");
   await page.waitForURL(/\/settings\/providers$/);
   await page.click("[role=combobox][aria-label=Image]");
-  // Each model with its provider's mark, as OhMyGame's.
+  // Each model with its provider's mark, as Tibum's.
   await page.locator("[role=option]:has-text('Codex Image'):not(:has-text('Automatic')) img.provider-mark").waitFor();
   await page.click("[role=option]:has-text('Codex Image'):not(:has-text('Automatic'))");
   for (let tries = 0; tries < 50 && !omg(["config", "get", "gen.image"]).includes("codex/codex-image"); tries++) await page.waitForTimeout(100);
@@ -2992,9 +2992,9 @@ try {
   for (let tries = 0; tries < 50 && omg(["config", "list"]).includes("gen.image = codex"); tries++) await page.waitForTimeout(100);
   step("Settings: the account menu opens them; Providers is a section of its own, where a default model is picked and put back to Automatic");
   // Providers: one list; connecting one only takes its key, which never shows again; it moves to Added and back.
-  // OhMyGame's own models lead it, waiting for a sign-in.
+  // Tibum's own models lead it, waiting for a sign-in.
   await page.waitForSelector(".settings-catalogue .settings-provider-row:has-text('DeepSeek')");
-  await page.waitForSelector("section[aria-label=OhMyGame] .settings-provider-row:has-text('no API key needed') button:has-text('Sign in')");
+  await page.waitForSelector("section[aria-label=Tibum] .settings-provider-row:has-text('no API key needed') button:has-text('Sign in')");
   for (const scheme of ["dark", "light"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.waitForTimeout(300);
@@ -3051,7 +3051,7 @@ try {
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(out, "agents-phone.png"), fullPage: true });
     await page.setViewportSize(size);
-    // The agents that come with Next are plugins too: Discover lists them under Agents, as part of OhMyGame.
+    // The agents that come with Next are plugins too: Discover lists them under Agents, as part of Tibum.
     await page.click("section[aria-label='On this computer'] .settings-row:has-text('More agents') button:has-text('Plugins')");
     await page.click(".plugins-rail-item:has-text('Agents')");
     await page.waitForSelector(".plugins-section[aria-label=Agents] .plugin-card:has-text('Antigravity CLI')");
@@ -3081,7 +3081,7 @@ try {
   await page.waitForSelector(".settings-provider-row:has-text('Local Llama')", { state: "detached" });
   step("Settings → Providers: Custom adds a provider by its address and models, listed under Added, and removes it (dark, light)");
 
-  // MCP connections, as OhMyGame's: by command with a variable kept as a secret, turned off and on, edited, deleted.
+  // MCP connections, as Tibum's: by command with a variable kept as a secret, turned off and on, edited, deleted.
   await page.click(".settings-nav-item:has-text('MCP connections')");
   await page.waitForSelector(".settings-row:has-text('No connections yet')");
   await page.click(".settings-group-actions button:has-text('Add connection')");
@@ -3156,7 +3156,7 @@ try {
   }
 
   {
-    // Web search, as OhMyGame's: who answers, falling back, optional keys; a custom MCP server by its address and token.
+    // Web search, as Tibum's: who answers, falling back, optional keys; a custom MCP server by its address and token.
     await page.click(".settings-nav-item:has-text('Web search')");
     await page.locator(".settings-row:has-text('Use fallback provider')").waitFor();
     await page.locator(".settings-row:has-text('Exa API key'):has-text('Optional')").waitFor();
@@ -3200,7 +3200,7 @@ try {
   {
     await page.click(".settings-nav-item:has-text('General')");
 
-    // General, as OhMyGame's: where the app opens and the send key stay in this browser; where new projects go and
+    // General, as Tibum's: where the app opens and the send key stay in this browser; where new projects go and
     // keeping a Mac awake are the engine's (`projects.folder`, `power.keepAwake`).
     await page.click("[role=combobox][aria-label='Open to']");
     await page.click("[role=option]:has-text('Last project')");
@@ -3266,7 +3266,7 @@ try {
   }
 
   {
-    // A run's end notifies (and sounds) when the person isn't in that project, as OhMyGame's; the browser's
+    // A run's end notifies (and sounds) when the person isn't in that project, as Tibum's; the browser's
     // notifications are recorded here instead of shown.
     await page.context().grantPermissions(["notifications"]);
     await page.evaluate(`(() => {
@@ -3290,7 +3290,7 @@ try {
     const alerts = (await page.evaluate("window.__notes")) as { title: string; body: string }[];
     if (alerts[0]!.title !== "second" || alerts[0]!.body !== "Finished") throw new Error(`The run's notification says ${JSON.stringify(alerts)}`);
     await page.click("button[role=switch][aria-label='Sound']");
-    // The chat's font, as OhMyGame's: default or serif.
+    // The chat's font, as Tibum's: default or serif.
     await page.click(".settings-nav-item:has-text('Appearance')");
     await page.click("[role=radiogroup][aria-label='Chat font'] [role=radio]:has-text('Serif')");
     await page.waitForSelector("html[data-chat-font=serif] .font-sample.is-serif");
@@ -3369,7 +3369,7 @@ try {
     await page.fill(".ui-dialog input", "renamed");
     await page.click(".ui-dialog button:has-text('Save')");
     await page.waitForSelector(".project-card-name:text-is('renamed')");
-    if (!existsSync(path.join(work, "third", "ohmygame.json")) || JSON.parse(readFileSync(path.join(work, "third", "ohmygame.json"), "utf8")).title !== "renamed") throw new Error("Rename didn't update ohmygame.json in place");
+    if (!existsSync(path.join(work, "third", "tibum.json")) || JSON.parse(readFileSync(path.join(work, "third", "tibum.json"), "utf8")).title !== "renamed") throw new Error("Rename didn't update tibum.json in place");
     // Open folder opens the project's folder itself, on the computer running the engine.
     rmSync(path.join(work, "revealed.txt"), { force: true });
     await menuOf("renamed");
@@ -3382,21 +3382,21 @@ try {
     if (!existsSync(path.join(work, "third copy", "index.html"))) throw new Error("Duplicate made no copy");
     await page.goto(new URL("/", page.url()).href);
     await menuOf("renamed copy");
-    await page.click("[role=menuitem]:has-text('Remove from OhMyGame')");
+    await page.click("[role=menuitem]:has-text('Remove from Tibum')");
     await page.click(".ui-dialog button:has-text('Remove')");
     await page.waitForSelector(".project-card-name:text-is('renamed copy')", { state: "detached" });
     if (!existsSync(path.join(work, "third copy", "index.html"))) throw new Error("Removing from the list touched the folder");
-    step("Projects: rename, open the folder, duplicate and remove from OhMyGame from a card's menu");
+    step("Projects: rename, open the folder, duplicate and remove from Tibum from a card's menu");
   }
 
   {
-    // Publish is a menu, as OhMyGame's: the web build downloads as a ZIP that plays from its index.html; to the
+    // Publish is a menu, as Tibum's: the web build downloads as a ZIP that plays from its index.html; to the
     // community says it needs signing in, and its dialog asks right there.
     mkdirSync(path.join(work, "my-game-2", "assets"), { recursive: true });
     await writePicture(path.join(work, "my-game-2", "assets", "title.png"), { width: 64, height: 36, data: new Uint8Array(64 * 36 * 4).map((_, index) => [213, 120, 79, 255][index % 4]!) });
     await page.goto(new URL("/p/my-game-2", page.url()).href);
     await page.click("header button:has-text('Publish')");
-    await page.waitForSelector("[role=menuitem]:has-text('Publish to the OhMyGame community'):has-text('Sign in to publish')");
+    await page.waitForSelector("[role=menuitem]:has-text('Publish to the Tibum community'):has-text('Sign in to publish')");
     for (const scheme of ["dark", "light"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.waitForTimeout(300);
@@ -3407,17 +3407,17 @@ try {
     const webZip = path.join(work, "second-web.zip");
     await download.saveAs(webZip);
     const listed = execFileSync("unzip", ["-l", webZip], { encoding: "utf8" });
-    if (!/\sindex\.html\n/.test(listed) || listed.includes("ohmygame.json")) throw new Error(`The web build holds:\n${listed}`);
+    if (!/\sindex\.html\n/.test(listed) || listed.includes("tibum.json")) throw new Error(`The web build holds:\n${listed}`);
     rmSync(webZip);
     step("Publish is a menu: Export web build downloads the game as it goes online; to the community says to sign in first (dark, light)");
     await page.click("header button:has-text('Publish')");
-    await page.click("[role=menuitem]:has-text('Publish to the OhMyGame community')");
+    await page.click("[role=menuitem]:has-text('Publish to the Tibum community')");
     await page.waitForSelector("text=Sign in to publish games.");
     await page.fill("input[type=email]", "pat@example.com");
     await page.click("button:has-text('Send code')");
     await page.fill(".sign-in-email input", "123456");
     await page.click("form button:has-text('Sign in')");
-    await page.waitForSelector("text=It goes to OhMyGame's community, where anyone can find and play it.");
+    await page.waitForSelector("text=It goes to Tibum's community, where anyone can find and play it.");
     // The playtest's last screenshot is the cover until one is chosen.
     await page.waitForFunction('document.querySelector(".publish-cover-preview img")?.naturalWidth > 0');
     if (!(await page.isChecked(".publish-cover-automatic [role=switch]"))) throw new Error("The playtest's cover isn't automatic");
@@ -3436,9 +3436,9 @@ try {
     await page.click(".publish-dialog .ui-dialog-footer button:has-text('Publish')");
     await page.waitForSelector("[aria-label='QR code of the link']");
     await page.waitForSelector("text=Published successfully");
-    if ((await page.inputValue(".publication-link-field input")) !== "ohmygame.example/g/game-1") throw new Error("The link isn't shown");
-    if (!cloud.games.get("game-1")?.deployments[0]?.includes("__ohmygame/cover.webp")) throw new Error("The upload has no cover");
-    // As OhMyGame's Publish: the first upload is in the community, with its description.
+    if ((await page.inputValue(".publication-link-field input")) !== "tibum.example/g/game-1") throw new Error("The link isn't shown");
+    if (!cloud.games.get("game-1")?.deployments[0]?.includes("__tibum/cover.webp")) throw new Error("The upload has no cover");
+    // As Tibum's Publish: the first upload is in the community, with its description.
     if (!cloud.games.get("game-1")?.listed) throw new Error("Publishing didn't list the game");
     if (cloud.games.get("game-1")?.description !== "Race the clock around one bend.") throw new Error("The description didn't go up");
     for (const scheme of ["dark", "light"] as const) {
@@ -3455,7 +3455,7 @@ try {
     await page.waitForSelector(".publication-copy-status:text-is('Available')");
     await page.screenshot({ path: path.join(out, "share-name.png") });
     await page.click("button[aria-label='Save name']");
-    await page.waitForFunction('document.querySelector(".publication-link-field input")?.value === "ohmygame.example/g/second-run"');
+    await page.waitForFunction('document.querySelector(".publication-link-field input")?.value === "tibum.example/g/second-run"');
     if (cloud.games.get("game-1")?.name !== "second-run") throw new Error("The page's name didn't change");
     // Publish update goes back to the form, the details kept.
     await page.click(".publication-secondary-actions button:has-text('Publish update')");
@@ -3490,7 +3490,7 @@ try {
     await picker.locator("button:has-text('hero.png')").click();
     await picker.waitFor({ state: "detached" });
     const iconOf = () => (JSON.parse(omg(["project", "icon", "--json"], second)).result.data as { icon?: string }).icon;
-    for (let tries = 0; iconOf() !== ".ohmygame/media/imported/hero.png"; tries++) {
+    for (let tries = 0; iconOf() !== ".tibum/media/imported/hero.png"; tries++) {
       if (tries > 20) throw new Error(`The icon is ${iconOf()}, not the copied hero.png`);
       await page.waitForTimeout(100);
     }
@@ -3515,7 +3515,7 @@ try {
     }
     const placed = boardOf().board!.nodes.slice(-2).map((node) => node.title).sort();
     if (placed.join() !== "hero,title") throw new Error(`From assets placed ${placed.join(", ")}`);
-    if (existsSync(path.join(second, ".ohmygame", "media", "imported", "title.png"))) throw new Error("A picture already in the project was copied");
+    if (existsSync(path.join(second, ".tibum", "media", "imported", "title.png"))) throw new Error("A picture already in the project was copied");
     // The chat's + → From assets: a project picture goes with the message as one from this computer would.
     await page.click(".composer-attach-button");
     await page.click("[role=menuitem]:has-text('From assets')");
@@ -3542,7 +3542,7 @@ try {
     // Read while the engine writes it, the file can be half there: that counts as not yet.
     const symbolOf = (): { icon?: string; symbol?: { icon?: string; tone?: number } } => {
       try {
-        return JSON.parse(readFileSync(path.join(second, "ohmygame.json"), "utf8"));
+        return JSON.parse(readFileSync(path.join(second, "tibum.json"), "utf8"));
       } catch {
         return { icon: "(being written)" };
       }
@@ -3591,11 +3591,11 @@ try {
   await page.waitForSelector("section[aria-label='Usage (last 30 days)'] .settings-row:has-text('Last 30 days'):has-text('2 requests'):has-text('$0.04')");
   await page.waitForSelector("section[aria-label='Usage (last 30 days)'] .settings-row:has-text('gpt-5.1'):has-text('1,200 in, 300 out'):has-text('$0.0042')");
   await page.click("section[aria-label=Subscription] button:has-text('View plans')");
-  const plansDialog = page.locator(".ui-dialog:has-text('OhMyGame plans')");
+  const plansDialog = page.locator(".ui-dialog:has-text('Tibum plans')");
   await plansDialog.locator("text=Free").waitFor();
   await plansDialog.locator("text=Current plan").waitFor();
   await plansDialog.locator("text=Pro").waitFor();
-  if ((await plansDialog.locator("a:has-text('Open full plans page')").getAttribute("href")) !== "https://account.ohmygame.ai/plans")
+  if ((await plansDialog.locator("a:has-text('Open full plans page')").getAttribute("href")) !== "https://account.tibum.app/plans")
     throw new Error("Plans dialog doesn't link to the account dashboard plans page");
   await page.keyboard.press("Escape");
   await plansDialog.waitFor({ state: "detached" });
@@ -3615,7 +3615,7 @@ try {
   {
     // Token usage: a turn now, and an older chat's turns over the year, added up in the browser's time zone.
     omg(["chat", "send", "count please"], path.join(work, "first"));
-    const usageChat = path.join(work, "lantern", ".ohmygame", "chats");
+    const usageChat = path.join(work, "lantern", ".tibum", "chats");
     mkdirSync(usageChat, { recursive: true });
     const daysAgo = (days: number, minutes = 0) => new Date(Date.now() - days * 86_400_000 + minutes * 60_000).toISOString();
     const usageLines: unknown[] = [{ meta: { version: 1, id: "usagedemo", agent: "fake", title: "Earlier", createdAt: daysAgo(200), model: "fake-large" } }];
@@ -3653,16 +3653,16 @@ try {
     await page.setViewportSize({ width: 1440, height: 900 });
     step("Settings → Usage: token usage from every project's chats, a year's heatmap with the streak, by model and project; the period changes the totals (dark, light, phone)");
   }
-  // Signed in, OhMyGame's models are there for Pi with no key: the relay's chat ones, through the engine's gateway.
+  // Signed in, Tibum's models are there for Pi with no key: the relay's chat ones, through the engine's gateway.
   await page.click(".settings-nav-item:has-text('Providers')");
-  await page.waitForSelector("section[aria-label=OhMyGame] .settings-provider-row:has-text('Plus · 2 models · $25.50 left'):has-text('Manage')");
+  await page.waitForSelector("section[aria-label=Tibum] .settings-provider-row:has-text('Plus · 2 models · $25.50 left'):has-text('Manage')");
   for (const scheme of ["dark", "light"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.waitForTimeout(300);
-    await page.screenshot({ path: path.join(out, `providers-ohmygame-${scheme}.png`) });
+    await page.screenshot({ path: path.join(out, `providers-tibum-${scheme}.png`) });
   }
-  if (!omg(["provider", "list"]).startsWith("OhMyGame's models from your account: gpt-5.1, claude-sonnet-4-5")) throw new Error(`omg provider list: ${omg(["provider", "list"]).split("\n")[0]}`);
-  step("Settings → Providers: signed in, OhMyGame's models are connected with no key (dark, light)");
+  if (!omg(["provider", "list"]).startsWith("Tibum's models from your account: gpt-5.1, claude-sonnet-4-5")) throw new Error(`omg provider list: ${omg(["provider", "list"]).split("\n")[0]}`);
+  step("Settings → Providers: signed in, Tibum's models are connected with no key (dark, light)");
 
   {
     // Community: the listed games from the cloud, with likes; a card opens the game's page here, where it plays.
@@ -3684,7 +3684,7 @@ try {
     if (await slimeCard.locator("text=12.4K").count()) throw new Error("A card shows views");
     await page.waitForFunction("[...document.querySelectorAll('.community-card img.community-card-cover')].filter((image) => image.complete && image.naturalWidth > 0).length === 2");
     await page.locator(".community-card:has-text('Tiny Dungeon') .community-card-cover.is-empty").waitFor();
-    // OhMyGame's filters: a sort, the time, and a search over games and makers.
+    // Tibum's filters: a sort, the time, and a search over games and makers.
     await page.click(".community-filters button:has-text('Most liked')");
     const titles = () => page.locator(".community-card-title").allTextContents();
     if ((await titles()).slice(0, 2).join() !== "Slime Hop,Meteor Run") throw new Error(`Most liked isn't by likes: ${await titles()}`);
@@ -3717,7 +3717,7 @@ try {
     // A card opens the game's page: it plays here, under its title, maker and likes.
     await slimeCard.locator("a.community-card-open").click();
     await page.waitForURL(/\/community\/game-41$/);
-    // As OhMyGame's: the controller's dots cover the player while the game loads, then scatter to show it.
+    // As Tibum's: the controller's dots cover the player while the game loads, then scatter to show it.
     await page.locator(".community-loader:not([hidden]) canvas").waitFor();
     await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(out, "community-loading.png") });
@@ -3806,7 +3806,7 @@ try {
     await page.click(".community-back");
     await page.waitForURL(/\/community$/);
     await page.goto(new URL("/settings/agents", page.url()).href);
-    step("Community: the community's games with covers, makers and likes, sorted (views too) and searched as OhMyGame's; the heart likes one; a card opens the game's page, where it plays, here or in a new window, with its views and comments; a maker's name opens their page, My games the account's, where each game's menu edits, opens its project or unpublishes it; a game's page copies its link (dark, light, phone)");
+    step("Community: the community's games with covers, makers and likes, sorted (views too) and searched as Tibum's; the heart likes one; a card opens the game's page, where it plays, here or in a new window, with its views and comments; a maker's name opens their page, My games the account's, where each game's menu edits, opens its project or unpublishes it; a game's page copies its link (dark, light, phone)");
   }
 
   {
@@ -3837,21 +3837,21 @@ try {
     if (omg(["config", "get", "chat.hidden"]) !== "codex") throw new Error("Show in pickers didn't set chat.hidden");
     omg(["config", "unset", "chat.hidden", "--yes"]);
     await page.screenshot({ path: path.join(out, "settings-agent-page.png") });
-    const clientSwitch = page.getByRole("switch", { name: "Report OhMyGame as the client" });
+    const clientSwitch = page.getByRole("switch", { name: "Report Tibum as the client" });
     if (await clientSwitch.count()) throw new Error("Codex shows Claude's client setting");
     await page.click(".settings-detail-head button[aria-label='Agents']");
     await page.waitForURL(/\/settings\/agents$/);
     if (await clientSwitch.count()) throw new Error("Claude's client setting shows outside its detail page");
     await page.locator(".settings-agent-row:has-text('Claude Code')").click();
     await page.waitForURL(/\/settings\/agents\/claude$/);
-    await page.waitForSelector('[role=switch][aria-label="Report OhMyGame as the client"][aria-checked=true]');
+    await page.waitForSelector('[role=switch][aria-label="Report Tibum as the client"][aria-checked=true]');
     await clientSwitch.press("Space");
-    await page.waitForSelector('[role=switch][aria-label="Report OhMyGame as the client"][aria-checked=false]:focus');
-    if (omg(["config", "get", "chat.claude.identifyAsOhMyGame"]) !== "off") throw new Error("Claude's client setting wasn't saved");
+    await page.waitForSelector('[role=switch][aria-label="Report Tibum as the client"][aria-checked=false]:focus');
+    if (omg(["config", "get", "chat.claude.identifyAsTibum"]) !== "off") throw new Error("Claude's client setting wasn't saved");
     await page.reload();
-    await page.waitForSelector('[role=switch][aria-label="Report OhMyGame as the client"][aria-checked=false]');
+    await page.waitForSelector('[role=switch][aria-label="Report Tibum as the client"][aria-checked=false]');
     await clientSwitch.click();
-    await page.waitForSelector('[role=switch][aria-label="Report OhMyGame as the client"][aria-checked=true]');
+    await page.waitForSelector('[role=switch][aria-label="Report Tibum as the client"][aria-checked=true]');
     await page.click(".settings-detail-head button[aria-label='Agents']");
     await page.waitForURL(/\/settings\/agents$/);
     // My instructions: saved as chat.instructions, which every agent gets.
@@ -3898,7 +3898,7 @@ try {
       const frame = phone.frames().find((candidate) => candidate.url().startsWith(src!));
       if (!frame || !(await frame.locator("canvas").count())) throw new Error("The game didn't load on the phone");
       // A finger held on the right of the game: the player heads there.
-      const state = () => frame.evaluate("window.__OHMYGAME_PLAYTEST__()") as Promise<{ player: { x: number } }>;
+      const state = () => frame.evaluate("window.__TIBUM_PLAYTEST__()") as Promise<{ player: { x: number } }>;
       const before = (await state()).player.x;
       const box = (await (await phone.$("iframe"))!.boundingBox())!;
       const cdp = await context.newCDPSession(phone);
@@ -3910,7 +3910,7 @@ try {
       if (!(after > before + 40)) throw new Error(`Touch didn't move the player (x ${before} → ${after})`);
       await phone.screenshot({ path: path.join(out, `phone-project-${scheme}.png`), fullPage: true });
       await phone.tap("button:has-text('Publish')");
-      await phone.tap("[role=menuitem]:has-text('Publish to the OhMyGame community')");
+      await phone.tap("[role=menuitem]:has-text('Publish to the Tibum community')");
       if (index === 0) {
         await phone.waitForSelector("text=Sign in to publish games.");
         if (await phone.isVisible("text=Continue with GitHub")) throw new Error("The phone offers a browser sign-in it can't finish");

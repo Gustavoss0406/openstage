@@ -1,5 +1,5 @@
 // Project Skills dialog: view which Skills are active in a project and toggle shared Skills (global, plugin, built-in)
-// on or off in ohmygame.json (`omg skill enable <name> --enabled/--no-enabled`).
+// on or off in tibum.json (`omg skill enable <name> --enabled/--no-enabled`).
 import { useCallback, useEffect, useState } from "react";
 import { navigate } from "../app.tsx";
 import { onNewEvents, type Project, projectClient } from "../engine.ts";
@@ -85,7 +85,7 @@ export function useProjectSkillsPanel(project: Project, onClose: () => void, act
       : skill.scope === "plugin"
         ? `${skill.plugin}${skill.off === "unstarred" ? ` · ${t("projectSkills.unstarredPlugin")}` : ""}${skill.description ? ` · ${skill.description}` : ""}`
         : skill.scope === "builtin"
-          ? `OhMyGame${skill.description ? ` · ${skill.description}` : ""}`
+          ? `Tibum${skill.description ? ` · ${skill.description}` : ""}`
           : skill.description || t("skills.noDescription");
     return (
       <div key={`${skill.scope}:${skill.plugin ?? ""}:${skill.name}`} className="project-skill-row">

@@ -1,6 +1,6 @@
 name: Release plugin packages
 
-# Publishes @ohmygame/plugin-ui (sdk/plugin-ui) when a `plugin-ui-v<version>` tag
+# Publishes @tibum/plugin-ui (sdk/plugin-ui) when a `plugin-ui-v<version>` tag
 # is pushed; run by hand, it packs without publishing. A version already on npm
 # is skipped. npm trusted publishing: no token, the package names this workflow
 # file as its publisher.

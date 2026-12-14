@@ -1,6 +1,6 @@
-// Copied from OhMyGame packages/server/src/deployment-registration.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
+// Copied from Tibum packages/server/src/deployment-registration.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
 import { createHash } from "node:crypto";
-import { isRecord, type MultiplayerManifestConfig } from "@ohmygame/game-sdk/protocol";
+import { isRecord, type MultiplayerManifestConfig } from "@tibum/game-sdk/protocol";
 
 /**
  * Publishers register their games' multiplayer deployments with the service when they
@@ -66,7 +66,7 @@ export function deploymentFor(gameId: string, request: DeploymentRequest, public
 }
 
 /**
- * Owners per OhMyGame's cloud API: GET {cloudApiUrl}/v1/games/{id} with the publisher's
+ * Owners per Tibum's cloud API: GET {cloudApiUrl}/v1/games/{id} with the publisher's
  * token answers 200 only for the game's owner.
  */
 export function cloudGameOwnerCheck(cloudApiUrl: string, request: typeof fetch = fetch) {

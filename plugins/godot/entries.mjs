@@ -10,7 +10,7 @@ import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { crc32, inflateRawSync } from "node:zlib";
 
-const WEB_FOLDER = ".ohmygame/build/web";
+const WEB_FOLDER = ".tibum/build/web";
 const PRESET = "Web";
 const TEMPLATE_FILES = ["web_nothreads_release.zip", "web_nothreads_debug.zip"];
 const MISSING_TEMPLATES = /No export template found|export templates? (?:are )?missing|template file not found/i;
@@ -68,7 +68,7 @@ async function ensurePreset(host) {
   const text = await host.read("export_presets.cfg").then((bytes) => new TextDecoder().decode(bytes), () => "");
   if (/^name="Web"$/m.test(text)) return;
   const next = Math.max(-1, ...[...text.matchAll(/^\[preset\.(\d+)\]$/gm)].map((match) => Number(match[1]))) + 1;
-  const preset = [`[preset.${next}]`, "", `name="${PRESET}"`, 'platform="Web"', "runnable=true", 'export_filter="all_resources"', 'exclude_filter=".ohmygame/*"', `export_path="${WEB_FOLDER}/index.html"`, "", `[preset.${next}.options]`, "", "variant/thread_support=false", ""].join("\n");
+  const preset = [`[preset.${next}]`, "", `name="${PRESET}"`, 'platform="Web"', "runnable=true", 'export_filter="all_resources"', 'exclude_filter=".tibum/*"', `export_path="${WEB_FOLDER}/index.html"`, "", `[preset.${next}.options]`, "", "variant/thread_support=false", ""].join("\n");
   await host.write("export_presets.cfg", `${text.trimEnd()}${text ? "\n\n" : ""}${preset}`);
 }
 

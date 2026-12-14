@@ -1,4 +1,4 @@
-import { OhMyGameError, type OhMyGameErrorCode } from "./errors.js";
+import { TibumError, type TibumErrorCode } from "./errors.js";
 import { isRecord } from "./multiplayer-protocol.js";
 
 /**
@@ -28,7 +28,7 @@ export class GuestIdentity implements IdentityProvider {
 
   constructor(private readonly options: GuestIdentityOptions) {
     this.storage = options.storage ?? browserStorage();
-    this.key = `ohmygame:multiplayer:guest:${options.serverUrl}`;
+    this.key = `tibum:multiplayer:guest:${options.serverUrl}`;
   }
 
   async getToken(): Promise<string> {
@@ -60,7 +60,7 @@ export class GuestIdentity implements IdentityProvider {
     });
     const value: unknown = await response.json();
     if (!isRecord(value) || typeof value.token !== "string" || typeof value.expiresAt !== "number")
-      throw new OhMyGameError("invalid_response", "Invalid guest session.");
+      throw new TibumError("invalid_response", "Invalid guest session.");
     try {
       this.storage?.setItem(this.key, JSON.stringify(value));
     } catch {
@@ -89,7 +89,7 @@ export class GuestIdentity implements IdentityProvider {
 }
 
 /** Codes the service may send with an error; others become request_failed. */
-const SERVICE_CODES = new Set<OhMyGameErrorCode>(["quota_exceeded", "rate_limited", "conflict"]);
+const SERVICE_CODES = new Set<TibumErrorCode>(["quota_exceeded", "rate_limited", "conflict"]);
 const responseStatuses = new WeakMap<Error, number>();
 
 /** @internal HTTP status of a serviceRequest error, when the service answered. */
@@ -98,7 +98,7 @@ export function responseStatus(cause: unknown): number | undefined {
 }
 
 /**
- * @internal A request to the game service with its error body turned into an OhMyGameError.
+ * @internal A request to the game service with its error body turned into an TibumError.
  * Statuses in accept come back as responses, such as 404 for a save that does not exist.
  */
 export async function serviceRequest(serverUrl: string, path: string, options?: RequestInit, accept: readonly number[] = []): Promise<Response> {
@@ -109,7 +109,7 @@ export async function serviceRequest(serverUrl: string, path: string, options?: 
     response = await fetch(new URL(path, serverUrl), { credentials: "omit", ...options, signal: AbortSignal.timeout(10_000) });
   } catch (cause) {
     const timedOut = isRecord(cause) && cause.name === "TimeoutError";
-    throw new OhMyGameError(
+    throw new TibumError(
       timedOut ? "timeout" : "offline",
       timedOut ? "The game service did not answer in time." : "The game service could not be reached.",
       { cause },
@@ -118,12 +118,12 @@ export async function serviceRequest(serverUrl: string, path: string, options?: 
   if (!response.ok && !accept.includes(response.status)) {
     const value: unknown = await response.json().catch(() => undefined);
     const code =
-      isRecord(value) && SERVICE_CODES.has(value.code as OhMyGameErrorCode)
-        ? (value.code as OhMyGameErrorCode)
+      isRecord(value) && SERVICE_CODES.has(value.code as TibumErrorCode)
+        ? (value.code as TibumErrorCode)
         : response.status === 429
           ? "rate_limited"
           : "request_failed";
-    const error = new OhMyGameError(
+    const error = new TibumError(
       code,
       isRecord(value) && typeof value.error === "string"
         ? value.error.slice(0, 300)

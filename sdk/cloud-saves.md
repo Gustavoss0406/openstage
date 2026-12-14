@@ -11,26 +11,26 @@ Every save lands in the browser's `localStorage` first. When the game's
 `manifest.json` names a game service, saves also go there:
 
 ```json
-{ "cloud": { "serverUrl": "https://games.ohmygame.example/", "gameId": "<OhMyGame game ID>" } }
+{ "cloud": { "serverUrl": "https://games.tibum.example/", "gameId": "<Tibum game ID>" } }
 ```
 
-- Publishing to OhMyGame writes `cloud` for builds that have a `manifest.json`,
-  with the game's OhMyGame ID and the game service, HTTPS only. A desktop that
-  publishes to OhMyGame's production cloud (`https://cloud.ohmygame.ai`) uses the
-  production game service, `https://games.ohmygame.ai`
-  (`src/daemon/publish/game-service.ts`); `OHMYGAME_GAME_SERVICE_URL` (or
+- Publishing to Tibum writes `cloud` for builds that have a `manifest.json`,
+  with the game's Tibum ID and the game service, HTTPS only. A desktop that
+  publishes to Tibum's production cloud (`https://cloud.tibum.app`) uses the
+  production game service, `https://tibum.gg`
+  (`src/daemon/publish/game-service.ts`); `TIBUM_GAME_SERVICE_URL` (or
   `MULTIPLAYER_PUBLISH_SERVER_URL`) overrides it, and any other cloud gets no game
   service unless it is set. Packaged builds may also carry the variable in
   `desktop-config.json`. Publishing creates or finds the
   game record before it builds, so the build can name it; a build that fails leaves
   the record unpublished, and the next attempt reuses it.
 - Locally, `game_sdk_setup` and `multiplayer_setup` point `cloud` and `account` at
-  OhMyGame's local game service, which keeps saves and leaderboards in memory until
-  OhMyGame quits and signs in test players: any name signs in, the same name being
+  Tibum's local game service, which keeps saves and leaderboards in memory until
+  Tibum quits and signs in test players: any name signs in, the same name being
   the same player in every browser. `http://127.0.0.1:<port>/dev/games/<gameId>`
-  on that service shows every leaderboard entry and who has saves. When OhMyGame
+  on that service shows every leaderboard entry and who has saves. When Tibum
   restarts on another port, the manifest follows it before a preview, playtest or
-  local publish. Public publishing replaces these local entries with OhMyGame's
+  local publish. Public publishing replaces these local entries with Tibum's
   services, or removes them when none is configured.
 
 The browser keeps saves apart per player: the signed-in account, a custom
@@ -39,7 +39,7 @@ cannot be reached stays marked as unsent; the next read or write of it, a call t
 `game.storage.sync()`, or the browser's `online` event sends it, and an unsent save
 wins over the service's copy. A save the service refuses, for a quota, is removed
 from the browser and rejects with the service's code. When a player signs in to
-OhMyGame in a browser that played as a guest, the first request after it gives the
+Tibum in a browser that played as a guest, the first request after it gives the
 account what that guest kept in the game (`merge-guest` below). Once the guest has
 nothing left, the browser forgets them, so signing out starts a new one; a guest who
 kept saves stays, and signing out reaches those saves again. A save made as a guest
@@ -109,7 +109,7 @@ implements it as `mergeGuest`.
 | Scores per player in a game, a minute  | 10    | `rate_limited`   |
 | Requests per player, a minute          | 120   | `rate_limited`   |
 
-The SDK turns these into `OhMyGameError` codes of the same names, `conflict` for
+The SDK turns these into `TibumError` codes of the same names, `conflict` for
 a stale `ifVersion` or another order, and `offline` when the service cannot be
 reached.
 
@@ -118,20 +118,20 @@ reached.
 `createMultiplayerServer({ gameData })` mounts the routes:
 
 - `store`: a `ServerStore`. `MemoryGameDataStore` keeps data in the process, for
-  development. `PostgresGameDataStore` from `@ohmygame/server/postgres` takes a
+  development. `PostgresGameDataStore` from `@tibum/server/postgres` takes a
   connection string or pool and creates or upgrades its tables when it starts;
   several instances may share one database.
 - `allowGame(gameId)`: which games the service keeps data for, every game by
-  default. `publishedGameCheck(cloudApiUrl)` allows the games OhMyGame has
+  default. `publishedGameCheck(cloudApiUrl)` allows the games Tibum has
   published, listed in Community or not (`GET /v1/published-games/:id` on the
   cloud API), and caches the answer.
 - `guestRetentionDays` (30) and `accountRetentionDays` (365): data of a player who
   has not used a game for that long is removed, hourly.
-- `adminToken`: enables the operator route. Call it when an OhMyGame account is
+- `adminToken`: enables the operator route. Call it when a Tibum account is
   deleted.
 
 The hosted entry (`sdk/games/src/server.ts`) enables cloud data when
-`GAME_DATA_DATABASE_URL` is set, and then requires `OHMYGAME_CLOUD_API_URL` for the
+`GAME_DATA_DATABASE_URL` is set, and then requires `TIBUM_CLOUD_API_URL` for the
 published-game check; `GAME_DATA_ADMIN_TOKEN` sets the operator token.
 
 Rate limits are counted in each process: data routes by player, and the service's
@@ -143,7 +143,7 @@ shared limit must live in the proxy or a shared store.
 ## Tests
 
 `test/game-data.test.ts` runs the store contract against the memory store, and
-against Postgres when `OHMYGAME_TEST_POSTGRES_URL` names a disposable database,
+against Postgres when `TIBUM_TEST_POSTGRES_URL` names a disposable database,
 then the routes through a running service. `test/cloud-saves.test.ts` drives the
 browser SDK against a running service: offline saves, guest renewal, sign-in
 migration, a second device, quotas and leaderboards.

@@ -18,7 +18,7 @@ const BUILTINS: &str = "Built in:
   job wait|get|cancel <id>...  Wait for, show or cancel jobs (one shared wait)
   serve                  Run the engine in this terminal
   setup [claude|codex|agy|opencode|pi]  Teach an agent to use omg (installs a Skill; Codex also gets MCP)
-  claude|codex [--model <id>] [args]  Run the agent here on OhMyGame's models, paid from your account
+  claude|codex [--model <id>] [args]  Run the agent here on Tibum's models, paid from your account
   mcp [--all]            Serve the commands agents use as MCP tools over stdio (for Codex); --all: every one
   completion zsh|bash|fish
   help [command]";
@@ -26,9 +26,9 @@ const BUILTINS: &str = "Built in:
 /// Help text for a built-in subcommand (`omg <builtin> --help`).
 pub fn builtin(name: &str) -> Option<&'static str> {
     Some(match name {
-        "completion" => "Usage: omg completion zsh|bash|fish\n\nPrints the shell completion script for omg and ohmygame.",
+        "completion" => "Usage: omg completion zsh|bash|fish\n\nPrints the shell completion script for omg and tibum.",
         "serve" => "Usage: omg serve [--home <dir>] [--port <n>] [--idle-timeout <minutes>]\n\nRuns the engine in this terminal.",
-        "setup" => "Usage: omg setup [claude|codex|agy|opencode|pi] [--project]\n\nTeaches an agent to use omg (installs the ohmygame Skill; Codex also gets `omg mcp`).",
+        "setup" => "Usage: omg setup [claude|codex|agy|opencode|pi] [--project]\n\nTeaches an agent to use omg (installs the tibum Skill; Codex also gets `omg mcp`).",
         "mcp" => "Usage: omg mcp [--all]\n\nServes the commands agents use as MCP tools over stdio (--all serves every command).",
         "schema" => "Usage: omg schema <command or entry name>\n\nPrints an entry's descriptor and JSON input schema.",
         "call" => "Usage: omg call <entry> [flags]\n\nCalls any catalog entry by name.",
@@ -38,7 +38,7 @@ pub fn builtin(name: &str) -> Option<&'static str> {
 }
 
 pub fn overview(catalog: Option<&Catalog>) -> String {
-    let mut text = String::from("omg: OhMyGame\n\nUsage: omg <command> [arguments] [flags]\n\n");
+    let mut text = String::from("omg: Tibum\n\nUsage: omg <command> [arguments] [flags]\n\n");
     match catalog {
         Some(catalog) => {
             // One line a word: a command with its summary, or a group with its commands (`omg <word>` lists them).

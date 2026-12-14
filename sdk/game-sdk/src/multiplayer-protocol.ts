@@ -246,7 +246,7 @@ export function isMultiplayerManifestConfig(
 export function multiplayerRoomType(
   config: Pick<MultiplayerManifestConfig, "gameId" | "deploymentId">,
 ): string {
-  return `ohmygame_${config.gameId.length}_${config.gameId}_${config.deploymentId}`;
+  return `tibum_${config.gameId.length}_${config.gameId}_${config.deploymentId}`;
 }
 
 export function sameMultiplayerConfig(

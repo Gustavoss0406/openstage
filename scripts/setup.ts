@@ -1,5 +1,5 @@
 // `node scripts/setup.ts --package <folder> [--out dir] [--version x.y.z]`: builds the Windows NSIS installer
-// (`OhMyGame-<version>-win-x64-setup.exe` and its `.sha256`) using Tauri v2's built-in NSIS bundler
+// (`Tibum-<version>-win-x64-setup.exe` and its `.sha256`) using Tauri v2's built-in NSIS bundler
 // (`apps/desktop/nsis/hooks.nsh` + `apps/desktop/icons/setup.ico`) and a `bun run package --desktop` folder.
 //
 // When OMG_WIN_SIGN_CMD is set (e.g. `signtool sign /fd sha256 ... %1`), Tauri signs the main binary,
@@ -15,12 +15,12 @@ const repo = path.resolve(import.meta.dirname, "..");
 const desktopDir = path.join(repo, "apps", "desktop");
 const tauriCli = path.join(repo, "node_modules", "@tauri-apps", "cli", "tauri.js");
 
-export const setupName = (version: string) => `OhMyGame-${version}-win-x64-setup.exe`;
+export const setupName = (version: string) => `Tibum-${version}-win-x64-setup.exe`;
 
 export function buildSetup(options: { packageDir: string; outDir: string; version?: string }): { installer: string; sha256File: string; version: string } {
   const pkg = realpathSync(path.resolve(options.packageDir));
   if (!existsSync(path.join(pkg, "bin", "omg.exe"))) throw new Error(`${pkg} has no bin\\omg.exe.`);
-  const desktopBin = path.join(desktopDir, "target", "release", "ohmygame-desktop.exe");
+  const desktopBin = path.join(desktopDir, "target", "release", "tibum-desktop.exe");
   if (!existsSync(desktopBin)) throw new Error(`Missing ${desktopBin}. Run \`bun run package --desktop\` or \`cargo build --release\` in apps/desktop first.`);
   const version = (options.version ?? readFileSync(path.join(pkg, "lib", "omg", "VERSION"), "utf8")).trim();
   if (!version) throw new Error(`Could not determine version from ${pkg}.`);
@@ -35,8 +35,8 @@ export function buildSetup(options: { packageDir: string; outDir: string; versio
     bundle: {
       active: true,
       targets: ["nsis"],
-      publisher: "OhMyGame",
-      homepage: "https://ohmygame.ai",
+      publisher: "Tibum",
+      homepage: "https://tibum.app",
       resources: {
         [path.join(pkg, "bin", "omg.exe")]: "bin/omg.exe",
         [path.join(pkg, "lib", "omg")]: "lib/omg",

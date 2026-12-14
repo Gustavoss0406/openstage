@@ -7,7 +7,7 @@
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "1.8.0",
-    "@ohmygame/game-sdk": "0.0.1",
+    "@tibum/game-sdk": "file:../../sdk/game-sdk",
     "@omg/game-server": "workspace:*",
     "@omg/protocol": "workspace:*",
     "cross-spawn": "7.1.2",

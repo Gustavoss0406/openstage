@@ -67,7 +67,7 @@
   /* the keyboard focus ring: neutral, so it reads as "here", not as a state */
   --color-focus: color-mix(in srgb, var(--gray-12) 70%, transparent);
   --color-control-thumb: var(--gray-12);
-  /* OhMyGame blue: controls that are on (switch, checkbox, radio, slider) and what is selected on the canvas */
+  /* Tibum blue: controls that are on (switch, checkbox, radio, slider) and what is selected on the canvas */
   --color-accent: #2563eb;
   --color-accent-soft: color-mix(in srgb, var(--color-accent) 14%, transparent);
   --color-on-accent: #ffffff;

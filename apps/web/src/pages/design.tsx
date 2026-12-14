@@ -382,7 +382,7 @@ export function useDesign({
     const stop = onNewEvents((event) => {
       if (event.type !== "project.changed") return;
       const changed = event.data as ProjectChangedEvent;
-      if (changed.project === root && (changed.truncated || changed.files.includes("ohmygame.json") || (mainDesignRef.current && changed.files.includes(mainDesignRef.current)))) void loadMain();
+      if (changed.project === root && (changed.truncated || changed.files.includes("tibum.json") || (mainDesignRef.current && changed.files.includes(mainDesignRef.current)))) void loadMain();
     });
     return stop;
   }, [active, loadMain, root]);

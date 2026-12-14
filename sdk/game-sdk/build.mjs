@@ -31,9 +31,9 @@ export async function buildBrowserSdk() {
     });
     return result.outputFiles[0].text;
   };
-  // Shared modules resolve to the copy in client.js, so both files use one OhMyGameError class.
+  // Shared modules resolve to the copy in client.js, so both files use one TibumError class.
   const fromClient = {
-    name: "ohmygame-shared-modules",
+    name: "tibum-shared-modules",
     setup(build) {
       build.onResolve({ filter: /^\.\/[a-z-]+\.js$/ }, ({ path, importer }) =>
         !SHARED.has(importer.split(/[\\/]/).pop().slice(0, -3)) && SHARED.has(path.slice(2, -3))
@@ -52,7 +52,7 @@ export async function buildBrowserSdk() {
     bundle("bundle"),
     bundle("multiplayer-client", { plugins: [fromClient] }),
     // Games minify the modules in their own build; the script tag build ships minified.
-    bundle("bundle-script", { format: "iife", globalName: "OhMyGame", minify: true }),
+    bundle("bundle-script", { format: "iife", globalName: "Tibum", minify: true }),
     // Rules files import defineGame from this copy; it has no dependencies to load on the service.
     bundle("define-game", { bundle: false }),
     // Tests of a game's rules run in Node, so this copy carries all it needs and no room client.
@@ -74,7 +74,7 @@ export async function buildBrowserSdk() {
   };
 }
 
-/** The files a game receives under src/ohmygame. */
+/** The files a game receives under src/tibum. */
 export async function browserSdkResources() {
   const { esm, multiplayer, defineGame, testing, declarations } = await buildBrowserSdk();
   return { "client.js": esm, "multiplayer.js": multiplayer, "define-game.js": defineGame, "testing.js": testing, ...declarations };
@@ -88,6 +88,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await Promise.all([
     writeFile(new URL("client.js", directory), esm),
     writeFile(new URL("multiplayer.js", directory), multiplayer),
-    writeFile(new URL("ohmygame.iife.js", directory), iife),
+    writeFile(new URL("tibum.iife.js", directory), iife),
   ]);
 }

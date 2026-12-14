@@ -1,5 +1,5 @@
-// Copied from OhMyGame packages/games/src/direction.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
-import { isRecord, type RealtimeInput } from "@ohmygame/game-sdk/protocol";
+// Copied from Tibum packages/games/src/direction.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
+import { isRecord, type RealtimeInput } from "@tibum/game-sdk/protocol";
 
 /** The input arena and roam read: a direction from -1 to 1 on each axis. */
 export interface DirectionInput {

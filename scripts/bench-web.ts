@@ -53,7 +53,7 @@ try {
     omg(["play", "--settle", "200"], path.join(work, name));
   }
   const featured = path.join(work, "game-01");
-  for (const file of ["assets/ship.png", "assets/meteor.png", ".ohmygame/media/generated/boss.png"]) {
+  for (const file of ["assets/ship.png", "assets/meteor.png", ".tibum/media/generated/boss.png"]) {
     mkdirSync(path.dirname(path.join(featured, file)), { recursive: true });
     await writePicture(path.join(featured, file), { width: 64, height: 64, data: new Uint8Array(64 * 64 * 4).fill(200) });
   }

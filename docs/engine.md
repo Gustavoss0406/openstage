@@ -1,18 +1,18 @@
 # The engine
 
-How OhMyGame's engine is built, run, packaged and spoken to. The overview is in the [README](../README.md); why things are this way, in [decisions](decisions.md).
+How Tibum's engine is built, run, packaged and spoken to. The overview is in the [README](../README.md); why things are this way, in [decisions](decisions.md).
 
 ## Running it
 
-The engine keeps its state in `~/.ohmygame` (or `OMG_HOME`) and stops
+The engine keeps its state in `~/.tibum` (or `OMG_HOME`) and stops
 after 30 idle minutes; `omg stop` stops it now. `omg doctor` checks that this
-computer has what OhMyGame needs (an agent, a browser for playtests, the programs
+computer has what Tibum needs (an agent, a browser for playtests, the programs
 plugins start, a local network address) and says how to fix what it lacks;
 `omg doctor --bundle report.zip` adds the engine's log and settings, tokens and
 keys taken out, to send with a problem report.
 
 From a checkout, `bun run dev` starts the engine on the source in a home of
-its own (`~/.ohmygame-dev`, or `OMG_HOME`) and the web UI's
+its own (`~/.tibum-dev`, or `OMG_HOME`) and the web UI's
 dev server against it (`OMG_ENGINE_URL`), and opens the page signed in, with
 hot reload; `--desktop` opens it in the desktop shell, which shows the dev
 server (`OMG_DESKTOP_DEV_URL`) instead of the engine's page. Ctrl-C stops the
@@ -23,12 +23,12 @@ changing the page.
 
 ## Packaging and installing
 
-On macOS, `bun run package` builds a self-contained `OhMyGame.app` (with `omg`,
+On macOS, `bun run package` builds a self-contained `Tibum.app` (with `omg`,
 Node, the bundled engine, web UI, and Pi inside the bundle), a drag-install
 `.dmg`, an `.app.tar.gz` update archive (plus `.sha256` and optional `.sig`),
-and `macos-update.json` in `dist/`. Open the DMG and drag `OhMyGame.app` to
-Applications or a writable APFS external drive; choose **OhMyGame → Install omg
-Command…** to link `omg` and `ohmygame` in `~/.local/bin`.
+and `macos-update.json` in `dist/`. Open the DMG and drag `Tibum.app` to
+Applications or a writable APFS external drive; choose **Tibum → Install omg
+Command…** to link `omg` and `tibum` in `~/.local/bin`.
 
 On Linux and Windows, `bun run package` builds one folder and a `.tar.gz` of it,
 in `dist/`: `bin/omg`, a copy of Node, the bundled engine and Pi, which need
@@ -44,24 +44,24 @@ The desktop shell (`apps/desktop`, Tauri) runs `omg open` and shows the web UI
 in a window, with a menu bar or tray icon; closing the window keeps the icon,
 and the engine keeps running for agents and phones, while the hidden window's
 pages and game stop rendering. Opening the app again brings back the window
-already running on `~/.ohmygame` rather than a second one.
+already running on `~/.tibum` rather than a second one.
 
 `install.sh` installs for the current user (macOS and Linux) without admin
-rights: on macOS it installs the self-contained `OhMyGame.app` into
+rights: on macOS it installs the self-contained `Tibum.app` into
 `~/Applications` (migrating any older `~/.local/share/omg` install) and links
-`omg` and `ohmygame` in `~/.local/bin`; on Linux it installs into
-`~/.local/share/omg` and links `omg` and `ohmygame` in `~/.local/bin`. It checks
-SHA-256 first, and `--uninstall` removes the install while keeping `~/.ohmygame`.
+`omg` and `tibum` in `~/.local/bin`; on Linux it installs into
+`~/.local/share/omg` and links `omg` and `tibum` in `~/.local/bin`. It checks
+SHA-256 first, and `--uninstall` removes the install while keeping `~/.tibum`.
 To try a local build without replacing your own install, give it folders of its
 own: `OMG_DOWNLOAD_URL=dist OMG_INSTALL_DIR=<temp>/omg OMG_BIN_DIR=<temp>/bin
 OMG_APPS_DIR=<temp>/Applications sh install.sh`.
 
 On Windows, releases also ship a Tauri v2 NSIS installer
-(`OhMyGame-<version>-win-x64-setup.exe`, built by `node scripts/setup.ts` using
+(`Tibum-<version>-win-x64-setup.exe`, built by `node scripts/setup.ts` using
 Tauri's built-in NSIS bundler and `apps/desktop/nsis/hooks.nsh`). It installs
-per user (`%LOCALAPPDATA%\OhMyGame`, no administrator), bundles
-`ohmygame-desktop.exe` with `bin\omg.exe`, `bin\ohmygame.cmd`, and `lib\omg\`,
-adds `bin` to the user PATH, creates the `OhMyGame` Start menu shortcut (and
+per user (`%LOCALAPPDATA%\Tibum`, no administrator), bundles
+`tibum-desktop.exe` with `bin\omg.exe`, `bin\tibum.cmd`, and `lib\omg\`,
+adds `bin` to the user PATH, creates the `Tibum` Start menu shortcut (and
 optional desktop shortcut), registers in Settings > Apps with a standard
 `uninstall.exe`, and supports silent updates (`/S /UPDATE /NS /D=<dir>`).
 `install.ps1` remains alongside it for PowerShell and `#1472` migration
@@ -71,12 +71,12 @@ optional desktop shortcut), registers in Settings > Apps with a standard
 `OMG_START_MENU` and `OMG_KEEP_PATH=1` to keep it apart from your own install.
 
 `omg update`, the sidebar update pill, **Settings › About**, **Settings ›
-General › Auto-update**, and **OhMyGame → Check for Updates…** on macOS all use
+General › Auto-update**, and **Tibum → Check for Updates…** on macOS all use
 the same engine `update` command (reading the `update.url` setting, or the
 mirror first and GitHub Releases as a fallback). It checks once a day, swaps in
 the new package once no chat or generation is running, and starts the engine
 again (`--download` only fetches it). On macOS, updates stage and swap
-`OhMyGame.app` on its own volume (including APFS external drives), verify
+`Tibum.app` on its own volume (including APFS external drives), verify
 SHA-256, optional minisign signature with signed version binding, and
 `codesign --verify --deep --strict`, then relaunch the app from its original
 path. On Windows installer-managed copies, `omg update` downloads and verifies
@@ -128,12 +128,12 @@ Plain HTTP and JSON on 127.0.0.1, with a bearer token from
 | `POST /v1/login` | Trades `omg open`'s one-time code for the web UI's cookie |
 | `POST /v1/pair` | Trades `omg device pair`'s code for a paired device's cookie (network listener only) |
 | `GET /auth/callback/<id>` | Where the browser comes back after `omg account login github` (this computer only) |
-| `/gateway/v1/…` | OhMyGame's model relay for agents: takes the engine's token (bearer or `x-api-key`) and sends the request on with the account's relay key (this computer only) |
+| `/gateway/v1/…` | Tibum's model relay for agents: takes the engine's token (bearer or `x-api-key`) and sends the request on with the account's relay key (this computer only) |
 
-Signing in and sharing need three settings, the public values OhMyGame's
+Signing in and sharing need three settings, the public values Tibum's
 builds use: `omg config set auth.url …`, `auth.key …` and `cloud.url …`;
 `games.url` names the game service for cloud saves and leaderboards when
-`cloud.url` isn't OhMyGame's own. A
+`cloud.url` isn't Tibum's own. A
 package built with defaults has them already; `omg config set` still wins,
 and `omg config unset` goes back to the default.
 
@@ -150,7 +150,7 @@ to the project's latest chat; `omg chat list`, `omg chat show`, `stop` and
 `answer` do the rest. The engine runs the agent and puts what it says and
 does on the event stream (`chat.status`, `chat.item`, `chat.delta`); when it
 needs a yes, a `confirm` item waits for whichever frontend answers first
-(`chat_answer`). Chats are kept in the project's `.ohmygame/chats/`, left out
+(`chat_answer`). Chats are kept in the project's `.tibum/chats/`, left out
 of git, previews and shares. `omg chat models` lists an agent's models (asked
 from its own program, without a model request); `--model` on `chat start` or
 `chat send` picks one for the chat from then on, and `--chat <id> --agent
@@ -190,19 +190,19 @@ agents and plugin tools are found without restarting the engine. Child
 processes using the inherited PATH also receive the new directories,
 including when a command wrapper launches a second program.
 
-Pi (`--agent pi`) comes with OhMyGame and runs as `pi --mode rpc` with its
+Pi (`--agent pi`) comes with Tibum and runs as `pi --mode rpc` with its
 settings, models and sessions in the engine's `pi/` folder, not your own
-`~/.pi`; keys reach it only through its environment. OhMyGame's Pi extension
+`~/.pi`; keys reach it only through its environment. Tibum's Pi extension
 asks in the chat what Codex would ask: reads, edits inside the project and one
 `omg` command on its own go ahead, other commands and edits elsewhere wait for
 a yes. Sending a queued message now puts it into Pi's running turn instead of
-stopping it. Pi already has OhMyGame's Skill; it needs a key for a model
+stopping it. Pi already has Tibum's Skill; it needs a key for a model
 provider. `OMG_PI` points at another `pi`.
 
 Other agents come from plugins that declare them and speak ACP (the Agent
 Client Protocol): Antigravity (`--agent antigravity`), OpenCode (`--agent opencode`),
 CodeBuddy Code (`--agent codebuddy`) and Command Code (`--agent command-code`)
-come with OhMyGame and run once their
+come with Tibum and run once their
 program is installed and signed in; `omg chat agents` says how. Each runs with your
 own settings and sign-in, gets `omg mcp` and your MCP servers for the chat, and
 asks in the chat before steps that change things. Their models, thinking
@@ -212,7 +212,7 @@ of the program.
 
 ## Providers
 
-Providers are the companies whose keys give OhMyGame its models: `omg
+Providers are the companies whose keys give Tibum its models: `omg
 providers` lists them, `omg provider key <provider> <key>` sets one (Settings →
 Providers does the same). A language model's key goes to Pi through its
 environment; a media one's installs its plugin. A company with both keeps one
@@ -226,7 +226,7 @@ Pi's models, taking the models it lists when none are named; an image one
 
 ## Canvas
 
-The canvas keeps the old app's files in `.ohmygame/canvas/`, apart from the
+The canvas keeps the old app's files in `.tibum/canvas/`, apart from the
 game's own. `omg canvas read` summarizes the canvas, `omg canvas
 edit` changes boards, `omg canvas boards` adds, renames, moves and removes
 them, `omg canvas gen` runs nodes, `omg canvas documents` and `omg canvas

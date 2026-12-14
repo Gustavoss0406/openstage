@@ -1,7 +1,7 @@
 // Drives Codex for a chat (H9): one `codex app-server` per chat, JSON-RPC a line at a time on stdin and stdout.
 // The chat is a Codex thread in the project with the `workspace-write` sandbox and `on-request` approvals: its
 // command and file approvals become questions in the chat. Codex's sandbox can't reach the engine on 127.0.0.1,
-// so it uses OhMyGame through `omg mcp`, registered for this process with the chat's OMG_HOME and OMG_CHAT, so
+// so it uses Tibum through `omg mcp`, registered for this process with the chat's OMG_HOME and OMG_CHAT, so
 // spending and publishing ask in the chat as they do for Claude Code. The person's own Codex settings apply.
 import { spawnProgram, type Message } from "../core/process.ts";
 import type { McpForAgent } from "../mcp/module.ts";
@@ -17,7 +17,7 @@ import { type AgentDriver, type AgentLimit, AgentProcess, agentQuestions, type D
 import { commandPermissionKey, pathPermissionKey } from "./permissions.ts";
 import { relativePath } from "../core/relative.ts";
 
-/** Maps OhMyGame's unified permission mode to Codex's native approvalPolicy + sandbox mode / per-turn sandboxPolicy. */
+/** Maps Tibum's unified permission mode to Codex's native approvalPolicy + sandbox mode / per-turn sandboxPolicy. */
 function codexPermission(mode: ChatPermissionMode | undefined): { approvalPolicy: "untrusted" | "on-request" | "never"; sandbox: "workspace-write" | "danger-full-access"; sandboxPolicy: { type: "workspaceWrite" } | { type: "dangerFullAccess" } } {
   switch (mode) {
     case "ask":
@@ -33,7 +33,7 @@ function codexPermission(mode: ChatPermissionMode | undefined): { approvalPolicy
 
 /** Told to Codex on top of its own instructions. Agents read English. */
 const INSTRUCTIONS =
-  "You are in a chat inside OhMyGame, working on the game in the current folder. The person reads your replies in a chat panel, maybe on a phone: keep them short. Use the ohmygame MCP tools for OhMyGame (generating images and sounds, playtesting with `play`); the `omg` command can't reach OhMyGame from your sandbox. Make images with its `gen_image` (it can use Codex Image), not with your imagegen skill: there is no need to read that skill. Run the OhMyGame tools that spend credits or publish without asking first: OhMyGame shows the person a yes/no card for each in this chat and the call waits for their answer. When they say no, don't try again unless they ask.";
+  "You are in a chat inside Tibum, working on the game in the current folder. The person reads your replies in a chat panel, maybe on a phone: keep them short. Use the tibum MCP tools for Tibum (generating images and sounds, playtesting with `play`); the `omg` command can't reach Tibum from your sandbox. Make images with its `gen_image` (it can use Codex Image), not with your imagegen skill: there is no need to read that skill. Run the Tibum tools that spend credits or publish without asking first: Tibum shows the person a yes/no card for each in this chat and the call waits for their answer. When they say no, don't try again unless they ask.";
 
 export interface CodexOptions {
   /** The program and its first arguments; by default `codex` found as `codexPath()` does. */
@@ -44,7 +44,7 @@ export interface CodexOptions {
 export const codexPath = (env: NodeJS.ProcessEnv = process.env) => findProgram("codex", env.OMG_CODEX, [], env);
 
 /**
- * How long one OhMyGame tool call may take in a chat. A generation answers in that one call instead of a job id the
+ * How long one Tibum tool call may take in a chat. A generation answers in that one call instead of a job id the
  * agent asks about again: every ask is another model request carrying the whole context. It covers waiting for the
  * person's yes too.
  */
@@ -52,15 +52,15 @@ const TOOL_WAIT_S = 540;
 
 /** `-c` settings for this process: the engine as an MCP server that may run its tools without asking Codex's own approval. */
 /**
- * For an `ohmygame/` model: a model provider of this process only (`-c`, the person's config.toml is untouched) at
+ * For an `tibum/` model: a model provider of this process only (`-c`, the person's config.toml is untouched) at
  * the engine's gateway, speaking Responses, its key (the engine's token) read from GATEWAY_KEY_VARIABLE.
  */
 export function gatewaySettings(start: Pick<StartOptions, "env" | "model">): { args: string[]; env: Record<string, string> } {
   if (!isOwnModel(start.model)) return { args: [], env: {} };
   const access = gatewayAccess(start.env.OMG_HOME ?? "");
-  if (!access) throw new Error("OhMyGame's models need the engine running: run `omg`, then try again.");
+  if (!access) throw new Error("Tibum's models need the engine running: run `omg`, then try again.");
   return {
-    args: ["-c", `model_providers.ohmygame={ name = "OhMyGame", base_url = ${JSON.stringify(`${access.url}/v1`)}, env_key = "${GATEWAY_KEY_VARIABLE}", wire_api = "responses" }`, "-c", 'model_provider="ohmygame"'],
+    args: ["-c", `model_providers.tibum={ name = "Tibum", base_url = ${JSON.stringify(`${access.url}/v1`)}, env_key = "${GATEWAY_KEY_VARIABLE}", wire_api = "responses" }`, "-c", 'model_provider="tibum"'],
     env: { [GATEWAY_KEY_VARIABLE]: access.token },
   };
 }
@@ -72,12 +72,12 @@ function mcpSettings(start: StartOptions): string[] {
     .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
     .join(",");
   return [
-    `mcp_servers.ohmygame.command=${JSON.stringify(omg)}`,
-    'mcp_servers.ohmygame.args=["mcp"]',
-    `mcp_servers.ohmygame.env={${env}}`,
+    `mcp_servers.tibum.command=${JSON.stringify(omg)}`,
+    'mcp_servers.tibum.args=["mcp"]',
+    `mcp_servers.tibum.env={${env}}`,
     // The engine asks the person itself about anything that spends or publishes.
-    'mcp_servers.ohmygame.default_tools_approval_mode="approve"',
-    `mcp_servers.ohmygame.tool_timeout_sec=${TOOL_WAIT_S + 60}`,
+    'mcp_servers.tibum.default_tools_approval_mode="approve"',
+    `mcp_servers.tibum.tool_timeout_sec=${TOOL_WAIT_S + 60}`,
   ].flatMap((setting) => ["-c", setting]);
 }
 
@@ -85,7 +85,7 @@ function mcpSettings(start: StartOptions): string[] {
  * The person's MCP servers for this process, as `-c mcp_servers.<name>.*` (config.toml is untouched), and the
  * environment that carries their values: a command's variables under their own names, passed on by `env_vars`; an
  * address's headers from OMG_MCP_* variables (`env_http_headers`). The person added them for their agents, so their
- * tools run without Codex asking (it would ask in a way OhMyGame can't answer yet).
+ * tools run without Codex asking (it would ask in a way Tibum can't answer yet).
  */
 export function codexMcp(servers: McpForAgent[]): { args: string[]; env: Record<string, string> } {
   const env: Record<string, string> = {};
@@ -417,7 +417,7 @@ export function codexDriver(options: CodexOptions = {}): AgentDriver {
     },
     async models(start) {
       const [program, ...first] = options.command ?? [codexPath()];
-      // OhMyGame's OpenAI models after its own: paid from the OhMyGame account, through the engine's gateway.
+      // Tibum's OpenAI models after its own: paid from the Tibum account, through the engine's gateway.
       return [...(await listModels(program!, first, start)), ...ownModels(start.env.OMG_HOME, "openai")];
     },
     commands(start) {
@@ -514,9 +514,9 @@ class CodexSession {
 
   /** Starts Codex's side: the handshake, then the chat's thread, resumed when it has one. */
   async #handshake(): Promise<void> {
-    await this.#request("initialize", { clientInfo: { name: "ohmygame", title: "OhMyGame", version: "0.1.0" }, capabilities: { experimentalApi: true } });
+    await this.#request("initialize", { clientInfo: { name: "tibum", title: "Tibum", version: "0.1.0" }, capabilities: { experimentalApi: true } });
     this.#notify("initialized");
-    // OhMyGame's Skills and the ones for every project, copied to a folder Codex is told to look in too; a project's
+    // Tibum's Skills and the ones for every project, copied to a folder Codex is told to look in too; a project's
     // .agents/skills it reads itself. A Codex without `skills/extraRoots/set` goes on without them.
     const skills = this.#skills;
     if (skills) {
@@ -773,7 +773,7 @@ class CodexSession {
         return this.#sink.tool(item.id, `Edited ${files.length ? files.join(", ") : "files"}`, status(item.status), undefined, files.length ? { action: "edit", target: files.join(", ") } : { action: "edit" });
       }
       case "mcpToolCall":
-        return this.#sink.tool(item.id, item.server === "ohmygame" ? `Used OhMyGame: ${item.tool}` : `Used ${item.server} ${item.tool}`, status(item.status), mcpResult(item) || undefined, { action: "mcp", server: String(item.server), name: String(item.tool) });
+        return this.#sink.tool(item.id, item.server === "tibum" ? `Used Tibum: ${item.tool}` : `Used ${item.server} ${item.tool}`, status(item.status), mcpResult(item) || undefined, { action: "mcp", server: String(item.server), name: String(item.tool) });
       case "webSearch":
         return this.#sink.tool(item.id, `Searched the web${item.query ? ` for ${command(item.query)}` : ""}`, completed ? "done" : "running", undefined, item.query ? { action: "web_search", target: String(item.query).slice(0, 300) } : { action: "web_search" });
     }
@@ -805,12 +805,12 @@ class CodexSession {
       }
       default:
         // Sign-in forms and broader permissions need their own cards; until then Codex hears no.
-        this.#process.write({ id: message.id, error: { code: -32601, message: `OhMyGame doesn't handle ${message.method} yet.` } });
+        this.#process.write({ id: message.id, error: { code: -32601, message: `Tibum doesn't handle ${message.method} yet.` } });
     }
   }
 }
 
-/** The account's usage windows from `account/rateLimits/updated` (as OhMyGame reads them): each bucket's primary and secondary. */
+/** The account's usage windows from `account/rateLimits/updated` (as Tibum reads them): each bucket's primary and secondary. */
 export function codexLimits(value: Message): AgentLimit[] {
   const buckets: Message = value?.rateLimitsByLimitId && typeof value.rateLimitsByLimitId === "object" ? value.rateLimitsByLimitId : { codex: value?.rateLimits };
   const limits: AgentLimit[] = [];

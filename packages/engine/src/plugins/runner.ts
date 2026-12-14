@@ -140,7 +140,7 @@ export interface ExecRequest {
  */
 export type ExecAnswer = { exitCode: number | null; output: string; stdout: string; stderr: string } | { started: true; pid: number };
 
-/** Credit recorded in .ohmygame/assets.json and (when the license asks for it) CREDITS.md. */
+/** Credit recorded in .tibum/assets.json and (when the license asks for it) CREDITS.md. */
 export interface SaveCredit {
   source?: string;
   author?: string;

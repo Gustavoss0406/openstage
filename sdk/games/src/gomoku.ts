@@ -1,5 +1,5 @@
 import { MATCH_WINS } from "./match-board.js";
-import { compileGame, defineGame, type GameAdapter } from "@ohmygame/server";
+import { compileGame, defineGame, type GameAdapter } from "@tibum/server";
 import {
   GOMOKU_SIZE,
   gomokuWinningLine,

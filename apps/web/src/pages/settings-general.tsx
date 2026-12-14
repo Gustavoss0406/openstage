@@ -68,6 +68,7 @@ export function General() {
   }, []);
   const languages: { value: LanguageChoice; label: string }[] = [
     { value: "system", label: t("account.system") },
+    { value: "pt-BR", label: LANGUAGE_NAMES["pt-BR"] },
     { value: "en", label: LANGUAGE_NAMES.en },
     { value: "zh-CN", label: LANGUAGE_NAMES["zh-CN"] },
   ];
@@ -199,7 +200,7 @@ export function General() {
   );
 }
 
-/** A theme or palette to pick, drawn (OhMyGame's ThemeTile). */
+/** A theme or palette to pick, drawn (Tibum's ThemeTile). */
 function ThemeTile({ selected, label, description, onSelect, children }: { selected: boolean; label: string; description?: string; onSelect: () => void; children: ReactNode }) {
   return (
     <button type="button" role="radio" aria-checked={selected} className={`theme-tile${selected ? " is-selected" : ""}`} onClick={onSelect}>
@@ -407,7 +408,7 @@ interface NetworkCheck {
 }
 
 /**
- * Settings › Network, as OhMyGame's: direct or through a proxy, the proxy's address typed in place, and a check that
+ * Settings › Network, as Tibum's: direct or through a proxy, the proxy's address typed in place, and a check that
  * the internet answers (`omg network check`), which also offers this computer's own proxy.
  */
 export function Network() {
@@ -527,11 +528,11 @@ export function Network() {
   );
 }
 
-/** Where OhMyGame lives, as OhMyGame's About links to it. */
-const REPO_URL = "https://github.com/WhiteTowerAI/ohmygame";
+/** Where Tibum lives, as Tibum's About links to it. */
+const REPO_URL = "https://github.com/tibumhq/tibum";
 const LINKS = [
-  { href: "https://ohmygame.ai", title: () => t("settings.about.website"), icon: <Globe2 size="md" /> },
-  { href: "https://github.com/WhiteTowerAI/ohmygame/issues", title: () => t("settings.about.reportIssue"), icon: <MessageCircle size="md" /> },
+  { href: "https://tibum.app", title: () => t("settings.about.website"), icon: <Globe2 size="md" /> },
+  { href: "https://github.com/tibumhq/tibum/issues", title: () => t("settings.about.reportIssue"), icon: <MessageCircle size="md" /> },
 ];
 
 /** Artwork the app ships under a licence; Solar's CC BY 4.0 asks for this credit. */
@@ -540,7 +541,7 @@ const CREDITS = [
   { href: "https://github.com/Nieobie/game-icon-pack", title: () => t("settings.about.gameIcons"), licence: "CC0 1.0" },
 ];
 
-/** About, as OhMyGame's: the version with its links and update, what this computer has (`omg doctor`), and credits. */
+/** About, as Tibum's: the version with its links and update, what this computer has (`omg doctor`), and credits. */
 export function About() {
   const [version, setVersion] = useState<string>();
   const [starHover, setStarHover] = useState(false);
@@ -609,7 +610,7 @@ export function About() {
               <BrandLogo size={44} />
             </span>
             <div className="settings-identity-text">
-              <strong>OhMyGame</strong>
+              <strong>Tibum</strong>
               {version ? <span className="settings-mono">v{version}</span> : null}
             </div>
             <nav className="settings-about-links" aria-label={t("settings.about.links")}>
@@ -677,7 +678,7 @@ export function About() {
   );
 }
 
-const RELEASES_URL = "https://github.com/WhiteTowerAI/ohmygame/releases";
+const RELEASES_URL = "https://github.com/tibumhq/tibum/releases";
 const SHOWN_RELEASES = 6;
 
 /** Release notes bundled from CHANGELOG.md, with the incoming or running version open by default. */

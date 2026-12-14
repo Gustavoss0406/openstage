@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // A stand-in for Bilibili's mini game command line (bili-sgame-cli's index.js), for the Bilibili mini game plugin's
-// tests. Plain JavaScript, as the plugin runs it with OhMyGame's Node. Like bili-sgame-cli 2.1.25 it works on the
+// tests. Plain JavaScript, as the plugin runs it with Tibum's Node. Like bili-sgame-cli 2.1.25 it works on the
 // folder it's started in and exits 0 whatever happens, saying how it went in `[cli console]|<n>|…|` lines:
 //   upload <uid> <description> [--playable 1]
 // FAKE_BILI_LOG names a file each call appends its folder and arguments to, the PATH it ran with, and "end" when it's

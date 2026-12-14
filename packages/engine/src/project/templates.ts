@@ -13,14 +13,14 @@ export const DEFAULT_TEMPLATE = "canvas";
 
 /**
  * Default `.gitignore` written for new projects (templates without their own `.gitignore`, plus blank/plugin projects).
- * Uses an allowlist under `.ohmygame/*` so canvas boards and generated/imported media travel with Git while local
+ * Uses an allowlist under `.tibum/*` so canvas boards and generated/imported media travel with Git while local
  * checkpoints, chats, playtests, browser shots, jobs, trash, share state, and any future internal folders stay ignored.
  */
 export const DEFAULT_GITIGNORE = [
-  ".ohmygame/*",
-  "!.ohmygame/canvas/",
-  "!.ohmygame/media/",
-  "!.ohmygame/assets.json",
+  ".tibum/*",
+  "!.tibum/canvas/",
+  "!.tibum/media/",
+  "!.tibum/assets.json",
   ".tmp/",
   "node_modules/",
   "dist/",

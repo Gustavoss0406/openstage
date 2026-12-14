@@ -1,27 +1,27 @@
-// The contract between games, the OhMyGame account service and game services for signing
+// The contract between games, the Tibum account service and game services for signing
 // players in. docs/game-sign-in.md describes the endpoints the account service provides.
 import { isRecord } from "./multiplayer-protocol.js";
 
-/** Where a published game signs players in, written to manifest.json as "account" by OhMyGame publishing. */
+/** Where a published game signs players in, written to manifest.json as "account" by Tibum publishing. */
 export interface GameAccountConfig {
-  /** The OhMyGame account service, such as https://api.ohmygame.ai. */
+  /** The Tibum account service, such as https://api.tibum.app. */
   issuer: string;
   /**
-   * Pages that may embed the game and hand it the signed-in player, such as OhMyGame's game
+   * Pages that may embed the game and hand it the signed-in player, such as Tibum's game
    * page. Defaults to the issuer's origin.
    */
   hostOrigins?: string[];
 }
 
-/** The player a game token names: the OhMyGame account ID and the name to show. */
-export interface OhMyGamePlayer {
+/** The player a game token names: the Tibum account ID and the name to show. */
+export interface TibumPlayer {
   id: string;
   name: string;
 }
 
 /** The audience of a game token: the one game it signs a player in to. */
 export function gameTokenAudience(gameId: string): string {
-  return `ohmygame:game:${gameId}`;
+  return `tibum:game:${gameId}`;
 }
 
 function isOrigin(value: unknown, allowLocalhost: boolean): value is string {
@@ -53,7 +53,7 @@ export function isGameAccountConfig(
     (Array.isArray(value.hostOrigins) && value.hostOrigins.length <= 8 && value.hostOrigins.every((origin) => isOrigin(origin, local)));
 }
 
-export function isOhMyGamePlayer(value: unknown): value is OhMyGamePlayer {
+export function isTibumPlayer(value: unknown): value is TibumPlayer {
   return isRecord(value) &&
     typeof value.id === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(value.id) &&
     typeof value.name === "string" && value.name.length <= 100;

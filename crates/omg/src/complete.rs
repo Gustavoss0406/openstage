@@ -52,9 +52,9 @@ pub fn candidates(catalog: Option<&Catalog>, words: &[String]) -> Vec<String> {
 
 pub fn script(shell: &str) -> Option<String> {
     let script = match shell {
-        "zsh" => "#compdef omg ohmygame\n_omg() {\n  local -a items\n  items=(\"${(@f)$(omg __complete \"${words[@]:1:$((CURRENT-1))}\" 2>/dev/null)}\")\n  compadd -- $items\n}\ncompdef _omg omg ohmygame\n",
-        "bash" => "_omg() {\n  local IFS=$'\\n'\n  COMPREPLY=($(omg __complete \"${COMP_WORDS[@]:1:$COMP_CWORD}\" 2>/dev/null))\n}\ncomplete -F _omg omg ohmygame\n",
-        "fish" => "complete -c omg -f -a '(omg __complete (commandline -opc)[2..-1] (commandline -ct) 2>/dev/null)'\ncomplete -c ohmygame -f -a '(omg __complete (commandline -opc)[2..-1] (commandline -ct) 2>/dev/null)'\n",
+        "zsh" => "#compdef omg tibum\n_omg() {\n  local -a items\n  items=(\"${(@f)$(omg __complete \"${words[@]:1:$((CURRENT-1))}\" 2>/dev/null)}\")\n  compadd -- $items\n}\ncompdef _omg omg tibum\n",
+        "bash" => "_omg() {\n  local IFS=$'\\n'\n  COMPREPLY=($(omg __complete \"${COMP_WORDS[@]:1:$COMP_CWORD}\" 2>/dev/null))\n}\ncomplete -F _omg omg tibum\n",
+        "fish" => "complete -c omg -f -a '(omg __complete (commandline -opc)[2..-1] (commandline -ct) 2>/dev/null)'\ncomplete -c tibum -f -a '(omg __complete (commandline -opc)[2..-1] (commandline -ct) 2>/dev/null)'\n",
         _ => return None,
     };
     Some(script.to_owned())

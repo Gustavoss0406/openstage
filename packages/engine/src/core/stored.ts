@@ -54,7 +54,7 @@ export const stringMapsOf = (value: Record<string, unknown>): Record<string, Rec
 
 /** What a change to an unreadable store throws. */
 export function unreadableError(what: string): EngineError {
-  return new EngineError("conflict", `${what} is from another version of OhMyGame or damaged, so it was left as it is.`, { next: `Move ${what} away to start again, or use the version that wrote it.` });
+  return new EngineError("conflict", `${what} is from another version of Tibum or damaged, so it was left as it is.`, { next: `Move ${what} away to start again, or use the version that wrote it.` });
 }
 
 /** Throws when `stored` couldn't be read: a change would write over it. */

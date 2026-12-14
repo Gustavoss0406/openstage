@@ -1,19 +1,19 @@
 import { readFile } from "node:fs/promises";
-import { cloudGameOwnerCheck, createMultiplayerServer, publishedGameCheck } from "@ohmygame/server";
-import { PostgresGameDataStore } from "@ohmygame/server/postgres";
+import { cloudGameOwnerCheck, createMultiplayerServer, publishedGameCheck } from "@tibum/server";
+import { PostgresGameDataStore } from "@tibum/server/postgres";
 import { createBuiltInAdapters } from "./index.js";
 
-// OhMyGame's hosted service, played with the built-in rules. Publishers register their games'
+// Tibum's hosted service, played with the built-in rules. Publishers register their games'
 // deployments themselves; an operator may still list deployments in a file.
 const deploymentsFile = process.env.MULTIPLAYER_DEPLOYMENTS_FILE;
 const deployments = deploymentsFile ? JSON.parse(await readFile(deploymentsFile, "utf8")) : [];
 if (!Array.isArray(deployments))
   throw new Error("The deployment registry must be an array.");
-// Cloud saves and leaderboards, for games published to OhMyGame, when a database is configured.
+// Cloud saves and leaderboards, for games published to Tibum, when a database is configured.
 const databaseUrl = process.env.GAME_DATA_DATABASE_URL;
-const cloudApiUrl = process.env.OHMYGAME_CLOUD_API_URL;
+const cloudApiUrl = process.env.TIBUM_CLOUD_API_URL;
 if (databaseUrl && !cloudApiUrl)
-  throw new Error("Set OHMYGAME_CLOUD_API_URL so cloud saves serve only games published to OhMyGame.");
+  throw new Error("Set TIBUM_CLOUD_API_URL so cloud saves serve only games published to Tibum.");
 const allowGame = cloudApiUrl ? publishedGameCheck(cloudApiUrl) : undefined;
 let gameData;
 if (databaseUrl) {
@@ -25,7 +25,7 @@ if (databaseUrl) {
     adminToken: process.env.GAME_DATA_ADMIN_TOKEN || undefined,
   };
 }
-// Publishers register their games' deployments at publish time, once OhMyGame can say who owns a game.
+// Publishers register their games' deployments at publish time, once Tibum can say who owns a game.
 const publicUrl = process.env.GAME_SERVICE_PUBLIC_URL?.trim();
 const registration = publicUrl && cloudApiUrl ? { publicUrl, verifyOwner: cloudGameOwnerCheck(cloudApiUrl) } : undefined;
 const service = createMultiplayerServer({
@@ -33,8 +33,8 @@ const service = createMultiplayerServer({
   adapters: createBuiltInAdapters(),
   auth: {
     guestSecret: process.env.MULTIPLAYER_GUEST_SECRET ?? "",
-    // The OhMyGame account service whose game tokens sign players in; guests only without it.
-    accountIssuer: process.env.OHMYGAME_ACCOUNT_ISSUER || undefined,
+    // The Tibum account service whose game tokens sign players in; guests only without it.
+    accountIssuer: process.env.TIBUM_ACCOUNT_ISSUER || undefined,
   },
   databasePath: process.env.MULTIPLAYER_DATABASE_PATH ?? "multiplayer.sqlite",
   host: process.env.MULTIPLAYER_HOST,

@@ -1,4 +1,4 @@
-// Trimming a video and saving the kept part as a new one, as OhMyGame's (video-trimmer.tsx): the editor with a
+// Trimming a video and saving the kept part as a new one, as Tibum's (video-trimmer.tsx): the editor with a
 // footer saying what is kept, Reset and Save, which encodes in the page (video-trim.ts) and hands the file to its
 // caller. Without WebCodecs (a browser without them, or plain http on the network) it says so in place of Save.
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";

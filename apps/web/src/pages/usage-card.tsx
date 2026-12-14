@@ -24,7 +24,7 @@ const COLOR_VALUES: Record<UsageColor, { page: string; dark: string; light: stri
   mono: { page: "var(--color-text)", dark: "#EDF1FC", light: "#11151D" },
 };
 
-const COLOR_KEY = "ohmygame:usage-color";
+const COLOR_KEY = "tibum:usage-color";
 
 export function readUsageColor(): UsageColor {
   const stored = readChoice(COLOR_KEY);
@@ -282,7 +282,7 @@ function Header({ colors, identity, x, y, size }: { colors: Palette; identity?: 
       <>
         <Logo x={x} y={top} size={mark} />
         <text x={x + mark + 12} y={top + mark * 0.72} fontSize={mark * 0.56} fontWeight="650" fill={colors.text}>
-          OhMyGame
+          Tibum
         </text>
       </>
     );
@@ -457,14 +457,14 @@ function Footer({ colors, identity, x, y, width }: { colors: Palette; identity?:
           <Logo x={x} y={y - 17} size={22} />
           <text x={x + 30} y={y} fontSize="17" fill={colors.faint}>
             <tspan fontWeight="650" fill={colors.secondary}>
-              OhMyGame
+              Tibum
             </tspan>
-            {" · ohmygame.ai"}
+            {" · tibum.app"}
           </text>
         </>
       ) : (
         <text x={x} y={y} fontSize="17" fill={colors.faint}>
-          ohmygame.ai
+          tibum.app
         </text>
       )}
       <text x={right - 136} y={y} fontSize="15" textAnchor="end" fill={colors.faint}>
@@ -554,7 +554,7 @@ export function UsageShareDialog({
   const saveImage = async () => {
     setBusy(true);
     try {
-      download(await toPng(), `ohmygame-usage-${range}-${stats.today}.png`);
+      download(await toPng(), `tibum-usage-${range}-${stats.today}.png`);
     } catch {
       toast({ title: t("usage.share.failed"), tone: "danger" });
     } finally {

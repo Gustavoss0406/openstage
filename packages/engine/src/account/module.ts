@@ -1,4 +1,4 @@
-// The person's OhMyGame account, held by the engine (H7): signed in by a
+// The person's Tibum account, held by the engine (H7): signed in by a
 // browser callback to this engine (PKCE) or by an emailed code, kept in the
 // system's keychain (else <home>/account.json, readable only by this user;
 // see secrets.ts) and refreshed before it expires. Tokens never leave there:
@@ -26,9 +26,9 @@ const KEYCHAIN_MISS_COOLDOWN_MS = 2_000;
 const PROVIDERS = ["github", "google"] as const;
 type Provider = (typeof PROVIDERS)[number];
 
-/** In code points, mirroring ohmygame-cloud's account-names contract. */
+/** In code points, mirroring tibum-cloud's account-names contract. */
 const ACCOUNT_NAME_MAX_LENGTH = 24;
-const RESERVED_NAME_PARTS = ["ohmygame", "official", "官方", "管理员", "客服"];
+const RESERVED_NAME_PARTS = ["tibum", "official", "官方", "管理员", "客服"];
 
 function normalizeAccountName(value: string): string {
   return value.normalize("NFC").replace(/\s+/gu, " ").trim();
@@ -449,17 +449,17 @@ export class Account implements AccountAccess {
     let message: string;
     if (!handler) {
       status = 404;
-      message = "This sign-in link was used or has expired. Start again from OhMyGame.";
+      message = "This sign-in link was used or has expired. Start again from Tibum.";
     } else {
       try {
         const user = await handler(url.searchParams);
-        message = `Signed in to OhMyGame as ${user.name ?? user.email ?? "you"}. You can close this tab.`;
+        message = `Signed in to Tibum as ${user.name ?? user.email ?? "you"}. You can close this tab.`;
       } catch (cause) {
         status = cause instanceof EngineError && cause.code === "unavailable" ? 503 : 401;
-        message = `${cause instanceof Error ? cause.message : String(cause)} Start again from OhMyGame.`;
+        message = `${cause instanceof Error ? cause.message : String(cause)} Start again from Tibum.`;
       }
     }
-    const page = `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light dark"><title>OhMyGame</title><body style="font:14px system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0"><p>${escapeHtml(message)}</p>`;
+    const page = `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light dark"><title>Tibum</title><body style="font:14px system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0"><p>${escapeHtml(message)}</p>`;
     response.writeHead(status, {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",
@@ -472,7 +472,7 @@ export class Account implements AccountAccess {
   /** Called when the signed-in account or its profile changes (sign-in, sign-out, switch, rename, profile sync). */
   readonly onChange: ((change: AccountChange) => void)[] = [];
 
-  /** Changes the account's display name on OhMyGame's cloud (`PATCH /api/profile`) and updates the local session. */
+  /** Changes the account's display name on Tibum's cloud (`PATCH /api/profile`) and updates the local session. */
   async rename(rawName: string, signal?: AbortSignal): Promise<AccountUser> {
     const displayName = normalizeAccountName(rawName);
     const problem = accountNameProblem(displayName);
@@ -481,7 +481,7 @@ export class Account implements AccountAccess {
     if (problem === "characters") throw new EngineError("invalid_input", "The display name contains unsupported characters.");
     if (problem === "reserved") throw new EngineError("invalid_input", "This display name is reserved.");
     const cloudUrl = this.#config.get("cloud.url").value?.replace(/\/+$/, "");
-    if (!cloudUrl) throw new EngineError("unavailable", "OhMyGame's cloud isn't set up on this engine.", { next: "omg config set cloud.url <url>", retryable: false });
+    if (!cloudUrl) throw new EngineError("unavailable", "Tibum's cloud isn't set up on this engine.", { next: "omg config set cloud.url <url>", retryable: false });
     const initiatingId = this.user()?.id;
     const send = (token: string) =>
       this.#fetch(`${cloudUrl}/api/profile`, {
@@ -496,7 +496,7 @@ export class Account implements AccountAccess {
     } catch (cause) {
       if (cause instanceof EngineError) throw cause;
       if (signal?.aborted) throw new EngineError("cancelled", "Cancelled.");
-      throw new EngineError("unavailable", `Couldn't reach OhMyGame's cloud (${cause instanceof Error ? cause.message : String(cause)}).`, { retryable: true });
+      throw new EngineError("unavailable", `Couldn't reach Tibum's cloud (${cause instanceof Error ? cause.message : String(cause)}).`, { retryable: true });
     }
     const ownerId = initiatingId ?? this.user()?.id;
     const body = (await response.json().catch(() => undefined)) as
@@ -506,7 +506,7 @@ export class Account implements AccountAccess {
       const err = typeof body?.error === "string" ? { code: body.error } : body?.error;
       const topMessage = typeof body?.message === "string" && body.message.trim() ? body.message.trim() : undefined;
       const msg = err?.message ?? topMessage ?? `The cloud answered ${response.status}${err?.code ? ` (${err.code})` : ""}.`;
-      if (response.status === 401) throw new EngineError("auth_required", `OhMyGame's cloud didn't take the sign-in: ${msg}`, { next: "omg account login" });
+      if (response.status === 401) throw new EngineError("auth_required", `Tibum's cloud didn't take the sign-in: ${msg}`, { next: "omg account login" });
       if (response.status === 409) throw new EngineError("conflict", msg);
       if (response.status === 400 || response.status === 422) throw new EngineError("invalid_input", msg);
       if (response.status === 429 || response.status >= 500) throw new EngineError("unavailable", msg, { retryable: true });
@@ -610,7 +610,7 @@ export function accountEntries(account: Account, engineUrl: () => string, openBr
       name: "account_login",
       command: ["account", "login"],
       agents: false,
-      summary: "Sign in to OhMyGame",
+      summary: "Sign in to Tibum",
       description:
         "`omg account login github` or `omg account login google` signs in in the browser on this computer. `omg account login you@example.com` emails a code; then `omg account login you@example.com --code <code>` signs in, from anywhere, including SSH. The engine keeps the sign-in; paired phones use it too.",
       risk: "write",
@@ -649,7 +649,7 @@ export function accountEntries(account: Account, engineUrl: () => string, openBr
       name: "account_logout",
       command: ["account", "logout"],
       agents: false,
-      summary: "Sign out of OhMyGame on this computer",
+      summary: "Sign out of Tibum on this computer",
       risk: "write",
       scope: "global",
       input: Type.Object({}),
@@ -663,8 +663,8 @@ export function accountEntries(account: Account, engineUrl: () => string, openBr
       name: "account_rename",
       command: ["account", "rename"],
       agents: false,
-      summary: "Change your OhMyGame display name",
-      description: "Updates the display name shown across OhMyGame, your published games, and community comments (up to 24 characters).",
+      summary: "Change your Tibum display name",
+      description: "Updates the display name shown across Tibum, your published games, and community comments (up to 24 characters).",
       risk: "write",
       scope: "global",
       positional: ["name"],
@@ -683,7 +683,7 @@ export function accountEntries(account: Account, engineUrl: () => string, openBr
       risk: "read",
       scope: "global",
       input: Type.Object({
-        refresh: Type.Optional(Type.Boolean({ description: "Refresh display name and avatar from OhMyGame's cloud" })),
+        refresh: Type.Optional(Type.Boolean({ description: "Refresh display name and avatar from Tibum's cloud" })),
       }),
       async run(input, context) {
         const user = input.refresh ? await account.syncProfile(context.signal, { force: true }) : account.user();

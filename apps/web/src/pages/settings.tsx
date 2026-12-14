@@ -1,8 +1,8 @@
-// Settings (/settings/<section>), as OhMyGame's (settings-page.tsx, settings-sections.ts): a page of its own, its
+// Settings (/settings/<section>), as Tibum's (settings-page.tsx, settings-sections.ts): a page of its own, its
 // sections in the side column under the way back, one section at a time. This app has fewer settings than the old one, so fewer sections:
 // General (the language, where the app opens, the send key and a run's notification and sound, kept in the browser;
 // where new projects go and keeping a Mac awake, `projects.folder` and `power.keepAwake`), Appearance (theme and
-// palette, OhMyGame's tiles; the chat's font), Agents (which chats use), Providers (the default model for each kind of
+// palette, Tibum's tiles; the chat's font), Agents (which chats use), Providers (the default model for each kind of
 // media, `gen.<media>`, Codex Image's switch, and the providers' keys, as on their plugin page), Network (the proxy), Account (who is signed
 // in and their credits; the games they shared are on their community page), Usage (what agents used), This computer (`omg doctor`, the diagnostics
 // zip) and About (the version and a newer one, when the engine found
@@ -32,7 +32,7 @@ import { TokenUsage } from "./usage.tsx";
 
 export const failure = (cause: unknown) => (cause as { body?: { message?: string } }).body?.message ?? (cause instanceof Error ? cause.message : String(cause));
 
-/** One setting: what it is on the left, its control on the right (OhMyGame's SettingsRow), maybe after a mark; `onClick` opens a page. */
+/** One setting: what it is on the left, its control on the right (Tibum's SettingsRow), maybe after a mark; `onClick` opens a page. */
 export function Row({ title, description, icon, compact = false, className = "", onClick, children }: { title: ReactNode; description?: ReactNode; icon?: ReactNode; compact?: boolean; className?: string; onClick?: () => void; children?: ReactNode }) {
   return (
     <div className={`settings-row${compact ? " is-compact" : ""}${onClick ? " is-link" : ""}${className ? ` ${className}` : ""}`} onClick={onClick}>
@@ -46,7 +46,7 @@ export function Row({ title, description, icon, compact = false, className = "",
   );
 }
 
-/** A card of rows, maybe titled (OhMyGame's SettingsGroup); `bare` has no card, for what lays itself out. */
+/** A card of rows, maybe titled (Tibum's SettingsGroup); `bare` has no card, for what lays itself out. */
 export function Group({ title, description, actions, bare = false, label, children }: { title?: string; description?: ReactNode; actions?: ReactNode; bare?: boolean; label?: string; children: ReactNode }) {
   return (
     <section className="settings-group" aria-label={label ?? title}>
@@ -64,7 +64,7 @@ export function Group({ title, description, actions, bare = false, label, childr
   );
 }
 
-/** A provider's or agent's logo in a settings row, as OhMyGame's settings-mark; its initial when there is none. */
+/** A provider's or agent's logo in a settings row, as Tibum's settings-mark; its initial when there is none. */
 export function SettingsMark({ id, name }: { id: string; name: string }) {
   const icon = PROVIDER_ICONS[id];
   return (
@@ -145,7 +145,7 @@ export function Settings({ section, detail }: { section?: SettingsSection | Plug
         </aside>
         {shown ? (
           <main className="settings-scroll">
-            {/* In the desktop shell, the page's top edge drags the window, as OhMyGame's. */}
+            {/* In the desktop shell, the page's top edge drags the window, as Tibum's. */}
             {framelessWindow() ? <div className="window-drag-region" aria-hidden="true" data-tauri-drag-region /> : null}
             <div className="settings-body">
 {/* A page one step in has its own head, with the way back. */}

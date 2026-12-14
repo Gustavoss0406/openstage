@@ -5,12 +5,12 @@ import path from "node:path";
 import { readAssets, readJobs } from "../canvas/store.ts";
 
 /** Not the game's own files: tools, history, the engine's work and caches (`.godot` is Godot's import cache). */
-export const SKIP = new Set([".git", "node_modules", ".ohmygame", ".DS_Store", "dist", ".vite", ".godot", ".tmp"]);
+export const SKIP = new Set([".git", "node_modules", ".tibum", ".DS_Store", "dist", ".vite", ".godot", ".tmp"]);
 export const MAX_FILES = 5000;
-/** Media OhMyGame generated or brought in (canvas imports, asset sources), kept out of the game's folders. */
-export const MEDIA_FOLDER = ".ohmygame/media";
+/** Media Tibum generated or brought in (canvas imports, asset sources), kept out of the game's folders. */
+export const MEDIA_FOLDER = ".tibum/media";
 /** Imported user media (uploads, drag-and-drop, canvas imports) kept beside generated media. */
-export const IMPORTED_MEDIA = ".ohmygame/media/imported";
+export const IMPORTED_MEDIA = ".tibum/media/imported";
 
 export interface ProjectFile {
   /** Relative to the project, with forward slashes. */
@@ -74,7 +74,7 @@ export async function editorCaches(root: string): Promise<Set<string>> {
   return new Set(EDITOR_CACHES.filter((_, index) => found[index]).flatMap((editor) => editor.folders));
 }
 
-/** The files under one of the project's folders that `projectFiles` leaves out, such as .ohmygame/canvas. */
+/** The files under one of the project's folders that `projectFiles` leaves out, such as .tibum/canvas. */
 export async function filesUnder(root: string, folder: string): Promise<ProjectFile[]> {
   return (await walk(root, folder, Infinity, (name) => name === ".DS_Store")).files;
 }
@@ -113,7 +113,7 @@ export interface ProjectAsset extends ProjectFile {
   kind: AssetKind;
   /** In the game's folders; otherwise generated and kept in MEDIA_FOLDER. */
   inGame: boolean;
-  /** How it came, as the canvas recorded it (.ohmygame/assets.json): made by a model, uploaded, or from an asset source. */
+  /** How it came, as the canvas recorded it (.tibum/assets.json): made by a model, uploaded, or from an asset source. */
   origin?: "generated" | "uploaded" | "source";
   prompt?: string;
   /** The model that made it, `<provider>/<id>`. */

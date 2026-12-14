@@ -1,4 +1,4 @@
-// The model picker, as OhMyGame's (model-selector.tsx): the composer's button shows the model's mark, its name and how
+// The model picker, as Tibum's (model-selector.tsx): the composer's button shows the model's mark, its name and how
 // hard it thinks; it opens a small card (thinking, the last few models used) that becomes every model, grouped by
 // where it comes from, when you browse or type. Claude Code's and Codex's models are each one group under the agent's
 // logo; Pi's are grouped by the company in their id (`openai/gpt-…`). Choosing a model of another agent changes the
@@ -43,7 +43,7 @@ const COMPANIES: Record<string, string> = {
   mistral: "Mistral",
   groq: "Groq",
   moonshot: "Moonshot",
-  ohmygame: "OhMyGame",
+  tibum: "Tibum",
 };
 
 /** An agent's models as the picker lists them. */
@@ -102,7 +102,7 @@ export function ProviderMark({ provider, name, size = 14 }: { provider?: string;
   ) : null;
 }
 
-const RECENTS_KEY = "ohmygame:model-recents";
+const RECENTS_KEY = "tibum:model-recents";
 /** Recent models the card offers besides the current one. */
 const RECENT_ROWS = 3;
 
@@ -137,7 +137,7 @@ export function lastModel(agent: string | undefined): Recent | undefined {
   return agent ? loadRecents().find((entry) => entry.agent === agent) : undefined;
 }
 
-const MODELS_KEY = "ohmygame:agent-models";
+const MODELS_KEY = "tibum:agent-models";
 
 function storedModels(): Record<string, ChatModel[]> {
   try {

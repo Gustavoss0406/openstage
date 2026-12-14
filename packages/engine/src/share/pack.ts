@@ -1,6 +1,6 @@
-// What a shared game is made of, by OhMyGame's rules: a static game shares its
+// What a shared game is made of, by Tibum's rules: a static game shares its
 // folder; a game with package.json shares what its build script puts in
-// dist/, build/ or out/. Never tools, history or OhMyGame's own files. Packed
+// dist/, build/ or out/. Never tools, history or Tibum's own files. Packed
 // as a zip, as the cloud's deployments take it.
 import { spawnProgram } from "../core/process.ts";
 import { createHash } from "node:crypto";
@@ -97,7 +97,7 @@ async function sized(folder: string, projectRoot: boolean, design?: string): Pro
   return { files, bytes: files.reduce((total, file) => total + file.bytes, 0) };
 }
 
-/** Files that share from `folder`: no dotfiles (.git, .ohmygame, …), node_modules or symlinks; at the project's root, not ohmygame.json, root Markdown files, docs/, or the project's main design document. */
+/** Files that share from `folder`: no dotfiles (.git, .tibum, …), node_modules or symlinks; at the project's root, not tibum.json, root Markdown files, docs/, or the project's main design document. */
 async function filesIn(folder: string, relative: string, projectRoot: boolean, design?: string): Promise<PackFile[]> {
   const files: PackFile[] = [];
   const names = (await readdir(path.join(folder, relative))).sort();

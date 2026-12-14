@@ -1,14 +1,14 @@
 ---
-name: ohmygame
-description: Make games with OhMyGame from the command line. Generates images, sprites, video, 3D models and audio with the person's own configured models, and keeps them in the game project. Use when asked to make a game or game assets, or when the working folder is an OhMyGame project (has ohmygame.json).
+name: tibum
+description: Make games with Tibum from the command line. Generates images, sprites, video, 3D models and audio with the person's own configured models, and keeps them in the game project. Use when asked to make a game or game assets, or when the working folder is a Tibum project (has tibum.json).
 ---
 
-# OhMyGame
+# Tibum
 
-`omg` is OhMyGame's command line. It starts its engine by itself; never start
+`omg` is Tibum's command line. It starts its engine by itself; never start
 it in the background yourself.
 
-If you have `ohmygame` MCP tools (sandboxed agents such as Codex do), use
+If you have `tibum` MCP tools (sandboxed agents such as Codex do), use
 them instead of running `omg`: each command below is a tool named by its
 words joined with `_` (`omg gen image` is `gen_image`, `omg job wait` is
 `job_wait`), taking the same arguments by their full names.
@@ -71,7 +71,7 @@ gradients/shadows offscreen and avoid `ctx.filter`).
 Let the game report its own state, so a playtest can check more than
 pixels. In the game's code:
 
-    window.__OHMYGAME_PLAYTEST__ = () => ({ scene, score, lives, player: { x, y } });
+    window.__TIBUM_PLAYTEST__ = () => ({ scene, score, lives, player: { x, y } });
 
 `omg play` prints what it returns after the last step ("Game state: ...").
 Keep it small, plain data and cheap to compute.
@@ -85,7 +85,7 @@ your own for this.
 
 ## Online play, saves and leaderboards
 
-Never write a server or networking of your own for a game. OhMyGame's game
+Never write a server or networking of your own for a game. Tibum's game
 SDK does it, on this computer while you preview and online once the game is
 shared, with the same code:
 
@@ -96,7 +96,7 @@ shared, with the same code:
   It includes `omg sdk setup`. Test custom rules with `omg multiplayer test`.
 - Saves, leaderboards and player sign-in only: `omg sdk setup`.
 
-Both print how to use them; the SDK's guide is `ohmygame/AGENT_GUIDE.md`.
+Both print how to use them; the SDK's guide is `tibum/AGENT_GUIDE.md`.
 
 ## Canvas, browser and search
 
@@ -114,7 +114,7 @@ customize it.
 
 ## Long work, results and errors
 
-- Commands wait up to 45 seconds (just under two minutes in an OhMyGame
+- Commands wait up to 45 seconds (just under two minutes in a Tibum
   chat). If work takes longer, `omg` exits 5 and prints a job id: run
   `omg job wait <id>` (repeat while it exits 5). Do not start the command
   again.
@@ -129,4 +129,4 @@ customize it.
 
 - Anything public (publishing, sharing) only previews without `--yes`. Show
   the person the preview and get their go-ahead before adding `--yes`.
-- Never print or ask for API keys; the person sets providers up in OhMyGame.
+- Never print or ask for API keys; the person sets providers up in Tibum.

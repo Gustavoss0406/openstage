@@ -1,7 +1,7 @@
-// Recording the game while the person plays, as OhMyGame's (game-recording.tsx): "Record the game" in the game's
+// Recording the game while the person plays, as Tibum's (game-recording.tsx): "Record the game" in the game's
 // More menu, the time while it records (which stops it), then the recording saved to the project's media. The game's
 // page records itself (the preview bridge, preview/bridge.ts: its largest canvas and its Web Audio) and sends a piece
-// each second; this page keeps them and saves the file in .ohmygame/media/recordings/.
+// each second; this page keeps them and saves the file in .tibum/media/recordings/.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { projectClient, upload } from "./engine.ts";
 import type { GameLink } from "./native-game.tsx";
@@ -15,7 +15,7 @@ const MAX_BYTES = 500 * 1024 * 1024;
 /** If the game bridge never confirms start/stop, recover the UI instead of sticking disabled forever. */
 const START_TIMEOUT_MS = 5_000;
 const STOP_TIMEOUT_MS = 5_000;
-export const RECORDINGS = ".ohmygame/media/recordings";
+export const RECORDINGS = ".tibum/media/recordings";
 
 type Status = "idle" | "starting" | "recording" | "stopping" | "saving";
 
@@ -43,7 +43,7 @@ export function useGameRecording(game: GameLink, root: string, onSaved?: (path: 
   const saved = useRef(onSaved);
   saved.current = onSaved;
 
-  const ask = useCallback((action: "start" | "stop") => game.post({ ohmygame: "record", action }), [game]);
+  const ask = useCallback((action: "start" | "stop") => game.post({ tibum: "record", action }), [game]);
   const stop = useCallback(() => {
     if (statusNow.current !== "recording") return;
     setStatusNow("stopping");
@@ -78,20 +78,20 @@ export function useGameRecording(game: GameLink, root: string, onSaved?: (path: 
 
   useEffect(() =>
     game.listen((said) => {
-      const data = said as { ohmygame?: string; data?: unknown; mimeType?: unknown; reason?: unknown } | null;
+      const data = said as { tibum?: string; data?: unknown; mimeType?: unknown; reason?: unknown } | null;
       if (!data || typeof data !== "object") return;
       const now = statusNow.current;
-      if (data.ohmygame === "record-started" && now === "starting") {
+      if (data.tibum === "record-started" && now === "starting") {
         if (typeof data.mimeType === "string" && data.mimeType) type.current = data.mimeType;
         setStartedAt(Date.now());
         setStatusNow("recording");
-      } else if (data.ohmygame === "record-data" && data.data instanceof Blob && (now === "recording" || now === "stopping")) {
+      } else if (data.tibum === "record-data" && data.data instanceof Blob && (now === "recording" || now === "stopping")) {
         parts.current.push(data.data);
         bytes.current += data.data.size;
         if (now === "recording" && bytes.current >= MAX_BYTES) stop();
-      } else if (data.ohmygame === "record-stopped" && (now === "recording" || now === "stopping")) {
+      } else if (data.tibum === "record-stopped" && (now === "recording" || now === "stopping")) {
         void save();
-      } else if (data.ohmygame === "record-failed" && (now === "starting" || now === "recording" || now === "stopping")) {
+      } else if (data.tibum === "record-failed" && (now === "starting" || now === "recording" || now === "stopping")) {
         if (now !== "starting" && parts.current.length) {
           void save();
         } else {
@@ -99,7 +99,7 @@ export function useGameRecording(game: GameLink, root: string, onSaved?: (path: 
           setStatusNow("idle");
           failed(data.reason === "no-canvas" ? t("gameRecording.noCanvas") : data.reason === "unsupported" ? t("gameRecording.unsupported") : String(data.reason ?? ""));
         }
-      } else if (data.ohmygame === "bridge" && (now === "recording" || now === "stopping")) {
+      } else if (data.tibum === "bridge" && (now === "recording" || now === "stopping")) {
         // The game's page loaded again: its recorder is gone; what came before is kept.
         void save();
       }

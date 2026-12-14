@@ -14,7 +14,7 @@ import { projectRoot } from "../project/module.ts";
 import { insideProjectFile } from "../project/edit.ts";
 import { chosenDesign } from "../project/paths.ts";
 import { isOwnModel } from "../gateway/module.ts";
-import { OHMYGAME_PROVIDER, piProviderHasModels, readDisabledProviders } from "../providers/custom.ts";
+import { TIBUM_PROVIDER, piProviderHasModels, readDisabledProviders } from "../providers/custom.ts";
 import { piHasKey } from "../providers/module.ts";
 import { checkpointDiff, type FileDiff, history } from "./checkpoints.ts";
 import { unified } from "../core/line-diff.ts";
@@ -37,11 +37,11 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGES = 4;
 /** How long `ai_answer` waits for the agent. */
 const ANSWER_MS = 3 * 60_000;
-/** Other files with a message, as OhMyGame's attachments: each up to 500 MB, a thousand and 1 GB at a time. */
+/** Other files with a message, as Tibum's attachments: each up to 500 MB, a thousand and 1 GB at a time. */
 const MAX_FILES = 1000;
 const MAX_FILE_BYTES = 500 * 1024 ** 2;
 const MAX_FILES_BYTES = 1024 ** 3;
-/** Nodes named one by one in the agent's note; the rest are counted, as OhMyGame's app does. */
+/** Nodes named one by one in the agent's note; the rest are counted, as Tibum's app does. */
 const NAMED_NODES = 25;
 
 /**
@@ -67,7 +67,7 @@ async function canvasContext(root: string, board: string, selected: string[]): P
 }
 
 /**
- * The game's main design document (`design` in ohmygame.json), told when it is new to the agent or has changed since
+ * The game's main design document (`design` in tibum.json), told when it is new to the agent or has changed since
  * (rewritten, renamed or another chosen), not every turn: the agent reads it directly when the work needs it.
  */
 async function designContext(chat: Chat): Promise<string> {
@@ -96,7 +96,7 @@ async function documentContext(root: string, docPath: string): Promise<{ context
 }
 const MAX_DOCUMENT_CONTEXT = 100_000;
 
-/** An element picked in the game preview, as the preview's bridge describes it (OhMyGame's preview pick). */
+/** An element picked in the game preview, as the preview's bridge describes it (Tibum's preview pick). */
 const PickedElement = Type.Object({
   tag: Type.String({ pattern: "^[a-z][a-z0-9-]{0,40}$" }),
   text: Type.Optional(Type.String({ maxLength: 120, description: "Its label: aria-label, alt, title or text" })),
@@ -107,11 +107,11 @@ const PickedElement = Type.Object({
 const MAX_ELEMENTS = 6;
 
 /**
- * What the agent is told when the person asks for a chat to be saved as a Skill (OhMyGame's skill request). The agent
+ * What the agent is told when the person asks for a chat to be saved as a Skill (Tibum's skill request). The agent
  * writes it in the project; the Skills page or `omg skill move` makes it every project's.
  */
-/** With SAVE_SKILL when the Skill is the style of the selected canvas pictures, as OhMyGame's "Save as style Skill". */
-const SAVE_STYLE = `\n\n(This Skill is the art style of the pictures selected on the canvas, so agents can make new pictures in the same style: read the picture files (\`omg canvas read --nodes\` gives their paths) and describe the style exactly: the palette as hex values, line and outline, shading and lighting, proportions, texture, perspective, detail or pixel density, and what to avoid. Copy the pictures into the Skill's folder as style references and tell agents to pass them as reference pictures when generating. Add the prompts and models that made them if .ohmygame/assets.json records them.)`;
+/** With SAVE_SKILL when the Skill is the style of the selected canvas pictures, as Tibum's "Save as style Skill". */
+const SAVE_STYLE = `\n\n(This Skill is the art style of the pictures selected on the canvas, so agents can make new pictures in the same style: read the picture files (\`omg canvas read --nodes\` gives their paths) and describe the style exactly: the palette as hex values, line and outline, shading and lighting, proportions, texture, perspective, detail or pixel density, and what to avoid. Copy the pictures into the Skill's folder as style references and tell agents to pass them as reference pictures when generating. Add the prompts and models that made them if .tibum/assets.json records them.)`;
 const SAVE_SKILL = `\n\n(Save what this chat worked out as a Skill (in a new chat, the Skill its message describes), so an agent can do it the same way next time: a folder .agents/skills/<name>/ in the project, where <name> is lowercase letters, digits and hyphens, at most 64. It holds SKILL.md, starting with front matter: name: <name>, and description: one or two sentences, under 300 characters, on what it does and when to use it (agents read every Skill's description on every turn, the rest only when they use it); then the steps, rules and values that made it work, in plain Markdown, written for an agent. Put files it needs (palettes, reference pictures, scripts) beside SKILL.md in that folder and refer to them by relative path. No keys, secrets or absolute paths. If a Skill there is about the same thing, update it instead. When done, say the Skill's name.)`;
 
 /** What the agent is told about elements picked in the game, and how the chat names them (`<button> "Start"`). */
@@ -169,7 +169,7 @@ function mentionContext(text: string, home: string, project: string, entries: En
 }
 
 /**
- * Keeps the pictures sent with a message in the chat's folder, `.ohmygame/chats/<id>/files/`: a `data:` URL (from
+ * Keeps the pictures sent with a message in the chat's folder, `.tibum/chats/<id>/files/`: a `data:` URL (from
  * a browser) or a file (from `omg chat send --images`, relative to `cwd`). Returns where they are now.
  */
 async function savePictures(project: string, chat: string, cwd: string, images: string[]): Promise<string[]> {
@@ -315,7 +315,7 @@ export function chatModule(options: ChatOptions): EngineModule {
       const agents = await Promise.all(Object.entries(chats.drivers).map(async ([id, driver]) => ({ id, driver, here: driver.installed?.() ?? true, signedIn: (await chats.auth(id))?.signedIn })));
       const here = agents.filter((agent) => agent.here).map((agent) => agent.driver.title);
       const missing = agents.filter((agent) => !agent.here);
-      // Signed out ones run only OhMyGame's models; said with how to sign in.
+      // Signed out ones run only Tibum's models; said with how to sign in.
       const out = agents.filter((agent) => agent.here && agent.signedIn === false);
       const signIn = out.map((agent) => ({ label: agent.driver.title, command: agent.driver.install?.signIn ?? agent.id }));
       if (!here.length)
@@ -324,11 +324,11 @@ export function chatModule(options: ChatOptions): EngineModule {
       const keyless = agents.filter((agent) => agent.here && agent.driver.providerKeys);
       const noKey = keyless.length > 0 && !piHasKey(context.home);
       if (keyless.length === here.length && noKey)
-        return [{ name: "Agents", status: "fail", detail: `only ${here.join(", ")} is here, and it has no language model yet, so chats can't start`, fix: "Sign in to OhMyGame to use its models, or add a key in Settings → Providers.", commands: [{ command: "omg account login" }, { command: "omg provider key <provider> <key>" }], code: "agents.noKey", values: { found: here.join(", ") } }];
+        return [{ name: "Agents", status: "fail", detail: `only ${here.join(", ")} is here, and it has no language model yet, so chats can't start`, fix: "Sign in to Tibum to use its models, or add a key in Settings → Providers.", commands: [{ command: "omg account login" }, { command: "omg provider key <provider> <key>" }], code: "agents.noKey", values: { found: here.join(", ") } }];
       // Every one either signed out or (Pi) without a key: no chat starts with the agent's own models.
       if (out.length && out.length + keyless.length === here.length && (noKey || !keyless.length)) {
         const names = out.map((agent) => agent.driver.title).join(", ");
-        return [{ name: "Agents", status: "fail", detail: `${names} ${out.length > 1 ? "aren't" : "isn't"} signed in${keyless.length ? `, and ${keyless.map((agent) => agent.driver.title).join(", ")} has no language model yet` : ""}, so chats can't start`, fix: `Sign in to ${names} in a terminal, or sign in to OhMyGame to use its models.`, commands: [...signIn, { command: "omg account login" }], code: "agents.signedOut", values: { found: here.join(", "), signedOut: names } }];
+        return [{ name: "Agents", status: "fail", detail: `${names} ${out.length > 1 ? "aren't" : "isn't"} signed in${keyless.length ? `, and ${keyless.map((agent) => agent.driver.title).join(", ")} has no language model yet` : ""}, so chats can't start`, fix: `Sign in to ${names} in a terminal, or sign in to Tibum to use its models.`, commands: [...signIn, { command: "omg account login" }], code: "agents.signedOut", values: { found: here.join(", "), signedOut: names } }];
       }
       if (out.length) {
         const names = out.map((agent) => agent.driver.title).join(", ");
@@ -343,9 +343,9 @@ export function chatModule(options: ChatOptions): EngineModule {
       if (!chats.installed(name)) return undefined;
       if (chats.drivers[name]?.providerKeys) {
         const user = context.account.user();
-        if (user && !readDisabledProviders(context.home).has(OHMYGAME_PROVIDER) && piProviderHasModels(context.home, OHMYGAME_PROVIDER)) {
+        if (user && !readDisabledProviders(context.home).has(TIBUM_PROVIDER) && piProviderHasModels(context.home, TIBUM_PROVIDER)) {
           const account = user.email || user.name;
-          return { signedIn: true, ...(account ? { account } : {}), detail: "OhMyGame" };
+          return { signedIn: true, ...(account ? { account } : {}), detail: "Tibum" };
         }
         return piHasKey(context.home) ? { signedIn: true, detail: "API key" } : { signedIn: false };
       }
@@ -353,7 +353,7 @@ export function chatModule(options: ChatOptions): EngineModule {
     };
     /**
      * What an installed agent still needs before its own models answer: signing in to its program (Claude Code,
-     * Codex), or a key for a language model (Pi). OhMyGame's models need neither.
+     * Codex), or a key for a language model (Pi). Tibum's models need neither.
      */
     const needsOf = async (name: string, auth?: AgentAuth): Promise<"signIn" | "key" | undefined> => {
       if (!chats.installed(name)) return undefined;
@@ -466,7 +466,7 @@ export function chatModule(options: ChatOptions): EngineModule {
               const needs = await needsOf(name, auth);
               // Where its program is, and whether Settings may say (`chat_program`): not when the environment does.
               const program = driver?.program ? { program: installed ? driver.program() : null, programSet: programs[name] ?? null, programFixed: programFromEnv(name) } : {};
-              const client = name === "claude" ? { identifyAsOhMyGame: chats.identifyClaudeAsOhMyGame } : {};
+              const client = name === "claude" ? { identifyAsTibum: chats.identifyClaudeAsTibum } : {};
               const authInfo = auth ? { signedIn: auth.signedIn, ...(auth.account ? { account: auth.account } : {}), ...(auth.detail ? { authDetail: auth.detail } : {}) } : {};
               return { name, title: titleOf(name), installed, hidden: hidden.has(name), ...(version ? { version } : {}), ...(driver?.install ? { install: driver.install } : {}), ...(needs ? { needs } : {}), ...authInfo, ...program, ...client };
             }),
@@ -487,8 +487,8 @@ export function chatModule(options: ChatOptions): EngineModule {
         command: ["chat", "program"],
         agents: false,
         localOnly: true,
-        summary: "Say where an agent's program is, when OhMyGame doesn't find it; without a path, look for it again",
-        description: "For Claude Code, Codex and the agents plugins add (not Pi, which comes with OhMyGame). An OMG_<AGENT> variable the engine started with wins.",
+        summary: "Say where an agent's program is, when Tibum doesn't find it; without a path, look for it again",
+        description: "For Claude Code, Codex and the agents plugins add (not Pi, which comes with Tibum). An OMG_<AGENT> variable the engine started with wins.",
         risk: "write",
         scope: "global",
         positional: ["agent", "path"],
@@ -609,7 +609,7 @@ export function chatModule(options: ChatOptions): EngineModule {
         command: ["chat", "start"],
         agents: false,
         summary: "Start a chat with a coding agent in this project",
-        description: "Makes a chat and starts its agent, ready for the first message. Chats are kept in .ohmygame/chats/ in the project.",
+        description: "Makes a chat and starts its agent, ready for the first message. Chats are kept in .tibum/chats/ in the project.",
         risk: "write",
         scope: "project",
         experimental: true,
@@ -867,7 +867,7 @@ export function chatModule(options: ChatOptions): EngineModule {
         command: ["chat", "auto"],
         agents: false,
         summary: "Turn auto on or off: the chat answers its agent's questions and spending yes by itself; publishing still asks",
-        description: "In auto, what the agent asks to do (run a command, change files) and the OhMyGame tools it runs that spend go ahead without a question; open questions are answered yes when it turns on. Sharing and publishing still ask. New chats start as the chat.auto setting says.",
+        description: "In auto, what the agent asks to do (run a command, change files) and the Tibum tools it runs that spend go ahead without a question; open questions are answered yes when it turns on. Sharing and publishing still ask. New chats start as the chat.auto setting says.",
         risk: "write",
         scope: "project",
         positional: ["state"],
@@ -899,7 +899,7 @@ export function chatModule(options: ChatOptions): EngineModule {
         command: ["chat", "archive"],
         agents: false,
         summary: "Archive a chat: out of the list, its agent closed; or bring one back",
-        description: "The record stays in .ohmygame/chats/ (`omg chat list --archived` lists them). Sending a message to an archived chat brings it back too. Not while its agent works.",
+        description: "The record stays in .tibum/chats/ (`omg chat list --archived` lists them). Sending a message to an archived chat brings it back too. Not while its agent works.",
         risk: "write",
         scope: "project",
         experimental: true,
@@ -915,7 +915,7 @@ export function chatModule(options: ChatOptions): EngineModule {
         command: ["chat", "delete"],
         agents: false,
         summary: "Delete an archived chat for good",
-        description: "Its record in .ohmygame/chats/ and its scheduled messages go; the project's files and the agent's own session files (Claude Code's, Codex's, Pi's) stay. Only an archived chat: `omg chat archive` first.",
+        description: "Its record in .tibum/chats/ and its scheduled messages go; the project's files and the agent's own session files (Claude Code's, Codex's, Pi's) stay. Only an archived chat: `omg chat archive` first.",
         risk: "write",
         scope: "project",
         experimental: true,
@@ -936,7 +936,7 @@ export function chatModule(options: ChatOptions): EngineModule {
         name: "chat_instructions",
         command: ["chat", "instructions"],
         agents: false,
-        summary: "Show what OhMyGame tells a chat's agent: its instructions, yours, and the Skills and MCP servers it gets",
+        summary: "Show what Tibum tells a chat's agent: its instructions, yours, and the Skills and MCP servers it gets",
         description: "The agent's own system prompt isn't included: Claude Code, Codex and Pi keep it themselves. Your instructions for every agent are the chat.instructions setting.",
         risk: "read",
         scope: "project",
@@ -946,7 +946,7 @@ export function chatModule(options: ChatOptions): EngineModule {
           const chat = await named(call.cwd, input.chat);
           const shown = chats.instructions(chat);
           const text = [
-            `OhMyGame's instructions for ${shown.agent}:\n${shown.instructions ?? "(none)"}`,
+            `Tibum's instructions for ${shown.agent}:\n${shown.instructions ?? "(none)"}`,
             `Yours (chat.instructions):\n${shown.own ?? "(none)"}`,
             `Skills: ${shown.skills.join(", ") || "none"}`,
             `MCP servers: ${shown.mcp.join(", ") || "none"}`,

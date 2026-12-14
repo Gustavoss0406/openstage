@@ -1,5 +1,5 @@
 // `node scripts/game-server.ts [--ref HEAD]`: copies the game service in sdk/ into
-// packages/game-server/. Shared games play in rooms on games.ohmygame.ai, which
+// packages/game-server/. Shared games play in rooms on tibum.gg, which
 // runs this code, so the rooms run on this computer are the same code, not a rewrite. Reads the commit with
 // `git show`, so files being edited don't slip in.
 //
@@ -7,7 +7,7 @@
 //                                     standalone command line uses (Postgres, cli.ts, dev.ts)
 //   packages/game-server/src/games/   the built-in rules (sdk/games/src), without the hosted entry
 //
-// Imports are rewritten to the copied files (`./x.js` → `./x.ts`, `@ohmygame/server` → the copy), and constructor
+// Imports are rewritten to the copied files (`./x.js` → `./x.ts`, `@tibum/server` → the copy), and constructor
 // parameter properties become fields, which Node's type stripping needs; nothing else changes. Don't edit the
 // copies: change sdk/ and copy again. Our own code is packages/game-server/src/index.ts.
 import { execFileSync } from "node:child_process";
@@ -31,7 +31,7 @@ const commit = git("rev-parse", "--short", ref).trim();
 /** The copy, with imports that point at the copied files. */
 function rewrite(source: string, folder: "server" | "games"): string {
   let text = withoutParameterProperties(source).replace(/(from\s+["'])(\.\.?\/[^"']+)\.js(["'])/g, "$1$2.ts$3");
-  if (folder === "games") text = text.replace(/(from\s+["'])@ohmygame\/server\/adapters(["'])/g, "$1../server/adapters.ts$2").replace(/(from\s+["'])@ohmygame\/server(["'])/g, "$1../server/exports.ts$2");
+  if (folder === "games") text = text.replace(/(from\s+["'])@tibum\/server\/adapters(["'])/g, "$1../server/adapters.ts$2").replace(/(from\s+["'])@tibum\/server(["'])/g, "$1../server/exports.ts$2");
   return text;
 }
 
@@ -77,7 +77,7 @@ for (const [folder, from, names] of [["server", "sdk/server/src", SERVER], ["gam
     files.set(path.join(target, folder, `${name}.ts`), header(file) + rewrite(git("show", `${ref}:${file}`), folder));
   }
 }
-// What the built-in rules import from "@ohmygame/server": the copied files' part of its index, without dev.ts's.
+// What the built-in rules import from "@tibum/server": the copied files' part of its index, without dev.ts's.
 const indexPath = "sdk/server/src/index.ts";
 const index = git("show", `${ref}:${indexPath}`)
   .split(/\n(?=export )/)
@@ -89,5 +89,5 @@ for (const folder of ["server", "games"]) {
   mkdirSync(path.join(target, folder), { recursive: true });
 }
 for (const [file, source] of files) writeFileSync(file, source);
-writeFileSync(path.join(target, "..", "SOURCE"), `OhMyGame ${commit} (${ref})\n`);
-console.log(`Copied OhMyGame's game service at ${commit} into ${path.relative(process.cwd(), target)}`);
+writeFileSync(path.join(target, "..", "SOURCE"), `Tibum ${commit} (${ref})\n`);
+console.log(`Copied Tibum's game service at ${commit} into ${path.relative(process.cwd(), target)}`);

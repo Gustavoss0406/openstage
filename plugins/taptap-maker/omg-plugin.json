@@ -7,7 +7,7 @@
   "icon": "assets/icon.svg",
   "categories": ["engine", "publishing"],
   "programs": {
-    "node": { "about": {"en": "The Node that runs OhMyGame, for Maker's CLI (downloaded by omg taptap-maker prepare)", "zh-CN": "运行 OhMyGame 的 Node，用于 Maker 的 CLI（由 omg taptap-maker prepare 下载）"}, "find": ["@node"] },
+    "node": { "about": {"en": "The Node that runs Tibum, for Maker's CLI (downloaded by omg taptap-maker prepare)", "zh-CN": "运行 Tibum 的 Node，用于 Maker 的 CLI（由 omg taptap-maker prepare 下载）"}, "find": ["@node"] },
     "python3": { "about": {"en": "Python 3.8 or later, from python.org, for Maker's Lua checks", "zh-CN": "Python 3.8 或更新版本，从 python.org 下载，用于 Maker 的 Lua 检查"}, "find": ["python3", "/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"] },
     "maker-python": { "about": {"en": "The Python environment omg taptap-maker prepare makes for Maker's Lua checks", "zh-CN": "omg taptap-maker prepare 为 Maker 的 Lua 检查准备的 Python 环境"}, "find": ["@data/python/bin/python"] }
   },

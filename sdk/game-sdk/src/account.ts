@@ -1,35 +1,35 @@
-// Signing players in with their OhMyGame account. The account service issues a short-lived
+// Signing players in with their Tibum account. The account service issues a short-lived
 // token for this game only, through OAuth's authorization code flow with PKCE; the game never
-// sees the player's OhMyGame session. docs/game-sign-in.md describes the service's side.
+// sees the player's Tibum session. docs/game-sign-in.md describes the service's side.
 import {
-  isOhMyGamePlayer,
+  isTibumPlayer,
   type GameAccountConfig,
-  type OhMyGamePlayer,
+  type TibumPlayer,
 } from "./account-protocol.js";
-import { OhMyGameError } from "./errors.js";
+import { TibumError } from "./errors.js";
 import type { IdentityProvider } from "./identity.js";
 import { isRecord } from "./multiplayer-protocol.js";
 
-/** The player's OhMyGame account in this game: game.auth from init. */
+/** The player's Tibum account in this game: game.auth from init. */
 export interface GameAuth extends IdentityProvider {
-  /** Whether players can sign in: true in games published to OhMyGame, false in local builds. */
+  /** Whether players can sign in: true in games published to Tibum, false in local builds. */
   readonly available: boolean;
   /** The signed-in player, or undefined while they play as a guest. */
-  readonly player: OhMyGamePlayer | undefined;
+  readonly player: TibumPlayer | undefined;
   /**
-   * Signs the player in and resolves with them. Inside an OhMyGame page that already has the
-   * player, this needs no window. Otherwise it opens OhMyGame sign-in in a popup; where the
+   * Signs the player in and resolves with them. Inside a Tibum page that already has the
+   * player, this needs no window. Otherwise it opens Tibum sign-in in a popup; where the
    * popup is blocked, as on many phones, the page goes to sign-in and comes back, and init()
    * finishes signing in. Throws unsupported in a local build and cancelled when the player
    * closes the window.
    */
-  signIn(): Promise<OhMyGamePlayer>;
+  signIn(): Promise<TibumPlayer>;
   /** A current game token for game services, renewed when it is about to expire; undefined for a guest. */
   getToken(): Promise<string | undefined>;
   /**
    * Signs the player out of this game in this browser, in every tab, and they play as a
-   * guest again. An embedding OhMyGame page no longer hands the game its player until the
-   * player signs in again. It does not sign them out of OhMyGame.
+   * guest again. An embedding Tibum page no longer hands the game its player until the
+   * player signs in again. It does not sign them out of Tibum.
    */
   signOut(): Promise<void>;
   /**
@@ -37,7 +37,7 @@ export interface GameAuth extends IdentityProvider {
    * or out in another tab, renamed, or signed out because their session ended. Returns a
    * function that stops it.
    */
-  onAuthChange(listener: (player: OhMyGamePlayer | undefined) => void): () => void;
+  onAuthChange(listener: (player: TibumPlayer | undefined) => void): () => void;
 }
 
 interface MessageTarget {
@@ -92,7 +92,7 @@ export function browserAccountEnvironment(): AccountEnvironment | undefined {
     storage,
     location: window.location,
     replaceUrl: (url) => window.history.replaceState(window.history.state, "", url),
-    openPopup: (url) => window.open(url, "ohmygame-sign-in", "popup,width=480,height=680"),
+    openPopup: (url) => window.open(url, "tibum-sign-in", "popup,width=480,height=680"),
     opener: window.opener as MessageTarget | null,
     parent: window.parent !== window ? window.parent : null,
     close: () => window.close(),
@@ -116,10 +116,10 @@ export function browserAccountEnvironment(): AccountEnvironment | undefined {
 
 interface Session {
   accessToken: string;
-  /** Absent for a session an OhMyGame page handed over; it is asked again when this one expires. */
+  /** Absent for a session a Tibum page handed over; it is asked again when this one expires. */
   refreshToken?: string;
   expiresAt: number;
-  player: OhMyGamePlayer;
+  player: TibumPlayer;
 }
 interface Pending {
   state: string;
@@ -129,14 +129,14 @@ interface Pending {
   createdAt: number;
 }
 
-const SIGN_IN_MESSAGE = "ohmygame:sign-in";
-const HOST_REQUEST = "ohmygame:account-request";
-const HOST_RESPONSE = "ohmygame:account";
+const SIGN_IN_MESSAGE = "tibum:sign-in";
+const HOST_REQUEST = "tibum:account-request";
+const HOST_RESPONSE = "tibum:account";
 /** A token this close to expiring is renewed before use. */
 const RENEW_BEFORE_MS = 30_000;
 /** How long a sign-in may take before its response is ignored. */
 const PENDING_MS = 10 * 60_000;
-/** How long the game waits for an embedding OhMyGame page to answer. */
+/** How long the game waits for an embedding Tibum page to answer. */
 const HOST_WAIT_MS = 1500;
 
 function base64url(bytes: Uint8Array): string {
@@ -154,7 +154,7 @@ function readSession(value: unknown, now: number): Session | undefined {
     typeof value.expires_in !== "number" ||
     !(value.expires_in > 0) ||
     (value.refresh_token !== undefined && typeof value.refresh_token !== "string") ||
-    !isOhMyGamePlayer(value.player)
+    !isTibumPlayer(value.player)
   )
     return undefined;
   return {
@@ -171,19 +171,19 @@ function isStoredSession(value: unknown): value is Session {
     typeof value.accessToken === "string" &&
     (value.refreshToken === undefined || typeof value.refreshToken === "string") &&
     typeof value.expiresAt === "number" &&
-    isOhMyGamePlayer(value.player)
+    isTibumPlayer(value.player)
   );
 }
 
 /** @internal game.auth: the account sign-in a published game offers its players. */
-export class OhMyGameAccount implements GameAuth {
+export class TibumAccount implements GameAuth {
   private session?: Session;
   private renewing?: Promise<Session | undefined>;
-  private signingIn?: Promise<OhMyGamePlayer>;
+  private signingIn?: Promise<TibumPlayer>;
   private hostAnswer?: Promise<Session | undefined>;
   private readonly key: string;
   private readonly hostOrigins: string[];
-  private readonly listeners = new Set<(player: OhMyGamePlayer | undefined) => void>();
+  private readonly listeners = new Set<(player: TibumPlayer | undefined) => void>();
   /** Counts sign-outs, so a renewal or an embedding page's answer that started before one is dropped. */
   private epoch = 0;
   private locallySignedOut = false;
@@ -193,7 +193,7 @@ export class OhMyGameAccount implements GameAuth {
     private readonly env: AccountEnvironment | undefined,
   ) {
     const issuer = config?.issuer.replace(/\/+$/, "");
-    this.key = `ohmygame:account:${issuer ?? ""}`;
+    this.key = `tibum:account:${issuer ?? ""}`;
     this.hostOrigins = config ? config.hostOrigins ?? [new URL(config.issuer).origin] : [];
     this.session = this.load();
     // One browser is one player: a sign-in, sign-out or renewal in another tab applies here.
@@ -211,12 +211,12 @@ export class OhMyGameAccount implements GameAuth {
   get available(): boolean {
     return this.config !== undefined && this.env !== undefined;
   }
-  get player(): OhMyGamePlayer | undefined {
+  get player(): TibumPlayer | undefined {
     return this.session?.player;
   }
 
   /**
-   * Finishes a sign-in that left this page, and asks an embedding OhMyGame page for its
+   * Finishes a sign-in that left this page, and asks an embedding Tibum page for its
    * player. Returns "popup" when this page is the sign-in popup handing its result back;
    * the popup then closes, and the game should not start in it.
    */
@@ -244,12 +244,12 @@ export class OhMyGameAccount implements GameAuth {
     return (await this.renewing)?.accessToken;
   }
 
-  signIn(): Promise<OhMyGamePlayer> {
+  signIn(): Promise<TibumPlayer> {
     if (!this.available)
       return Promise.reject(
-        new OhMyGameError(
+        new TibumError(
           "unsupported",
-          "OhMyGame sign-in is available once the game is published to OhMyGame. Local builds play as guests.",
+          "Tibum sign-in is available once the game is published to Tibum. Local builds play as guests.",
         ),
       );
     this.signingIn ??= this.interactiveSignIn().finally(() => {
@@ -267,12 +267,12 @@ export class OhMyGameAccount implements GameAuth {
     this.save(undefined);
   }
 
-  onAuthChange(listener: (player: OhMyGamePlayer | undefined) => void): () => void {
+  onAuthChange(listener: (player: TibumPlayer | undefined) => void): () => void {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
   }
 
-  private async interactiveSignIn(): Promise<OhMyGamePlayer> {
+  private async interactiveSignIn(): Promise<TibumPlayer> {
     const env = this.env!;
     this.setSignedOut(false);
     const epoch = this.epoch;
@@ -308,12 +308,12 @@ export class OhMyGameAccount implements GameAuth {
       // the frame would be left on it. The player allows the popup and tries again.
       if (env.parent) {
         this.savePending(undefined);
-        throw new OhMyGameError("cancelled", "The sign-in window was blocked. Allow pop-ups for this game and try again.");
+        throw new TibumError("cancelled", "The sign-in window was blocked. Allow pop-ups for this game and try again.");
       }
       // A blocked popup signs in on this page instead; init() completes it when the page returns.
       this.savePending({ ...pending, popup: false });
       env.location.assign(authorize.href);
-      return new Promise<OhMyGamePlayer>(() => {});
+      return new Promise<TibumPlayer>(() => {});
     }
     const before = this.load()?.accessToken;
     const code = await new Promise<string | undefined>((resolve, reject) => {
@@ -323,7 +323,7 @@ export class OhMyGameAccount implements GameAuth {
         // A sign-in page that cut the popup off from this page finishes there and saves the player.
         const saved = this.load();
         if (saved && saved.accessToken !== before) resolve(undefined);
-        else reject(new OhMyGameError("cancelled", "Sign-in was closed before it finished."));
+        else reject(new TibumError("cancelled", "Sign-in was closed before it finished."));
       }, 500);
       const stop = env.listen(({ data, origin, source }) => {
         // Only this game's own page, opened by this call, can answer it.
@@ -331,7 +331,7 @@ export class OhMyGameAccount implements GameAuth {
           return;
         finish();
         if (typeof data.code === "string" && data.code) resolve(data.code);
-        else reject(new OhMyGameError("cancelled", "Sign-in did not complete."));
+        else reject(new TibumError("cancelled", "Sign-in did not complete."));
       });
       const finish = () => {
         clearInterval(timer);
@@ -378,7 +378,7 @@ export class OhMyGameAccount implements GameAuth {
 
   private checkSignIn(epoch: number): void {
     if (epoch !== this.epoch || this.signedOut())
-      throw new OhMyGameError("cancelled", "Sign-in was cancelled by signing out.");
+      throw new TibumError("cancelled", "Sign-in was cancelled by signing out.");
   }
 
   private async exchange(code: string, pending: Pending, epoch = this.epoch): Promise<Session> {
@@ -390,7 +390,7 @@ export class OhMyGameAccount implements GameAuth {
       redirect_uri: pending.redirectUri,
     });
     this.checkSignIn(epoch);
-    if (!session) throw new OhMyGameError("request_failed", "OhMyGame did not accept the sign-in. Try again.");
+    if (!session) throw new TibumError("request_failed", "Tibum did not accept the sign-in. Try again.");
     this.save(session);
     return session;
   }
@@ -428,16 +428,16 @@ export class OhMyGameAccount implements GameAuth {
         signal: AbortSignal.timeout(10_000),
       });
     } catch (cause) {
-      throw new OhMyGameError("request_failed", "OhMyGame sign-in could not be reached.", { cause });
+      throw new TibumError("request_failed", "Tibum sign-in could not be reached.", { cause });
     }
     if (response.status === 400 || response.status === 401) return undefined;
-    if (!response.ok) throw new OhMyGameError("request_failed", `OhMyGame sign-in failed (${response.status}).`);
+    if (!response.ok) throw new TibumError("request_failed", `Tibum sign-in failed (${response.status}).`);
     const session = readSession(await response.json().catch(() => undefined), this.env!.now());
-    if (!session) throw new OhMyGameError("invalid_response", "OhMyGame sign-in answered with an invalid session.");
+    if (!session) throw new TibumError("invalid_response", "Tibum sign-in answered with an invalid session.");
     return session;
   }
 
-  /** Asks the embedding page for its signed-in player; only OhMyGame's own pages are believed. */
+  /** Asks the embedding page for its signed-in player; only Tibum's own pages are believed. */
   private askHost(): Promise<Session | undefined> {
     const env = this.env!;
     const parent = env.parent;
@@ -490,7 +490,7 @@ export class OhMyGameAccount implements GameAuth {
     if (this.session) this.locallySignedOut = false;
     this.changed(before);
   }
-  private changed(before: OhMyGamePlayer | undefined): void {
+  private changed(before: TibumPlayer | undefined): void {
     const after = this.session?.player;
     if (before?.id === after?.id && before?.name === after?.name) return;
     for (const listener of [...this.listeners]) {

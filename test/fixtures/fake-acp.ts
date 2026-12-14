@@ -10,7 +10,7 @@
 //   slow    streams a line every 20 ms until session/cancel
 //   die     quits with an error
 //   recall  says how many messages its session has had
-//   told?   says whether OhMyGame's instructions came with this message
+//   told?   says whether Tibum's instructions came with this message
 //   what mode  says the session's mode
 // In plan mode (the mode, or a message that starts "[Plan mode") a turn asks to edit notes.txt, then answers with a
 // plan saying what it was told.
@@ -76,8 +76,8 @@ let cancelled: (() => void) | undefined;
 async function prompt(session: Session, blocks: Message[]): Promise<Message> {
   if (process.env.FAKE_ACP_REQUIRE_MODEL_SET && !confirmedModels.has(session.id)) throw new Error("plan model not specified; you must specify a valid model");
   const texts = blocks.filter((block) => block.type === "text").map((block) => String(block.text));
-  const told = texts.some((text) => text.startsWith("<instructions from OhMyGame>"));
-  const text = texts.filter((each) => !each.startsWith("<instructions from OhMyGame>")).join("\n");
+  const told = texts.some((text) => text.startsWith("<instructions from Tibum>"));
+  const text = texts.filter((each) => !each.startsWith("<instructions from Tibum>")).join("\n");
   session.messages.push(text);
   session.cost += 0.01;
   save(session);

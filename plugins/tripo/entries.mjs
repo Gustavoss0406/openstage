@@ -1,4 +1,4 @@
-// Tripo for OhMyGame Next, as the OhMyGame app runs it (tripo-provider.ts): a GLB from a prompt, one picture or up to
+// Tripo for Tibum Next, as the Tibum app runs it (tripo-provider.ts): a GLB from a prompt, one picture or up to
 // four views (front, left, back, right). Pictures are uploaded first for a file token; then a task is submitted and
 // polled until it succeeds or fails, and its GLB downloaded. The engine puts the key in for openapi.tripo3d.ai; the
 // download goes without it. Requests follow developers.tripo3d.ai.

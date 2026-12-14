@@ -116,16 +116,16 @@ export interface StartOptions {
   fork?: { session: string; through?: string; before?: string };
   /** Added to the agent's environment. */
   env: Record<string, string>;
-  /** Claude Code only: report OhMyGame as the client for this chat. */
-  identifyAsOhMyGame?: boolean;
+  /** Claude Code only: report Tibum as the client for this chat. */
+  identifyAsTibum?: boolean;
   /** The model to start with, by the agent's id; its default when absent. */
   model?: string;
   /** Starting permission mode mapped onto the agent's native permission/sandbox system. */
   permission?: ChatPermissionMode;
-  /** Returns the current set of OhMyGame MCP tool names (catalog entries exposed to agents), so drivers bypass agent prompts for them. */
-  ohmygameTools?: () => ReadonlySet<string>;
+  /** Returns the current set of Tibum MCP tool names (catalog entries exposed to agents), so drivers bypass agent prompts for them. */
+  tibumTools?: () => ReadonlySet<string>;
   /**
-   * The Skill folders the agent gets here (skills/library.ts `sessionSkills`): OhMyGame's own, the ones for every
+   * The Skill folders the agent gets here (skills/library.ts `sessionSkills`): Tibum's own, the ones for every
    * project and the project's `.agents/skills`. A driver passes them as its agent takes Skills, copying what it must
    * into `staging`, a folder of its own made again each start.
    */
@@ -135,13 +135,13 @@ export interface StartOptions {
    * agent for this process only, the values through the environment, never its argument list.
    */
   mcp?: McpForAgent[];
-  /** The person's own instructions for every agent (`chat.instructions`), added after OhMyGame's (`withInstructions`). */
+  /** The person's own instructions for every agent (`chat.instructions`), added after Tibum's (`withInstructions`). */
   instructions?: string;
-  /** Installed plugins with agent-usable commands, added to OhMyGame's instructions (`withInstructions`). */
+  /** Installed plugins with agent-usable commands, added to Tibum's instructions (`withInstructions`). */
   plugins?: string;
 }
 
-/** OhMyGame's instructions (with installed plugins, if any) and the person's own after them, as the agent gets them. */
+/** Tibum's instructions (with installed plugins, if any) and the person's own after them, as the agent gets them. */
 export function withInstructions(base: string, start: Pick<StartOptions, "instructions" | "plugins">): string {
   const engine = start.plugins?.trim() ? `${base}\n\n${start.plugins.trim()}` : base;
   return start.instructions?.trim() ? `${engine}\n\nThe person's own instructions for you:\n${start.instructions.trim()}` : engine;
@@ -195,7 +195,7 @@ export interface AgentDriver {
   version?(): Promise<string | undefined>;
   /**
    * Whether its program is signed in (and which account/method, when reported), as the program itself says (no model
-   * request; its credential files are never read); undefined when it can't tell. Signed out, it still runs OhMyGame's
+   * request; its credential files are never read); undefined when it can't tell. Signed out, it still runs Tibum's
    * models through the engine's gateway.
    */
   auth?(): Promise<AgentAuth | undefined>;
@@ -464,7 +464,7 @@ export class AgentProcess {
   }
 }
 
-/** An agent's to-do list as OhMyGame keeps it: each entry's text under `key`, its status as Claude Code, Codex and ACP say it. */
+/** An agent's to-do list as Tibum keeps it: each entry's text under `key`, its status as Claude Code, Codex and ACP say it. */
 export function todoList(entries: unknown, key: string): ChatTodo[] {
   if (!Array.isArray(entries)) return [];
   return entries.flatMap((entry: Message): ChatTodo[] =>

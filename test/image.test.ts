@@ -84,7 +84,7 @@ describe("omg image cutout", () => {
     home = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-image-")));
     game = path.join(home, "game");
     mkdirSync(path.join(game, "art"), { recursive: true });
-    writeFileSync(path.join(game, "ohmygame.json"), "{}");
+    writeFileSync(path.join(game, "tibum.json"), "{}");
     engine = await startEngine({ home, modules: [imageModule()] });
   });
 

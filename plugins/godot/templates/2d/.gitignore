@@ -1,8 +1,8 @@
 .godot/
-.ohmygame/*
-!.ohmygame/canvas/
-!.ohmygame/media/
-!.ohmygame/assets.json
+.tibum/*
+!.tibum/canvas/
+!.tibum/media/
+!.tibum/assets.json
 .tmp/
 .DS_Store
 .env

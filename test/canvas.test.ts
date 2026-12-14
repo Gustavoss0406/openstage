@@ -1,4 +1,4 @@
-// The canvas (M6 task 8, M8 task 5): `canvas_board` reads OhMyGame's canvas files as the app writes them,
+// The canvas (M6 task 8, M8 task 5): `canvas_board` reads Tibum's canvas files as the app writes them,
 // `canvas.changed` follows them, whoever writes, and `canvas edit` and `canvas read` work on them as the app does.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -28,30 +28,30 @@ const image = (id: string, title: string, assetId?: string) => ({
   data: { prompt: title, images: [], model: { provider: "codex-cli", id: "codex-image" }, params: { resolution: "1K", aspectRatio: "1:1" }, ...(assetId ? { assetId } : {}) },
 });
 const job = (id: string, nodeId: string, status: string, createdAt: string, extra: Record<string, unknown> = {}) =>
-  write(`.ohmygame/jobs/${id}.json`, { id, toolId: "generate-image", createdAt, status, context: { projectId: "p", boardId: BOARD, nodeId }, ...extra });
+  write(`.tibum/jobs/${id}.json`, { id, toolId: "generate-image", createdAt, status, context: { projectId: "p", boardId: BOARD, nodeId }, ...extra });
 
 /** A canvas as the legacy daemon left it after an H9 run: two images on a board, one made, one failing. */
 function seed() {
-  write(".ohmygame/canvas/index.json", { version: 1, boards: [{ id: BOARD, name: "Untitled" }, { id: "second", name: "Levels" }], documents: [] });
-  write(`.ohmygame/canvas/boards/${BOARD}.json`, {
+  write(".tibum/canvas/index.json", { version: 1, boards: [{ id: BOARD, name: "Untitled" }, { id: "second", name: "Levels" }], documents: [] });
+  write(`.tibum/canvas/boards/${BOARD}.json`, {
     version: 2,
     viewport: { width: 1280, height: 720 },
     nodes: [image("ship", "Player ship", "asset-ship"), image("enemy", "Enemy ship"), { id: "note", type: "text", position: { x: 0, y: 400 }, width: 240, height: 120, data: { text: "Enemies come down" } }],
     edges: [{ id: "e1", source: "note", target: "enemy" }],
   });
-  write(".ohmygame/assets.json", { version: 2, assets: { "asset-ship": { name: "ship.png", path: ".ohmygame/media/generated/ship.png", origin: "generated" }, unrelated: { name: "x.png", path: "x.png" } } });
+  write(".tibum/assets.json", { version: 2, assets: { "asset-ship": { name: "ship.png", path: ".tibum/media/generated/ship.png", origin: "generated" }, unrelated: { name: "x.png", path: "x.png" } } });
   job("j1", "ship", "failed", "2026-12-04T14:44:00.000Z", { error: "first try failed" });
   job("j0", "ship", "succeeded", "2026-12-04T14:40:00.000Z", { run: { files: [{ assetId: "asset-ship-1" }] } });
   job("j2", "ship", "succeeded", "2026-12-04T14:45:00.000Z", { run: { files: [{ assetId: "asset-ship" }] } });
   job("j3", "enemy", "failed", "2026-12-04T14:46:00.000Z", { error: "The model refused" });
-  write(".ohmygame/jobs/other-board.json", { id: "x", status: "running", createdAt: "2026-12-04T15:00:00.000Z", context: { boardId: "second", nodeId: "ship" } });
+  write(".tibum/jobs/other-board.json", { id: "x", status: "running", createdAt: "2026-12-04T15:00:00.000Z", context: { boardId: "second", nodeId: "ship" } });
 }
 
 beforeEach(async () => {
   temp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-canvas-")));
   project = path.join(temp, "game");
   mkdirSync(project);
-  writeFileSync(path.join(project, "ohmygame.json"), "{}\n");
+  writeFileSync(path.join(project, "tibum.json"), "{}\n");
   engine = await startEngine({ home: path.join(temp, "home"), modules: [projectModule(), canvasModule()] });
   client = new EngineClient({ url: engine.url, token: engine.token, cwd: project });
 });
@@ -77,16 +77,16 @@ test("reads a board whole: nodes, lines, the files they made, their latest runs 
   expect(data.board?.nodes[2]).toMatchObject({ width: 240, height: 120, data: { text: "Enemies come down" } });
   expect(data.board?.edges).toEqual([{ id: "e1", source: "note", target: "enemy" }]);
   // Only the files this board's nodes made; one not in the project any more says so, and its record stays.
-  expect(data.assets).toEqual({ "asset-ship": { path: ".ohmygame/media/generated/ship.png", name: "ship.png", missing: true } });
-  mkdirSync(path.join(project, ".ohmygame/media/generated"), { recursive: true });
-  writeFileSync(path.join(project, ".ohmygame/media/generated/ship.png"), "png");
-  expect((await board()).data.assets).toEqual({ "asset-ship": { path: ".ohmygame/media/generated/ship.png", name: "ship.png" } });
+  expect(data.assets).toEqual({ "asset-ship": { path: ".tibum/media/generated/ship.png", name: "ship.png", missing: true } });
+  mkdirSync(path.join(project, ".tibum/media/generated"), { recursive: true });
+  writeFileSync(path.join(project, ".tibum/media/generated/ship.png"), "png");
+  expect((await board()).data.assets).toEqual({ "asset-ship": { path: ".tibum/media/generated/ship.png", name: "ship.png" } });
   // An asset path outside the project is treated as missing rather than probing outside `root`.
   const outside = path.join(temp, "outside.png");
   writeFileSync(outside, "png");
-  writeFileSync(path.join(project, ".ohmygame/assets.json"), JSON.stringify({ version: 2, assets: { "asset-ship": { name: "outside.png", path: "../outside.png" } } }));
+  writeFileSync(path.join(project, ".tibum/assets.json"), JSON.stringify({ version: 2, assets: { "asset-ship": { name: "outside.png", path: "../outside.png" } } }));
   expect((await board()).data.assets).toEqual({ "asset-ship": { path: "../outside.png", name: "outside.png", missing: true } });
-  writeFileSync(path.join(project, ".ohmygame/assets.json"), JSON.stringify({ version: 2, assets: { "asset-ship": { name: "ship.png", path: ".ohmygame/media/generated/ship.png" } } }));
+  writeFileSync(path.join(project, ".tibum/assets.json"), JSON.stringify({ version: 2, assets: { "asset-ship": { name: "ship.png", path: ".tibum/media/generated/ship.png" } } }));
   expect(data.runs).toEqual({
     ship: { status: "succeeded", at: "2026-12-04T14:45:00.000Z" },
     enemy: { status: "failed", at: "2026-12-04T14:46:00.000Z", error: "The model refused" },
@@ -111,10 +111,10 @@ test("reads a board whole: nodes, lines, the files they made, their latest runs 
 });
 
 test("a board's document nodes read project Markdown files directly, follow renames, and respect project_design", async () => {
-  write(".ohmygame/canvas/index.json", { version: 1, boards: [{ id: BOARD, name: "Untitled" }] });
+  write(".tibum/canvas/index.json", { version: 1, boards: [{ id: BOARD, name: "Untitled" }] });
   write("docs/design.md", "# Meteor Run\n\nDodge the rocks.");
   const doc = (id: string, filePath: string) => ({ id, type: "document", position: { x: 0, y: 0 }, data: { path: filePath } });
-  write(`.ohmygame/canvas/boards/${BOARD}.json`, { version: 2, viewport: { width: 1280, height: 720 }, nodes: [doc("d1", "docs/design.md"), doc("d2", "docs/gone.md"), doc("d3", "../escape.md")], edges: [] });
+  write(`.tibum/canvas/boards/${BOARD}.json`, { version: 2, viewport: { width: 1280, height: 720 }, nodes: [doc("d1", "docs/design.md"), doc("d2", "docs/gone.md"), doc("d3", "../escape.md")], edges: [] });
   expect((await board()).data.documents).toEqual({
     "docs/design.md": { markdown: "# Meteor Run\n\nDodge the rocks." },
     "docs/gone.md": { missing: true },
@@ -125,27 +125,27 @@ test("a board's document nodes read project Markdown files directly, follow rena
   write("docs/plan.md", "# Plan");
   const made = await edit([{ op: "add", type: "document", id: "d4", path: "docs/plan.md" }]);
   expect(made.text).toContain("Added d4 (document)");
-  expect(file(`.ohmygame/canvas/boards/${BOARD}.json`).nodes.find((node: { id: string }) => node.id === "d4").data.path).toBe("docs/plan.md");
+  expect(file(`.tibum/canvas/boards/${BOARD}.json`).nodes.find((node: { id: string }) => node.id === "d4").data.path).toBe("docs/plan.md");
   await client.run("file_write", { path: "docs/design.md", content: "# Meteor Run\n\nDodge the rocks. Grab the stars.", base: "# Meteor Run\n\nDodge the rocks." });
   expect(readFileSync(path.join(project, "docs/design.md"), "utf8")).toBe("# Meteor Run\n\nDodge the rocks. Grab the stars.");
   await expect(client.run("file_write", { path: "docs/design.md", content: "stale", base: "wrong" })).rejects.toMatchObject({ body: { code: "conflict" } });
   await expect(edit([{ op: "add", type: "document" }])).rejects.toMatchObject({ body: { message: expect.stringContaining("project file path") } });
-  await expect(edit([{ op: "add", type: "document", path: ".ohmygame/secret.md" }])).rejects.toMatchObject({ body: { message: expect.stringContaining(".ohmygame") } });
-  await expect(edit([{ op: "add", type: "document", path: ".OHMYGAME/secret.md" }])).rejects.toMatchObject({ body: { message: expect.stringContaining(".OHMYGAME") } });
+  await expect(edit([{ op: "add", type: "document", path: ".tibum/secret.md" }])).rejects.toMatchObject({ body: { message: expect.stringContaining(".tibum") } });
+  await expect(edit([{ op: "add", type: "document", path: ".TIBUM/secret.md" }])).rejects.toMatchObject({ body: { message: expect.stringContaining(".TIBUM") } });
   await expect(edit([{ op: "add", type: "document", path: ".Git/config" }])).rejects.toMatchObject({ body: { message: expect.stringContaining(".Git") } });
-  await expect(edit([{ op: "add", type: "document", path: "OHMYGAME.JSON" }])).rejects.toMatchObject({ body: { message: expect.stringContaining("OHMYGAME.JSON") } });
+  await expect(edit([{ op: "add", type: "document", path: "TIBUM.JSON" }])).rejects.toMatchObject({ body: { message: expect.stringContaining("TIBUM.JSON") } });
   await expect(edit([{ op: "add", type: "document", path: "C:/docs/design.md" }])).rejects.toMatchObject({ body: { message: expect.stringContaining("project file path") } });
   await expect(edit([{ op: "add", type: "document", path: "c:\\docs\\design.md" }])).rejects.toMatchObject({ body: { message: expect.stringContaining("project file path") } });
   await expect(edit([{ op: "add", type: "document", path: "docs/plan.md", markdown: "x" }])).rejects.toMatchObject({ body: { message: expect.stringContaining("omg file write") } });
   // Updating a document node's data.path enforces the exact same guards and normalization as add.
-  await expect(edit([{ op: "update", id: "d4", data: { path: ".OHMYGAME/secret.md" } }])).rejects.toMatchObject({ body: { message: expect.stringContaining(".OHMYGAME") } });
+  await expect(edit([{ op: "update", id: "d4", data: { path: ".TIBUM/secret.md" } }])).rejects.toMatchObject({ body: { message: expect.stringContaining(".TIBUM") } });
   await expect(edit([{ op: "update", id: "d4", data: { path: ".Git/HEAD" } }])).rejects.toMatchObject({ body: { message: expect.stringContaining(".Git") } });
-  await expect(edit([{ op: "update", id: "d4", data: { path: "OHMYGAME.JSON" } }])).rejects.toMatchObject({ body: { message: expect.stringContaining("OHMYGAME.JSON") } });
+  await expect(edit([{ op: "update", id: "d4", data: { path: "TIBUM.JSON" } }])).rejects.toMatchObject({ body: { message: expect.stringContaining("TIBUM.JSON") } });
   await expect(edit([{ op: "update", id: "d4", data: { path: "C:/docs/plan.md" } }])).rejects.toMatchObject({ body: { message: expect.stringContaining("project file path") } });
   await expect(edit([{ op: "update", id: "d4", data: { path: "../escape.md" } }])).rejects.toMatchObject({ body: { message: expect.stringContaining("project file path") } });
   await expect(edit([{ op: "update", id: "d4", data: { path: null } }])).rejects.toMatchObject({ body: { message: expect.stringContaining("project file path") } });
   await edit([{ op: "update", id: "d4", data: { path: "docs\\plan.md" } }]);
-  expect(file(`.ohmygame/canvas/boards/${BOARD}.json`).nodes.find((node: { id: string }) => node.id === "d4").data.path).toBe("docs/plan.md");
+  expect(file(`.tibum/canvas/boards/${BOARD}.json`).nodes.find((node: { id: string }) => node.id === "d4").data.path).toBe("docs/plan.md");
 
   // A very long document comes cut short, and says so.
   write("docs/design.md", "x".repeat(250_000));
@@ -153,43 +153,43 @@ test("a board's document nodes read project Markdown files directly, follow rena
   expect(long.truncated).toBe(true);
   expect(long.markdown!.length).toBeLessThan(250_000);
 
-  // Main design document lives in ohmygame.json (`project_design`), and file_rename keeps both ohmygame.json and canvas nodes in sync.
+  // Main design document lives in tibum.json (`project_design`), and file_rename keeps both tibum.json and canvas nodes in sync.
   expect((await board()).data.mainDocument).toBeUndefined();
   await client.run("project_design", { path: "docs/plan.md" });
-  expect(file("ohmygame.json").design).toBe("docs/plan.md");
+  expect(file("tibum.json").design).toBe("docs/plan.md");
   expect((await board()).data.mainDocument).toBe("docs/plan.md");
   await client.run("file_rename", { path: "docs/plan.md", name: "game-design.md" });
-  expect(file("ohmygame.json").design).toBe("docs/game-design.md");
-  expect(file(`.ohmygame/canvas/boards/${BOARD}.json`).nodes.find((node: { id: string }) => node.id === "d4").data.path).toBe("docs/game-design.md");
+  expect(file("tibum.json").design).toBe("docs/game-design.md");
+  expect(file(`.tibum/canvas/boards/${BOARD}.json`).nodes.find((node: { id: string }) => node.id === "d4").data.path).toBe("docs/game-design.md");
   expect((await board()).data.mainDocument).toBe("docs/game-design.md");
   await client.run("project_design", { clear: true });
-  expect(file("ohmygame.json").design).toBeUndefined();
+  expect(file("tibum.json").design).toBeUndefined();
   expect((await board()).data.mainDocument).toBeUndefined();
   await expect(client.run("project_design", { path: "docs/nope.md" })).rejects.toMatchObject({ body: { code: "not_found" } });
 });
 
 test("tables: made from columns and rows, changed whole or in part, imported from CSV, read by agents", async () => {
-  write(".ohmygame/canvas/index.json", { version: 1, boards: [{ id: BOARD, name: "Untitled" }], documents: [] });
+  write(".tibum/canvas/index.json", { version: 1, boards: [{ id: BOARD, name: "Untitled" }], documents: [] });
   const made = await edit([
     { op: "add", type: "table", id: "t1", title: "Enemies", columns: ["Name", { title: "HP", type: "number" }, { title: "Flies", type: "boolean" }], rows: [["Slime", "3", "no"], ["Bat", 2, true]] },
     { op: "add", type: "table", id: "t2" },
   ]);
   expect(made.text).toContain('Added t1 (table "Enemies")');
-  const nodes = file(`.ohmygame/canvas/boards/${BOARD}.json`).nodes;
+  const nodes = file(`.tibum/canvas/boards/${BOARD}.json`).nodes;
   const tableId = nodes[0].data.tableId as string;
-  const table = file(`.ohmygame/canvas/tables/${tableId}.json`);
+  const table = file(`.tibum/canvas/tables/${tableId}.json`);
   expect(table).toMatchObject({ version: 1, id: tableId, title: "Enemies" });
   expect(table.columns.map((column: { title: string; type: string }) => `${column.title}:${column.type}`)).toEqual(["Name:text", "HP:number", "Flies:boolean"]);
   const [name, hp, flies] = table.columns.map((column: { id: string }) => column.id);
   expect(table.rows.map((row: { cells: Record<string, unknown> }) => row.cells)).toEqual([{ [name]: "Slime", [hp]: 3, [flies]: false }, { [name]: "Bat", [hp]: 2, [flies]: true }]);
   // A table node without columns is the app's new table: three text columns, three empty rows.
-  const empty = file(`.ohmygame/canvas/tables/${nodes[1].data.tableId}.json`);
+  const empty = file(`.tibum/canvas/tables/${nodes[1].data.tableId}.json`);
   expect([empty.title, empty.columns.map((column: { title: string }) => column.title), empty.rows.length]).toEqual(["Untitled table", ["Name", "Value", "Notes"], 3]);
-  expect(file(".ohmygame/canvas/index.json").tables).toEqual([{ id: tableId, title: "Enemies" }, { id: nodes[1].data.tableId, title: "Untitled table" }]);
+  expect(file(".tibum/canvas/index.json").tables).toEqual([{ id: tableId, title: "Enemies" }, { id: nodes[1].data.tableId, title: "Untitled table" }]);
 
   // Changed: a column added (the others kept by id, with their cells), then the rows by column id, then the title.
   await edit([{ op: "table", id: "t1", columns: [{ id: name, title: "Name" }, { id: hp, title: "HP" }, "Speed"] }]);
-  let now = file(`.ohmygame/canvas/tables/${tableId}.json`);
+  let now = file(`.tibum/canvas/tables/${tableId}.json`);
   expect(now.columns.map((column: { title: string }) => column.title)).toEqual(["Name", "HP", "Speed"]);
   expect(now.rows[0].cells).toEqual({ [name]: "Slime", [hp]: 3 });
   const speed = now.columns[2].id;
@@ -197,11 +197,11 @@ test("tables: made from columns and rows, changed whole or in part, imported fro
   // Undone, the table and its node's title are as they were; redone, as the edit made them.
   const kept = now;
   const back = await edit((renamed.data as { undo: unknown[] }).undo);
-  expect([file(`.ohmygame/canvas/tables/${tableId}.json`), file(`.ohmygame/canvas/boards/${BOARD}.json`).nodes[0].title]).toEqual([kept, "Enemies"]);
+  expect([file(`.tibum/canvas/tables/${tableId}.json`), file(`.tibum/canvas/boards/${BOARD}.json`).nodes[0].title]).toEqual([kept, "Enemies"]);
   await edit((back.data as { undo: unknown[] }).undo);
-  now = file(`.ohmygame/canvas/tables/${tableId}.json`);
+  now = file(`.tibum/canvas/tables/${tableId}.json`);
   expect(now.rows).toEqual([{ id: table.rows[0].id, cells: { [name]: "Slime", [hp]: 4, [speed]: "slow" } }]);
-  expect(file(".ohmygame/canvas/index.json").tables[0].title).toBe("Monsters");
+  expect(file(".tibum/canvas/index.json").tables[0].title).toBe("Monsters");
   const data = (await board()).data;
   expect(data.board!.nodes.find((node) => node.id === "t1")?.title).toBe("Monsters");
   expect(data.tables[tableId]).toEqual(now);
@@ -211,12 +211,12 @@ test("tables: made from columns and rows, changed whole or in part, imported fro
   await expect(edit([{ op: "table", id: "t1", rows: [["a", 1, "x", "extra"]] }])).rejects.toMatchObject({ body: { message: expect.stringContaining("Row 1 has 4 cells for 3 columns") } });
   await expect(edit([{ op: "table", id: "t1", columns: [] }])).rejects.toMatchObject({ body: { message: expect.stringContaining("1 to 100 columns") } });
   await expect(edit([{ op: "update", id: "t1", rows: [] }])).rejects.toMatchObject({ body: { message: expect.stringContaining("update doesn't change rows") } });
-  expect(file(`.ohmygame/canvas/tables/${tableId}.json`)).toEqual(now);
+  expect(file(`.tibum/canvas/tables/${tableId}.json`)).toEqual(now);
 
   // Agents read it: its size in the list, its cells when asked about it.
   const listed = await client.run("canvas_read", {});
   expect(listed.text).toContain(`- t1 table "Monsters": table ${tableId} "Monsters" (3 columns × 1 row)`);
-  expect(listed.text).toContain(`Tables: ${tableId} "Monsters" (.ohmygame/canvas/tables/${tableId}.json)`);
+  expect(listed.text).toContain(`Tables: ${tableId} "Monsters" (.tibum/canvas/tables/${tableId}.json)`);
   const one = await client.run("canvas_read", { nodes: ["t1"] });
   expect(one.text).toContain("  3 columns × 1 row:\n  Name\tHP (number)\tSpeed\n  Slime\t4\tslow");
 
@@ -231,13 +231,13 @@ test("tables: made from columns and rows, changed whole or in part, imported fro
   expect(csv.rows.map((row) => csv.columns.map((column) => row.cells[column.id]))).toEqual([["Sword", "10", "sharp, shiny"], ["Shield", "8", "two\nlines"]]);
 
   // A broken table file is said, not shown.
-  write(`.ohmygame/canvas/tables/${tableId}.json`, { version: 1, id: tableId });
+  write(`.tibum/canvas/tables/${tableId}.json`, { version: 1, id: tableId });
   const broken = (await board()).data;
   expect(broken.tables[tableId]).toBeUndefined();
-  expect(broken.issues).toContain(`.ohmygame/canvas/tables/${tableId}.json isn't a table this version knows.`);
+  expect(broken.issues).toContain(`.tibum/canvas/tables/${tableId}.json isn't a table this version knows.`);
 });
 
-test("no canvas yet, an unknown board, files from a newer OhMyGame and files it can't read", async () => {
+test("no canvas yet, an unknown board, files from a newer Tibum and files it can't read", async () => {
   const empty = await board();
   expect(empty.data).toEqual({ boards: [], assets: {}, runs: {}, versions: {}, documents: {}, tables: {}, files: {}, issues: [] });
   expect(empty.text).toContain("This project has no canvas yet.");
@@ -247,18 +247,18 @@ test("no canvas yet, an unknown board, files from a newer OhMyGame and files it 
   expect(missing).toMatchObject({ code: "not_found", message: `The canvas has no board nope; its boards: ${BOARD}, second.` });
 
   // A newer board and a broken registry: what can be read still is, and the problems are said.
-  write(`.ohmygame/canvas/boards/${BOARD}.json`, { version: 3, viewport: { width: 1280, height: 720 }, nodes: [image("ship", "Player ship", "asset-ship"), "junk"], edges: [] });
-  write(".ohmygame/assets.json", "{ not json");
+  write(`.tibum/canvas/boards/${BOARD}.json`, { version: 3, viewport: { width: 1280, height: 720 }, nodes: [image("ship", "Player ship", "asset-ship"), "junk"], edges: [] });
+  write(".tibum/assets.json", "{ not json");
   const odd = await board();
   expect(odd.data.board?.nodes.map((node) => node.id)).toEqual(["ship"]);
   expect(odd.data.assets).toEqual({});
   expect(odd.data.issues).toEqual([
-    `.ohmygame/canvas/boards/${BOARD}.json is version 3, from a newer OhMyGame; some of it may be missing here.`,
-    ".ohmygame/assets.json can't be read (not valid JSON); fix or remove it first.",
+    `.tibum/canvas/boards/${BOARD}.json is version 3, from a newer Tibum; some of it may be missing here.`,
+    ".tibum/assets.json can't be read (not valid JSON); fix or remove it first.",
   ]);
 
-  write(".ohmygame/canvas/index.json", "[]");
-  expect((await board()).data).toMatchObject({ boards: [], issues: [".ohmygame/canvas/index.json can't be read (not a canvas index)."] });
+  write(".tibum/canvas/index.json", "[]");
+  expect((await board()).data).toMatchObject({ boards: [], issues: [".tibum/canvas/index.json can't be read (not a canvas index)."] });
 });
 
 test("canvas.changed follows the files after a read, whoever writes them", async () => {
@@ -282,7 +282,7 @@ test("canvas.changed follows the files after a read, whoever writes them", async
   events.length = 0;
 
   // One board's file: the event names it, once for a burst of writes.
-  for (const title of ["a", "b", "c"]) write(`.ohmygame/canvas/boards/${BOARD}.json`, { version: 2, viewport: { width: 1280, height: 720 }, nodes: [image("ship", title)], edges: [] });
+  for (const title of ["a", "b", "c"]) write(`.tibum/canvas/boards/${BOARD}.json`, { version: 2, viewport: { width: 1280, height: 720 }, nodes: [image("ship", title)], edges: [] });
   await until(1);
   expect(events[0]).toEqual({ project, board: BOARD });
 
@@ -291,10 +291,10 @@ test("canvas.changed follows the files after a read, whoever writes them", async
   await until(2);
   expect(events[1]).toEqual({ project });
 
-  // Files that aren't the canvas's say nothing, nor OhMyGame's temporary files before they're renamed.
+  // Files that aren't the canvas's say nothing, nor Tibum's temporary files before they're renamed.
   write("index.html", "<p>hi</p>");
-  write(`.ohmygame/canvas/boards/${BOARD}.json.0b1c.tmp`, "{}");
-  write(".ohmygame/chats/x.jsonl", "{}\n");
+  write(`.tibum/canvas/boards/${BOARD}.json.0b1c.tmp`, "{}");
+  write(".tibum/chats/x.jsonl", "{}\n");
   await new Promise((resolve) => setTimeout(resolve, 300));
   expect(events).toHaveLength(2);
   controller.abort();
@@ -313,11 +313,11 @@ test("canvas edit makes the canvas as the app does and changes a board, all or n
     { op: "add", type: "asset", id: "ref", path: "hero.png" },
     { op: "connect", from: "ref", to: "hero" },
   ]);
-  const index = file(".ohmygame/canvas/index.json");
+  const index = file(".tibum/canvas/index.json");
   expect(index).toMatchObject({ version: 1, boards: [{ name: "Untitled" }] });
   const id = index.boards[0].id;
   expect(made.text).toBe(`Board ${id}: 5 edits applied.\nAdded note (text)\nAdded hero (image "Hero")\nAdded ref (asset)`);
-  const board = file(`.ohmygame/canvas/boards/${id}.json`);
+  const board = file(`.tibum/canvas/boards/${id}.json`);
   expect(board).toMatchObject({ id, version: 2, viewport: { width: 1280, height: 720 }, edges: [] });
   const hero = board.nodes.find((node: { id: string }) => node.id === "hero");
   // The app's defaults, what the edit gave, and what it reads.
@@ -326,57 +326,57 @@ test("canvas edit makes the canvas as the app does and changes a board, all or n
   expect(board.nodes.map((node: { position: { x: number } }) => node.position.x)).toEqual([96, 656, 1216]);
   const asset = board.nodes.find((node: { id: string }) => node.id === "ref").data;
   expect(asset.mediaType).toBe("image");
-  expect(file(".ohmygame/assets.json").assets[asset.assetId]).toEqual({ name: "hero.png", path: "hero.png", origin: "workspace" });
+  expect(file(".tibum/assets.json").assets[asset.assetId]).toEqual({ name: "hero.png", path: "hero.png", origin: "workspace" });
 
   // One bad edit and none apply.
-  const before = readFileSync(path.join(project, `.ohmygame/canvas/boards/${id}.json`), "utf8");
+  const before = readFileSync(path.join(project, `.tibum/canvas/boards/${id}.json`), "utf8");
   await expect(edit([{ op: "update", id: "hero", title: "Knight" }, { op: "update", id: "nope", title: "x" }])).rejects.toMatchObject({ body: { code: "invalid_input", message: "No edit was applied: The board has no node nope. Fix that edit and send the whole list again." } });
   await expect(edit([{ op: "add", type: "image", width: 300 }])).rejects.toMatchObject({ body: { message: expect.stringContaining("image nodes size to their content") } });
   // Sized as the app sizes them: 100 to 4096, and back to the default size when the size is taken off.
   await edit([{ op: "add", type: "text", id: "sized", data: { text: "x" } }, { op: "update", id: "sized", width: 420, height: 260, position: { x: 10, y: 20 } }]);
-  expect(file(`.ohmygame/canvas/boards/${id}.json`).nodes.find((node: { id: string }) => node.id === "sized")).toMatchObject({ width: 420, height: 260, position: { x: 10, y: 20 } });
+  expect(file(`.tibum/canvas/boards/${id}.json`).nodes.find((node: { id: string }) => node.id === "sized")).toMatchObject({ width: 420, height: 260, position: { x: 10, y: 20 } });
   await expect(edit([{ op: "update", id: "sized", width: 50 }])).rejects.toMatchObject({ body: { message: expect.stringContaining("Node sized: its width is 100 to 4096") } });
   await expect(edit([{ op: "update", id: "sized", height: 5000 }])).rejects.toMatchObject({ body: { message: expect.stringContaining("its height is 100 to 4096") } });
   await edit([{ op: "update", id: "sized", width: null, height: null }]);
-  expect(file(`.ohmygame/canvas/boards/${id}.json`).nodes.find((node: { id: string }) => node.id === "sized").width).toBeUndefined();
+  expect(file(`.tibum/canvas/boards/${id}.json`).nodes.find((node: { id: string }) => node.id === "sized").width).toBeUndefined();
   await edit([{ op: "remove", id: "sized" }]);
   await expect(edit([{ op: "connect", from: "note", to: "ref" }])).rejects.toMatchObject({ body: { message: expect.stringContaining("asset node can't read a text node") } });
-  expect(readFileSync(path.join(project, `.ohmygame/canvas/boards/${id}.json`), "utf8")).toBe(before);
+  expect(readFileSync(path.join(project, `.tibum/canvas/boards/${id}.json`), "utf8")).toBe(before);
 
   // Grouping, then removing the note: the image stops reading it and the group keeps what it held.
-  const ungrouped = file(`.ohmygame/canvas/boards/${id}.json`);
+  const ungrouped = file(`.tibum/canvas/boards/${id}.json`);
   const grouped = await edit([{ op: "group", ids: ["hero", "ref"], name: "Characters", id: "chars" }, { op: "remove", id: "note" }]);
-  const after = file(`.ohmygame/canvas/boards/${id}.json`);
+  const after = file(`.tibum/canvas/boards/${id}.json`);
   expect(after.nodes.map((node: { id: string; parentId?: string }) => `${node.id}${node.parentId ? `<${node.parentId}` : ""}`)).toEqual(["chars", "hero<chars", "ref<chars"]);
   expect(after.nodes[1].data.promptSource).toBeUndefined();
   expect(after.nodes[0]).toMatchObject({ type: "group", data: { name: "Characters" }, width: expect.any(Number), height: expect.any(Number) });
   // The edit it gives back undoes it exactly, and the undo's gives back the redo.
   const undo = (result: { data?: unknown }) => edit((result.data as { undo: unknown[] }).undo);
   const undone = await undo(grouped);
-  expect(file(`.ohmygame/canvas/boards/${id}.json`)).toEqual(ungrouped);
+  expect(file(`.tibum/canvas/boards/${id}.json`)).toEqual(ungrouped);
   await undo(undone);
-  expect(file(`.ohmygame/canvas/boards/${id}.json`)).toEqual(after);
+  expect(file(`.tibum/canvas/boards/${id}.json`)).toEqual(after);
   // A node put back as it was, even when another of a different type took its id.
   await undo(await edit([{ op: "remove", id: "ref" }, { op: "add", type: "text", id: "ref", width: 300, data: { text: "x" } }]));
-  expect(file(`.ohmygame/canvas/boards/${id}.json`)).toEqual(after);
+  expect(file(`.tibum/canvas/boards/${id}.json`)).toEqual(after);
   // Reparenting a node into a group added after it keeps the parent before its child and converts coordinates cleanly.
   await edit([
     { op: "add", type: "text", id: "solo", position: { x: 250, y: 180 }, data: { text: "hi" } },
     { op: "add", type: "group", id: "later-group", position: { x: 200, y: 100 }, width: 400, height: 300 },
   ]);
   const reparented = await edit([{ op: "update", id: "solo", parentId: "later-group" }]);
-  const withParent = file(`.ohmygame/canvas/boards/${id}.json`).nodes as { id: string; parentId?: string; position: { x: number; y: number } }[];
+  const withParent = file(`.tibum/canvas/boards/${id}.json`).nodes as { id: string; parentId?: string; position: { x: number; y: number } }[];
   expect(withParent.findIndex((n) => n.id === "later-group")).toBeLessThan(withParent.findIndex((n) => n.id === "solo"));
   expect(withParent.find((n) => n.id === "solo")).toMatchObject({ parentId: "later-group", position: { x: 50, y: 80 } });
   // Reparenting out of the group restores top-level coordinates.
   await edit([{ op: "update", id: "solo", parentId: null }]);
-  expect(file(`.ohmygame/canvas/boards/${id}.json`).nodes.find((n: { id: string }) => n.id === "solo")).toMatchObject({ position: { x: 250, y: 180 } });
-  expect(file(`.ohmygame/canvas/boards/${id}.json`).nodes.find((n: { id: string }) => n.id === "solo").parentId).toBeUndefined();
+  expect(file(`.tibum/canvas/boards/${id}.json`).nodes.find((n: { id: string }) => n.id === "solo")).toMatchObject({ position: { x: 250, y: 180 } });
+  expect(file(`.tibum/canvas/boards/${id}.json`).nodes.find((n: { id: string }) => n.id === "solo").parentId).toBeUndefined();
   await undo(reparented);
   await edit([{ op: "remove", id: "solo" }, { op: "remove", id: "later-group" }]);
   // Nothing but the canvas's own files was written, and no temporary file was left.
-  expect(readdirSync(path.join(project, ".ohmygame/canvas/boards"))).toEqual([`${id}.json`]);
-  expect(existsSync(path.join(project, ".ohmygame/canvas/documents"))).toBe(false);
+  expect(readdirSync(path.join(project, ".tibum/canvas/boards"))).toEqual([`${id}.json`]);
+  expect(existsSync(path.join(project, ".tibum/canvas/documents"))).toBe(false);
 });
 
 test("canvas boards adds, renames, moves and removes boards as the app does", async () => {
@@ -385,21 +385,21 @@ test("canvas boards adds, renames, moves and removes boards as the app does", as
   const added = await boards({ add: "  Bosses " });
   const id = (added.data as { board: string }).board;
   expect(added.text).toBe(`Added board ${id} "Bosses".`);
-  expect(file(`.ohmygame/canvas/boards/${id}.json`)).toEqual({ id, version: 2, viewport: { width: 1280, height: 720 }, nodes: [], edges: [] });
+  expect(file(`.tibum/canvas/boards/${id}.json`)).toEqual({ id, version: 2, viewport: { width: 1280, height: 720 }, nodes: [], edges: [] });
   expect((await boards({ board: id, move: "up" })).text).toBe(`Moved board ${id} "Bosses" to 2 of 3.`);
   expect((await boards({ board: id, rename: " " })).text).toBe(`Renamed board ${id} "Untitled".`);
-  expect(file(".ohmygame/canvas/index.json").boards.map((option: { name: string }) => option.name)).toEqual(["Untitled", "Untitled", "Levels"]);
+  expect(file(".tibum/canvas/index.json").boards.map((option: { name: string }) => option.name)).toEqual(["Untitled", "Untitled", "Levels"]);
   // Removing one leaves the rest of the canvas: its jobs, documents and files.
   expect((await boards({ board: "second", remove: true })).text).toBe('Removed board second "Levels".');
-  expect(existsSync(path.join(project, ".ohmygame/canvas/boards/second.json"))).toBe(false);
-  expect(existsSync(path.join(project, ".ohmygame/jobs/other-board.json"))).toBe(true);
+  expect(existsSync(path.join(project, ".tibum/canvas/boards/second.json"))).toBe(false);
+  expect(existsSync(path.join(project, ".tibum/jobs/other-board.json"))).toBe(true);
   await boards({ board: id, remove: true });
   await expect(boards({ board: BOARD, remove: true })).rejects.toMatchObject({ body: { code: "invalid_input", message: "The canvas keeps at least one board." } });
   await expect(boards({ board: BOARD, rename: "x", remove: true })).rejects.toMatchObject({ body: { message: "Give one of --add, --rename, --move or --remove." } });
   await expect(boards({ rename: "x" })).rejects.toMatchObject({ body: { message: "Say which board with --board." } });
   await expect(boards({ board: "nope", move: "down" })).rejects.toMatchObject({ body: { code: "not_found" } });
   // Up to a hundred, as the app allows.
-  write(".ohmygame/canvas/index.json", { version: 1, boards: Array.from({ length: 100 }, (_, n) => ({ id: `b${n}`, name: `B${n}` })), documents: [] });
+  write(".tibum/canvas/index.json", { version: 1, boards: Array.from({ length: 100 }, (_, n) => ({ id: `b${n}`, name: `B${n}` })), documents: [] });
   await expect(boards({ add: "One more" })).rejects.toMatchObject({ body: { message: "The canvas holds up to 100 boards." } });
 });
 
@@ -409,8 +409,8 @@ test("canvas import puts files on a board: media as their nodes, Markdown as a d
   writeFileSync(path.join(outside, "hero.png"), "png");
   writeFileSync(path.join(outside, "notes.md"), "# Plan\nA knight");
   writeFileSync(path.join(project, "jump.wav"), "wav");
-  mkdirSync(path.join(project, ".ohmygame/media/imported"), { recursive: true });
-  writeFileSync(path.join(project, ".ohmygame/media/imported/hero.png"), "an older hero");
+  mkdirSync(path.join(project, ".tibum/media/imported"), { recursive: true });
+  writeFileSync(path.join(project, ".tibum/media/imported/hero.png"), "an older hero");
   // A page's upload: kept under a made-up name, with its own name given.
   mkdirSync(path.join(temp, "home/uploads"), { recursive: true });
   const upload = path.join(temp, "home/uploads/0f1e.glb");
@@ -428,8 +428,8 @@ test("canvas import puts files on a board: media as their nodes, Markdown as a d
   ]);
   const path_ = (index: number) => data.assets[nodes[index]!.data.assetId as string]?.path;
   // Copied beside what is there, external Markdown copied into docs/, the project's own file used where it is, the upload moved in.
-  expect([path_(0), nodes[1]!.data.path, path_(2), path_(3)]).toEqual([".ohmygame/media/imported/hero-2.png", "docs/notes.md", "jump.wav", ".ohmygame/media/imported/robot.glb"]);
-  expect(readFileSync(path.join(project, ".ohmygame/media/imported/hero-2.png"), "utf8")).toBe("png");
+  expect([path_(0), nodes[1]!.data.path, path_(2), path_(3)]).toEqual([".tibum/media/imported/hero-2.png", "docs/notes.md", "jump.wav", ".tibum/media/imported/robot.glb"]);
+  expect(readFileSync(path.join(project, ".tibum/media/imported/hero-2.png"), "utf8")).toBe("png");
   expect(readFileSync(path.join(project, "docs/notes.md"), "utf8")).toBe("# Plan\nA knight");
   expect(existsSync(upload)).toBe(false);
   expect(data.documents).toEqual({ "docs/notes.md": { markdown: "# Plan\nA knight" } });
@@ -440,9 +440,9 @@ test("canvas import puts files on a board: media as their nodes, Markdown as a d
   expect(moved.position).not.toEqual({ x: 120, y: 60 });
   await client.run("canvas_edit", { edits: [{ op: "remove", id: moved.id }] });
 
-  // Importing a document from inside .ohmygame (even with uppercase casing) copies it into docs/ rather than referencing internal storage.
-  write(".OHMYGAME/draft.md", "# Internal draft");
-  const internalDoc = await client.run("canvas_import", { files: [".OHMYGAME/draft.md"] });
+  // Importing a document from inside .tibum (even with uppercase casing) copies it into docs/ rather than referencing internal storage.
+  write(".TIBUM/draft.md", "# Internal draft");
+  const internalDoc = await client.run("canvas_import", { files: [".TIBUM/draft.md"] });
   const internalId = (internalDoc.data as { added: string[] }).added[0]!;
   expect((await board()).data.board!.nodes.find((node) => node.id === internalId)?.data.path).toBe("docs/draft.md");
   await client.run("canvas_edit", { edits: [{ op: "remove", id: internalId }] });
@@ -454,8 +454,8 @@ test("canvas import puts files on a board: media as their nodes, Markdown as a d
     code: "invalid_input",
     message: expect.stringContaining("Levels: The archive can't be unpacked"),
   });
-  expect(readdirSync(path.join(project, ".ohmygame/media/imported")).sort()).toEqual(["hero-2.png", "hero-3.png", "hero.png", "robot.glb"]);
-  expect(readdirSync(path.join(project, ".ohmygame/media/files"))).toEqual([]);
+  expect(readdirSync(path.join(project, ".tibum/media/imported")).sort()).toEqual(["hero-2.png", "hero-3.png", "hero.png", "robot.glb"]);
+  expect(readdirSync(path.join(project, ".tibum/media/files"))).toEqual([]);
   expect((await board()).data.board!.nodes).toHaveLength(4);
 });
 
@@ -477,23 +477,23 @@ test("canvas import puts other files and folders on a board as file nodes, as th
   expect(imported.text).toMatch(/added 4 nodes\.\nAdded file-\w+ \(file "level\.pdf"\)\nAdded file-\w+ \(folder "Tiles"\)\nAdded file-\w+ \(file "one\.tmx"\)\nAdded file-\w+ \(folder "Sounds"\)$/);
   const { data } = await board();
   expect(data.board!.nodes.map((node) => node.data)).toEqual([
-    { path: ".ohmygame/media/files/level.pdf" },
-    { path: ".ohmygame/media/files/Tiles", directory: true },
+    { path: ".tibum/media/files/level.pdf" },
+    { path: ".tibum/media/files/Tiles", directory: true },
     { path: "maps/one.tmx" },
-    { path: ".ohmygame/media/files/Sounds", directory: true },
+    { path: ".tibum/media/files/Sounds", directory: true },
   ]);
-  expect(readFileSync(path.join(project, ".ohmygame/media/files/Tiles/grass.tsx"), "utf8")).toBe("<tileset/>");
-  expect(existsSync(path.join(project, ".ohmygame/media/files/Tiles/node_modules"))).toBe(false);
-  expect(readFileSync(path.join(project, ".ohmygame/media/files/Sounds/sfx/boom.txt"), "utf8")).toBe("boom");
+  expect(readFileSync(path.join(project, ".tibum/media/files/Tiles/grass.tsx"), "utf8")).toBe("<tileset/>");
+  expect(existsSync(path.join(project, ".tibum/media/files/Tiles/node_modules"))).toBe(false);
+  expect(readFileSync(path.join(project, ".tibum/media/files/Sounds/sfx/boom.txt"), "utf8")).toBe("boom");
   expect(existsSync(packed)).toBe(false);
   // The page shows each one's size, or how much a folder holds.
-  expect(data.files).toEqual({ ".ohmygame/media/files/level.pdf": { bytes: 8 }, ".ohmygame/media/files/Tiles": { items: 1 }, "maps/one.tmx": { bytes: 6 }, ".ohmygame/media/files/Sounds": { items: 2 } });
+  expect(data.files).toEqual({ ".tibum/media/files/level.pdf": { bytes: 8 }, ".tibum/media/files/Tiles": { items: 1 }, "maps/one.tmx": { bytes: 6 }, ".tibum/media/files/Sounds": { items: 2 } });
   // Again: beside the first, under a new name.
   await client.run("canvas_import", { files: [path.join(outside, "level.pdf"), path.join(outside, "Tiles")] });
-  expect(readdirSync(path.join(project, ".ohmygame/media/files")).sort()).toEqual(["Sounds", "Tiles", "Tiles-2", "level-2.pdf", "level.pdf"]);
+  expect(readdirSync(path.join(project, ".tibum/media/files")).sort()).toEqual(["Sounds", "Tiles", "Tiles-2", "level-2.pdf", "level.pdf"]);
   rmSync(path.join(project, "maps/one.tmx"));
   expect((await board()).data.files["maps/one.tmx"]).toEqual({ missing: true });
-  expect((await client.run("canvas_read", {})).text).toMatch(/- file-\w+ file "Tiles": folder \.ohmygame\/media\/files\/Tiles/);
+  expect((await client.run("canvas_read", {})).text).toMatch(/- file-\w+ file "Tiles": folder \.tibum\/media\/files\/Tiles/);
 });
 
 test("canvas read says what is on the canvas, for an agent to work on it", async () => {
@@ -502,10 +502,10 @@ test("canvas read says what is on the canvas, for an agent to work on it", async
   const text = (await client.run("canvas_read", {})).text;
   expect(text).toContain(`Board ${BOARD} "Untitled": 3 nodes`);
   // Its file isn't there: the agent is told, not shown a path as if it were.
-  expect(text).toContain('- ship image "Player ship": codex-cli/codex-image: Player ship → .ohmygame/media/generated/ship.png (file missing)\n');
-  mkdirSync(path.join(project, ".ohmygame/media/generated"), { recursive: true });
-  writeFileSync(path.join(project, ".ohmygame/media/generated/ship.png"), "png");
-  expect((await client.run("canvas_read", {})).text).toContain('- ship image "Player ship": codex-cli/codex-image: Player ship → .ohmygame/media/generated/ship.png\n');
+  expect(text).toContain('- ship image "Player ship": codex-cli/codex-image: Player ship → .tibum/media/generated/ship.png (file missing)\n');
+  mkdirSync(path.join(project, ".tibum/media/generated"), { recursive: true });
+  writeFileSync(path.join(project, ".tibum/media/generated/ship.png"), "png");
+  expect((await client.run("canvas_read", {})).text).toContain('- ship image "Player ship": codex-cli/codex-image: Player ship → .tibum/media/generated/ship.png\n');
   expect(text).toContain('- enemy image "Enemy ship": codex-cli/codex-image: Enemy ship [last run failed: The model refused]');
   expect(text).toContain("- note text: Enemies come down");
   const full = (await client.run("canvas_read", { nodes: ["enemy"] })).text;
@@ -518,7 +518,7 @@ test("canvas edit resolves library reference paths on media nodes, preserves ass
   writeFileSync(path.join(project, "art/hero.png"), "png1");
   writeFileSync(path.join(project, "art/style.webp"), "webp2");
   writeFileSync(path.join(project, "art/clip.mp4"), "mp4");
-  write(".ohmygame/assets.json", {
+  write(".tibum/assets.json", {
     version: 2,
     assets: { "gen-hero": { name: "hero.png", path: "art/hero.png", origin: "generated", prompt: "pixel hero" } },
   });
@@ -546,7 +546,7 @@ test("canvas edit resolves library reference paths on media nodes, preserves ass
   const vidRefs = vid.data.references as { type: string; assetId: string }[];
   expect(vidRefs).toEqual([{ type: "library", assetId: "gen-hero" }]);
   // Resolving a previously generated asset preserves its original provenance and prompt.
-  const registry = JSON.parse(readFileSync(path.join(project, ".ohmygame/assets.json"), "utf8")) as { assets: Record<string, { origin?: string; prompt?: string }> };
+  const registry = JSON.parse(readFileSync(path.join(project, ".tibum/assets.json"), "utf8")) as { assets: Record<string, { origin?: string; prompt?: string }> };
   expect(registry.assets["gen-hero"]).toMatchObject({ origin: "generated", prompt: "pixel hero" });
 
   // Non-image files (including video on a video node) and outside-project paths are refused without mutating the board.
@@ -574,13 +574,13 @@ test("failed canvas import leaves no orphan entries in assets.json and cleans up
   writeFileSync(badTsv, 'a\t"unclosed');
 
   await expect(client.run("canvas_import", { files: [outside, badTsv] })).rejects.toMatchObject({ body: { code: "invalid_input" } });
-  expect(existsSync(path.join(project, ".ohmygame/assets.json"))).toBe(false);
-  expect(existsSync(path.join(project, ".ohmygame/media/imported/external.png"))).toBe(false);
+  expect(existsSync(path.join(project, ".tibum/assets.json"))).toBe(false);
+  expect(existsSync(path.join(project, ".tibum/media/imported/external.png"))).toBe(false);
 
   // Also when importing onto a nonexistent board after copying a media file.
   seed();
-  const beforeAssets = readFileSync(path.join(project, ".ohmygame/assets.json"), "utf8");
+  const beforeAssets = readFileSync(path.join(project, ".tibum/assets.json"), "utf8");
   await expect(client.run("canvas_import", { files: [outside], board: "no-such-board" })).rejects.toMatchObject({ body: { code: "not_found" } });
-  expect(readFileSync(path.join(project, ".ohmygame/assets.json"), "utf8")).toBe(beforeAssets);
-  expect(existsSync(path.join(project, ".ohmygame/media/imported/external.png"))).toBe(false);
+  expect(readFileSync(path.join(project, ".tibum/assets.json"), "utf8")).toBe(beforeAssets);
+  expect(existsSync(path.join(project, ".tibum/media/imported/external.png"))).toBe(false);
 });

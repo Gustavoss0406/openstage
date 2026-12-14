@@ -1,11 +1,11 @@
-// Copied from OhMyGame packages/server/src/store.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
+// Copied from Tibum packages/server/src/store.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
 import { DatabaseSync } from "node:sqlite";
 import type {
   MultiplayerManifestConfig,
   MultiplayerSnapshot,
   TurnCommand,
   TurnCommandResult,
-} from "@ohmygame/game-sdk/protocol";
+} from "@tibum/game-sdk/protocol";
 
 export interface StoredMember {
   playerId: string;

@@ -361,7 +361,7 @@ export type ChatQuestionAnswers = Record<string, string[]>;
  * What a tool call (or a question about one) does, for a page to say in its own language; `title` says it in English.
  * `target`: the command line for command; the file for read, edit, write and list; the pattern for search; the query
  * for web_search; the URL for web_fetch; the request for helper. mcp: `server` and its tool's `name` (one of the
- * engine's entries when `server` is "ohmygame"). other: the tool's `name`.
+ * engine's entries when `server` is "tibum"). other: the tool's `name`.
  */
 export interface ChatStep {
   action: "command" | "read" | "edit" | "write" | "list" | "search" | "web_search" | "web_fetch" | "todo" | "helper" | "mcp" | "other";
@@ -523,8 +523,8 @@ export interface ChatDeltaEvent {
 }
 
 /**
- * A project's canvas as `canvas_board` reads it from OhMyGame's canvas files. Nodes and
- * edges are as the board file has them; the node kinds and their data are OhMyGame's, so they stay loosely typed.
+ * A project's canvas as `canvas_board` reads it from Tibum's canvas files. Nodes and
+ * edges are as the board file has them; the node kinds and their data are Tibum's, so they stay loosely typed.
  */
 export interface CanvasBoardData {
   boards: { id: string; name: string }[];
@@ -538,9 +538,9 @@ export interface CanvasBoardData {
   versions: Record<string, { assetId: string; at: string }[]>;
   /** The board's document nodes' files, by project-relative path: their Markdown (truncated when very long) or `missing` when the file is gone. */
   documents: Record<string, { markdown?: string; truncated?: boolean; missing?: true }>;
-  /** The game's main design document's project-relative path (`design` in ohmygame.json), when set and present. */
+  /** The game's main design document's project-relative path (`design` in tibum.json), when set and present. */
   mainDocument?: string;
-  /** The board's table nodes' tables, by table id (.ohmygame/canvas/tables/<id>.json); a file that can't be read is left out and said in `issues`. */
+  /** The board's table nodes' tables, by table id (.tibum/canvas/tables/<id>.json); a file that can't be read is left out and said in `issues`. */
   tables: Record<string, CanvasTable>;
   /** The board's file nodes' files and folders, by project path: a file's bytes, how many things a folder holds, or missing. */
   files: Record<string, { bytes?: number; items?: number; missing?: true }>;
@@ -548,7 +548,7 @@ export interface CanvasBoardData {
   issues: string[];
 }
 export type CanvasCell = string | number | boolean | null;
-/** A table as the OhMyGame app keeps it: columns and rows with ids, each row's cells by column id. */
+/** A table as the Tibum app keeps it: columns and rows with ids, each row's cells by column id. */
 export interface CanvasTable {
   version: 1;
   id: string;
@@ -624,7 +624,7 @@ export const EVENTS_BOOT_HEADER = "x-omg-boot";
 export const EVENTS_OLDEST_HEADER = "x-omg-oldest";
 export const EVENTS_LATEST_HEADER = "x-omg-latest";
 
-/** Files under the engine's home (`OMG_HOME`, or `~/.ohmygame`). */
+/** Files under the engine's home (`OMG_HOME`, or `~/.tibum`). */
 export const ENDPOINT_FILE = "run/endpoint.json";
 export const LOCK_FILE = "run/engine.lock";
 export const CATALOG_FILE = "catalog.json";
@@ -644,7 +644,7 @@ export interface PreviewChangedEvent {
   files: string[];
 }
 
-/** `project.changed`: project files or media assets under `.ohmygame/media/` changed, a moment after the last write. */
+/** `project.changed`: project files or media assets under `.tibum/media/` changed, a moment after the last write. */
 export interface ProjectChangedEvent {
   project: string;
   /** Up to 20, relative to the project. */
@@ -665,8 +665,8 @@ export interface BrowserChangedEvent {
 }
 
 /**
- * A project's default icon library, as OhMyGame's: a project without a picture of its own shows one of these on one
- * of `PROJECT_TONES` backgrounds, its choice (`"symbol"` in ohmygame.json, `omg project icon --symbol`) or one picked
+ * A project's default icon library, as Tibum's: a project without a picture of its own shows one of these on one
+ * of `PROJECT_TONES` backgrounds, its choice (`"symbol"` in tibum.json, `omg project icon --symbol`) or one picked
  * from its name. Keep the order: projects that haven't chosen keep theirs.
  */
 export const PROJECT_SYMBOLS = [
@@ -677,10 +677,10 @@ export const PROJECT_SYMBOLS = [
 export type ProjectSymbol = (typeof PROJECT_SYMBOLS)[number];
 /** How many backgrounds the library has. */
 export const PROJECT_TONES = 4;
-/** Default placeholder display title seeded into ohmygame.json on auto-named new projects. */
+/** Default placeholder display title seeded into tibum.json on auto-named new projects. */
 export const UNTITLED_PROJECT = "Untitled Project";
 
-/** The symbol and tone a project shows: what it chose, else one picked from its name (FNV-1a, as OhMyGame's from its id). */
+/** The symbol and tone a project shows: what it chose, else one picked from its name (FNV-1a, as Tibum's from its id). */
 export function projectSymbol(name: string, chosen?: { icon?: string; tone?: number }): { icon: ProjectSymbol; tone: number } {
   let hash = 2166136261;
   for (const character of name) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619) >>> 0;

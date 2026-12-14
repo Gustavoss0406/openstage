@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { createMultiplayerServer } from "@ohmygame/server";
+import { createMultiplayerServer } from "@tibum/server";
 import { checkClientAddressOptions, clientAddress, trustForwardingHeaders } from "../server/src/client-address.js";
 
 describe("client addresses", () => {
@@ -30,7 +30,7 @@ describe("client addresses", () => {
   });
 
   it("limits guests per real client, and a forged header buys no more", async () => {
-    const directory = await mkdtemp(path.join(tmpdir(), "ohmygame-client-address-"));
+    const directory = await mkdtemp(path.join(tmpdir(), "tibum-client-address-"));
     const start = async (clientIpHeader?: string) => {
       const service = createMultiplayerServer({
         deployments: [],

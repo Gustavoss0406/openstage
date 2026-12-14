@@ -1,6 +1,6 @@
-// OhMyGame's page components, version 1, stable: it only grows. Load them once:
+// Tibum's page components, version 1, stable: it only grows. Load them once:
 //
-//   <script type="module" src="/_ohmygame/ui/1/index.js"></script>
+//   <script type="module" src="/_tibum/ui/1/index.js"></script>
 import "./layout.js";
 import "./navigation.js";
 import "./feedback.js";

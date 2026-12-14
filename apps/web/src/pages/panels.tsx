@@ -1,4 +1,4 @@
-// The panels a project can show and where they are, as OhMyGame's panel layout (panel-layout.tsx,
+// The panels a project can show and where they are, as Tibum's panel layout (panel-layout.tsx,
 // workspace-layout.ts). Built-in and plugin panels are in one registry; the layout
 // puts them in four areas (left, center, right, bottom), each a group of tabs. Tabs drag to another area, or to a
 // side with nothing in it yet; the layout is plain data, kept for each project. On a phone the panels share one area.
@@ -96,7 +96,7 @@ const SIZES: Record<AreaId, number> = { left: 380, center: 0, right: 280, bottom
 const MIN_SIZE = 200;
 const SIDE_MIN = 160;
 const CENTER_MIN = 320;
-/** The gap between areas, --dock-gap in OhMyGame's panel-layout.css. */
+/** The gap between areas, --dock-gap in Tibum's panel-layout.css. */
 const GAP = 8;
 
 /** Where a panel opens when it isn't in the layout: the chat on the left, the rest in the middle. */
@@ -158,7 +158,7 @@ export function visiblePanels(layout: Layout, maximized?: AreaId): PanelId[] {
 
 // Each project keeps its layout; one without its own starts from the latest any project kept, each area's front
 // tab left to its default.
-const LATEST_KEY = "ohmygame:layout";
+const LATEST_KEY = "tibum:layout";
 const VERSION = 1;
 
 function readLayout(key: string): Layout | undefined {
@@ -679,7 +679,7 @@ export function Dock({
               onPick={(id) => add(id, area)}
             />
           ) : null}
-          {/* There even when empty: it takes the room, so Maximize stays at the end, as OhMyGame's. */}
+          {/* There even when empty: it takes the room, so Maximize stays at the end, as Tibum's. */}
           <div className="dock-toolbar">{toolbar ? <div className="dock-view-toolbar">{toolbar}</div> : null}</div>
           {canMax ? (
             <IconButton size="sm" className="dock-maximize" label={t(max ? "panels.restore" : "panels.maximize")} onClick={toggleMax}>

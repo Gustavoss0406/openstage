@@ -52,7 +52,7 @@ function collect(folder: string, version: string, platforms: string[], macUpdate
     if (!PLATFORMS.includes(platform)) fail(`Unknown platform ${platform}.`);
     if (platform.startsWith("darwin-")) {
       const arch = platform.endsWith("-arm64") ? "arm64" : "x64";
-      const base = `OhMyGame-${version}-${arch}`;
+      const base = `Tibum-${version}-${arch}`;
       const dmg = `${base}.dmg`;
       const archive = `${base}.app.tar.gz`;
       const versionFile = `omg-${platform}.version`;

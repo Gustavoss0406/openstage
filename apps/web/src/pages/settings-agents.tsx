@@ -54,7 +54,7 @@ export interface AgentRow {
   install?: { command: string; url: string; signIn: string };
   /** What it needs before its own models answer: its program signed in, or (Pi) a language model's key. */
   needs?: "signIn" | "key";
-  /** Sign-in state and account label when reported by the agent's CLI (or OhMyGame for Pi). */
+  /** Sign-in state and account label when reported by the agent's CLI (or Tibum for Pi). */
   signedIn?: boolean;
   account?: string;
   authDetail?: string;
@@ -62,10 +62,10 @@ export interface AgentRow {
   program?: string | null;
   programSet?: string | null;
   programFixed?: boolean;
-  identifyAsOhMyGame?: boolean;
+  identifyAsTibum?: boolean;
 }
 
-/** "2.1.337 (Claude Code)" or "codex-cli 0.172.0" as OhMyGame shows them: v2.1.337. */
+/** "2.1.337 (Claude Code)" or "codex-cli 0.172.0" as Tibum shows them: v2.1.337. */
 const shortVersion = (version?: string) => {
   const number = version?.match(/\d+(?:\.\d+)+/)?.[0];
   return number ? `v${number}` : version;
@@ -144,7 +144,7 @@ export function Agents({ detail }: { detail?: string }) {
       setToggling(undefined);
     }
   };
-  // Only the agents on this computer (or pointed to in Settings), as OhMyGame's; one not installed is a plugin's or a
+  // Only the agents on this computer (or pointed to in Settings), as Tibum's; one not installed is a plugin's or a
   // program to install, which the chat says how to when no agent is here; the last row says where they come from.
   const here = agents.filter((agent) => agent.installed || agent.programSet);
   return (
@@ -247,7 +247,7 @@ function AgentPage({ agent, agents, limits, state }: { agent: AgentRow; agents: 
     if (savingClaudeClient.current) return;
     savingClaudeClient.current = true;
     try {
-      await run(() => engine.run("config_set", { key: "chat.claude.identifyAsOhMyGame", value: enabled ? "on" : "off" }, { yes: true }));
+      await run(() => engine.run("config_set", { key: "chat.claude.identifyAsTibum", value: enabled ? "on" : "off" }, { yes: true }));
     } finally {
       savingClaudeClient.current = false;
     }
@@ -262,7 +262,7 @@ function AgentPage({ agent, agents, limits, state }: { agent: AgentRow; agents: 
   };
   // A program set in Settings may not be on the PATH: sign in with it.
   const signIn = agent.programSet ? agent.install?.signIn.replace(/^\S+/, agent.programSet) : agent.install?.signIn;
-  const hasOptions = agent.identifyAsOhMyGame !== undefined || agent.program !== undefined;
+  const hasOptions = agent.identifyAsTibum !== undefined || agent.program !== undefined;
   return (
     <div className="settings-agent-detail">
       <header className="settings-detail-head">
@@ -320,9 +320,9 @@ function AgentPage({ agent, agents, limits, state }: { agent: AgentRow; agents: 
       ) : null}
       {hasOptions ? (
         <Group title={t("settings.agentOptions")}>
-          {agent.identifyAsOhMyGame !== undefined ? (
+          {agent.identifyAsTibum !== undefined ? (
             <Row title={t("settings.claudeClient")} description={t("settings.claudeClientHint")}>
-              <Switch checked={agent.identifyAsOhMyGame} label={t("settings.claudeClient")} onChange={(on) => void changeClaudeClient(on)} />
+              <Switch checked={agent.identifyAsTibum} label={t("settings.claudeClient")} onChange={(on) => void changeClaudeClient(on)} />
             </Row>
           ) : null}
           {agent.program !== undefined ? (
@@ -349,7 +349,7 @@ function AgentPage({ agent, agents, limits, state }: { agent: AgentRow; agents: 
 /** At most this many characters, as the engine's chat.instructions check. */
 const INSTRUCTIONS_MAX = 4000;
 
-/** Settings › Agents: the person's own instructions, which every chat's agent gets after OhMyGame's (`chat.instructions`). */
+/** Settings › Agents: the person's own instructions, which every chat's agent gets after Tibum's (`chat.instructions`). */
 function AgentInstructions() {
   const config = useConfig();
   const saved = config.value("chat.instructions") ?? "";
@@ -397,7 +397,7 @@ function AgentInstructions() {
   );
 }
 
-/** What this computer has for OhMyGame (`omg doctor`), checked again on asking, and the bundle for a problem report: in About. */
+/** What this computer has for Tibum (`omg doctor`), checked again on asking, and the bundle for a problem report: in About. */
 export function Diagnostics() {
   const local = isLocal();
   const [checks, setChecks] = useState<Check[]>();

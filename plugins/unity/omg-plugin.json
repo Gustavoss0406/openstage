@@ -12,6 +12,6 @@
       "find": ["/Applications/Unity/Hub/Editor/*/Unity.app/Contents/MacOS/Unity", "~/Applications/Unity/Hub/Editor/*/Unity.app/Contents/MacOS/Unity", "~/Unity/Hub/Editor/*/Editor/Unity", "/opt/unity/Hub/Editor/*/Editor/Unity", "C:/Program Files/Unity/Hub/Editor/*/Editor/Unity.exe"]
     }
   },
-  "web": { "when": "ProjectSettings/ProjectVersion.txt", "build": "export", "folder": ".ohmygame/build/web" },
+  "web": { "when": "ProjectSettings/ProjectVersion.txt", "build": "export", "folder": ".tibum/build/web" },
   "entries": "./entries.mjs"
 }

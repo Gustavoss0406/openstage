@@ -1,4 +1,4 @@
-// Copied from OhMyGame packages/server/src/service.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
+// Copied from Tibum packages/server/src/service.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
 import { randomUUID } from "node:crypto";
 import express from "express";
 import { matchMaker, Server } from "@colyseus/core";
@@ -12,13 +12,13 @@ import {
   negotiateProtocolVersion,
   sameMultiplayerConfig,
   type MultiplayerManifestConfig,
-} from "@ohmygame/game-sdk/protocol";
+} from "@tibum/game-sdk/protocol";
 import { MultiplayerAuth, type MultiplayerAuthOptions } from "./auth.ts";
 import { RoomStore, type StoredRoom } from "./store.ts";
 import { GameRoom, ROOM_IDLE_MS, ROUND_RESTART_MS, type RoomIdentity } from "./turn-room.ts";
 import { resolveGameAdapter, type GameAdapter } from "./adapters.ts";
 import { mountGameData, type GameDataOptions } from "./game-data-routes.ts";
-import { HOST_MESSAGE_MAX_BYTES } from "@ohmygame/game-sdk/host";
+import { HOST_MESSAGE_MAX_BYTES } from "@tibum/game-sdk/host";
 import { createLocalAccounts, mountGameDataViewer } from "./local-accounts.ts";
 import { checkClientAddressOptions, clientAddress, trustForwardingHeaders, type ClientAddressOptions } from "./client-address.ts";
 import { deploymentFor, isDeploymentRequest, type DeploymentRegistrationOptions } from "./deployment-registration.ts";

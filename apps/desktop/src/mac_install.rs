@@ -1,4 +1,4 @@
-//! The self-contained macOS app owns its bundled CLI and can link `omg` / `ohmygame` into `~/.local/bin` or relaunch
+//! The self-contained macOS app owns its bundled CLI and can link `omg` / `tibum` into `~/.local/bin` or relaunch
 //! itself from its own volume after an engine-driven update replaces the bundle.
 use std::fs;
 use std::os::unix::fs::symlink;
@@ -27,23 +27,23 @@ pub fn restart_on_exit(app: &AppHandle) {
         .stderr(Stdio::null())
         .spawn()
     {
-        eprintln!("Could not reopen OhMyGame: {err}");
+        eprintln!("Could not reopen Tibum: {err}");
     }
 }
 
 /// Schedules a clean relaunch of the current bundle executable and exits this shell so `restart_on_exit` spawns it.
 pub fn schedule_relaunch(app: &AppHandle) -> Result<(), String> {
     let exe = bundled_cli()
-        .map(|cli| cli.with_file_name("ohmygame-desktop"))
+        .map(|cli| cli.with_file_name("tibum-desktop"))
         .or_else(|| std::env::current_exe().ok())
         .filter(|path| path.is_file())
-        .ok_or_else(|| "Could not find OhMyGame to reopen.".to_owned())?;
+        .ok_or_else(|| "Could not find Tibum to reopen.".to_owned())?;
     *RESTART.lock().expect("restart lock") = Some(exe);
     app.exit(0);
     Ok(())
 }
 
-/// The `omg` executable bundled inside `OhMyGame.app/Contents/MacOS/omg`, when running from a self-contained app.
+/// The `omg` executable bundled inside `Tibum.app/Contents/MacOS/omg`, when running from a self-contained app.
 pub fn bundled_cli() -> Option<PathBuf> {
     let exe = fs::canonicalize(std::env::current_exe().ok()?).ok()?;
     let bin = exe.parent()?;
@@ -92,7 +92,7 @@ pub fn check_engine() -> Result<(), String> {
         .parent()
         .and_then(|macos| macos.parent())
         .map(|contents| contents.join("Resources/omg/VERSION"))
-        .ok_or_else(|| "Could not locate OhMyGame's bundled version.".to_owned())?;
+        .ok_or_else(|| "Could not locate Tibum's bundled version.".to_owned())?;
     let version = fs::read_to_string(version_path).map_err(|err| err.to_string())?;
     let bundled_version = version.trim();
     if status["desktopRuntime"]
@@ -106,16 +106,16 @@ pub fn check_engine() -> Result<(), String> {
         return Ok(());
     }
     Err(if super::chinese() {
-        "另一个 OhMyGame 正在使用这个数据目录。请在旧版退出应用，运行旧版 omg stop，再重新打开此应用。"
+        "另一个 Tibum 正在使用这个数据目录。请在旧版退出应用，运行旧版 omg stop，再重新打开此应用。"
     } else {
-        "Another OhMyGame is using these settings. Quit the other app, run its omg stop command, then reopen this app."
+        "Another Tibum is using these settings. Quit the other app, run its omg stop command, then reopen this app."
     }
     .to_owned())
 }
 
-/// True when a resolved symlink target clearly belongs to an OhMyGame installation (safe to repoint).
-fn is_ohmygame_link(resolved: &Path) -> bool {
-    resolved.ends_with("OhMyGame.app/Contents/MacOS/omg") || resolved.ends_with("omg/bin/omg")
+/// True when a resolved symlink target clearly belongs to a Tibum installation (safe to repoint).
+fn is_tibum_link(resolved: &Path) -> bool {
+    resolved.ends_with("Tibum.app/Contents/MacOS/omg") || resolved.ends_with("omg/bin/omg")
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -124,12 +124,12 @@ pub struct InstallCliOutcome {
     pub skipped: Vec<&'static str>,
 }
 
-/// Links both `omg` and `ohmygame` in `bin_dir` to `cli`, replacing stale OhMyGame symlinks without touching unrelated
+/// Links both `omg` and `tibum` in `bin_dir` to `cli`, replacing stale Tibum symlinks without touching unrelated
 /// commands (`docs/decisions.md`).
 pub fn install_cli_links(bin_dir: &Path, cli: &Path) -> Result<InstallCliOutcome, std::io::Error> {
     fs::create_dir_all(bin_dir)?;
     let mut outcome = InstallCliOutcome::default();
-    for name in ["omg", "ohmygame"] {
+    for name in ["omg", "tibum"] {
         let link = bin_dir.join(name);
         match fs::symlink_metadata(&link) {
             Ok(meta) if meta.file_type().is_symlink() => {
@@ -139,7 +139,7 @@ pub fn install_cli_links(bin_dir: &Path, cli: &Path) -> Result<InstallCliOutcome
                     outcome.linked.push(name);
                     continue;
                 }
-                if !is_ohmygame_link(&resolved) {
+                if !is_tibum_link(&resolved) {
                     outcome.skipped.push(name);
                     continue;
                 }
@@ -171,10 +171,10 @@ pub fn install_cli(app: &AppHandle) {
         .and_then(|home| install_cli_links(&home.join(".local/bin"), &cli));
     let message = match result {
         Ok(outcome) if outcome.skipped.is_empty() && zh => {
-            "已在 ~/.local/bin 安装 omg 和 ohmygame。请确认终端的 PATH 包含该目录。".to_owned()
+            "已在 ~/.local/bin 安装 omg 和 tibum。请确认终端的 PATH 包含该目录。".to_owned()
         }
         Ok(outcome) if outcome.skipped.is_empty() => {
-            "Installed omg and ohmygame in ~/.local/bin. Make sure this directory is on your terminal's PATH.".to_owned()
+            "Installed omg and tibum in ~/.local/bin. Make sure this directory is on your terminal's PATH.".to_owned()
         }
         Ok(outcome) if outcome.linked.is_empty() && zh => format!(
             "未修改 ~/.local/bin：{} 已被其他程序占用。",
@@ -195,7 +195,7 @@ pub fn install_cli(app: &AppHandle) {
         Err(err) if zh => format!("无法安装 omg 到 ~/.local/bin。请检查权限或处理已有的 omg 命令。\n{err}"),
         Err(err) => format!("Could not install omg in ~/.local/bin. Check permissions or resolve the existing omg command.\n{err}"),
     };
-    super::webkit::alert_message("OhMyGame", &message);
+    super::webkit::alert_message("Tibum", &message);
 }
 
 #[cfg(test)]
@@ -214,37 +214,37 @@ mod tests {
     fn install_cli_links_creates_both_aliases_replaces_stale_and_leaves_unrelated() {
         let root = temp_dir("links");
         let bin = root.join("bin");
-        let app_cli = root.join("OhMyGame.app/Contents/MacOS/omg");
+        let app_cli = root.join("Tibum.app/Contents/MacOS/omg");
         fs::create_dir_all(app_cli.parent().unwrap()).unwrap();
         fs::write(&app_cli, "#!/bin/sh\n").unwrap();
 
-        // Fresh install links both omg and ohmygame.
+        // Fresh install links both omg and tibum.
         let fresh = install_cli_links(&bin, &app_cli).unwrap();
-        assert_eq!(fresh, InstallCliOutcome { linked: vec!["omg", "ohmygame"], skipped: vec![] });
+        assert_eq!(fresh, InstallCliOutcome { linked: vec!["omg", "tibum"], skipped: vec![] });
         assert_eq!(fs::read_link(bin.join("omg")).unwrap(), app_cli);
-        assert_eq!(fs::read_link(bin.join("ohmygame")).unwrap(), app_cli);
+        assert_eq!(fs::read_link(bin.join("tibum")).unwrap(), app_cli);
 
         // Re-running is idempotent, including through a relative symlink to the same CLI.
         let again = install_cli_links(&bin, &app_cli).unwrap();
-        assert_eq!(again, InstallCliOutcome { linked: vec!["omg", "ohmygame"], skipped: vec![] });
+        assert_eq!(again, InstallCliOutcome { linked: vec!["omg", "tibum"], skipped: vec![] });
         fs::remove_file(bin.join("omg")).unwrap();
-        symlink(Path::new("../OhMyGame.app/Contents/MacOS/omg"), bin.join("omg")).unwrap();
+        symlink(Path::new("../Tibum.app/Contents/MacOS/omg"), bin.join("omg")).unwrap();
         let relative = install_cli_links(&bin, &app_cli).unwrap();
-        assert_eq!(relative, InstallCliOutcome { linked: vec!["omg", "ohmygame"], skipped: vec![] });
-        assert_eq!(fs::read_link(bin.join("omg")).unwrap(), Path::new("../OhMyGame.app/Contents/MacOS/omg"));
+        assert_eq!(relative, InstallCliOutcome { linked: vec!["omg", "tibum"], skipped: vec![] });
+        assert_eq!(fs::read_link(bin.join("omg")).unwrap(), Path::new("../Tibum.app/Contents/MacOS/omg"));
 
-        // Older install.sh symlink or previous OhMyGame.app symlink is replaced cleanly without EEXIST.
+        // Older install.sh symlink or previous Tibum.app symlink is replaced cleanly without EEXIST.
         let old_cli = root.join("share/omg/bin/omg");
         fs::create_dir_all(old_cli.parent().unwrap()).unwrap();
         fs::write(&old_cli, "#!/bin/sh\n").unwrap();
         fs::remove_file(bin.join("omg")).unwrap();
-        fs::remove_file(bin.join("ohmygame")).unwrap();
+        fs::remove_file(bin.join("tibum")).unwrap();
         symlink(&old_cli, bin.join("omg")).unwrap();
-        symlink(root.join("Moved/OhMyGame.app/Contents/MacOS/omg"), bin.join("ohmygame")).unwrap();
+        symlink(root.join("Moved/Tibum.app/Contents/MacOS/omg"), bin.join("tibum")).unwrap();
         let replaced = install_cli_links(&bin, &app_cli).unwrap();
-        assert_eq!(replaced, InstallCliOutcome { linked: vec!["omg", "ohmygame"], skipped: vec![] });
+        assert_eq!(replaced, InstallCliOutcome { linked: vec!["omg", "tibum"], skipped: vec![] });
         assert_eq!(fs::read_link(bin.join("omg")).unwrap(), app_cli);
-        assert_eq!(fs::read_link(bin.join("ohmygame")).unwrap(), app_cli);
+        assert_eq!(fs::read_link(bin.join("tibum")).unwrap(), app_cli);
 
         // An unrelated regular file or relative symlink to another tool is never overwritten.
         fs::remove_file(bin.join("omg")).unwrap();
@@ -252,12 +252,12 @@ mod tests {
         let other_dir = root.join("other");
         fs::create_dir_all(&other_dir).unwrap();
         fs::write(other_dir.join("omg"), "other").unwrap();
-        fs::remove_file(bin.join("ohmygame")).unwrap();
-        symlink(Path::new("../other/omg"), bin.join("ohmygame")).unwrap();
+        fs::remove_file(bin.join("tibum")).unwrap();
+        symlink(Path::new("../other/omg"), bin.join("tibum")).unwrap();
         let guarded = install_cli_links(&bin, &app_cli).unwrap();
-        assert_eq!(guarded, InstallCliOutcome { linked: vec![], skipped: vec!["omg", "ohmygame"] });
+        assert_eq!(guarded, InstallCliOutcome { linked: vec![], skipped: vec!["omg", "tibum"] });
         assert_eq!(fs::read_to_string(bin.join("omg")).unwrap(), "other tool");
-        assert_eq!(fs::read_link(bin.join("ohmygame")).unwrap(), Path::new("../other/omg"));
+        assert_eq!(fs::read_link(bin.join("tibum")).unwrap(), Path::new("../other/omg"));
 
         let _ = fs::remove_dir_all(&root);
     }
@@ -276,7 +276,7 @@ mod tests {
     #[test]
     fn can_auto_stop_engine_allows_idle_replaced_or_orphaned_bundle_and_refuses_busy_or_live_other() {
         let root = temp_dir("auto-stop");
-        let bundled_node = root.join("OhMyGame.app/Contents/MacOS/node");
+        let bundled_node = root.join("Tibum.app/Contents/MacOS/node");
         let other_node = root.join("Other.app/Contents/MacOS/node");
         let deleted_node = root.join("Deleted.app/Contents/MacOS/node");
         fs::create_dir_all(bundled_node.parent().unwrap()).unwrap();

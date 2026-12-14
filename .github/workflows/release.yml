@@ -2,7 +2,7 @@ name: Release
 
 # A tag like v0.2.0 (the version in packages/engine/src/core/version.ts and crates/omg/Cargo.toml) packages omg for each
 # platform, puts the packages, install.sh, install.ps1 and SHA256SUMS on a draft Release, and copies them to the
-# mirror's folder for that version (R2, updates.ohmygame.ai/desktop/omg/v<version>/). Publishing the Release is the
+# mirror's folder for that version (R2, updates.tibum.app/desktop/omg/v<version>/). Publishing the Release is the
 # maintainer's step; when a Release that isn't a pre-release is published, its files become the mirror's latest/,
 # which install.sh, install.ps1 and `omg update` read first (GitHub's latest Release after it). The same steps on
 # one computer: scripts/release.ts.
@@ -97,7 +97,7 @@ jobs:
         env:
           OMG_DEFAULT_AUTH_URL: ${{ vars.OMG_DEFAULT_AUTH_URL || vars.VITE_SUPABASE_URL }}
           OMG_DEFAULT_AUTH_KEY: ${{ vars.OMG_DEFAULT_AUTH_KEY || vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
-          OMG_DEFAULT_CLOUD_URL: ${{ vars.OMG_DEFAULT_CLOUD_URL || 'https://cloud.ohmygame.ai' }}
+          OMG_DEFAULT_CLOUD_URL: ${{ vars.OMG_DEFAULT_CLOUD_URL || 'https://cloud.tibum.app' }}
           OMG_DEFAULT_GAMES_URL: ${{ vars.OMG_DEFAULT_GAMES_URL }}
           OMG_MAC_UPDATE_PUBKEY: ${{ runner.os == 'macOS' && vars.OMG_MAC_UPDATE_PUBKEY || '' }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ runner.os == 'macOS' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
@@ -117,8 +117,8 @@ jobs:
         with:
           name: omg-win32-x64-setup
           path: |
-            ${{ runner.temp }}/release/OhMyGame-*-win-x64-setup.exe
-            ${{ runner.temp }}/release/OhMyGame-*-win-x64-setup.exe.sha256
+            ${{ runner.temp }}/release/Tibum-*-win-x64-setup.exe
+            ${{ runner.temp }}/release/Tibum-*-win-x64-setup.exe.sha256
           if-no-files-found: error
 
   release:
@@ -161,7 +161,7 @@ jobs:
             --cache-control "public,max-age=86400" \
             --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --no-progress
           curl -fsS "${DESKTOP_UPDATE_URL%/}/omg/$GITHUB_REF_NAME/SHA256SUMS?run=$GITHUB_RUN_ID" | cmp - "$RUNNER_TEMP/release/SHA256SUMS"
-      - run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "OhMyGame ${GITHUB_REF_NAME#v}" --generate-notes "$RUNNER_TEMP"/release/*
+      - run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Tibum ${GITHUB_REF_NAME#v}" --generate-notes "$RUNNER_TEMP"/release/*
         env:
           GH_TOKEN: ${{ github.token }}
 

@@ -9,7 +9,7 @@ import { build, defineConfig, type Plugin } from "vite";
 const engine = process.env.OMG_ENGINE_URL ?? "http://127.0.0.1:0";
 
 /**
- * `virtual:plugin-ui`: OhMyGame's page components (sdk/plugin-ui, published as @ohmygame/plugin-ui) as one module and
+ * `virtual:plugin-ui`: Tibum's page components (sdk/plugin-ui, published as @tibum/plugin-ui) as one module and
  * its stylesheet, for a plugin page that asks for them (pages/plugin-panel.tsx). A page has no origin to load files
  * from, so they go in as text. They come from this repository, so the app ships the ones its pages are tested with.
  */

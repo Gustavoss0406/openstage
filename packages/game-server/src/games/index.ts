@@ -1,4 +1,4 @@
-// Copied from OhMyGame packages/games/src/index.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
+// Copied from Tibum packages/games/src/index.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
 import type { GameAdapter } from "../server/exports.ts";
 import { createArenaAdapter } from "./arena.ts";
 import { createGomokuAdapter } from "./gomoku.ts";
@@ -12,7 +12,7 @@ export { createRoamAdapter, ROAM_UNITS_PER_SECOND, spawnRoamPlayer, stepRoam } f
 export { createStonesAdapter } from "./stones.ts";
 export { MATCH_WINS } from "./match-board.ts";
 
-/** The rules OhMyGame offers its games. The service runs only the rules it is given. */
+/** The rules Tibum offers its games. The service runs only the rules it is given. */
 export type BuiltInAdapterId = "gomoku" | "stones" | "arena" | "roam";
 export const BUILT_IN_ADAPTER_IDS: readonly BuiltInAdapterId[] = ["gomoku", "stones", "arena", "roam"];
 

@@ -1,5 +1,5 @@
 // Stand-ins for the services the engine talks to, written from their real contracts: Supabase Auth's HTTP API
-// and the cloud's publish v1 API (ohmygame-cloud apps/api). Used by the tests and by
+// and the cloud's publish v1 API (tibum-cloud apps/api). Used by the tests and by
 // scripts/web-flows.ts. On 127.0.0.1, random ports; close them when done.
 import { execFileSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
@@ -314,7 +314,7 @@ export async function fakeCloud(): Promise<FakeCloud> {
     description: `${game.title}, a game by ${game.author}`,
     deploymentId: "deployment-1",
     playUrl: `${fake.url}/play/${game.id}/`,
-    pageUrl: `https://ohmygame.example/g/${game.id}`,
+    pageUrl: `https://tibum.example/g/${game.id}`,
     ...(game.cover ? { coverUrl: `${fake.url}/covers/${game.id}.png` } : {}),
     publishedAt: new Date(Date.UTC(2026, 11, 1) - index * 86_400_000).toISOString(),
     firstListedAt: new Date(Date.UTC(2026, 10, 1) - index * 86_400_000).toISOString(),
@@ -333,7 +333,7 @@ export async function fakeCloud(): Promise<FakeCloud> {
     if (request.method === "GET" && url.pathname === "/v1/community/games") {
       const mine = [...fake.games.values()]
         .filter((game) => game.listed && game.deployments.length)
-        .map((game) => ({ id: game.id, title: game.title, description: game.description ?? "", deploymentId: `deployment-${game.deployments.length}`, playUrl: `${fake.url}/play/${game.id}/`, pageUrl: `https://ohmygame.example/g/${game.name ?? game.id}`, publishedAt: game.updatedAt, author: { id: FAKE_USER.id, displayName: FAKE_USER.name }, stats: { viewCount: 0, likeCount: 0 } }));
+        .map((game) => ({ id: game.id, title: game.title, description: game.description ?? "", deploymentId: `deployment-${game.deployments.length}`, playUrl: `${fake.url}/play/${game.id}/`, pageUrl: `https://tibum.example/g/${game.name ?? game.id}`, publishedAt: game.updatedAt, author: { id: FAKE_USER.id, displayName: FAKE_USER.name }, stats: { viewCount: 0, likeCount: 0 } }));
       const others = fake.others.map((game, index) => other(game, index, url.searchParams.get("metrics") === "true", !!request.headers.authorization));
       // All of them unless a limit is asked for, as the cloud's.
       return json(200, [...mine, ...others].slice(0, Number(url.searchParams.get("limit")) || undefined));
@@ -389,7 +389,7 @@ export async function fakeCloud(): Promise<FakeCloud> {
         return json(200, stats);
       }
     }
-    // Another person's game itself: a page with its title, enough to see it play in OhMyGame.
+    // Another person's game itself: a page with its title, enough to see it play in Tibum.
     const play = /^\/play\/([\w-]+)\/$/.exec(url.pathname);
     const playing = play && fake.others.find((game) => game.id === play[1]);
     if (request.method === "GET" && playing) {
@@ -455,7 +455,7 @@ export async function fakeCloud(): Promise<FakeCloud> {
       const parsed = JSON.parse(received.toString("utf8") || "{}") as { displayName?: string };
       const name = (parsed.displayName ?? "").normalize("NFC").replace(/\s+/gu, " ").trim();
       if (!name || Array.from(name).length > 24) return json(400, { error: "name_invalid", message: "Display name must be 1 to 24 characters." });
-      if (name.toLowerCase().includes("official") || name.toLowerCase().includes("ohmygame")) return json(400, { error: "name_reserved", message: "This display name is reserved." });
+      if (name.toLowerCase().includes("official") || name.toLowerCase().includes("tibum")) return json(400, { error: "name_reserved", message: "This display name is reserved." });
       profileName = name;
       return json(200, { data: { id: FAKE_USER.id, displayName: name } });
     }
@@ -475,7 +475,7 @@ export async function fakeCloud(): Promise<FakeCloud> {
         return json(400, { error: "invalid_request", message: "No Stripe billing account is connected." });
       return json(200, { data: { url: "https://billing.stripe.com/p/session/bps_test_123" } });
     }
-    // The account's 30-day usage, 20 requests a page, matching ohmygame-cloud staging (subscription-only, no wallet balance).
+    // The account's 30-day usage, 20 requests a page, matching tibum-cloud staging (subscription-only, no wallet balance).
     if (request.method === "GET" && url.pathname === "/api/usage") {
       const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
       const pages = Math.max(1, Math.ceil(fake.usage.logs.length / 20));
@@ -483,7 +483,7 @@ export async function fakeCloud(): Promise<FakeCloud> {
       return json(200, {
         data: {
           summary: { total_spend: fake.usage.logs.reduce((sum, log) => sum + log.amount, 0), total_requests: fake.usage.logs.length, currency: "USD", range_days: 30 },
-          logs: shown.map((log, index) => ({ id: index + 1, created_at: log.at, model: log.model, key_name: log.keyName ?? "ohmygame", prompt_tokens: log.in, completion_tokens: log.out, amount: log.amount })),
+          logs: shown.map((log, index) => ({ id: index + 1, created_at: log.at, model: log.model, key_name: log.keyName ?? "tibum", prompt_tokens: log.in, completion_tokens: log.out, amount: log.amount })),
           pagination: { page: Math.min(page, pages), total: fake.usage.logs.length, total_pages: pages },
         },
       });
@@ -508,7 +508,7 @@ export async function fakeCloud(): Promise<FakeCloud> {
       description: game.description ?? "",
       name: game.name ?? game.id,
       playUrl: `${fake.url}/play/${game.id}/`,
-      pageUrl: `https://ohmygame.example/g/${game.name ?? game.id}`,
+      pageUrl: `https://tibum.example/g/${game.name ?? game.id}`,
       currentDeploymentId: game.deployments.length ? `deployment-${game.deployments.length}` : null,
     });
     const [, , what, id, sub] = url.pathname.split("/");
@@ -587,7 +587,7 @@ export async function fakeCloud(): Promise<FakeCloud> {
   });
   const fake: FakeCloud = {
     url: await listen(server),
-    dashboardUrl: "https://account.ohmygame.ai",
+    dashboardUrl: "https://account.tibum.app",
     subscriptionReads: 0,
     subscriptionDelayMs: 0,
     seen: [],
@@ -665,7 +665,7 @@ export interface FakeExamples {
 }
 
 /**
- * Where OhMyGame publishes example games (updates.ohmygame.ai/desktop/examples-v1/): <commit>/manifest.json gives
+ * Where Tibum publishes example games (updates.tibum.app/desktop/examples-v1/): <commit>/manifest.json gives
  * each archive's SHA-256 and size, and <commit>/<sha256>.zip is the archive. `archives` maps "<id>/files" or
  * "<id>/play" to the zip's bytes; `tamper` serves other bytes than the manifest promises for that key.
  */
@@ -847,7 +847,7 @@ export interface FakeSkillsMarket {
 }
 
 /**
- * OhMyGame's Skills market (skills.ohmygame.ai, index v2) with three signed Skills by "ada": juice (which links to
+ * Tibum's Skills market (skills.tibum.app, index v2) with three signed Skills by "ada": juice (which links to
  * feel) and feel make the collection "Arcade kit", dash is on its own. Each release is a zip of its folder.
  */
 export async function fakeSkillsMarket(): Promise<FakeSkillsMarket> {
@@ -874,7 +874,7 @@ export async function fakeSkillsMarket(): Promise<FakeSkillsMarket> {
     files.set(`/skills/packages/${name}.zip`, bytes);
     const id = `ada/${name}`;
     const version = "0123456789abcdef";
-    const signature = sign(null, Buffer.from(`ohmygame-skill-release:2\n${id}\n${version}\n${sha256}`), privateKey).toString("base64");
+    const signature = sign(null, Buffer.from(`tibum-skill-release:2\n${id}\n${version}\n${sha256}`), privateKey).toString("base64");
     skills.push({
       id, name, publisher: "ada", description: about[name], categories: ["feel"], scripts: false, size: bytes.length,
       ...(name === "dash" ? {} : { collection: "ada/arcade-kit" }), ...(name === "juice" ? { links: ["ada/feel"] } : {}),
@@ -914,7 +914,7 @@ export interface FakePluginIndex {
 /**
  * Next's plugin index (src/plugins/market.ts) as the index job would write it: ada/tint (a plugin with one entry and a
  * key for api.tint.test), a version whose signature doesn't check, a rejected one, and bob/openai, named as a plugin
- * that comes with OhMyGame. Archives on a mirror and on "GitHub", both paths here.
+ * that comes with Tibum. Archives on a mirror and on "GitHub", both paths here.
  */
 export async function fakePluginIndex(): Promise<FakePluginIndex> {
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
@@ -949,7 +949,7 @@ export async function fakePluginIndex(): Promise<FakePluginIndex> {
     files.set(`/plugins/mirror/${id}/${version}.tar.gz`, bytes);
     files.set(`/github/${id}/${version}.tar.gz`, bytes);
     const signer = forged ? generateKeyPairSync("ed25519").privateKey : privateKey;
-    const signature = sign(null, Buffer.from(`ohmygame-plugin-release:1\n${id}\n${version}\n${sha256}`), signer).toString("base64");
+    const signature = sign(null, Buffer.from(`tibum-plugin-release:1\n${id}\n${version}\n${sha256}`), signer).toString("base64");
     versions.push({
       repository,
       tag: `v${version}`,
@@ -969,9 +969,9 @@ export async function fakePluginIndex(): Promise<FakePluginIndex> {
   files.set("/plugins/v3/assets/tint.svg", Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#c0784a"/></svg>'));
   publish("ada/tint", "0.1.0", "Tints sprites");
   publish("ada/forged", "1.0.0", "Signed with a key the market doesn't have", {}, true);
-  publish("bob/openai", "9.0.0", "Not the OpenAI plugin that comes with OhMyGame");
-  publish("ohmygame/sprites", "2.0.0", "OhMyGame's own, released from WhiteTowerAI", {}, false, "WhiteTowerAI/ohmygame-plugins");
-  publish("ohmygame/fake", "1.0.0", "Claims to be OhMyGame's", {}, false, "mallory/ohmygame-fake");
+  publish("bob/openai", "9.0.0", "Not the OpenAI plugin that comes with Tibum");
+  publish("tibum/sprites", "2.0.0", "Tibum's own, released from tibumhq", {}, false, "tibumhq/tibum-plugins");
+  publish("tibum/fake", "1.0.0", "Claims to be Tibum's", {}, false, "mallory/tibum-fake");
   versions.push({ repository: "eve/bad-plugin", tag: "v1.0.0", commit: "0".repeat(40), version: "1.0.0", rejected: ["omg-plugin.json is missing"] });
   write();
   return {

@@ -1,8 +1,8 @@
-// Copied from OhMyGame packages/server/src/adapters.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
-import { LOCKSTEP_ADAPTER_ID, MULTIPLAYER_MAX_CLIENTS, OWNER_ADAPTER_ID, type MultiplayerManifestConfig } from "@ohmygame/game-sdk/protocol";
-import { HOST_ADAPTER_ID } from "@ohmygame/game-sdk/host";
-import { checkTickMs, createRoomAdapter, tickMsOf, type GameAdapter } from "@ohmygame/game-sdk/rules";
-export { createRoomAdapter, finishMatch, nextTurn, TURN_SECONDS, type GameAdapter } from "@ohmygame/game-sdk/rules";
+// Copied from Tibum packages/server/src/adapters.ts at 375a53f61 by scripts/game-server.ts; don't edit, copy again.
+import { LOCKSTEP_ADAPTER_ID, MULTIPLAYER_MAX_CLIENTS, OWNER_ADAPTER_ID, type MultiplayerManifestConfig } from "@tibum/game-sdk/protocol";
+import { HOST_ADAPTER_ID } from "@tibum/game-sdk/host";
+import { checkTickMs, createRoomAdapter, tickMsOf, type GameAdapter } from "@tibum/game-sdk/rules";
+export { createRoomAdapter, finishMatch, nextTurn, TURN_SECONDS, type GameAdapter } from "@tibum/game-sdk/rules";
 
 /** "exactly 2" or "2 to 8", for player count errors. */
 export function describePlayerRange({ min, max }: GameAdapter["players"]): string {

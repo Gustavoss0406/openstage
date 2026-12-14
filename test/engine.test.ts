@@ -341,7 +341,7 @@ describe("network.proxy", () => {
       await netFetch(url);
       await netFetch(url, { headers: { "User-Agent": "custom-agent/1.0" } });
       await netFetch(new Request(url, { headers: { "user-agent": "req-agent/2.0" } }));
-      expect(seen).toEqual([`ohmygame-engine/${ENGINE_VERSION}`, "custom-agent/1.0", "req-agent/2.0"]);
+      expect(seen).toEqual([`tibum-engine/${ENGINE_VERSION}`, "custom-agent/1.0", "req-agent/2.0"]);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

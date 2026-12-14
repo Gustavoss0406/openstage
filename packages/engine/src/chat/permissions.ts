@@ -1,5 +1,5 @@
 // Engine-owned per-project fallback permission rules (`<home>/permissions.json`), exact permission key helpers,
-// and OhMyGame MCP tool recognition shared across chat drivers.
+// and Tibum MCP tool recognition shared across chat drivers.
 import path from "node:path";
 import type { ChatPermissionMode } from "@omg/protocol";
 import { readStored, refuseUnreadable, writeStored } from "../core/stored.ts";
@@ -71,7 +71,7 @@ export function mcpPermissionKey(server: string | undefined, tool: string): stri
 
 /**
  * Extracts a tool identifier from an agent tool title/name when it represents an MCP tool call
- * (e.g. `MCP Tool pixel_sprites_add`, `mcp__ohmygame__pixel_sprites_add`, `ohmygame:pixel_sprites_add`).
+ * (e.g. `MCP Tool pixel_sprites_add`, `mcp__tibum__pixel_sprites_add`, `tibum:pixel_sprites_add`).
  */
 export function parseMcpTool(title?: string, name?: string): { server?: string; tool?: string; explicitMcp?: boolean } {
   const candidates = [name, title].filter((value): value is string => typeof value === "string" && value.trim().length > 0);
@@ -92,15 +92,15 @@ export function parseMcpTool(title?: string, name?: string): { server?: string; 
 }
 
 /**
- * Returns true only when a permission request unambiguously refers to one of OhMyGame's own MCP tools (which OhMyGame
+ * Returns true only when a permission request unambiguously refers to one of Tibum's own MCP tools (which Tibum
  * itself gates for `paid` and `public` risk entries in `Chats.ask`). Shell commands and unrelated display titles never match.
  */
-export function isOhMyGameMcpTool(title: string | undefined, name: string | undefined, command: string | undefined, ohmygameTools?: ReadonlySet<string>): boolean {
+export function isTibumMcpTool(title: string | undefined, name: string | undefined, command: string | undefined, tibumTools?: ReadonlySet<string>): boolean {
   if (command) return false;
   const parsed = parseMcpTool(title, name);
-  if (parsed.server?.toLowerCase() === "ohmygame") return true;
-  if (!ohmygameTools?.size) return false;
+  if (parsed.server?.toLowerCase() === "tibum") return true;
+  if (!tibumTools?.size) return false;
   // ACP servers such as agy format single-server MCP calls as `MCP Tool <tool>` without repeating the server name.
-  if (parsed.explicitMcp && !parsed.server && parsed.tool && ohmygameTools.has(parsed.tool)) return true;
+  if (parsed.explicitMcp && !parsed.server && parsed.tool && tibumTools.has(parsed.tool)) return true;
   return false;
 }

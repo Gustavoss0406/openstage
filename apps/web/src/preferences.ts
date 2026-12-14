@@ -1,4 +1,4 @@
-// Settings › General's choices, as OhMyGame's (general-preferences.ts): where the app opens,
+// Settings › General's choices, as Tibum's (general-preferences.ts): where the app opens,
 // which key sends a message, and whether a run's end notifies and sounds. This computer's pages share them; a phone
 // may want them differently and keeps its own (choices.ts).
 import type { ChatPermissionMode } from "@omg/protocol";
@@ -13,7 +13,7 @@ const SEND_KEY = "omg.sendKey";
 const LAST_PROJECT = "omg.lastProject";
 const RUN_NOTIFICATIONS = "omg.runNotifications";
 const RUN_SOUND = "omg.runSound";
-const CHAT_PERMISSION = "ohmygame:chat-permission";
+const CHAT_PERMISSION = "tibum:chat-permission";
 
 const write = (key: string, value: string | undefined) => keepChoice(key, value ?? null);
 
@@ -22,10 +22,10 @@ export const setOpenTo = (value: OpenTo) => write(OPEN_TO, value === "home" ? un
 export const sendKey = (): SendKey => (readChoice(SEND_KEY) === "mod-enter" ? "mod-enter" : "enter");
 export const setSendKey = (value: SendKey) => write(SEND_KEY, value === "enter" ? undefined : value);
 
-/** On unless turned off, as OhMyGame's; the browser still has to allow it. */
+/** On unless turned off, as Tibum's; the browser still has to allow it. */
 export const runNotifications = () => readChoice(RUN_NOTIFICATIONS) !== "off";
 export const setRunNotifications = (on: boolean) => write(RUN_NOTIFICATIONS, on ? undefined : "off");
-/** Off unless turned on, as OhMyGame's. */
+/** Off unless turned on, as Tibum's. */
 export const runSound = () => readChoice(RUN_SOUND) === "on";
 export const setRunSound = (on: boolean) => write(RUN_SOUND, on ? "on" : undefined);
 

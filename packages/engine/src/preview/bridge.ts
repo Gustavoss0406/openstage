@@ -1,5 +1,5 @@
 // The script the preview puts in each page of the game the project has (not a plugin's build, nor a playtest), for the
-// web UI showing it: as OhMyGame's preview bridge (preview-proxy.ts), the next click picks an element for the chat
+// web UI showing it: as Tibum's preview bridge (preview-proxy.ts), the next click picks an element for the chat
 // when asked, instead of reaching the game, and goes to the page that asked by postMessage. The game's uncaught
 // errors go there too. And it records the game
 // while the person plays, when asked: the largest canvas and the game's Web Audio, a
@@ -9,7 +9,7 @@ export const BRIDGE = `(() => {
   const host = window.__omgHost;
   if (window.__omgBridge || window.__omgPlaytest || (window.parent === window && !host)) return;
   window.__omgBridge = true;
-  const tell = (message) => (host ? host.post({ ohmygame: message.type, ...message }) : window.parent.postMessage({ ohmygame: message.type, ...message }, "*"));
+  const tell = (message) => (host ? host.post({ tibum: message.type, ...message }) : window.parent.postMessage({ tibum: message.type, ...message }, "*"));
   // Recording what the person plays, when the page asks: the largest canvas, and the sound the game sends to any Web
   // Audio destination (including AudioContexts created after recording starts), mixed onto one audio track so
   // MediaRecorder never fails on multiple audio tracks.
@@ -221,8 +221,8 @@ export const BRIDGE = `(() => {
   };
   const asked = (data) => {
     if (!data) return;
-    if (data.ohmygame === "pick") setPicking(data.active === true);
-    if (data.ohmygame === "record") {
+    if (data.tibum === "pick") setPicking(data.active === true);
+    if (data.tibum === "record") {
       if (data.action === "start") startRecording();
       else if (recorder && recorder.state !== "inactive") {
         try {
@@ -248,5 +248,5 @@ export const BRIDGE = `(() => {
   tell({ type: "bridge" });
 })();
 `;
-export const BRIDGE_PATH = "/__ohmygame/bridge.js";
+export const BRIDGE_PATH = "/__tibum/bridge.js";
 export const BRIDGE_TAG = `<script src="${BRIDGE_PATH}"></script>`;

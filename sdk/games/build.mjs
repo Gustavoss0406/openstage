@@ -18,7 +18,7 @@ export async function builtInGameResources() {
       format: "esm",
       target: "es2022",
       // Resolve the SDK from its sources, as the browser SDK build does.
-      conditions: ["ohmygame-source"],
+      conditions: ["tibum-source"],
       write: false,
     }).then((result) => result.outputFiles[0].text),
     readFile(source, "utf8").then(

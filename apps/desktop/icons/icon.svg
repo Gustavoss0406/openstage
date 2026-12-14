@@ -1,5 +1,5 @@
 <svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- icon.png is this at 1024px. OhMyGame's classic black icon. -->
+  <!-- icon.png is this at 1024px. Tibum's classic black icon. -->
   <defs>
     <filter id="a-tile-shadow" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse">
       <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000000" flood-opacity="0.3"/>

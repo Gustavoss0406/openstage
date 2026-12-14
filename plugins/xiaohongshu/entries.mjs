@@ -8,7 +8,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
 
-const ZIP = ".ohmygame/build/xiaohongshu.zip";
+const ZIP = ".tibum/build/xiaohongshu.zip";
 const ALLOWED = new Set(["html", "css", "js", "png", "jpg", "jpeg", "gif", "webp", "svg", "mp3", "m4a", "aac", "wav", "mp4", "woff", "woff2", "json"]);
 /** Files left out without a word: source maps (the rules exclude them) and notes about the game, not part of it. */
 const QUIET = /\.(map|md|txt)$|(^|\/)(LICENSE|LICENCE|NOTICE)(\.\w+)?$/i;

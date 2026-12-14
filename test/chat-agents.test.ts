@@ -29,7 +29,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const PNG_1PX = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const omg = path.join(root, `crates/omg/target/debug/omg${process.platform === "win32" ? ".exe" : ""}`);
 
-const OHMYGAME_SKILL = /description: (.*)/.exec(readFileSync(path.join(root, "skills/ohmygame/SKILL.md"), "utf8"))![1]!;
+const TIBUM_SKILL = /description: (.*)/.exec(readFileSync(path.join(root, "skills/tibum/SKILL.md"), "utf8"))![1]!;
 
 /** Each agent, its fake, and what differs in what it says. */
 const AGENTS = [
@@ -73,10 +73,10 @@ const AGENTS = [
       { name: "compact", description: "Free up context by summarizing the conversation so far", argument: "<optional custom summarization instructions>" },
       { name: "init", description: "Initialize a new CLAUDE.md file with codebase documentation" },
       { name: "usage", description: "Show plan usage" },
-      // OhMyGame's own, in the chat's plugin.
-      { name: "ohmygame:ohmygame", description: OHMYGAME_SKILL },
+      // Tibum's own, in the chat's plugin.
+      { name: "tibum:tibum", description: TIBUM_SKILL },
     ],
-    skill: (name: string) => `ohmygame:${name}`,
+    skill: (name: string) => `tibum:${name}`,
     ranCommand: () => "You said: /wave hi",
     pictures: (files: string[], sizes: number[]) => `(pictures: image/png ${sizes[0]} B, image/jpeg ${sizes[1]} B)`,
     // The person's servers in --mcp-config, their values as variables Claude Code expands.
@@ -130,8 +130,8 @@ const AGENTS = [
       reply: 'Codex: Answers: {"style":{"answers":["Watercolour"]},"name":{"answers":["Mo"]}}',
       skipped: "Codex: Answers: {}",
     },
-    spent: /Codex: ohmygame said: Done after 10 ms$/,
-    refusedSpend: "· Used OhMyGame: test_slow (failed)",
+    spent: /Codex: tibum said: Done after 10 ms$/,
+    refusedSpend: "· Used Tibum: test_slow (failed)",
     models: ["gpt-6.2-sol", "gpt-6.2-astra"],
     commands: [
       // Its own that work here, run through its app-server.
@@ -139,8 +139,8 @@ const AGENTS = [
       { name: "compact", description: "Free up context by summarizing the conversation so far" },
       { name: "init", description: expect.stringContaining("AGENTS.md") },
       { name: "wave", description: "Waves back" },
-      // OhMyGame's own, from the folder the chat adds.
-      { name: "ohmygame", description: OHMYGAME_SKILL },
+      // Tibum's own, from the folder the chat adds.
+      { name: "tibum", description: TIBUM_SKILL },
     ],
     skill: (name: string) => name,
     // As Codex's own app sends a Skill: `$name` in the text, the Skill attached.
@@ -164,8 +164,8 @@ const AGENTS = [
     checkArgs(args: string[]) {
       expect(args[0]).toBe("app-server");
       // A generation answers in one tool call: Codex waits ten minutes, and the engine nine before it gives a job id.
-      expect(args).toEqual(expect.arrayContaining([`mcp_servers.ohmygame.command=${JSON.stringify(omg)}`, 'mcp_servers.ohmygame.args=["mcp"]', 'mcp_servers.ohmygame.default_tools_approval_mode="approve"', "mcp_servers.ohmygame.tool_timeout_sec=600"]));
-      expect(args.find((arg) => arg.startsWith("mcp_servers.ohmygame.env="))).toMatch(/^mcp_servers\.ohmygame\.env=\{OMG_HOME=".+",OMG_CHAT="[a-z0-9]+",OMG_WAIT="540"\}$/);
+      expect(args).toEqual(expect.arrayContaining([`mcp_servers.tibum.command=${JSON.stringify(omg)}`, 'mcp_servers.tibum.args=["mcp"]', 'mcp_servers.tibum.default_tools_approval_mode="approve"', "mcp_servers.tibum.tool_timeout_sec=600"]));
+      expect(args.find((arg) => arg.startsWith("mcp_servers.tibum.env="))).toMatch(/^mcp_servers\.tibum\.env=\{OMG_HOME=".+",OMG_CHAT="[a-z0-9]+",OMG_WAIT="540"\}$/);
     },
   },
 ] as const;
@@ -196,7 +196,7 @@ const failure = (call: Promise<unknown>) => call.then(() => undefined, (cause: E
 /** A turn's text without its usage line. */
 const withoutUsage = (text: string) => text.replace(/\n {2}# .+$/, "");
 const usages = (items: ChatItem[]) => items.flatMap((item) => (item.kind === "usage" ? [item.usage] : []));
-const sessionOf = (chat: string) => [...readFileSync(path.join(project, ".ohmygame/chats", `${chat}.jsonl`), "utf8").matchAll(/"session":"([^"]+)"/g)].at(-1)?.[1];
+const sessionOf = (chat: string) => [...readFileSync(path.join(project, ".tibum/chats", `${chat}.jsonl`), "utf8").matchAll(/"session":"([^"]+)"/g)].at(-1)?.[1];
 
 /** Sends without waiting; resolves with the question the turn stops on, and a way to finish the turn. */
 async function sendAndAsk(text: string): Promise<{ question: ChatItem & { kind: "confirm" }; job: JobState; finish(): Promise<string> }>;
@@ -250,7 +250,7 @@ describe.each(AGENTS)("$title", (agent) => {
     temp = realpathSync(mkdtempSync(path.join(os.tmpdir(), `omg-chat-${agent.name}-`)));
     project = path.join(temp, "game");
     mkdirSync(project);
-    writeFileSync(path.join(project, "ohmygame.json"), "{}\n");
+    writeFileSync(path.join(project, "tibum.json"), "{}\n");
     argsFile = path.join(temp, "args.json");
     process.env[agent.argsEnv] = argsFile;
     process.env.FAKE_CODEX_TRACE = path.join(temp, "trace.log");
@@ -262,7 +262,7 @@ describe.each(AGENTS)("$title", (agent) => {
     // fake agent was sent and said, and the chat's record, before its folder goes.
     if (context.task.result?.state === "fail") {
       const trace = path.join(temp, "trace.log");
-      const chats = path.join(project, ".ohmygame/chats");
+      const chats = path.join(project, ".tibum/chats");
       const records = existsSync(chats) ? readdirSync(chats).filter((name) => name.endsWith(".jsonl")).map((name) => readFileSync(path.join(chats, name), "utf8")) : [];
       console.error(`${agent.title} trace:\n${existsSync(trace) ? readFileSync(trace, "utf8") : "(none)"}\nchats:\n${records.join("\n")}`);
     }
@@ -288,7 +288,7 @@ describe.each(AGENTS)("$title", (agent) => {
     const jpeg = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==", "base64");
     const sent = (await client.run("chat_send", { text: "look at these", images: [file, `data:image/jpeg;base64,${jpeg.toString("base64")}`] })).data as Turn;
     const user = sent.items.find((item) => item.kind === "user");
-    expect(user?.kind === "user" && user.images).toEqual([expect.stringMatching(/^\.ohmygame\/chats\/[a-z0-9]+\/files\/\w+-1\.png$/), expect.stringMatching(/-2\.jpg$/)]);
+    expect(user?.kind === "user" && user.images).toEqual([expect.stringMatching(/^\.tibum\/chats\/[a-z0-9]+\/files\/\w+-1\.png$/), expect.stringMatching(/-2\.jpg$/)]);
     const kept = user?.kind === "user" ? user.images!.map((relative) => path.join(project, relative)) : [];
     expect(kept.map((saved) => readFileSync(saved).length)).toEqual([readFileSync(file).length, jpeg.length]);
     const reply = texts(sent.items).at(-1)!;
@@ -300,8 +300,8 @@ describe.each(AGENTS)("$title", (agent) => {
     expect(served.headers.get("content-type")).toBe("image/png");
     // Nor the record, by another case or a link; nor, for a plugin's page, the pictures.
     const status = async (file: string, more: Record<string, string> = {}) => (await fetch(`${engine.url}/v1/files?${new URLSearchParams({ root: project, path: file, ...more })}`, { headers: { authorization: `Bearer ${engine.token}` } })).status;
-    const linked = linkIfAllowed(path.join(project, `.ohmygame/chats/${sent.chat.id}.jsonl`), path.join(project, "record.txt"));
-    for (const file of [`.ohmygame/chats/${sent.chat.id}.jsonl`, `.OHMYGAME/CHATS/${sent.chat.id}.jsonl`, ...(linked ? ["record.txt"] : [])]) expect(await status(file), file).toBe(404);
+    const linked = linkIfAllowed(path.join(project, `.tibum/chats/${sent.chat.id}.jsonl`), path.join(project, "record.txt"));
+    for (const file of [`.tibum/chats/${sent.chat.id}.jsonl`, `.TIBUM/CHATS/${sent.chat.id}.jsonl`, ...(linked ? ["record.txt"] : [])]) expect(await status(file), file).toBe(404);
     expect(await status(user?.kind === "user" ? user.images![0]! : "", { for: "plugin" })).toBe(404);
     if (linked) rmSync(path.join(project, "record.txt"));
 
@@ -313,7 +313,7 @@ describe.each(AGENTS)("$title", (agent) => {
     const attached = (await client.run("chat_send", { text: "read these", files: [doc, zip, doc] })).data as Turn;
     const asking = attached.items.find((item) => item.kind === "user");
     const files = asking?.kind === "user" ? (asking.files ?? []) : [];
-    expect(files).toEqual(["design.html", "levels.zip", "design-2.html"].map((name) => `.ohmygame/chats/${attached.chat.id}/files/${name}`));
+    expect(files).toEqual(["design.html", "levels.zip", "design-2.html"].map((name) => `.tibum/chats/${attached.chat.id}/files/${name}`));
     expect(texts(attached.items).at(-1)).toContain(`3 files are attached, saved in the project at ${files.join(", ")}. Read them as you need.`);
     // Kept, but not served: a page sent as a file would run as the engine's own.
     expect(readFileSync(path.join(project, files[0]!), "utf8")).toBe("<script>alert(1)</script>");
@@ -323,7 +323,7 @@ describe.each(AGENTS)("$title", (agent) => {
     expect(refused).toMatchObject({ code: "invalid_input", message: expect.stringContaining("isn't a PNG, JPEG, WebP or GIF picture") });
   });
 
-  test("signed in to OhMyGame, lists the account's models too, and one of them runs through the engine's gateway", async () => {
+  test("signed in to Tibum, lists the account's models too, and one of them runs through the engine's gateway", async () => {
     const cloud = await fakeCloud();
     const previous = { cloud: process.env.OMG_CLOUD_URL, auth: process.env.OMG_AUTH_URL, key: process.env.OMG_AUTH_KEY };
     try {
@@ -336,23 +336,23 @@ describe.each(AGENTS)("$title", (agent) => {
       // Claude Code gets the relay's Claude models (Messages), Codex the others (Responses), after its own.
       const own = agent.name === "claude" ? "claude-sonnet-4-5" : "gpt-5.1";
       let ids: string[] = [];
-      for (let tries = 0; !ids.includes(`ohmygame/${own}`) && tries < 100; tries++) {
+      for (let tries = 0; !ids.includes(`tibum/${own}`) && tries < 100; tries++) {
         ids = ((await client.run("chat_models", { agent: agent.name })).data as { models: ChatModel[] }).models.map((model) => model.id);
-        if (!ids.includes(`ohmygame/${own}`)) await new Promise((resolve) => setTimeout(resolve, 50));
+        if (!ids.includes(`tibum/${own}`)) await new Promise((resolve) => setTimeout(resolve, 50));
       }
-      expect(ids).toEqual([...agent.models, `ohmygame/${own}`]);
+      expect(ids).toEqual([...agent.models, `tibum/${own}`]);
 
-      await client.run("chat_start", { agent: agent.name, model: `ohmygame/${own}` });
+      await client.run("chat_start", { agent: agent.name, model: `tibum/${own}` });
       expect(texts((await send("which model")).items).at(-1)).toBe(`agent:Model: ${own}`);
       const args = JSON.parse(readFileSync(argsFile, "utf8")) as string[];
       const env = JSON.parse(readFileSync(`${argsFile}.env`, "utf8")) as Record<string, string>;
       if (agent.name === "claude") {
         expect(args).toEqual(expect.arrayContaining(["--model", own]));
         // The engine's gateway with its token; no key of the person's.
-        expect(env).toEqual({ ANTHROPIC_BASE_URL: `${engine.url}/gateway`, ANTHROPIC_AUTH_TOKEN: engine.token, ANTHROPIC_DEFAULT_OPUS_MODEL: own, ANTHROPIC_DEFAULT_SONNET_MODEL: own, ANTHROPIC_DEFAULT_HAIKU_MODEL: own, ANTHROPIC_SMALL_FAST_MODEL: own, CLAUDE_CODE_ENTRYPOINT: "ohmygame", CLAUDE_CODE_DISABLE_ARTIFACT: "1" });
+        expect(env).toEqual({ ANTHROPIC_BASE_URL: `${engine.url}/gateway`, ANTHROPIC_AUTH_TOKEN: engine.token, ANTHROPIC_DEFAULT_OPUS_MODEL: own, ANTHROPIC_DEFAULT_SONNET_MODEL: own, ANTHROPIC_DEFAULT_HAIKU_MODEL: own, ANTHROPIC_SMALL_FAST_MODEL: own, CLAUDE_CODE_ENTRYPOINT: "tibum", CLAUDE_CODE_DISABLE_ARTIFACT: "1" });
       } else {
         // A provider for this process only, its key in the environment, not in the arguments.
-        expect(args).toEqual(expect.arrayContaining([`model_providers.ohmygame={ name = "OhMyGame", base_url = "${engine.url}/gateway/v1", env_key = "OMG_GATEWAY_KEY", wire_api = "responses" }`, 'model_provider="ohmygame"']));
+        expect(args).toEqual(expect.arrayContaining([`model_providers.tibum={ name = "Tibum", base_url = "${engine.url}/gateway/v1", env_key = "OMG_GATEWAY_KEY", wire_api = "responses" }`, 'model_provider="tibum"']));
         expect(env).toEqual({ OMG_GATEWAY_KEY: engine.token });
       }
       expect(args.join(" ")).not.toContain(engine.token);
@@ -361,11 +361,11 @@ describe.each(AGENTS)("$title", (agent) => {
       const switched = (await client.run("chat_send", { text: "which model now", model: agent.models[0] })).data as Turn;
       expect(texts(switched.items).at(-1)).toBe(`agent:Model: ${agent.models[0]}`);
       expect(readFileSync(`${argsFile}.env`, "utf8")).not.toContain(engine.token);
-      // Off the gateway: neither its address nor its models (a checkout's path may well say "ohmygame/").
+      // Off the gateway: neither its address nor its models (a checkout's path may well say "tibum/").
       const ownArgs = readFileSync(argsFile, "utf8");
       expect(ownArgs).not.toContain(`${engine.url}/gateway`);
-      expect(ownArgs).not.toContain("model_providers.ohmygame");
-      expect(ownArgs).not.toMatch(/["= ]ohmygame\//);
+      expect(ownArgs).not.toContain("model_providers.tibum");
+      expect(ownArgs).not.toMatch(/["= ]tibum\//);
       expect(readFileSync(argsFile, "utf8")).not.toContain("model_providers");
     } finally {
       for (const [name, value] of [["OMG_CLOUD_URL", previous.cloud], ["OMG_AUTH_URL", previous.auth], ["OMG_AUTH_KEY", previous.key]] as const)
@@ -392,12 +392,12 @@ describe.each(AGENTS)("$title", (agent) => {
     expect(readFileSync(process.env.FAKE_CODEX_TRACE!, "utf8")).toContain('"text":"Write AGENTS.md in the project folder');
   });
 
-  test("gets OhMyGame's Skill, starred plugins' and the ones for every project, but not unstarred plugins' or one the project turns off", async () => {
+  test("gets Tibum's Skill, starred plugins' and the ones for every project, but not unstarred plugins' or one the project turns off", async () => {
     for (const name of ["glow", "muted"]) {
       mkdirSync(path.join(temp, "home/skills", name), { recursive: true });
       writeFileSync(path.join(temp, "home/skills", name, "SKILL.md"), `---\nname: ${name}\ndescription: The ${name} one\n---\nDo it.\n`);
     }
-    // Two installed plugins with Skills: only the one starred in ohmygame.json loads into this project's chat.
+    // Two installed plugins with Skills: only the one starred in tibum.json loads into this project's chat.
     for (const [pluginName, skillName] of [["kit", "maps"], ["dormant", "unused"]] as const) {
       mkdirSync(path.join(temp, "home/plugins", pluginName, "skills", skillName), { recursive: true });
       writeFileSync(path.join(temp, "home/plugins", pluginName, "omg-plugin.json"), JSON.stringify({ name: pluginName, version: "1.0.0", description: "Tools", skills: "./skills" }));
@@ -407,16 +407,16 @@ describe.each(AGENTS)("$title", (agent) => {
       path.join(temp, "home/plugins.json"),
       JSON.stringify({ version: 1, plugins: { kit: { source: "kit", version: "1.0.0", sha256: "", installedAt: "" }, dormant: { source: "dormant", version: "1.0.0", sha256: "", installedAt: "" } } }),
     );
-    writeFileSync(path.join(project, "ohmygame.json"), JSON.stringify({ plugins: ["kit"], skills: { muted: false } }));
+    writeFileSync(path.join(project, "tibum.json"), JSON.stringify({ plugins: ["kit"], skills: { muted: false } }));
     const { commands } = (await client.run("chat_commands", { agent: agent.name })).data as { commands: { name: string }[] };
-    expect(commands.map((command) => command.name)).toEqual(expect.arrayContaining([agent.skill("ohmygame"), agent.skill("glow"), agent.skill("maps")]));
+    expect(commands.map((command) => command.name)).toEqual(expect.arrayContaining([agent.skill("tibum"), agent.skill("glow"), agent.skill("maps")]));
     expect(commands.map((command) => command.name)).not.toContain(agent.skill("muted"));
     expect(commands.map((command) => command.name)).not.toContain(agent.skill("unused"));
     // A chat's agent gets its own copies, in a folder named by the chat, without unstarred plugin Skills or the one turned off.
     await send("hello");
-    const chat = readdirSync(path.join(project, ".ohmygame/chats"))[0]!.replace(/\.jsonl$/, "");
+    const chat = readdirSync(path.join(project, ".tibum/chats"))[0]!.replace(/\.jsonl$/, "");
     const copies = path.join(temp, "home/chat-skills", chat, agent.name === "claude" ? "skills" : "");
-    expect(readdirSync(copies).sort()).toEqual(["glow", "maps", "ohmygame"]);
+    expect(readdirSync(copies).sort()).toEqual(["glow", "maps", "tibum"]);
   });
 
   test("asked to save the chat as a Skill, the agent is told how and the Skill it writes is noted; skill move makes it every project's", async () => {
@@ -472,7 +472,7 @@ describe.each(AGENTS)("$title", (agent) => {
   test.runIf(agent.name === "codex")("a thread Codex no longer has starts over with a handoff", async () => {
     const first = await send("hello");
     await engine.close();
-    appendFileSync(path.join(project, ".ohmygame/chats", `${first.chat.id}.jsonl`), `${JSON.stringify({ meta: { session: "gone-1" } })}\n`);
+    appendFileSync(path.join(project, ".tibum/chats", `${first.chat.id}.jsonl`), `${JSON.stringify({ meta: { session: "gone-1" } })}\n`);
     await start();
     const reply = texts((await send("still there?")).items);
     expect(reply[0]).toBe("user:still there?");
@@ -505,7 +505,7 @@ describe.each(AGENTS)("$title", (agent) => {
     expect(readFileSync(argsFile, "utf8")).not.toMatch(/files-server|docs\.example/);
   });
 
-  test("gets the person's own instructions after OhMyGame's; a change starts it again", async () => {
+  test("gets the person's own instructions after Tibum's; a change starts it again", async () => {
     process.env.FAKE_CODEX_THREAD = path.join(temp, "thread.json");
     const told = () => agent.instructions(JSON.parse(readFileSync(argsFile, "utf8")) as string[]);
     try {
@@ -534,7 +534,7 @@ describe.each(AGENTS)("$title", (agent) => {
     expect(again.items.filter((item) => item.kind === "confirm")).toEqual([]);
     expect(texts(again.items).at(-1)).toBe(agent.allowedAgain);
 
-    // Persisted in .ohmygame/permissions.json: a fresh chat in the same project skips prompting until cleared.
+    // Persisted in .tibum/permissions.json: a fresh chat in the same project skips prompting until cleared.
     const rules = ((await client.run("chat_permissions")).data as { rules: string[] }).rules;
     expect(rules.length).toBeGreaterThan(0);
     await client.run("chat_start", { agent: agent.name });
@@ -941,7 +941,7 @@ describe("Pi", () => {
     temp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-chat-pi-")));
     project = path.join(temp, "game");
     mkdirSync(project);
-    writeFileSync(path.join(project, "ohmygame.json"), "{}\n");
+    writeFileSync(path.join(project, "tibum.json"), "{}\n");
     // Pi's settings are the engine's: its models file names the key's variable, never the key.
     const settings = path.join(temp, "home/pi");
     mkdirSync(settings, { recursive: true });
@@ -989,7 +989,7 @@ describe("Pi", () => {
     expect(texts(sent.items).at(-1)).toMatch(/^agent:You said: look at these\n\n\(2 pictures are attached, saved in the project at .+\.\) \(pictures: 2\)$/);
   });
 
-  test("signed in to OhMyGame with no key, Pi chats on the account's models through the engine's gateway", async () => {
+  test("signed in to Tibum with no key, Pi chats on the account's models through the engine's gateway", async () => {
     const cloud = await fakeCloud();
     cloud.relay.model = model.url;
     const previous = { cloud: process.env.OMG_CLOUD_URL, auth: process.env.OMG_AUTH_URL, key: process.env.OMG_AUTH_KEY };
@@ -1002,16 +1002,16 @@ describe("Pi", () => {
       const account = { version: 1, service: "http://auth.invalid", accessToken: "access-1", refreshToken: "refresh-1", expiresAt: Math.floor(Date.now() / 1000) + 3600, user: { id: FAKE_USER.id, name: FAKE_USER.name } };
       writeFileSync(path.join(temp, "home/account.json"), JSON.stringify(account), { mode: 0o600 });
       await start();
-      // The engine writes Pi's OhMyGame provider once it has the account's models: the chat ones, at its gateway.
-      const provider = async () => (JSON.parse(readFileSync(path.join(settings, "models.json"), "utf8")) as { providers: Record<string, any> }).providers.ohmygame;
+      // The engine writes Pi's Tibum provider once it has the account's models: the chat ones, at its gateway.
+      const provider = async () => (JSON.parse(readFileSync(path.join(settings, "models.json"), "utf8")) as { providers: Record<string, any> }).providers.tibum;
       for (let tries = 0; !(await provider()) && tries < 100; tries++) await new Promise((resolve) => setTimeout(resolve, 50));
-      expect(await provider()).toEqual({ name: "OhMyGame", baseUrl: `${engine.url}/gateway/v1`, api: "openai-completions", apiKey: "$OMG_GATEWAY_KEY", models: [{ id: "gpt-5.1" }, { id: "claude-sonnet-4-5" }] });
-      expect((await client.run("providers", {})).data).toMatchObject({ ohmygame: { signedIn: true, models: ["gpt-5.1", "claude-sonnet-4-5"] } });
+      expect(await provider()).toEqual({ name: "Tibum", baseUrl: `${engine.url}/gateway/v1`, api: "openai-completions", apiKey: "$OMG_GATEWAY_KEY", models: [{ id: "gpt-5.1" }, { id: "claude-sonnet-4-5" }] });
+      expect((await client.run("providers", {})).data).toMatchObject({ tibum: { signedIn: true, models: ["gpt-5.1", "claude-sonnet-4-5"] } });
 
       const { models } = (await client.run("chat_models", { agent: "pi" })).data as { models: ChatModel[] };
       // With no other key and nothing chosen, Pi starts on the first of them.
-      expect(models.map((each) => [each.id, each.default ?? false])).toEqual([["ohmygame/gpt-5.1", true], ["ohmygame/claude-sonnet-4-5", false]]);
-      await client.run("chat_start", { agent: "pi", model: "ohmygame/gpt-5.1" });
+      expect(models.map((each) => [each.id, each.default ?? false])).toEqual([["tibum/gpt-5.1", true], ["tibum/claude-sonnet-4-5", false]]);
+      await client.run("chat_start", { agent: "pi", model: "tibum/gpt-5.1" });
       expect(texts((await send("hello")).items)).toEqual(["user:hello", "agent:You said: hello"]);
       // Pi sent the engine's token to the gateway; the relay got the account's key, never the token.
       const chats = cloud.relay.seen.filter((seen) => seen.path === "/chat/completions");
@@ -1022,7 +1022,7 @@ describe("Pi", () => {
       // The monthly subscription quota runs out: the chat says so, and where to manage the plan.
       cloud.relay.broke = true;
       const broke = await client.run("chat_send", { text: "hello again" }).catch((cause: EngineCallError) => cause.body);
-      expect(broke).toMatchObject({ code: "failed", message: expect.stringContaining("Your OhMyGame subscription quota has run out. Manage your plan at https://account.ohmygame.ai/billing.") });
+      expect(broke).toMatchObject({ code: "failed", message: expect.stringContaining("Your Tibum subscription quota has run out. Manage your plan at https://account.tibum.app/billing.") });
       cloud.relay.broke = false;
 
       // Signed out: the provider goes.
@@ -1037,7 +1037,7 @@ describe("Pi", () => {
     }
   });
 
-  test("gets the person's own instructions after OhMyGame's in its system prompt; a change starts it again", async () => {
+  test("gets the person's own instructions after Tibum's in its system prompt; a change starts it again", async () => {
     const system = () => JSON.stringify(model.requests.at(-1)!.messages.filter((message) => message.role === "system" || message.role === "developer"));
     await send("hello");
     expect(system()).toContain("omg");
@@ -1059,7 +1059,7 @@ describe("Pi", () => {
     expect(texts((await send("edit the notes")).items)).toEqual(["user:edit the notes", "tool:Wrote notes.txt", "agent:Wrote it.", "changes:"]);
     expect(readFileSync(path.join(project, "notes.txt"), "utf8")).toBe("hi\n");
     // Pi keeps nothing of its own in the project.
-    expect(readdirSync(project).sort()).toEqual([".ohmygame", "notes.txt", "ohmygame.json"]);
+    expect(readdirSync(project).sort()).toEqual([".tibum", "notes.txt", "tibum.json"]);
     expect(usages((await send("hello")).items)).toEqual([expect.objectContaining({ input: 200, cacheRead: 800, cacheWrite: 0, output: 50 })]);
 
     // A new engine starts a new Pi, which picks the conversation up where it was.
@@ -1101,7 +1101,7 @@ describe("Pi", () => {
   test("a message sent now goes into the turn running, which carries on", async () => {
     const turn = await client.call("chat_send", { text: "work slowly" }, { wait: 0 });
     const { id } = ((await client.run("chats")).data as { chats: ChatSummary[] }).chats[0]!;
-    // `sleep` isn't OhMyGame's, so Pi's extension asks first; then it runs for two seconds.
+    // `sleep` isn't Tibum's, so Pi's extension asks first; then it runs for two seconds.
     let question: ChatItem | undefined;
     for (let tries = 0; tries < 500 && !question; tries++) {
       question = ((await client.run("chat_show")).data as { items: ChatItem[] }).items.find((item) => item.kind === "confirm");
@@ -1149,8 +1149,8 @@ describe("Pi", () => {
     writeFileSync(path.join(project, ".agents/skills/wave/SKILL.md"), "---\nname: wave\ndescription: Waves back\n---\nWave back.\n");
     const { commands } = (await client.run("chat_commands", { agent: "pi" })).data as { commands: { name: string }[] };
     // With the person's own Skills (~/.agents/skills) too, which this computer may have.
-    // OhMyGame's own Skill comes with it, with no setup step.
-    expect(commands).toEqual(expect.arrayContaining([expect.objectContaining({ name: "compact" }), { name: "greet", description: "Greets someone" }, { name: "skill:wave", description: "Waves back" }, expect.objectContaining({ name: "skill:ohmygame" })]));
+    // Tibum's own Skill comes with it, with no setup step.
+    expect(commands).toEqual(expect.arrayContaining([expect.objectContaining({ name: "compact" }), { name: "greet", description: "Greets someone" }, { name: "skill:wave", description: "Waves back" }, expect.objectContaining({ name: "skill:tibum" })]));
     expect(commands.filter((command) => ["mcp", "llama"].includes(command.name))).toEqual([]);
     // Pi expands them before the model sees the message.
     expect(texts((await send("/greet Ada")).items).at(-1)).toBe("agent:You said: Say hello to Ada politely.");
@@ -1177,8 +1177,8 @@ describe("Pi", () => {
     await client.run("chat_answer", { question: outside.question.id, answer: "no" });
     expect(await outside.finish()).toContain("Tool said: The person said no.");
     expect(existsSync(path.join(temp, "outside.txt"))).toBe(false);
-    // The extension is in Pi's folder, as OhMyGame wrote it.
-    expect(readFileSync(path.join(temp, "home/pi/ohmygame-confirm.mjs"), "utf8")).toMatch(/^\/\/ Written by OhMyGame.*\nexport default function confirmExtension\(pi\)/s);
+    // The extension is in Pi's folder, as Tibum wrote it.
+    expect(readFileSync(path.join(temp, "home/pi/tibum-confirm.mjs"), "utf8")).toMatch(/^\/\/ Written by Tibum.*\nexport default function confirmExtension\(pi\)/s);
   });
 
   test("gets the person's MCP servers in its own folder's mcp.json, values as variables, and connects to them", async () => {
@@ -1417,7 +1417,7 @@ describe("Pi", () => {
     await engine.close();
     rmSync(path.join(temp, "home/pi"), { recursive: true });
     await start();
-    expect(await client.run("chat_send", { text: "hi" }).catch((cause: EngineCallError) => cause.body)).toMatchObject({ code: "failed", message: "Pi has no model to use yet: sign in to OhMyGame to use its models (omg account login), or add a key for a language model provider in Settings → Providers (omg provider key), then send the message again." });
+    expect(await client.run("chat_send", { text: "hi" }).catch((cause: EngineCallError) => cause.body)).toMatchObject({ code: "failed", message: "Pi has no model to use yet: sign in to Tibum to use its models (omg account login), or add a key for a language model provider in Settings → Providers (omg provider key), then send the message again." });
     const agentsCheck = async () => ((await client.run("doctor")).data as { checks: { name: string; status: string; code?: string }[] }).checks.find((check) => check.name === "Agents");
     expect(await agentsCheck()).toMatchObject({ status: "fail", code: "agents.noKey" });
 
@@ -1454,7 +1454,7 @@ describe("ACP agent", () => {
     temp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-chat-acp-")));
     project = path.join(temp, "game");
     mkdirSync(project);
-    writeFileSync(path.join(project, "ohmygame.json"), "{}\n");
+    writeFileSync(path.join(project, "tibum.json"), "{}\n");
     log = path.join(temp, "acp.log");
     process.env.FAKE_ACP_LOG = log;
     process.env.FAKE_ACP_STATE = path.join(temp, "sessions");
@@ -1527,13 +1527,13 @@ describe("ACP agent", () => {
     expect(requests("session/set_config_option").length).toBe(3);
   });
 
-  test("replies and tool calls stream in; the first message tells it OhMyGame's ways and servers; a new process resumes its session", async () => {
+  test("replies and tool calls stream in; the first message tells it Tibum's ways and servers; a new process resumes its session", async () => {
     await client.run("chat_start", { agent: "fake" });
     const first = await send("told?");
     expect(texts(first.items)).toEqual(["user:told?", "agent:Told."]);
     const opened = requests("session/new").at(-1)!.params;
     expect(opened.cwd).toBe(project);
-    expect(opened.mcpServers[0]).toMatchObject({ name: "ohmygame", command: omg, args: ["mcp"], env: expect.arrayContaining([{ name: "OMG_CHAT", value: first.chat.id }, { name: "OMG_WAIT", value: "540" }]) });
+    expect(opened.mcpServers[0]).toMatchObject({ name: "tibum", command: omg, args: ["mcp"], env: expect.arrayContaining([{ name: "OMG_CHAT", value: first.chat.id }, { name: "OMG_WAIT", value: "540" }]) });
     expect(texts((await send("told?")).items).at(-1)).toBe("agent:Not told.");
     const session = sessionOf(first.chat.id);
     expect(session).toBeTruthy();
@@ -1548,7 +1548,7 @@ describe("ACP agent", () => {
       { action: "command", target: "python3 - <<'EOF' print(1) EOF" },
       { action: "command", target: "npm test" },
       { action: "other", name: "custom_helper" },
-      { action: "mcp", server: "ohmygame", name: "test_slow" },
+      { action: "mcp", server: "tibum", name: "test_slow" },
       { action: "mcp", server: "github", name: "create_issue" },
       { action: "other", name: "Plan layout" },
       { action: "other" },
@@ -1573,7 +1573,7 @@ describe("ACP agent", () => {
 
     // If the ACP server lost the resumed session, a fresh session opens and receives a handoff of the prior turns.
     await engine.close();
-    appendFileSync(path.join(project, ".ohmygame/chats", `${first.chat.id}.jsonl`), `${JSON.stringify({ meta: { session: "gone-acp" } })}\n`);
+    appendFileSync(path.join(project, ".tibum/chats", `${first.chat.id}.jsonl`), `${JSON.stringify({ meta: { session: "gone-acp" } })}\n`);
     await start();
     const recovered = texts((await send("still there?")).items);
     expect(recovered[0]).toBe("user:still there?");
@@ -1582,12 +1582,12 @@ describe("ACP agent", () => {
     expect(sessionOf(first.chat.id)).not.toBe("gone-acp");
   });
 
-  test("its permission requests become questions in the chat; always delegates allow_always; OhMyGame MCP and bypass skip prompts", async () => {
+  test("its permission requests become questions in the chat; always delegates allow_always; Tibum MCP and bypass skip prompts", async () => {
     await client.run("chat_start", { agent: "fake" });
-    // OhMyGame catalog MCP tools auto-bypass agent permission prompts without sticking as allow_always.
+    // Tibum catalog MCP tools auto-bypass agent permission prompts without sticking as allow_always.
     const omgMcp = await send("mcp-omg please");
     expect(omgMcp.items.filter((item) => item.kind === "confirm")).toEqual([]);
-    expect(omgMcp.items.find((item) => item.kind === "tool")?.step).toEqual({ action: "mcp", server: "ohmygame", name: "test_slow" });
+    expect(omgMcp.items.find((item) => item.kind === "tool")?.step).toEqual({ action: "mcp", server: "tibum", name: "test_slow" });
     expect(texts(omgMcp.items).at(-1)).toBe("agent:Told: once");
 
     const refused = await sendAndAsk("run the cleanup");
@@ -1761,7 +1761,7 @@ describe("ACP agent", () => {
   });
 });
 
-test("usage limits read as OhMyGame reads them: Claude Code's windows and Codex's buckets", () => {
+test("usage limits read as Tibum reads them: Claude Code's windows and Codex's buckets", () => {
   expect(claudeLimits({ unifiedWindows: { five_hour: { utilization: 1.2, resetsAt: 1800000000 }, seven_day: { utilization: 0.4 } } })).toEqual([
     { id: "claude/five_hour", usedPercent: 100, windowMinutes: 300, resetsAt: 1800000000 },
     { id: "claude/seven_day", usedPercent: 40, windowMinutes: 10080 },
@@ -1788,8 +1788,8 @@ test("a Claude Code call's step says what it does for the page to word", () => {
   expect(toolStep("Edit", { file_path: "/game/src/main.js" }, "/game")).toEqual({ action: "edit", target: "src/main.js" });
   expect(toolStep("TodoWrite", {}, "/game")).toEqual({ action: "todo" });
   // Claude Code names MCP tools mcp__<server>__<tool>; the title no longer shows that.
-  expect(toolStep("mcp__ohmygame__gen_image", {}, "/game")).toEqual({ action: "mcp", server: "ohmygame", name: "gen_image" });
-  expect(describeTool("mcp__ohmygame__gen_image", {}, "/game")).toBe("Used OhMyGame: gen_image");
+  expect(toolStep("mcp__tibum__gen_image", {}, "/game")).toEqual({ action: "mcp", server: "tibum", name: "gen_image" });
+  expect(describeTool("mcp__tibum__gen_image", {}, "/game")).toBe("Used Tibum: gen_image");
   expect(toolStep("NotebookEdit", {}, "/game")).toEqual({ action: "other", name: "NotebookEdit" });
 });
 
@@ -1797,7 +1797,7 @@ test("omg chat agents says which agents are here and their versions; chat.agent 
   const temp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-agents-")));
   const game = path.join(temp, "game");
   mkdirSync(game);
-  writeFileSync(path.join(game, "ohmygame.json"), "{}\n");
+  writeFileSync(path.join(game, "tibum.json"), "{}\n");
   const fake = (name: string) => [process.execPath, path.join(root, "test/fixtures", name)];
   const drivers: Record<string, AgentDriver> = { claude: claudeDriver({ command: fake("fake-claude.ts") }), codex: codexDriver({ command: fake("fake-codex.ts") }), other: acpDriver({ id: "other", title: "Other", driver: "acp", command: "omg-no-such-agent", install: { command: "install other", url: "https://example.com", signIn: "other login" } }) };
   const running = await startEngine({ home: path.join(temp, "home"), modules: [projectModule(), providersModule(), chatModule({ drivers })] });
@@ -1805,7 +1805,7 @@ test("omg chat agents says which agents are here and their versions; chat.agent 
     const client = new EngineClient({ url: running.url, token: running.token, cwd: game });
     const listed = await client.run("agents", {});
     expect((listed.data as { agents: unknown[] }).agents).toEqual([
-      { name: "claude", title: "Claude Code", installed: true, hidden: false, default: true, version: "2.9.0 (Claude Code)", install: expect.objectContaining({ signIn: "claude auth login" }), signedIn: true, account: "pat@example.com", authDetail: "Max", program: process.execPath, programSet: null, programFixed: false, identifyAsOhMyGame: true },
+      { name: "claude", title: "Claude Code", installed: true, hidden: false, default: true, version: "2.9.0 (Claude Code)", install: expect.objectContaining({ signIn: "claude auth login" }), signedIn: true, account: "pat@example.com", authDetail: "Max", program: process.execPath, programSet: null, programFixed: false, identifyAsTibum: true },
       { name: "codex", title: "Codex", installed: true, hidden: false, default: false, version: "codex-cli 0.130.0", install: expect.objectContaining({ signIn: expect.any(String) }), signedIn: true, authDetail: "ChatGPT", program: process.execPath, programSet: null, programFixed: false },
       { name: "other", title: "Other", installed: false, hidden: false, default: false, install: expect.any(Object), program: null, programSet: null, programFixed: false },
     ]);
@@ -1837,7 +1837,7 @@ test("an agent that isn't signed in: the doctor, omg chat agents and the chat sa
   const temp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-signed-out-")));
   const game = path.join(temp, "game");
   mkdirSync(game);
-  writeFileSync(path.join(game, "ohmygame.json"), "{}\n");
+  writeFileSync(path.join(game, "tibum.json"), "{}\n");
   const fake = (name: string) => [process.execPath, path.join(root, "test/fixtures", name)];
   // As `claude auth status` says it; the engine asks when it starts. Slower than Codex answers, as on a busy machine.
   process.env.FAKE_CLAUDE_SIGNED_OUT = "slow";
@@ -1938,12 +1938,12 @@ test("Codex and Claude Code recognize custom provider and API key configurations
   }
 });
 
-test("Pi auth respects a disabled ohmygame provider, and explicit Pi catalog refresh propagates offline errors", async () => {
+test("Pi auth respects a disabled tibum provider, and explicit Pi catalog refresh propagates offline errors", async () => {
   const temp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-pi-auth-refresh-")));
   const home = path.join(temp, "home");
   const game = path.join(temp, "game");
   mkdirSync(game);
-  writeFileSync(path.join(game, "ohmygame.json"), "{}\n");
+  writeFileSync(path.join(game, "tibum.json"), "{}\n");
   const cloud = await fakeCloud();
   const prev = { cloud: process.env.OMG_CLOUD_URL, auth: process.env.OMG_AUTH_URL, key: process.env.OMG_AUTH_KEY, offline: process.env.PI_OFFLINE, openai: process.env.OPENAI_API_KEY, anthropic: process.env.ANTHROPIC_API_KEY, gemini: process.env.GEMINI_API_KEY };
   process.env.OMG_CLOUD_URL = cloud.url;
@@ -1965,29 +1965,29 @@ test("Pi auth respects a disabled ohmygame provider, and explicit Pi catalog ref
     await fetch(`${running.url}/v1/catalog?settle=3000`, { headers: { authorization: `Bearer ${running.token}` } });
     const client = new EngineClient({ url: running.url, token: running.token, cwd: game });
     const before = ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents[0]!;
-    expect(before).toMatchObject({ name: "pi", signedIn: true, authDetail: "OhMyGame" });
+    expect(before).toMatchObject({ name: "pi", signedIn: true, authDetail: "Tibum" });
     expect(before.needs).toBeUndefined();
 
-    // Signed-in OhMyGame account with no active subscription (relay exposes 0 models) must NOT mark Pi ready.
+    // Signed-in Tibum account with no active subscription (relay exposes 0 models) must NOT mark Pi ready.
     cloud.relay.models = [];
     await client.run("account_subscription", { refresh: true });
     const freeTier = ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents[0]!;
     expect(freeTier).toMatchObject({ name: "pi", signedIn: false, needs: "key" });
 
-    // An empty `ohmygame: { models: [] }` entry in pi/models.json must not falsely pass `piHasKey()` as "API key".
-    writeFileSync(path.join(piFolder(home), "models.json"), JSON.stringify({ providers: { ohmygame: { models: [] } } }));
+    // An empty `tibum: { models: [] }` entry in pi/models.json must not falsely pass `piHasKey()` as "API key".
+    writeFileSync(path.join(piFolder(home), "models.json"), JSON.stringify({ providers: { tibum: { models: [] } } }));
     expect(piHasKey(home)).toBe(false);
-    const emptyOhMyGame = ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents[0]!;
-    expect(emptyOhMyGame).toMatchObject({ name: "pi", signedIn: false, needs: "key" });
+    const emptyTibum = ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents[0]!;
+    expect(emptyTibum).toMatchObject({ name: "pi", signedIn: false, needs: "key" });
 
-    // Restoring subscription models marks Pi ready again; disabling OhMyGame provider falls back to piHasKey().
+    // Restoring subscription models marks Pi ready again; disabling Tibum provider falls back to piHasKey().
     cloud.relay.models = undefined;
     await client.run("account_subscription", { refresh: true });
     const restored = ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents[0]!;
-    expect(restored).toMatchObject({ name: "pi", signedIn: true, authDetail: "OhMyGame" });
+    expect(restored).toMatchObject({ name: "pi", signedIn: true, authDetail: "Tibum" });
 
-    // Disabling the OhMyGame provider makes Pi fall through to piHasKey() instead of claiming OhMyGame sign-in.
-    await client.run("provider_enable", { provider: "ohmygame", enabled: false });
+    // Disabling the Tibum provider makes Pi fall through to piHasKey() instead of claiming Tibum sign-in.
+    await client.run("provider_enable", { provider: "tibum", enabled: false });
     const disabled = ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents[0]!;
     expect(disabled).toMatchObject({ name: "pi", signedIn: false, needs: "key" });
 

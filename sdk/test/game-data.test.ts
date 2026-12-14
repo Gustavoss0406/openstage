@@ -3,15 +3,15 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { gameTokenAudience } from "@ohmygame/game-sdk/account-protocol";
-import { SAVE_MAX_BYTES, SAVE_MAX_KEYS, SCORE_SUBMITS_PER_MINUTE } from "@ohmygame/game-sdk/cloud-protocol";
-import { ConflictError, createMultiplayerServer, MemoryGameDataStore, publishedGameCheck, QuotaError, type ServerStore } from "@ohmygame/server";
-import { PostgresGameDataStore } from "@ohmygame/server/postgres";
+import { gameTokenAudience } from "@tibum/game-sdk/account-protocol";
+import { SAVE_MAX_BYTES, SAVE_MAX_KEYS, SCORE_SUBMITS_PER_MINUTE } from "@tibum/game-sdk/cloud-protocol";
+import { ConflictError, createMultiplayerServer, MemoryGameDataStore, publishedGameCheck, QuotaError, type ServerStore } from "@tibum/server";
+import { PostgresGameDataStore } from "@tibum/server/postgres";
 import { GUEST_RENEWAL_MS, GUEST_TOKEN_MS, MultiplayerAuth } from "../server/src/auth.js";
 import { RateLimit } from "../server/src/service.js";
 
-/** Set to a disposable database, such as postgres://localhost:5432/ohmygame_test, to run the Postgres store too. */
-const POSTGRES_URL = process.env.OHMYGAME_TEST_POSTGRES_URL;
+/** Set to a disposable database, such as postgres://localhost:5432/tibum_test, to run the Postgres store too. */
+const POSTGRES_URL = process.env.TIBUM_TEST_POSTGRES_URL;
 
 const stores: [string, () => Promise<ServerStore>][] = [["memory", async () => new MemoryGameDataStore()]];
 if (POSTGRES_URL)
@@ -22,7 +22,7 @@ if (POSTGRES_URL)
       await store.migrate();
       // Each test starts from empty tables.
       const pool = (store as unknown as { pool: { query(text: string): Promise<unknown> } }).pool;
-      await pool.query("TRUNCATE ohmygame_saves, ohmygame_scores, ohmygame_boards, ohmygame_players");
+      await pool.query("TRUNCATE tibum_saves, tibum_scores, tibum_boards, tibum_players");
       return store;
     },
   ]);
@@ -187,7 +187,7 @@ describe("game data service", () => {
         .setIssuedAt()
         .setExpirationTime("15m")
         .sign(privateKey);
-    directory = await mkdtemp(path.join(tmpdir(), "ohmygame-game-data-"));
+    directory = await mkdtemp(path.join(tmpdir(), "tibum-game-data-"));
     service = createMultiplayerServer({
       deployments: [],
       auth: { guestSecret: "a".repeat(32), accountIssuer: ISSUER, accountKeys },
@@ -377,7 +377,7 @@ describe("published game check", () => {
   });
 
   it("skips store.touch on read-only GETs, throttles write touches, and blocks rooms for unpublished games", async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), "ohmygame-touch-unpub-"));
+    const dir = await mkdtemp(path.join(tmpdir(), "tibum-touch-unpub-"));
     const inner = new MemoryGameDataStore();
     let touches = 0;
     const store: ServerStore = {

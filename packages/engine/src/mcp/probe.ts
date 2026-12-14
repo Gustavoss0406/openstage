@@ -13,7 +13,7 @@ import type { McpForAgent } from "./module.ts";
 const TIMEOUT_MS = 15_000;
 const AUTH_TTL_MS = 10 * 60_000;
 const PROTOCOL_VERSION = "2025-03-26";
-const INIT_PARAMS = { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "ohmygame", version: ENGINE_VERSION } };
+const INIT_PARAMS = { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "tibum", version: ENGINE_VERSION } };
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
 export interface McpProbeResult {
@@ -499,17 +499,17 @@ export class McpOAuth {
       const active = this.#pending.get(name);
       if (!active || active.id !== attemptId || active.abort.signal.aborted) {
         res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
-        res.end("<!doctype html><title>OhMyGame</title><p>Authorization is no longer active. Return to OhMyGame and try again.</p>");
+        res.end("<!doctype html><title>Tibum</title><p>Authorization is no longer active. Return to Tibum and try again.</p>");
         return;
       }
       if (active.completed) {
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-        res.end("<!doctype html><title>OhMyGame</title><p>Authorization complete. You can close this tab and return to OhMyGame.</p>");
+        res.end("<!doctype html><title>Tibum</title><p>Authorization complete. You can close this tab and return to Tibum.</p>");
         return;
       }
       if (active.exchangePromise) {
         res.writeHead(409, { "Content-Type": "text/html; charset=utf-8" });
-        res.end("<!doctype html><title>OhMyGame</title><p>Authorization is already being completed. Return to OhMyGame.</p>");
+        res.end("<!doctype html><title>Tibum</title><p>Authorization is already being completed. Return to Tibum.</p>");
         return;
       }
       const returnedState = reqUrl.searchParams.get("state");
@@ -517,33 +517,33 @@ export class McpOAuth {
       const error = reqUrl.searchParams.get("error_description") ?? reqUrl.searchParams.get("error");
       if (returnedState !== active.state) {
         res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
-        res.end("<!doctype html><title>OhMyGame</title><p>Invalid authorization state. Return to OhMyGame and try again.</p>");
+        res.end("<!doctype html><title>Tibum</title><p>Invalid authorization state. Return to Tibum and try again.</p>");
         return;
       }
       if (error || !code) {
         active.error = error ?? "Invalid OAuth callback.";
         res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
-        res.end("<!doctype html><title>OhMyGame</title><p>Authorization failed. You can close this tab and try again in OhMyGame.</p>");
+        res.end("<!doctype html><title>Tibum</title><p>Authorization failed. You can close this tab and try again in Tibum.</p>");
         return;
       }
       active.exchangePromise = exchangeCode(active, code, active.abort.signal)
         .then((token) => {
           if (this.#pending.get(name) !== active || active.abort.signal.aborted) {
             res.writeHead(409, { "Content-Type": "text/html; charset=utf-8" });
-            res.end("<!doctype html><title>OhMyGame</title><p>Authorization was superseded or cancelled.</p>");
+            res.end("<!doctype html><title>Tibum</title><p>Authorization was superseded or cancelled.</p>");
             return;
           }
           active.onAuthorized(token);
           active.completed = true;
           active.error = undefined;
           res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-          res.end("<!doctype html><title>OhMyGame</title><p>Authorization complete. You can close this tab and return to OhMyGame.</p>");
+          res.end("<!doctype html><title>Tibum</title><p>Authorization complete. You can close this tab and return to Tibum.</p>");
           server.close();
         })
         .catch((cause) => {
           if (this.#pending.get(name) === active && !active.abort.signal.aborted) active.error = cause instanceof Error ? cause.message : String(cause);
           res.writeHead(500, { "Content-Type": "text/html; charset=utf-8" });
-          res.end("<!doctype html><title>OhMyGame</title><p>Could not complete authorization. Return to OhMyGame for details.</p>");
+          res.end("<!doctype html><title>Tibum</title><p>Could not complete authorization. Return to Tibum for details.</p>");
         })
         .finally(() => {
           active.exchangePromise = undefined;
@@ -552,7 +552,7 @@ export class McpOAuth {
 
     const port = await listenHttp(server, "127.0.0.1", 0);
     const redirectUri = `http://127.0.0.1:${port}/callback`;
-    let clientId = "ohmygame";
+    let clientId = "tibum";
     try {
       if (this.#stopped || this.#gen.get(name) !== gen || signal.aborted) {
         throw new EngineError("cancelled", "Authorization was superseded or cancelled.");
@@ -562,7 +562,7 @@ export class McpOAuth {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({
-            client_name: "OhMyGame",
+            client_name: "Tibum",
             redirect_uris: [redirectUri],
             grant_types: ["authorization_code", "refresh_token"],
             response_types: ["code"],
