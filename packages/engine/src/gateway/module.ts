@@ -20,6 +20,7 @@ import { netFetch } from "../core/network.ts";
 import { Secret } from "../core/secrets.ts";
 import { readStored, writeStored } from "../core/stored.ts";
 import { TIBUM_PROVIDER, piProvider, readDisabledProviders, setPiProvider } from "../providers/custom.ts";
+import { FreeRouter, isFreeModel } from "../router/module.ts";
 
 /** Where the gateway answers on the engine's address. */
 export const GATEWAY_PATH = "/gateway";
@@ -339,6 +340,7 @@ export class Gateway {
   readonly #fetch: typeof fetch;
   readonly #token: Buffer;
   readonly #secret: Secret;
+  readonly #router: FreeRouter;
   #generation = 0;
   #forgottenPiModels = false;
   #modelsStale = false;
@@ -359,6 +361,12 @@ export class Gateway {
     this.#fetch = options.fetch ?? netFetch;
     this.#token = Buffer.from(options.token);
     this.#secret = new Secret(options.home, "relay.json", "relay");
+    this.#router = new FreeRouter({ home: options.home, fetch: this.#fetch });
+  }
+
+  /** Tibum Engine, which answers `tibum-free` from the person's own free keys, signed in or not. */
+  get router(): FreeRouter {
+    return this.#router;
   }
 
   /** Monotonic generation incremented on every `forget()` to guard in-flight async syncs against account changes. */
@@ -707,6 +715,13 @@ export class Gateway {
     if (body === undefined) return sendError(response, 413, "request_too_large", "The request is too large.");
     const aborted = new AbortController();
     response.on("close", () => response.writableFinished || aborted.abort());
+    if (request.method === "POST" && rest === "/chat/completions") {
+      let asked: unknown;
+      try {
+        asked = JSON.parse(body.toString("utf8"));
+      } catch {}
+      if (asked && typeof asked === "object" && isFreeModel((asked as { model?: unknown }).model)) return this.#router.handle(asked as Record<string, unknown>, response, aborted.signal);
+    }
     const headers: Record<string, string> = {};
     for (const [name, value] of Object.entries(request.headers)) if (!DROPPED_REQUEST.has(name) && typeof value === "string") headers[name] = value;
     const send = async (credential: Credential) =>

@@ -180,6 +180,10 @@ Because Claude Code, Codex CLI, and Pi differ in browser capabilities (and Pi ha
 
 ## Generation and models
 
+### Tibum Engine routes `tibum-free` over the person's own free keys, never pooled keys (2026-12-14)
+
+The gateway answers `tibum-free` (quality first) and `tibum-free-fast` itself, signed in or not: it tries Gemini, Groq, OpenRouter's `:free` models, NVIDIA and Z.ai in that order, with the key the person gave for each, and moves to the next provider on a 429, a refused key, a server error or no answer, before any of the reply is sent (at most 4 tries in 45 s). A provider that failed rests for its `retry-after`, a minute after a 429, ten after a refused key. Model ids are not fixed: each provider has patterns in order of preference matched against its live `/models` (newest version first), cached six hours. Pi sees it as the `tibum-free` provider while the person has one of those keys. We never use a second key or account of the same provider to get past a limit, nor a key of ours for everyone: the providers' terms forbid both (OpenRouter, Groq, Gemini). Not yet: Cloudflare Workers AI (needs an account id), local models in the chain, failover in the middle of a stream.
+
 ### Generation uses entries declaring `provides`; model capabilities live in the entry's input JSON Schema (2026-12-05)
 
 `omg gen <media>` and `omg models <media>` are engine entries that aggregate all `provides` entries as `<plugin>/<model>`, dispatch runs, and centralize `--save-as`, job tracking, and paid confirmations—giving CLI, MCP, agents, and Canvas one schema-driven model contract instead of dozens of custom manifest capability fields. Codex Image reuses the Codex driver as a built-in entry.

@@ -1,0 +1,208 @@
+// Tibum Engine: the free model router behind the gateway. An agent asks the gateway for `tibum-free` (or
+// `tibum-free-fast`) in OpenAI's Chat Completions format; the router picks a model the person can use for free with
+// their own key (Gemini, Groq, OpenRouter's `:free` models, NVIDIA, Z.ai), sends the request there, and when a provider
+// is rate-limited, down or refuses the key, moves on to the next provider before any of the answer has been sent.
+//
+// One key per person per provider, always theirs: the router never pools keys or makes accounts, and a 429 moves to
+// another provider, never to another key. Model ids drift every month, so routes are not fixed ids: each provider lists
+// patterns in order of preference, matched against its live `/models` list (newest version first).
+import type { ServerResponse } from "node:http";
+import { Readable } from "node:stream";
+import { piProvider, setPiProvider } from "../providers/custom.ts";
+import { providerKeys } from "../providers/module.ts";
+
+/** Pi's provider for the router's models, beside `tibum` (the account's relay). */
+export const FREE_PROVIDER = "tibum-free";
+
+/** The models the gateway answers with the router: best quality first, or fastest first. */
+export const FREE_MODELS = { "tibum-free": "quality", "tibum-free-fast": "fast" } as const;
+export type FreeModel = keyof typeof FREE_MODELS;
+export const isFreeModel = (model: unknown): model is FreeModel => typeof model === "string" && Object.hasOwn(FREE_MODELS, model);
+
+export interface FreeProvider {
+  /** The id its key is kept under in the provider keys. */
+  id: string;
+  baseUrl: string;
+  /** Which of its models may be used for free: all, or only these. */
+  free?: (model: string) => boolean;
+  /** Patterns in order of preference, for each kind of request. */
+  prefer: Record<"quality" | "fast", RegExp[]>;
+}
+
+/** Providers in the order the router tries them (see docs/decisions.md for why this order). */
+export const FREE_PROVIDERS: FreeProvider[] = [
+  {
+    id: "google",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    prefer: { quality: [/^(models\/)?gemini-[\d.]+-flash$/, /^(models\/)?gemma-4-31b/], fast: [/^(models\/)?gemini-[\d.]+-flash-lite$/, /^(models\/)?gemini-[\d.]+-flash$/] },
+  },
+  { id: "groq", baseUrl: "https://api.groq.com/openai/v1", prefer: { quality: [/gpt-oss-120b/, /qwen3/], fast: [/gpt-oss-20b/, /qwen3/] } },
+  {
+    id: "openrouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    free: (model) => model.endsWith(":free"),
+    prefer: { quality: [/nemotron-3-ultra/, /gemma-4-31b/, /nemotron/], fast: [/nemotron-[\d.]+-lightning/, /gemma-4-26b/, /lfm/] },
+  },
+  { id: "nvidia", baseUrl: "https://integrate.api.nvidia.com/v1", prefer: { quality: [/nemotron-3-ultra/, /nemotron/], fast: [/nemotron.*(nano|lightning)/, /nemotron/] } },
+  { id: "zai", baseUrl: "https://api.z.ai/api/paas/v4", prefer: { quality: [/^glm-[\d.]+-flash$/], fast: [/^glm-[\d.]+-flash$/] } },
+];
+
+const MAX_ATTEMPTS = 4;
+const BUDGET_MS = 45_000;
+const MODELS_TTL_MS = 6 * 60 * 60_000;
+/** How long a provider rests after a failure, unless it says how long itself (`retry-after`). */
+const REST_MS = { limited: 60_000, refused: 10 * 60_000, failed: 30_000 } as const;
+const DROPPED_RESPONSE = new Set(["content-encoding", "content-length", "transfer-encoding", "connection", "keep-alive", "set-cookie"]);
+
+/** A model id's version numbers, for picking the newest of the ones a pattern matches. */
+function version(model: string): number[] {
+  return (model.match(/\d+(?:\.\d+)*/g) ?? []).flatMap((part) => part.split(".").map(Number));
+}
+function newer(a: string, b: string): number {
+  const [x, y] = [version(a), version(b)];
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (y[i] ?? 0) - (x[i] ?? 0);
+  return a.localeCompare(b);
+}
+
+/** The model of `models` a provider prefers for `kind`, or none. */
+export function pickModel(provider: FreeProvider, models: string[], kind: "quality" | "fast"): string | undefined {
+  const usable = provider.free ? models.filter(provider.free) : models;
+  for (const pattern of provider.prefer[kind]) {
+    const matches = usable.filter((model) => pattern.test(model)).sort(newer);
+    if (matches[0]) return matches[0].replace(/^models\//, "");
+  }
+  return undefined;
+}
+
+/** What the gateway's caller gets when no provider answered: what was tried, and what to add. */
+function noRoute(tried: string[]): string {
+  if (!tried.length) return "Tibum Engine has no free provider to use. Add a free key in Settings → Providers (Gemini, Groq or OpenRouter take two minutes).";
+  return `Every free provider Tibum Engine tried is unavailable right now (${tried.join("; ")}). Wait a minute, or add another free key in Settings → Providers.`;
+}
+
+export class FreeRouter {
+  readonly #home: string;
+  readonly #fetch: typeof fetch;
+  readonly #now: () => number;
+  readonly #providers: FreeProvider[];
+  /** Until when each provider rests. */
+  readonly #resting = new Map<string, number>();
+  readonly #models = new Map<string, { at: number; key: string; models: string[] }>();
+
+  constructor(options: { home: string; fetch: typeof fetch; now?: () => number; providers?: FreeProvider[] }) {
+    this.#home = options.home;
+    this.#fetch = options.fetch;
+    this.#now = options.now ?? Date.now;
+    this.#providers = options.providers ?? FREE_PROVIDERS;
+  }
+
+  /** The providers the person has a key for, in order. */
+  usable(): { provider: FreeProvider; key: string }[] {
+    const keys = providerKeys(this.#home).read();
+    return this.#providers.flatMap((provider) => (keys[provider.id] ? [{ provider, key: keys[provider.id]! }] : []));
+  }
+
+  async #list(provider: FreeProvider, key: string, signal: AbortSignal): Promise<string[]> {
+    const cached = this.#models.get(provider.id);
+    if (cached && cached.key === key && this.#now() - cached.at < MODELS_TTL_MS) return cached.models;
+    const answer = await this.#fetch(`${provider.baseUrl}/models`, { headers: { authorization: `Bearer ${key}` }, signal });
+    if (!answer.ok) throw Object.assign(new Error(`${provider.id} listed no models (${answer.status})`), { status: answer.status });
+    const body = (await answer.json()) as { data?: { id?: unknown }[]; models?: { name?: unknown }[] };
+    const models = [...(body.data ?? []).map((model) => model.id), ...(body.models ?? []).map((model) => model.name)].filter((id): id is string => typeof id === "string");
+    this.#models.set(provider.id, { at: this.#now(), key, models });
+    return models;
+  }
+
+  #rest(provider: string, ms: number): void {
+    this.#resting.set(provider, this.#now() + ms);
+  }
+
+  /** Answers one Chat Completions request on `response`, trying providers in order until one takes it. */
+  async handle(body: Record<string, unknown>, response: ServerResponse, signal: AbortSignal): Promise<void> {
+    const kind = FREE_MODELS[body.model as FreeModel] ?? "quality";
+    const started = this.#now();
+    const tried: string[] = [];
+    let attempts = 0;
+    for (const { provider, key } of this.usable()) {
+      if (attempts >= MAX_ATTEMPTS || this.#now() - started > BUDGET_MS || signal.aborted) break;
+      if ((this.#resting.get(provider.id) ?? 0) > this.#now()) {
+        tried.push(`${provider.id}: resting`);
+        continue;
+      }
+      attempts++;
+      let model: string | undefined;
+      try {
+        model = pickModel(provider, await this.#list(provider, key, signal), kind);
+      } catch (cause) {
+        if (signal.aborted) return;
+        const status = (cause as { status?: number }).status;
+        this.#rest(provider.id, status === 401 || status === 403 ? REST_MS.refused : REST_MS.failed);
+        tried.push(`${provider.id}: ${cause instanceof Error ? cause.message : String(cause)}`);
+        continue;
+      }
+      if (!model) {
+        tried.push(`${provider.id}: no free model fits`);
+        continue;
+      }
+      let upstream: Response;
+      try {
+        upstream = await this.#fetch(`${provider.baseUrl}/chat/completions`, {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+          body: JSON.stringify({ ...body, model }),
+          signal,
+        });
+      } catch (cause) {
+        if (signal.aborted) return;
+        this.#rest(provider.id, REST_MS.failed);
+        tried.push(`${provider.id}/${model}: ${cause instanceof Error ? cause.message : String(cause)}`);
+        continue;
+      }
+      if (!upstream.ok) {
+        await upstream.body?.cancel().catch(() => {});
+        const retryAfter = Number(upstream.headers.get("retry-after"));
+        const rest =
+          upstream.status === 429
+            ? Number.isFinite(retryAfter) && retryAfter > 0
+              ? retryAfter * 1000
+              : REST_MS.limited
+            : upstream.status === 401 || upstream.status === 402 || upstream.status === 403
+              ? REST_MS.refused
+              : upstream.status === 404
+                ? (this.#models.delete(provider.id), REST_MS.failed)
+                : REST_MS.failed;
+        this.#rest(provider.id, rest);
+        tried.push(`${provider.id}/${model}: HTTP ${upstream.status}`);
+        continue;
+      }
+      // Taken: the answer goes back as it comes, saying which model answered.
+      const back: Record<string, string> = { "x-tibum-route": `${provider.id}/${model}` };
+      upstream.headers.forEach((value, name) => DROPPED_RESPONSE.has(name) || (back[name] = value));
+      response.writeHead(upstream.status, back);
+      if (!upstream.body) return void response.end();
+      const stream = Readable.fromWeb(upstream.body as never);
+      stream.on("error", () => response.destroy());
+      stream.pipe(response);
+      await new Promise<void>((resolve) => response.on("close", resolve));
+      return;
+    }
+    response.writeHead(503, { "content-type": "application/json" });
+    response.end(JSON.stringify({ type: "error", error: { type: "overloaded_error", message: noRoute(tried) } }));
+  }
+}
+
+/**
+ * Keeps Pi's `tibum-free` provider in step: the router's models at this engine's gateway while the person has a key
+ * for one of the free providers, else none. True when it changed.
+ */
+export function syncFreePi(router: FreeRouter, home: string, engineUrl: string, gatewayPath: string, keyVariable: string): boolean {
+  const before = JSON.stringify(piProvider(home, FREE_PROVIDER) ?? null);
+  setPiProvider(
+    home,
+    FREE_PROVIDER,
+    router.usable().length
+      ? { name: "Tibum Engine", baseUrl: `${engineUrl}${gatewayPath}/v1`, api: "openai-completions", apiKey: `$${keyVariable}`, models: Object.keys(FREE_MODELS).map((id) => ({ id })) }
+      : undefined,
+  );
+  return JSON.stringify(piProvider(home, FREE_PROVIDER) ?? null) !== before;
+}

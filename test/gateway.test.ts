@@ -12,7 +12,8 @@ import { Config } from "../packages/engine/src/core/config.ts";
 import { Gateway, gatewayEntries, TIBUM_MEDIA_FILE, ownModels, parseRetryAfterMs, relayError } from "../packages/engine/src/gateway/module.ts";
 import { syncTibumMedia } from "../packages/engine/src/generate/tibum.ts";
 import { TIBUM_PROVIDER, piProvider } from "../packages/engine/src/providers/custom.ts";
-import { piHasKey } from "../packages/engine/src/providers/module.ts";
+import { piHasKey, providerKeys } from "../packages/engine/src/providers/module.ts";
+import { FREE_PROVIDER, FREE_PROVIDERS, pickModel } from "../packages/engine/src/router/module.ts";
 import { fakeCloud, FAKE_USER, RELAY_MODELS, type FakeCloud } from "./fakes.ts";
 
 let home: string;
@@ -661,5 +662,53 @@ describe("gateway races, caching, quotas, errors, and LAN locality", () => {
     expect(openedUrls).toEqual([]);
     expect(remoteCheckout.data).toMatchObject({ opened: false });
     expect(remoteBilling.data).toMatchObject({ opened: false });
+  });
+});
+
+describe("Tibum Engine: the free router behind the gateway", () => {
+  test("picks each provider's newest preferred model, and only OpenRouter's free ones", () => {
+    const [google, , openrouter] = FREE_PROVIDERS;
+    expect(pickModel(google!, ["models/gemini-3.6-flash", "models/gemini-3.8-flash", "models/gemini-3.8-flash-lite", "models/gemini-3.8-pro"], "quality")).toBe("gemini-3.8-flash");
+    expect(pickModel(google!, ["models/gemini-3.6-flash-lite", "models/gemini-3.8-flash"], "fast")).toBe("gemini-3.6-flash-lite");
+    expect(pickModel(openrouter!, ["nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-31b-it:free"], "quality")).toBe("nvidia/nemotron-3-ultra-550b-a55b:free");
+    expect(pickModel(openrouter!, ["nvidia/nemotron-3-ultra-550b-a55b"], "quality")).toBeUndefined();
+  });
+
+  test("signed out, tibum-free answers from the person's own free keys, moving past a rate-limited provider and resting it", async () => {
+    const calls: string[] = [];
+    const sent: unknown[] = [];
+    const fake = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url.startsWith("https://generativelanguage.googleapis.com/v1beta/openai/models")) return Response.json({ data: [{ id: "models/gemini-3.6-flash" }, { id: "models/gemini-3.8-flash" }] });
+      if (url.startsWith("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")) return new Response("slow down", { status: 429, headers: { "retry-after": "60" } });
+      if (url.startsWith("https://api.groq.com/openai/v1/models")) return Response.json({ data: [{ id: "openai/gpt-oss-20b" }, { id: "openai/gpt-oss-120b" }] });
+      if (url.startsWith("https://api.groq.com/openai/v1/chat/completions")) {
+        expect(new Headers(init?.headers).get("authorization")).toBe("Bearer groq-key");
+        sent.push(JSON.parse(String(init?.body)));
+        return new Response("data: hi\n\ndata: [DONE]\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
+      }
+      return new Response("unexpected", { status: 500 });
+    }) as typeof fetch;
+    engine = await startEngine({ home, modules: [], fetch: fake });
+    expect(piProvider(home, FREE_PROVIDER)).toBeUndefined();
+    const none = await ask("/chat/completions", { body: { model: "tibum-free", messages: [] } });
+    expect(none.status).toBe(503);
+    expect(((await none.json()) as { error: { message: string } }).error.message).toContain("Settings → Providers");
+
+    providerKeys(home).set("google", "google-key");
+    providerKeys(home).set("groq", "groq-key");
+    expect(piProvider(home, FREE_PROVIDER)).toMatchObject({ name: "Tibum Engine", api: "openai-completions", models: [{ id: "tibum-free" }, { id: "tibum-free-fast" }] });
+    const first = await ask("/chat/completions", { body: { model: "tibum-free", stream: true, messages: [{ role: "user", content: "oi" }] } });
+    expect(first.status).toBe(200);
+    expect(first.headers.get("x-tibum-route")).toBe("groq/openai/gpt-oss-120b");
+    expect(await first.text()).toBe("data: hi\n\ndata: [DONE]\n\n");
+    expect(sent[0]).toMatchObject({ model: "openai/gpt-oss-120b", stream: true, messages: [{ role: "user", content: "oi" }] });
+
+    // Google said to wait 60 s: the next request goes straight to Groq, with each list read once.
+    const second = await ask("/chat/completions", { body: { model: "tibum-free-fast", messages: [] } });
+    expect(second.headers.get("x-tibum-route")).toBe("groq/openai/gpt-oss-20b");
+    expect(calls.filter((call) => call.includes("generativelanguage") && call.includes("chat/completions"))).toHaveLength(1);
+    expect(calls.filter((call) => call.endsWith("/models"))).toHaveLength(2);
   });
 });

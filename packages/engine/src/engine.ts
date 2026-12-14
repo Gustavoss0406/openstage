@@ -25,10 +25,11 @@ import type { AskInChat, PageCalls } from "./core/consent.ts";
 import { createEngineServer, type RouteHandler } from "./core/server.ts";
 import { openBrowser, WebAccess, webDirectory, webEntries } from "./core/web.ts";
 import { pluginShotEntry } from "./plugins/shot.ts";
-import { Gateway, gatewayEntries } from "./gateway/module.ts";
+import { GATEWAY_KEY_VARIABLE, GATEWAY_PATH, Gateway, gatewayEntries } from "./gateway/module.ts";
 import { syncTibumMedia } from "./generate/tibum.ts";
 import { TIBUM_PROVIDER } from "./providers/custom.ts";
 import { providerKeys } from "./providers/module.ts";
+import { FREE_PROVIDER, FREE_PROVIDERS, syncFreePi } from "./router/module.ts";
 import { replaceWith } from "./core/stored.ts";
 
 export { ENGINE_VERSION } from "./core/version.ts";
@@ -193,7 +194,15 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
         .catch((cause: unknown) => log(`Tibum's models for Pi: ${cause instanceof Error ? cause.message : String(cause)}`));
     // `omg gen`'s Tibum models follow the account too.
     const syncMedia = () => syncTibumMedia(catalog, gateway).catch((cause: unknown) => log(`Tibum's media models: ${cause instanceof Error ? cause.message : String(cause)}`));
+    // Pi's Tibum Engine provider follows the person's free keys, signed in or not.
+    const syncFree = () => {
+      if (!syncFreePi(gateway.router, home, url, GATEWAY_PATH, GATEWAY_KEY_VARIABLE)) return;
+      providerKeys(home).changed(FREE_PROVIDER);
+      events.publish("providers.changed", { provider: FREE_PROVIDER });
+    };
+    providerKeys(home).onChange((id) => id !== FREE_PROVIDER && FREE_PROVIDERS.some((provider) => provider.id === id) && syncFree());
     const refreshModels = async () => {
+      syncFree();
       await Promise.all([syncPi(), syncMedia()]);
     };
     account.onChange.push(({ user, previous, switched }) => {
