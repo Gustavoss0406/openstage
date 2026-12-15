@@ -176,11 +176,16 @@ export class FreeRouter {
       if (!upstream.ok) {
         await upstream.body?.cancel().catch(() => {});
         const retryAfter = Number(upstream.headers.get("retry-after"));
+        // OpenRouter's daily free quota says when it comes back (x-ratelimit-reset, epoch milliseconds or seconds).
+        const reset = Number(upstream.headers.get("x-ratelimit-reset"));
+        const untilReset = Number.isFinite(reset) && reset > 0 ? (reset > 1e12 ? reset : reset * 1000) - this.#now() : 0;
         const rest =
           upstream.status === 429
             ? Number.isFinite(retryAfter) && retryAfter > 0
               ? retryAfter * 1000
-              : REST_MS.limited
+              : untilReset > 0
+                ? untilReset
+                : REST_MS.limited
             : upstream.status === 401 || upstream.status === 402 || upstream.status === 403
               ? REST_MS.refused
               : upstream.status === 404
