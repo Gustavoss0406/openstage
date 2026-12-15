@@ -19,7 +19,7 @@ import { type Bone, BONES, PROFILE } from "./profile.ts";
 import { autoRig, unskin } from "./rig.ts";
 import { wardrobeEntries } from "./wardrobe.ts";
 import { workshopEntries } from "./workshop.ts";
-import { addAccessor, type Glb, type Gltf, localOf, Matrix4, parentsOf, Quaternion, readAccessor, readGlb, topDown, Vector3, writeGlb } from "./glb.ts";
+import { addAccessor, type Glb, type Gltf, localOf, Matrix4, parentsOf, Quaternion, readAccessor, readGlb, sceneBounds, topDown, Vector3, writeGlb } from "./glb.ts";
 
 const ROOT_NAME = "tibum_character";
 const DEFAULT_HEIGHT = 1.7;
@@ -734,6 +734,20 @@ export function characterModule(): EngineModule {
             ? chosen.map((clip) => ({ clip: clip.name, name: clip.name, seconds: clip.seconds, frames, loop: clip.loop !== false }))
             : [{ name: "rest", seconds: 0, frames: 1, loop: false }];
           const view = (input.view ?? "right") as SpriteView;
+          // A still thing seen edge-on (a coin lying flat, a sign from the side) draws as a thin line: say from where
+          // it is widest. Its box is enough: across and up as each level view sees them, and from above.
+          let thin = "";
+          if (!chosen.length && !input.tilt) {
+            const { min, max } = sceneBounds(glb);
+            const [x, y, z] = [max.x - min.x, max.y - min.y, max.z - min.z];
+            const seen: Record<string, [number, number]> = { front: [x, y], back: [x, y], right: [z, y], left: [z, y], "from above (--tilt 90)": [x, z] };
+            const fill = ([a, b]: [number, number]) => Math.min(a, b) / Math.max(a, b, 1e-9);
+            const here = seen[view];
+            if (here && fill(here) < 0.1) {
+              const best = Object.entries(seen).sort((a, b) => fill(b[1]) - fill(a[1]))[0]![0];
+              thin = ` From the ${view} it is a thin line (${Math.round(fill(here) * 100)}% as tall as wide or the other way round): draw it ${best.startsWith("from") ? best : `from the ${best} (--view ${best})`}.`;
+            }
+          }
           const sheet = await sprites(writeGlb(glb), { rows, size, ...(input.pixel ? { pixel: input.pixel } : {}), view: SPRITE_VIEWS[view], tilt: input.tilt ?? 0 });
           const columns = Math.max(...rows.map((row) => row.frames));
           const shown = relative(root, out);
@@ -747,7 +761,7 @@ export function characterModule(): EngineModule {
           return {
             text: [
               `${shown}: ${name} from the ${view}, ${rows.length === 1 && !chosen.length ? "at rest (it has no clips: omg character prepare gives a humanoid Tibum's)" : rows.map((row) => `${row.name} (${row.frames} frames)`).join(", ")}; ${size} × ${size} px frames${input.pixel ? `, pixel art from ${input.pixel} px` : ""}, ${sheet.width} × ${sheet.height} px in all.`,
-              `${relative(root, json)} says each clip's frames: in Phaser, this.load.spritesheet(key, "${shown}", { frameWidth: ${size}, frameHeight: ${size} }), then an animation per clip from its start to end frame. Look at the sheet before using it.`,
+              `${relative(root, json)} says each clip's frames: in Phaser, this.load.spritesheet(key, "${shown}", { frameWidth: ${size}, frameHeight: ${size} }), then an animation per clip from its start to end frame. Look at the sheet before using it.${thin}`,
             ].join("\n"),
             data: { model: name, sheet: shown, json: relative(root, json), ...facts },
             files: [out, json],
