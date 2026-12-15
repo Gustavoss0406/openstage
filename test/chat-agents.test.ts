@@ -487,7 +487,7 @@ describe.each(AGENTS)("$title", (agent) => {
       [
         { name: "files", enabled: true, command: "files-server", args: ["--root", "."], env: ["MCPTEST_TOKEN"], headers: [] },
         { name: "docs", enabled: true, url: "https://docs.example/mcp", env: [], headers: ["Authorization"] },
-        { name: "off", enabled: false, command: "never", env: [], headers: [] },
+        { name: "off", enabled: false, command: "off-server-9", env: [], headers: [] },
       ],
       { files: { env: { MCPTEST_TOKEN: "token-1" } }, docs: { headers: { Authorization: "Bearer docs-2" } } },
     );
@@ -495,7 +495,7 @@ describe.each(AGENTS)("$title", (agent) => {
     const args = JSON.parse(readFileSync(argsFile, "utf8")) as string[];
     const env = JSON.parse(readFileSync(`${argsFile}.env`, "utf8")) as Record<string, string>;
     agent.checkMcp(args, env);
-    expect(args.join(" ")).not.toMatch(/token-1|docs-2|never/);
+    expect(args.join(" ")).not.toMatch(/token-1|docs-2|off-server-9/);
     // Turned off, it's gone from the next start, which the change brings about (the fake writes its arguments anew).
     servers.save(
       servers.list().map((server) => ({ ...server, enabled: false })),
