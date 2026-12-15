@@ -31,6 +31,8 @@ export interface FreeProvider {
    * `deep`, when a provider has no such model, falls back to `quality`.
    */
   prefer: Record<"quality" | "fast" | "vision", RegExp[]> & { deep?: RegExp[] };
+  /** Pictures only in the person's messages: ones a tool returned move to a message after the tools' answers. */
+  picturesFromPerson?: boolean;
 }
 
 /** Providers in the order the router tries them (see docs/decisions.md for why this order). */
@@ -54,6 +56,8 @@ export const FREE_PROVIDERS: FreeProvider[] = [
   {
     id: "google",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    // compat: since 0.0.0-beta.6, remove from 0.0.0-beta.8 and 2027-01-15. Gemini's OpenAI endpoint answers 400 "Invalid content part type: image_url" to a picture in a tool's answer.
+    picturesFromPerson: true,
     prefer: {
       quality: [/^(models\/)?gemini-[\d.]+-flash$/, /^(models\/)?gemma-4-31b/],
       fast: [/^(models\/)?gemini-[\d.]+-flash-lite$/, /^(models\/)?gemini-[\d.]+-flash$/],
@@ -95,6 +99,33 @@ export function pickModel(provider: FreeProvider, models: string[], kind: keyof 
     if (matches[0]) return matches[0].replace(/^models\//, "");
   }
   return undefined;
+}
+
+/**
+ * The conversation with every picture a tool returned moved into a message of the person's right after that run of
+ * tools' answers (which must stay together after the call that asked for them), each answer saying where it went.
+ */
+export function picturesFromPerson(messages: unknown[]): unknown[] {
+  const isPicture = (part: unknown) => (part as { type?: unknown })?.type === "image_url";
+  const out: unknown[] = [];
+  let held: unknown[] = [];
+  const release = () => {
+    if (held.length) out.push({ role: "user", content: [{ type: "text", text: "The pictures the tools above returned:" }, ...held] });
+    held = [];
+  };
+  for (const message of messages) {
+    const { role, content } = (message ?? {}) as { role?: unknown; content?: unknown };
+    if (role !== "tool") release();
+    if (role === "tool" && Array.isArray(content) && content.some(isPicture)) {
+      held.push(...content.filter(isPicture));
+      const text = content.filter((part) => !isPicture(part));
+      out.push({ ...(message as object), content: [...text, { type: "text", text: "(Its picture follows in the next message.)" }] });
+      continue;
+    }
+    out.push(message);
+  }
+  release();
+  return out;
 }
 
 /** What the gateway's caller gets when no provider answered: what was tried, and what to add. */
@@ -184,7 +215,7 @@ export class FreeRouter {
           upstream = await this.#fetch(`${provider.baseUrl}/chat/completions`, {
             method: "POST",
             headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-            body: JSON.stringify({ ...body, model }),
+            body: JSON.stringify({ ...body, ...(provider.picturesFromPerson && Array.isArray(body.messages) ? { messages: picturesFromPerson(body.messages) } : {}), model }),
             signal: waiting.signal,
           });
         } catch (cause) {
@@ -206,8 +237,9 @@ export class FreeRouter {
           clearTimeout(silent);
         }
         if (upstream.ok) break;
-        await upstream.body?.cancel().catch(() => {});
-        tried.push(`${provider.id}/${model}: HTTP ${upstream.status}`);
+        // A refused request says why, the one failure the next request may repeat: its first words go in the log.
+        const why = upstream.status === 400 || upstream.status === 422 ? (await upstream.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 240) : (await upstream.body?.cancel().catch(() => {}), "");
+        tried.push(`${provider.id}/${model}: HTTP ${upstream.status}${why ? ` (${why})` : ""}`);
         const status = upstream.status;
         if (status >= 500) {
           this.#rest(`${provider.id}/${model}`, REST_MS.failed);
