@@ -7,11 +7,12 @@
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "1.8.0",
-    "@tibum/game-sdk": "file:../../sdk/game-sdk",
     "@omg/game-server": "workspace:*",
     "@omg/protocol": "workspace:*",
+    "@tibum/game-sdk": "file:../../sdk/game-sdk",
     "cross-spawn": "7.1.2",
     "jpeg-js": "0.4.4",
+    "meshoptimizer": "1.3.0",
     "phaser": "4.2.1",
     "playwright-core": "1.65.2",
     "pngjs": "7.0.0",

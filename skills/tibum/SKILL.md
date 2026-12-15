@@ -155,7 +155,9 @@ the scene is changed there (`omg model edit models/<name>.glb`).
 
 Mind the weight: `--max-triangles` keeps a search under a budget (about
 20,000 for a prop, 60,000 for a character, 200,000 for a big piece of
-scenery); a whole scene under a million triangles runs on phones.
+scenery); a whole scene under a million triangles runs on phones. A model
+that is right but heavy: `omg model edit <file.glb> --triangles 40000`, then
+look at it.
 
 A 2D game gets its sprites the same way: find a 3D model, prepare it if it is
 a humanoid (`omg character rig`, `omg character prepare` for Tibum's clips),

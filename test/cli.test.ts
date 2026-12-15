@@ -729,6 +729,11 @@ describe("with the engine", () => {
     expect(inOrbit("model", "edit", ".tibum/media/box.glb", "--paint", "wood=red")).toMatchObject({ code: 2, stderr: expect.stringContaining("red isn't a colour: give it as #rrggbb.") });
     expect(inOrbit("model", "edit", ".tibum/media/box.glb", "--remove", "moon")).toMatchObject({ code: 1, stderr: expect.stringContaining("The model has no part moon") });
     expect(inOrbit("model", "edit", ".tibum/media/box.glb")).toMatchObject({ code: 2, stderr: expect.stringContaining("Say what to change") });
+    // Too heavy for the game: reduced to about a budget, by the edges that change its shape least.
+    expect(inOrbit("model", "edit", ".tibum/media/box.glb", "--triangles", "100").stdout.split("\n")[0]).toBe("Changed .tibum/media/box.glb: 12 triangles as before.");
+    writeFileSync(path.join(media, "dense.glb"), body());
+    const [, from, to] = /^Changed \.tibum\/media\/dense\.glb: ([\d,]+) triangles down to ([\d,]+)\.$/.exec(inOrbit("model", "edit", ".tibum/media/dense.glb", "--triangles", "300").stdout.split("\n")[0]!)!.map((each) => Number(each.replaceAll(",", "")));
+    expect([from! > 300, to! <= 330]).toEqual([true, true]);
     expect(inOrbit("model", "edit", ".tibum/media/body-character.glb", "--height", "2")).toMatchObject({ code: 2, stderr: expect.stringContaining("is a character") });
     expect(inOrbit("scene", "add", ".tibum/media/body-character.glb", "--name", "Walker", "--clip", "walk").code).toBe(0);
     expect(inOrbit("scene", "add", ".tibum/media/mixamo.glb", "--name", "Runner", "--clip", "wave").code).toBe(0);

@@ -9,7 +9,7 @@ import path from "node:path";
 import { Type } from "typebox";
 import { CREDITS_FILE, recordCredit } from "../canvas/store.ts";
 import { importModel } from "../character/import.ts";
-import { describeModel, settle } from "../character/workshop.ts";
+import { settle, trianglesOf } from "../character/workshop.ts";
 import { readGlb, sceneBounds, writeGlb } from "../character/glb.ts";
 import { defineEntry, requireLocal } from "../core/entry.ts";
 import { EngineError } from "../core/errors.ts";
@@ -218,7 +218,7 @@ export function assetsModule(): EngineModule {
         summary: "Find models, sounds and pictures in open libraries: Poly Haven, Sketchfab, Openverse",
         description: [
           "Searches open libraries at once, for what the game needs: models (Poly Haven's CC0 ones and Sketchfab's downloadable Creative Commons ones, realistic or stylized, props, characters, buildings, landscapes), sounds and pictures (Openverse).",
-          "Each result has an id for omg assets get, its author, its license, its size and a preview picture. Prefer one that already looks like what the person asked for, in the game's style, then adapt it (omg model edit, omg character rig). --license cc0 keeps to public domain; by default CC BY is in too, and the game credits its author. Mind the weight: --max-triangles keeps under a budget (about 20,000 for a prop, 60,000 for a character, 200,000 for a big piece of scenery; a whole scene under a million runs on phones). For a 2D game, find a 3D model and draw it as sprites: omg model sprites.",
+          "Each result has an id for omg assets get, its author, its license, its size and a preview picture. Prefer one that already looks like what the person asked for, in the game's style, then adapt it (omg model edit, omg character rig). --license cc0 keeps to public domain; by default CC BY is in too, and the game credits its author. Mind the weight: --max-triangles keeps under a budget (about 20,000 for a prop, 60,000 for a character, 200,000 for a big piece of scenery; a whole scene under a million runs on phones; omg model edit --triangles reduces one that is right but heavy). For a 2D game, find a 3D model and draw it as sprites: omg model sprites.",
         ].join(" "),
         risk: "read",
         scope: "global",
@@ -332,6 +332,8 @@ export function assetsModule(): EngineModule {
             const { preview: _, bytes: __, kind: ___, ...kept } = openverseFound(kind, item);
             credit = kept;
           }
+          const file = path.join(root, LIBRARY, `${slug(input.name ?? credit.name)}.${extension}`);
+          const shown = relative(root, file);
           let size = "";
           let hint = "";
           if (extension === "glb") {
@@ -342,15 +344,13 @@ export function assetsModule(): EngineModule {
             const { min, max: top } = sceneBounds(glb);
             const sides = [top.x - min.x, top.y - min.y, top.z - min.z].map((value) => Math.round(value * 100) / 100);
             size = ` ${sides.join(" × ")} m (wide, tall, deep), standing at the origin;`;
-            const triangles = describeModel(glb).parts.reduce((sum, part) => sum + part.triangles, 0);
+            const triangles = trianglesOf(glb);
             size += ` ${triangles.toLocaleString("en")} triangle${triangles === 1 ? "" : "s"};`;
-            if (triangles > HEAVY) hint += ` That's heavy for one model (a phone draws about a million for a whole scene): for a game that runs everywhere, pick a lighter one (omg assets search --max-triangles ${HEAVY / 3}).`;
+            if (triangles > HEAVY) hint += ` That's heavy for one model (a phone draws about a million for a whole scene): pick a lighter one (omg assets search --max-triangles ${HEAVY / 3}), or reduce it (omg model edit ${shown} --triangles ${HEAVY / 3}) and look at it.`;
             const tallest = Math.max(...sides);
             if (input.height === undefined && (tallest > 50 || tallest < 0.05)) hint += ` It is ${tallest} m: get it again with --height <metres> if that isn't its real size.`;
           }
-          const file = path.join(root, LIBRARY, `${slug(input.name ?? credit.name)}.${extension}`);
           await writeAtomicAsync(file, bytes);
-          const shown = relative(root, file);
           await recordCredit(root, file, SOURCE_NAMES[credit.source], { source: SOURCE_NAMES[credit.source], author: credit.author, license: credit.license, url: credit.page });
           return {
             text: [

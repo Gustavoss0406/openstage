@@ -755,7 +755,7 @@ scales it up sharp, for pixel art.
 So a 2D game uses the same libraries and the same rig and clips as a 3D one.
 Studios such as Dead Cells made their 2D art this way.
 
-## Library models are chosen light, not reduced
+## Library models are chosen light, or reduced
 
 A realistic scene an agent assembled from library models came to about 8
 million triangles. It ran at 40 frames per second on a desktop.
@@ -764,7 +764,15 @@ million triangles. It ran at 40 frames per second on a desktop.
 filters its search with `max_face_count`. Poly Haven's list is filtered by its
 polycount. `omg assets get` names a model's triangles and warns past 150,000.
 
-Reducing a heavy model would need a mesh simplifier such as meshoptimizer.
-That is a new dependency, not added yet. three.js's own SimplifyModifier is
-too slow for millions of triangles.
+A model that is right but heavy is reduced with `omg model edit
+--triangles`. It uses meshoptimizer (MIT, no dependencies of its own, its
+WebAssembly inside the package). It collapses the edges that change the
+shape least and keeps seams, so textures, skins and morphs still fit; a
+355,000-triangle tree takes half a second. three.js's own SimplifyModifier
+is too slow for that and loses seams.
+
+Meshes made of many small cards (leaves, grass, hair) lose cards whole
+instead of getting simpler. A mesh that would lose a fifth of its surface is
+left as it was, and the command names it. Vertices stay: only the triangles
+are fewer, so a file shrinks little; textures are most of its bytes anyway.
 

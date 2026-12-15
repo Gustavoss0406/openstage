@@ -1,11 +1,12 @@
 // Models an agent adapts (docs/decisions.md, "Agents adapt the models they find"): any model's card (its parts,
 // materials and size) and changes by part name, so a model found in a library is made the person's own: paint,
 // finish, remove, rename, resize, turn.
+import { MeshoptSimplifier } from "meshoptimizer/simplifier";
 import { Type } from "typebox";
 import { defineEntry } from "../core/entry.ts";
 import { EngineError } from "../core/errors.ts";
 import { writeAtomicAsync } from "../core/stored.ts";
-import { compactGlb, type Glb, type Gltf, Matrix4, Quaternion, sceneBounds, Vector3, writeGlb } from "./glb.ts";
+import { addAccessor, compactGlb, type Glb, type Gltf, Matrix4, Quaternion, readAccessor, sceneBounds, Vector3, writeGlb } from "./glb.ts";
 
 const FINISHES = { matte: { roughness: 0.9, metalness: 0 }, satin: { roughness: 0.55, metalness: 0 }, glossy: { roughness: 0.2, metalness: 0 }, metal: { roughness: 0.35, metalness: 0.65 } } as const;
 type Finish = keyof typeof FINISHES;
@@ -104,6 +105,54 @@ export function settle(glb: Glb, { height, turn = 0 }: { height?: number; turn?:
     .map((value) => Math.round(value * 1e6) / 1e6);
 }
 
+/** All the triangles a model draws (a mesh placed twice counts twice). */
+export const trianglesOf = (glb: Glb) => describeModel(glb).parts.reduce((sum, part) => sum + part.triangles, 0);
+
+/**
+ * Takes a model down to about `target` triangles: each mesh by the same share, collapsing the edges that change
+ * its shape least (meshoptimizer), keeping its seams, so textures, skins and morphs still fit. The vertices stay.
+ * A mesh made of many small cards (leaves, grass, hair) loses them whole instead of getting simpler: one that would
+ * lose a fifth of its surface is left as it was, and named.
+ */
+export async function simplify(glb: Glb, target: number): Promise<{ from: number; to: number; kept: string[] }> {
+  const { json } = glb;
+  const packed = (json.extensionsRequired as string[] | undefined)?.find((name) => /draco|meshopt|quantization/i.test(name));
+  if (packed) throw new EngineError("invalid_input", `The model's meshes are packed (${packed}); Tibum can't reduce them.`);
+  const from = trianglesOf(glb);
+  if (from <= target) return { from, to: from, kept: [] };
+  await MeshoptSimplifier.ready;
+  const share = target / from;
+  const kept: string[] = [];
+  const area = (positions: Float32Array, indices: Uint32Array) => {
+    let sum = 0;
+    const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+    for (let at = 0; at < indices.length; at += 3) {
+      a.fromArray(positions, indices[at]! * 3);
+      b.fromArray(positions, indices[at + 1]! * 3).sub(a);
+      c.fromArray(positions, indices[at + 2]! * 3).sub(a);
+      sum += b.cross(c).length() / 2;
+    }
+    return sum;
+  };
+  for (const [index, mesh] of (json.meshes ?? []).entries())
+    for (const primitive of mesh.primitives as { attributes: Record<string, number>; indices?: number; mode?: number }[]) {
+      if ((primitive.mode ?? 4) !== 4 || primitive.attributes.POSITION === undefined) continue;
+      const positions = readAccessor(glb, primitive.attributes.POSITION);
+      const indices = primitive.indices !== undefined ? Uint32Array.from(readAccessor(glb, primitive.indices)) : Uint32Array.from({ length: positions.length / 3 }, (_, at) => at);
+      const goal = Math.max(3, Math.floor((indices.length * share) / 3) * 3);
+      if (goal >= indices.length) continue;
+      // The error allowed is a share of the mesh's size: far enough to reach the budget, short of turning it to mush.
+      const [fewer] = MeshoptSimplifier.simplify(indices, positions, 3, goal, 0.08);
+      if (!fewer.length || area(positions, fewer) < 0.8 * area(positions, indices)) {
+        kept.push((mesh as { name?: string }).name ?? `mesh ${index}`);
+        continue;
+      }
+      primitive.indices = addAccessor(glb, positions.length / 3 <= 65536 ? Uint16Array.from(fewer) : fewer, "SCALAR");
+    }
+  compactGlb(glb);
+  return { from, to: trianglesOf(glb), kept: [...new Set(kept)] };
+}
+
 export function workshopEntries({ open, lock }: { open: (cwd: string | undefined, given: string) => Promise<{ root: string; file: string; name: string; glb: Glb }>; lock: <T>(key: string, run: () => Promise<T>) => Promise<T> }) {
   const card = (name: string, glb: Glb) => {
     const seen = describeModel(glb);
@@ -139,6 +188,7 @@ export function workshopEntries({ open, lock }: { open: (cwd: string | undefined
       description: [
         "Changes any .glb by the names omg model check lists. --paint part=colour and --finish part=matte|satin|glossy|metal|glow take a part (its materials become its own) or a material.",
         "--remove part takes a part off with everything under it; --rename old=new; --height sets its height in metres; --turn turns it about Y in degrees. After resizing or turning it stands on the ground, centred.",
+        "--triangles takes it down to about that many triangles, for a model too heavy for the game (look at it after: a model reduced too far loses its shape).",
       ].join(" "),
       risk: "write",
       scope: "project",
@@ -151,6 +201,7 @@ export function workshopEntries({ open, lock }: { open: (cwd: string | undefined
         rename: Type.Optional(Type.Array(Type.String({ minLength: 3, maxLength: 250 }), { maxItems: 60, description: "old=new" })),
         height: Type.Optional(Type.Number({ exclusiveMinimum: 0, maximum: 1000, description: "Its height in metres" })),
         turn: Type.Optional(Type.Number({ minimum: -360, maximum: 360, description: "Degrees to turn it about Y" })),
+        triangles: Type.Optional(Type.Integer({ minimum: 100, maximum: 10_000_000, description: "Take it down to about this many triangles" })),
       }),
       async run(input, context) {
         const { file, name, glb } = await open(context.cwd, input.model);
@@ -198,7 +249,12 @@ export function workshopEntries({ open, lock }: { open: (cwd: string | undefined
             if (input.height !== undefined) done.push(`${input.height} m tall`);
             if (input.turn) done.push(`turned ${input.turn}°`);
           }
-          if (!done.length) throw new EngineError("invalid_input", "Say what to change: --paint, --finish, --remove, --rename, --height or --turn.");
+          if (input.triangles !== undefined) {
+            const { from, to, kept } = await simplify(glb, input.triangles);
+            done.push(from === to ? `${from.toLocaleString("en")} triangles as before` : `${from.toLocaleString("en")} triangles down to ${to.toLocaleString("en")}`);
+            if (kept.length) done.push(`${kept.join(", ")} left as ${kept.length === 1 ? "it was" : "they were"} (made of many small pieces, such as leaves, that reducing would thin out: find a lighter model for that)`);
+          }
+          if (!done.length) throw new EngineError("invalid_input", "Say what to change: --paint, --finish, --remove, --rename, --height, --turn or --triangles.");
           await writeAtomicAsync(file, writeGlb(glb));
           const { text, data } = card(name, glb);
           return { text: `Changed ${name}: ${done.join(", ")}.\n${text}`, data: { ...data, changed: done }, files: [file] };
