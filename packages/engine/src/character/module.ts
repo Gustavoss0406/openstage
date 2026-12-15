@@ -11,6 +11,7 @@ import type { EngineModule } from "../core/module.ts";
 import { keyedLock, writeAtomicAsync } from "../core/stored.ts";
 import { projectRoot } from "../project/paths.ts";
 import { relative } from "../scene/module.ts";
+import { FORMATS, importModel } from "./import.ts";
 import { look, lookRows, MOMENTS } from "./look.ts";
 import { builtInMotion, CLIPS } from "./motion.ts";
 import { type Bone, BONES, PROFILE } from "./profile.ts";
@@ -617,6 +618,46 @@ export function characterModule(): EngineModule {
               files: [target.file],
             };
           });
+        },
+      }),
+      defineEntry({
+        name: "model_import",
+        command: ["model", "import"],
+        summary: "Turn a model of any common format into a .glb, textures inside",
+        description: [
+          `Reads ${FORMATS.map((each) => `.${each}`).join(", ")} with three.js's loaders, with what it loads from its folder (an .obj's .mtl, textures), and writes one .glb with everything inside, which the scene, characters and games use.`,
+          "Says what it found: meshes, materials, a skeleton, clips, its size in metres, and files it asked for that weren't there. A model made in centimetres comes out a hundred times too big: give --scale 0.01.",
+          "Writes .tibum/media/<name>.glb unless --to.",
+        ].join(" "),
+        risk: "write",
+        scope: "project",
+        positional: ["file"],
+        input: Type.Object({
+          file: Type.String({ minLength: 1, maxLength: 1000, description: "The model, relative to the project or absolute" }),
+          scale: Type.Optional(Type.Number({ exclusiveMinimum: 0, maximum: 1000, description: "Multiply its size by this (0.01 for centimetres)" })),
+          to: Type.Optional(Type.String({ minLength: 1, maxLength: 1000, description: "Write the .glb here" })),
+        }),
+        async run(input, context) {
+          const root = await projectRoot(context.cwd ?? process.cwd());
+          const file = path.resolve(root, input.file);
+          const out = input.to ? path.resolve(root, input.to) : path.join(root, ".tibum", "media", `${path.basename(file, path.extname(file))}.glb`);
+          if (!/\.glb$/i.test(out)) throw new EngineError("invalid_input", `${input.to} isn't a .glb.`);
+          const model = await importModel(file, input.scale ?? 1);
+          await writeAtomicAsync(out, model.glb);
+          const shown = relative(root, out);
+          const count = (many: number, one: string, more: string) => `${many} ${many === 1 ? one : more}`;
+          const found = [count(model.meshes, "mesh", "meshes"), count(model.materials, "material", "materials"), ...(model.bones ? [`a skeleton of ${model.bones} bones`] : []), ...(model.clips.length ? [`clips ${model.clips.join(", ")}`] : [])];
+          const tallest = Math.max(...model.size);
+          return {
+            text: [
+              `${shown}: from ${relative(root, file)}, ${found.join(", ")}; ${model.size.join(" × ")} m (wide, tall, deep).`,
+              ...(model.missing.length ? [`It asked for ${model.missing.join(", ")}, which ${model.missing.length === 1 ? "isn't" : "aren't"} beside it: put ${model.missing.length === 1 ? "it" : "them"} there and import again, or it goes without.`] : []),
+              ...(tallest > 30 ? [`That's ${tallest} m: if it was made in centimetres, import it again with --scale 0.01.`] : []),
+              `Next: omg model look ${shown}${model.bones ? `; a humanoid: omg character prepare ${shown}` : model.meshes ? `; a humanoid: omg character rig ${shown}` : ""}.`,
+            ].join("\n"),
+            data: { model: shown, from: relative(root, file), meshes: model.meshes, materials: model.materials, bones: model.bones, clips: model.clips, size: model.size, missing: model.missing },
+            files: [out],
+          };
         },
       }),
       defineEntry({

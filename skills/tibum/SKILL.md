@@ -110,7 +110,10 @@ plays any other's clips. Making one is free and runs on this computer:
    T-pose (shoulders and hips level, arms straight out at shoulder height,
    legs straight and apart, feet forward), on a plain light grey background
    with even studio light (`omg gen image "…"`). Ask the person for the style.
-2. A model from it: `omg gen 3d --images ref.png`.
+2. A model from it: `omg gen 3d --images ref.png`. A model the person
+   already has, in any common format (.fbx, .obj, .dae, .stl, .ply, .3mf,
+   .gltf): `omg model import <file>` makes it a .glb and says what it found;
+   follow what it says about missing textures and scale.
 3. `omg character rig <model.glb>`: fits the skeleton, weights the mesh,
    faces it +Z, 1.7 m tall (`--height`), and gives it Tibum's clips (idle,
    walk, run, jump, wave, victory). A rig from elsewhere (Mixamo, VRoid,

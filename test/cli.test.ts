@@ -665,6 +665,23 @@ describe("with the engine", () => {
     const picture = readFileSync(path.join(home, "orbit/.tibum/looks/body-character.png"));
     expect([picture.subarray(1, 4).toString(), picture.readUInt32BE(16), picture.readUInt32BE(20)]).toEqual(["PNG", 1024, 3 * 278]);
     expect(inOrbit("model", "look", ".tibum/media/body-character.glb", "--clips", "dance")).toMatchObject({ code: 1, stderr: expect.stringContaining("has no clip dance; it has idle, walk") });
+    // Any common format comes in as a .glb, told back as what it turned out to be: here an .obj made in centimetres,
+    // its .mtl beside it and its texture not.
+    const corners = [[-50, 0, -50], [50, 0, -50], [50, 100, -50], [-50, 100, -50], [-50, 0, 50], [50, 0, 50], [50, 100, 50], [-50, 100, 50]];
+    const sides = [[1, 2, 3, 4], [5, 6, 7, 8], [1, 5, 8, 4], [2, 6, 7, 3], [4, 3, 7, 8], [1, 2, 6, 5]];
+    writeFileSync(path.join(media, "crate.obj"), ["mtllib crate.mtl", ...corners.map((corner) => `v ${corner.join(" ")}`), "vt 0 0", "vt 1 0", "vt 1 1", "vt 0 1", "usemtl wood", ...sides.map((side) => `f ${side.map((corner, at) => `${corner}/${at + 1}`).join(" ")}`)].join("\n"));
+    writeFileSync(path.join(media, "crate.mtl"), "newmtl wood\nKd 0.6 0.4 0.2\nmap_Kd wood.png\n");
+    expect(inOrbit("model", "import", ".tibum/media/crate.obj").stdout).toBe(
+      [
+        ".tibum/media/crate.glb: from .tibum/media/crate.obj, 1 mesh, 1 material; 100 × 100 × 100 m (wide, tall, deep).",
+        "It asked for wood.png, which isn't beside it: put it there and import again, or it goes without.",
+        "That's 100 m: if it was made in centimetres, import it again with --scale 0.01.",
+        "Next: omg model look .tibum/media/crate.glb; a humanoid: omg character rig .tibum/media/crate.glb.",
+      ].join("\n"),
+    );
+    expect(inOrbit("model", "import", ".tibum/media/crate.obj", "--scale", "0.01").stdout).toContain("1 mesh, 1 material; 1 × 1 × 1 m");
+    expect(readGlb(readFileSync(path.join(media, "crate.glb")), "crate.glb").json.meshes).toHaveLength(1);
+    expect(inOrbit("model", "import", ".tibum/media/crate.mtl")).toMatchObject({ code: 2, stderr: expect.stringContaining("Tibum can't read .mtl models; it reads .glb, .gltf, .fbx, .obj, .dae, .stl, .ply, .3mf") });
     // Tibum's clips on a character with clips of its own; a clip Tibum hasn't, it says.
     expect(inOrbit("character", "animate", ".tibum/media/mixamo.glb", "--clips", "walk").stdout).toBe(".tibum/media/mixamo.glb plays walk now.");
     expect(inOrbit("character", "animate", ".tibum/media/mixamo.glb", "--clips", "dance")).toMatchObject({ code: 1, stderr: expect.stringContaining("Tibum has no clip dance; it has idle, walk, run, jump, wave, victory") });

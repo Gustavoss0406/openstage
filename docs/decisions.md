@@ -687,3 +687,12 @@ file it wrote.
   quarters (so a short cycle inside a clip isn't caught at one point), on a
   ground grid. An agent that reads pictures checks a rig, a facing or a clip
   by eye and fixes what it sees, as a person would.
+- **Any model in.** `omg model import` reads the common formats with
+  three.js's own loaders in the same browser and writes one .glb, textures
+  inside, so everything else stays .glb-only. It reports what the file turned
+  out to be (meshes, materials, skeleton, clips, size) and what went wrong
+  in words an agent can act on: textures that weren't beside it (left off,
+  not fatal) and a size that means centimetres. Only the model's own folder is
+  served to the page. Converters like Blender or assimp were left out: one is
+  a large install, the other a native build per platform, and three.js is
+  already shipped with every game.
