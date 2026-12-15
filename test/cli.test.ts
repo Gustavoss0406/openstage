@@ -806,6 +806,11 @@ describe("with the engine", () => {
     expect(phaser("params", "set", "broken", "4")).toMatchObject({ code: 2, stderr: expect.stringContaining("min must be under max") });
     writeFileSync(path.join(home, "phaser-game/game.js"), `${readFileSync(path.join(home, "phaser-game/game.js"), "utf8")}\nawait tibumParams.ready;\nwindow.__TIBUM_PLAYTEST__ = () => ({ speed: tibumParams.get("speed", 0), tint: tibumParams.get("tint"), missing: tibumParams.get("missing", "fallback") });\n`);
     expect(phaser("play", "--settle", "300").stdout).toContain('Game state: {"speed":7.5,"tint":"#ff8800","missing":"fallback"}');
+    // A page left at the browser's default 300 × 150 canvas, and nothing drawn: both measured, not left to an eye.
+    writeFileSync(path.join(home, "phaser-game/small.html"), "<body style='margin:0;background:#fff'><canvas></canvas></body>");
+    expect(phaser("play", "--settle", "100", "--path", "/small.html", "--width", "1000", "--height", "600").stdout).toContain(
+      "Look: the game's canvas covers 8% of the 1000 × 600 window: make it fill the window and follow its size.\nLook: the last screenshot is 100% one colour: a blank screen, only sky or floor, or a camera looking at nothing. Look at it.",
+    );
     // A platformer's level is proved beatable, or not, from its own map and movement: a 3-block wall where a jump rises 2.5.
     const withLevel = (wall: number) => {
       const rows = ["          ", "          ", "     #    ", "     #    ", "     #    ", "##########"].map((row, at) => (at < 5 - wall ? row.replace("#", " ") : row));

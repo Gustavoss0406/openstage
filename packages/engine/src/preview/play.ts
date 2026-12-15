@@ -3,6 +3,7 @@
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Page } from "playwright-core";
+import { PNG } from "pngjs";
 import { EngineError } from "../core/errors.ts";
 import { closeBrowser, launchBrowser, type PlayEngine, withTimeout } from "./browser.ts";
 import { type Level, levelProblem, reach } from "./reach.ts";
@@ -150,6 +151,8 @@ export interface PlayReport {
   state?: unknown;
   /** Whether the level the game describes in `window.__TIBUM_LEVEL__` can be beaten from its start. */
   level?: string;
+  /** What a glance at the end shows wrong: a game that doesn't fill the window, a screen of nearly one colour. */
+  look?: string[];
   /** A three.js game's scene as it ended, from its scene runtime (tibum-scene.js): every node, parents first. */
   scene?: SceneNode[];
   /** With several players: how many, and whether their pages saw the same room (from the SDK's snapshot). */
@@ -163,6 +166,43 @@ export interface PlayReport {
   video?: string;
   /** Why --record made no video. */
   noVideo?: string;
+}
+
+/**
+ * What a glance at the last screen shows wrong, measured rather than left to an agent's eye: the biggest canvas
+ * covering little of the window (a default 300 × 150 one, a fixed size never fitted), and a screenshot of nearly one
+ * colour (a blank page, only sky, a camera pointing at nothing).
+ */
+async function lookAt(page: Page, screenshot: string, width: number, height: number): Promise<string[]> {
+  const found: string[] = [];
+  const canvas = await withTimeout(
+    // In the page (no DOM types here): the share of the window the biggest canvas covers.
+    page.evaluate<number>(`Math.max(0, ...[...document.querySelectorAll("canvas")].map((each) => {
+      const box = each.getBoundingClientRect();
+      const across = Math.max(0, Math.min(box.right, innerWidth) - Math.max(box.left, 0));
+      const down = Math.max(0, Math.min(box.bottom, innerHeight) - Math.max(box.top, 0));
+      return (across * down) / (innerWidth * innerHeight);
+    }))`),
+    READ_TIMEOUT_MS,
+    "measuring the canvas",
+  ).catch(() => undefined);
+  if (canvas !== undefined && canvas > 0 && canvas < 0.75) found.push(`the game's canvas covers ${Math.round(canvas * 100)}% of the ${width} × ${height} window: make it fill the window and follow its size.`);
+  const image = await readFile(screenshot).then((bytes) => PNG.sync.read(bytes), () => undefined);
+  if (image) {
+    // Colours in steps of 16, every 4th pixel each way: how much of the screen the commonest one takes.
+    const counts = new Map<number, number>();
+    let sampled = 0;
+    for (let y = 0; y < image.height; y += 4)
+      for (let x = 0; x < image.width; x += 4) {
+        const at = (y * image.width + x) * 4;
+        const key = ((image.data[at]! >> 4) << 8) | ((image.data[at + 1]! >> 4) << 4) | (image.data[at + 2]! >> 4);
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+        sampled++;
+      }
+    const most = Math.max(...counts.values()) / sampled;
+    if (most >= 0.97) found.push(`the last screenshot is ${Math.round(most * 100)}% one colour: a blank screen, only sky or floor, or a camera looking at nothing. Look at it.`);
+  }
+  return found;
 }
 
 /** Injected at document start on `--engine webkit` to capture stalls, fps and WebKit-specific gaps. */
@@ -363,6 +403,8 @@ export async function play(options: PlayOptions): Promise<PlayReport> {
       const problem = levelProblem(level);
       report.level = problem ? `__TIBUM_LEVEL__ can't be checked: ${problem}.` : reach(level as Level).text;
     }
+    const look = await lookAt(pages[0]!, report.screenshots.at(players > 1 ? -players : -1)!, options.width, options.height);
+    if (look.length) report.look = look;
     if (players > 1) {
       if (states.some((state) => state !== undefined)) report.state = states;
       const rooms = compareRooms(states);
