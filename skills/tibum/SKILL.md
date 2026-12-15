@@ -137,6 +137,18 @@ Making one from a picture:
 7. `omg scene add <hero.glb> --clip idle`; in code, play clips by name with an
    `AnimationMixer`, and attach things to the socket bones by name.
 
+## Models, sounds and pictures from open libraries
+
+Don't draw models in code. Find one: `omg assets search "<what>"` asks Poly
+Haven and Sketchfab for models (`--kind sound|picture` asks Openverse), each
+with its author, license, size and a preview picture to look at. Pick the one
+closest to what the person asked, in the game's style, then `omg assets get
+<id>`: it lands in `.tibum/media/library/` as one .glb, credited in
+`.tibum/credits.json` (`omg assets credits` lists them for the game's credits).
+Sketchfab needs the person's own token (`omg assets key sketchfab`); ask them
+for it, or use Poly Haven. Then adapt it as below, rig a humanoid with `omg
+character rig`, and put it in with `omg scene add`.
+
 ## Adapting a model
 
 `omg model check <file.glb>` reads any model's parts, materials and size;

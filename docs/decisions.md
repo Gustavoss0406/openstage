@@ -722,6 +722,18 @@ written in code.
 - **Adapting.** `omg model check` reads any model's parts and materials.
   `omg model edit` paints, refinishes, removes, renames, resizes and turns it
   by those names. Rig, prepare and animate make a found humanoid a character.
+- **Sources.** `omg assets search` asks every library at once. Models come
+  from Poly Haven (CC0, no key) and from Sketchfab: downloadable CC0 and CC BY
+  models. Sounds and pictures come from Openverse.
+  - Sketchfab gives files only to a signed-in account, so each person uses
+    their own API token, kept as a secret like provider keys. Tibum holds no
+    shared key.
+  - Licenses that forbid changes or sales (NC, ND) are never offered, and
+    `get` refuses them. A game is changed and may be sold.
+  - Every file brought in is recorded in `.tibum/credits.json` with its
+    author, page and license, because CC BY requires credit.
+  - Fab has no public API. Polyfork's license is unverified. Both are left
+    out until that changes.
 - **Items hang on sockets.** `omg character attach` puts any .glb under a
   hand, the head, the back or a foot as a child of that bone, so it moves with
   every clip. The items stay listed in `tibumItems`, to move or take off.
