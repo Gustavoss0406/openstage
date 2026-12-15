@@ -733,9 +733,11 @@ export function characterModule(): EngineModule {
           const rows = chosen.length
             ? chosen.map((clip) => ({ clip: clip.name, name: clip.name, seconds: clip.seconds, frames, loop: clip.loop !== false }))
             : [{ name: "rest", seconds: 0, frames: 1, loop: false }];
-          const view = (input.view ?? "right") as SpriteView;
-          // A still thing seen edge-on (a coin lying flat, a sign from the side) draws as a thin line: say from where
-          // it is widest. Its box is enough: across and up as each level view sees them, and from above.
+          let view = (input.view ?? "right") as SpriteView;
+          let tilt = input.tilt ?? 0;
+          // A still thing seen edge-on (a coin lying flat, a sign from the side) draws as a thin line: drawn from where
+          // it is widest unless a view was asked for, else told. Its box is enough: across and up as each level view
+          // sees them, and from above.
           let thin = "";
           if (!chosen.length && !input.tilt) {
             const { min, max } = sceneBounds(glb);
@@ -745,10 +747,16 @@ export function characterModule(): EngineModule {
             const here = seen[view];
             if (here && fill(here) < 0.1) {
               const best = Object.entries(seen).sort((a, b) => fill(b[1]) - fill(a[1]))[0]![0];
-              thin = ` From the ${view} it is a thin line (${Math.round(fill(here) * 100)}% as tall as wide or the other way round): draw it ${best.startsWith("from") ? best : `from the ${best} (--view ${best})`}.`;
+              const line = `From the ${view} it is a thin line (${Math.round(fill(here) * 100)}% as tall as wide or the other way round)`;
+              if (input.view) thin = ` ${line}: draw it ${best.startsWith("from") ? best : `from the ${best} (--view ${best})`}.`;
+              else {
+                thin = ` ${line}, so it is drawn ${best.startsWith("from") ? "from above (--tilt 90)" : `from the ${best}`}.`;
+                if (best.startsWith("from")) tilt = 90;
+                else view = best as SpriteView;
+              }
             }
           }
-          const sheet = await sprites(writeGlb(glb), { rows, size, ...(input.pixel ? { pixel: input.pixel } : {}), view: SPRITE_VIEWS[view], tilt: input.tilt ?? 0 });
+          const sheet = await sprites(writeGlb(glb), { rows, size, ...(input.pixel ? { pixel: input.pixel } : {}), view: SPRITE_VIEWS[view], tilt });
           const columns = Math.max(...rows.map((row) => row.frames));
           const shown = relative(root, out);
           const animations = Object.fromEntries(
@@ -760,7 +768,7 @@ export function characterModule(): EngineModule {
           await writeAtomicAsync(json, `${JSON.stringify(facts, null, 2)}\n`);
           return {
             text: [
-              `${shown}: ${name} from the ${view}, ${rows.length === 1 && !chosen.length ? "at rest (it has no clips: omg character prepare gives a humanoid Tibum's)" : rows.map((row) => `${row.name} (${row.frames} frames)`).join(", ")}; ${size} × ${size} px frames${input.pixel ? `, pixel art from ${input.pixel} px` : ""}, ${sheet.width} × ${sheet.height} px in all.`,
+              `${shown}: ${name} ${tilt === 90 && !input.tilt ? "from above" : `from the ${view}`}, ${rows.length === 1 && !chosen.length ? "at rest (it has no clips: omg character prepare gives a humanoid Tibum's)" : rows.map((row) => `${row.name} (${row.frames} frames)`).join(", ")}; ${size} × ${size} px frames${input.pixel ? `, pixel art from ${input.pixel} px` : ""}, ${sheet.width} × ${sheet.height} px in all.`,
               `${relative(root, json)} says each clip's frames: in Phaser, this.load.spritesheet(key, "${shown}", { frameWidth: ${size}, frameHeight: ${size} }), then an animation per clip from its start to end frame. Look at the sheet before using it.${thin}`,
             ].join("\n"),
             data: { model: name, sheet: shown, json: relative(root, json), ...facts },

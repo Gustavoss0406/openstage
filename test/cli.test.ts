@@ -691,13 +691,16 @@ describe("with the engine", () => {
       animations: { walk: { row: 0, start: 0, end: 3, frames: 4, fps: 4, loop: true }, jump: { row: 1, start: 4, end: 7, frames: 4, fps: 4, loop: false } },
     });
     expect(inOrbit("model", "sprites", ".tibum/media/body-character.glb", "--pixel", "200")).toMatchObject({ code: 2, stderr: expect.stringContaining("--pixel 200 is more than --size 128") });
-    // A still thing lying flat, as a coin model often comes, is a thin line from the side: the sprite says from where
-    // it is widest.
+    // A still thing lying flat, as a coin model often comes, is a thin line from the side: it is drawn from where it is
+    // widest, unless a view was asked for, which is drawn and told.
     const flat = [[-50, 0, -50], [50, 0, -50], [50, 4, -50], [-50, 4, -50], [-50, 0, 50], [50, 0, 50], [50, 4, 50], [-50, 4, 50]];
     writeFileSync(path.join(media, "coin.obj"), [...flat.map((corner) => `v ${corner.join(" ")}`), "f 1 2 3 4", "f 5 6 7 8", "f 1 5 8 4", "f 2 6 7 3", "f 4 3 7 8", "f 1 2 6 5"].join("\n"));
     expect(inOrbit("model", "import", ".tibum/media/coin.obj").code).toBe(0);
-    expect(inOrbit("model", "sprites", ".tibum/media/coin.glb", "--size", "32").stdout).toContain(
-      "From the right it is a thin line (4% as tall as wide or the other way round): draw it from above (--tilt 90).",
+    const coin = inOrbit("model", "sprites", ".tibum/media/coin.glb", "--size", "32").stdout;
+    expect(coin).toContain("assets/sprites/coin.png: .tibum/media/coin.glb from above, at rest");
+    expect(coin).toContain("From the right it is a thin line (4% as tall as wide or the other way round), so it is drawn from above (--tilt 90).");
+    expect(inOrbit("model", "sprites", ".tibum/media/coin.glb", "--size", "32", "--view", "front").stdout).toContain(
+      "From the front it is a thin line (4% as tall as wide or the other way round): draw it from above (--tilt 90).",
     );
     expect(inOrbit("model", "sprites", ".tibum/media/coin.glb", "--size", "32", "--tilt", "90").stdout).not.toContain("thin line");
     // Any common format comes in as a .glb, told back as what it turned out to be: here an .obj made in centimetres,

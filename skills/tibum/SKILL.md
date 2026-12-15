@@ -125,9 +125,10 @@ Everything else on screen comes the same way, not drawn in code: enemies,
 coins, keys, crates, tiles (a grass block or a stone wall seen from the front
 is a tile), trees and clouds for the background. A model with no clips draws
 one still frame; search for it by what it is and its style ("low poly gold
-coin", "stylized tree"). A flat thing (a coin, a sign, a flag) is drawn from
-the front (`--view front`): from the side it is a thin line. Draw every sprite of a game at the same `--pixel` so
-they belong together.
+coin", "stylized tree"). A flat thing (a coin, a sign, a flag) is a thin line
+from the side: leave out `--view` and it is drawn from where it is widest (it
+says so). Draw every sprite of a game at the same `--pixel` so they belong
+together.
 
 ## Make it look good
 
