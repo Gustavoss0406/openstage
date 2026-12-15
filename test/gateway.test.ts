@@ -667,11 +667,16 @@ describe("gateway races, caching, quotas, errors, and LAN locality", () => {
 
 describe("Tibum Engine: the free router behind the gateway", () => {
   test("picks each provider's newest preferred model, and only OpenRouter's free ones", () => {
-    const [google, , openrouter] = FREE_PROVIDERS;
+    const [openrouter, , google] = FREE_PROVIDERS;
     expect(pickModel(google!, ["models/gemini-3.6-flash", "models/gemini-3.8-flash", "models/gemini-3.8-flash-lite", "models/gemini-3.8-pro"], "quality")).toBe("gemini-3.8-flash");
     expect(pickModel(google!, ["models/gemini-3.6-flash-lite", "models/gemini-3.8-flash"], "fast")).toBe("gemini-3.6-flash-lite");
     expect(pickModel(openrouter!, ["nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-31b-it:free"], "quality")).toBe("nvidia/nemotron-3-ultra-550b-a55b:free");
     expect(pickModel(openrouter!, ["nvidia/nemotron-3-ultra-550b-a55b"], "quality")).toBeUndefined();
+    // Nemotron Super VL first, then a numbered GLM (not the moving ~latest alias); a picture needs a model that sees.
+    const listed = ["~z-ai/glm-latest:free", "z-ai/glm-5.3:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free"];
+    expect(pickModel(openrouter!, listed, "quality")).toBe("nvidia/nemotron-3.5-super-vl:free");
+    expect(pickModel(openrouter!, listed.filter((model) => !model.includes("super-vl")), "quality")).toBe("z-ai/glm-5.3:free");
+    expect(pickModel(openrouter!, listed.filter((model) => !model.includes("super-vl")), "vision")).toBe("google/gemma-4-31b-it:free");
   });
 
   test("signed out, tibum-free answers from the person's own free keys, moving past a rate-limited provider and resting it", async () => {
@@ -698,7 +703,7 @@ describe("Tibum Engine: the free router behind the gateway", () => {
 
     providerKeys(home).set("google", "google-key");
     providerKeys(home).set("groq", "groq-key");
-    expect(piProvider(home, FREE_PROVIDER)).toMatchObject({ name: "Tibum Engine", api: "openai-completions", models: [{ id: "tibum-free" }, { id: "tibum-free-fast" }] });
+    expect(piProvider(home, FREE_PROVIDER)).toMatchObject({ name: "Tibum Engine", api: "openai-completions", models: [{ id: "tibum-free", input: ["text", "image"] }, { id: "tibum-free-fast", input: ["text", "image"] }] });
     const first = await ask("/chat/completions", { body: { model: "tibum-free", stream: true, messages: [{ role: "user", content: "oi" }] } });
     expect(first.status).toBe(200);
     expect(first.headers.get("x-tibum-route")).toBe("groq/openai/gpt-oss-120b");
@@ -710,5 +715,10 @@ describe("Tibum Engine: the free router behind the gateway", () => {
     expect(second.headers.get("x-tibum-route")).toBe("groq/openai/gpt-oss-20b");
     expect(calls.filter((call) => call.includes("generativelanguage") && call.includes("chat/completions"))).toHaveLength(1);
     expect(calls.filter((call) => call.endsWith("/models"))).toHaveLength(2);
+
+    // A screenshot in the conversation: only a model that sees pictures will do, and Groq's list has none.
+    const picture = await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: [{ type: "text", text: "and this?" }, { type: "image_url", image_url: { url: "data:image/png;base64,AA==" } }] }] } });
+    expect(picture.status).toBe(503);
+    expect(((await picture.json()) as { error: { message: string } }).error.message).toContain("groq: no free model that sees pictures");
   });
 });

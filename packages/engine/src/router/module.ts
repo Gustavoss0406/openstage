@@ -25,26 +25,38 @@ export interface FreeProvider {
   baseUrl: string;
   /** Which of its models may be used for free: all, or only these. */
   free?: (model: string) => boolean;
-  /** Patterns in order of preference, for each kind of request. */
-  prefer: Record<"quality" | "fast", RegExp[]>;
+  /** Patterns in order of preference, for each kind of request: a request with a picture in it is for `vision`. */
+  prefer: Record<"quality" | "fast" | "vision", RegExp[]>;
 }
 
 /** Providers in the order the router tries them (see docs/decisions.md for why this order). */
 export const FREE_PROVIDERS: FreeProvider[] = [
   {
-    id: "google",
-    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-    prefer: { quality: [/^(models\/)?gemini-[\d.]+-flash$/, /^(models\/)?gemma-4-31b/], fast: [/^(models\/)?gemini-[\d.]+-flash-lite$/, /^(models\/)?gemini-[\d.]+-flash$/] },
-  },
-  { id: "groq", baseUrl: "https://api.groq.com/openai/v1", prefer: { quality: [/gpt-oss-120b/, /qwen3/], fast: [/gpt-oss-20b/, /qwen3/] } },
-  {
     id: "openrouter",
     baseUrl: "https://openrouter.ai/api/v1",
     free: (model) => model.endsWith(":free"),
-    prefer: { quality: [/nemotron-3-ultra/, /gemma-4-31b/, /nemotron/], fast: [/nemotron-[\d.]+-lightning/, /gemma-4-26b/, /lfm/] },
+    prefer: {
+      quality: [/nemotron-[\d.]+-super-vl/, /\/glm-[\d.]+:free$/, /nemotron-3-ultra/, /gemma-4-31b/, /nemotron/],
+      fast: [/nemotron-[\d.]+-lightning/, /gemma-4-26b/, /lfm/],
+      vision: [/nemotron-[\d.]+-super-vl/, /gemma-4-31b/, /gemma-4-26b/],
+    },
   },
-  { id: "nvidia", baseUrl: "https://integrate.api.nvidia.com/v1", prefer: { quality: [/nemotron-3-ultra/, /nemotron/], fast: [/nemotron.*(nano|lightning)/, /nemotron/] } },
-  { id: "zai", baseUrl: "https://api.z.ai/api/paas/v4", prefer: { quality: [/^glm-[\d.]+-flash$/], fast: [/^glm-[\d.]+-flash$/] } },
+  {
+    id: "nvidia",
+    baseUrl: "https://integrate.api.nvidia.com/v1",
+    prefer: { quality: [/nemotron-[\d.]+-super-vl/, /nemotron-3-ultra/, /nemotron/], fast: [/nemotron.*(nano|lightning)/, /nemotron/], vision: [/nemotron-[\d.]+-super-vl/, /nemotron.*(vl|omni)/] },
+  },
+  {
+    id: "google",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    prefer: {
+      quality: [/^(models\/)?gemini-[\d.]+-flash$/, /^(models\/)?gemma-4-31b/],
+      fast: [/^(models\/)?gemini-[\d.]+-flash-lite$/, /^(models\/)?gemini-[\d.]+-flash$/],
+      vision: [/^(models\/)?gemini-[\d.]+-flash$/, /^(models\/)?gemini-[\d.]+-flash-lite$/],
+    },
+  },
+  { id: "groq", baseUrl: "https://api.groq.com/openai/v1", prefer: { quality: [/gpt-oss-120b/, /qwen3/], fast: [/gpt-oss-20b/, /qwen3/], vision: [/llama-4-(scout|maverick)/] } },
+  { id: "zai", baseUrl: "https://api.z.ai/api/paas/v4", prefer: { quality: [/^glm-[\d.]+-flash$/], fast: [/^glm-[\d.]+-flash$/], vision: [/^glm-[\d.]+v-flash$/] } },
 ];
 
 const MAX_ATTEMPTS = 4;
@@ -65,7 +77,7 @@ function newer(a: string, b: string): number {
 }
 
 /** The model of `models` a provider prefers for `kind`, or none. */
-export function pickModel(provider: FreeProvider, models: string[], kind: "quality" | "fast"): string | undefined {
+export function pickModel(provider: FreeProvider, models: string[], kind: keyof FreeProvider["prefer"]): string | undefined {
   const usable = provider.free ? models.filter(provider.free) : models;
   for (const pattern of provider.prefer[kind]) {
     const matches = usable.filter((model) => pattern.test(model)).sort(newer);
@@ -119,7 +131,8 @@ export class FreeRouter {
 
   /** Answers one Chat Completions request on `response`, trying providers in order until one takes it. */
   async handle(body: Record<string, unknown>, response: ServerResponse, signal: AbortSignal): Promise<void> {
-    const kind = FREE_MODELS[body.model as FreeModel] ?? "quality";
+    // A picture in the conversation (a playtest's screenshot) needs a model that sees: other requests choose by name.
+    const kind = seesPictures(body) ? "vision" : (FREE_MODELS[body.model as FreeModel] ?? "quality");
     const started = this.#now();
     const tried: string[] = [];
     let attempts = 0;
@@ -141,7 +154,7 @@ export class FreeRouter {
         continue;
       }
       if (!model) {
-        tried.push(`${provider.id}: no free model fits`);
+        tried.push(`${provider.id}: no free model ${kind === "vision" ? "that sees pictures" : "fits"}`);
         continue;
       }
       let upstream: Response;
@@ -191,6 +204,12 @@ export class FreeRouter {
   }
 }
 
+/** Whether a Chat Completions request has a picture in any message. */
+function seesPictures(body: Record<string, unknown>): boolean {
+  const messages = Array.isArray(body.messages) ? (body.messages as { content?: unknown }[]) : [];
+  return messages.some((message) => Array.isArray(message.content) && message.content.some((part: { type?: unknown }) => part?.type === "image_url"));
+}
+
 /**
  * Keeps Pi's `tibum-free` provider in step: the router's models at this engine's gateway while the person has a key
  * for one of the free providers, else none. True when it changed.
@@ -201,7 +220,7 @@ export function syncFreePi(router: FreeRouter, home: string, engineUrl: string, 
     home,
     FREE_PROVIDER,
     router.usable().length
-      ? { name: "Tibum Engine", baseUrl: `${engineUrl}${gatewayPath}/v1`, api: "openai-completions", apiKey: `$${keyVariable}`, models: Object.keys(FREE_MODELS).map((id) => ({ id })) }
+      ? { name: "Tibum Engine", baseUrl: `${engineUrl}${gatewayPath}/v1`, api: "openai-completions", apiKey: `$${keyVariable}`, models: Object.keys(FREE_MODELS).map((id) => ({ id, input: ["text", "image"] })) }
       : undefined,
   );
   return JSON.stringify(piProvider(home, FREE_PROVIDER) ?? null) !== before;
