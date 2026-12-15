@@ -54,6 +54,54 @@ top-down) into `assets/sprites/`, with a .json of each clip's frames for
 Phaser's spritesheet loader. Look at the sheet before using it: pick a model
 whose colours read on the game's background (a black-armoured knight is a dark
 blot on a bright sky), and one whose look fits the game's style.
+Everything else on screen comes the same way, not drawn in code: enemies,
+coins, keys, crates, tiles (a grass block or a stone wall seen from the front
+is a tile), trees and clouds for the background. A model with no clips draws
+one still frame; search for it by what it is and its style ("low poly gold
+coin", "stylized tree"). Draw every sprite of a game at the same `--pixel` so
+they belong together.
+
+## Make it look good
+
+A game is judged by its first screenshot. Before writing code, decide in a few
+lines and say them: the style (pixel art, low poly, stylized, realistic), four
+to six colours, the camera, and every thing the player will see with the
+library search that gives it. Then build to that plan.
+
+- One style: every model from the same kind of search ("low poly …"), checked
+  in its preview; a realistic rock beside a cartoon knight looks broken.
+- Frame the action: in 2D the player is about an eighth of the screen's
+  height and the ground fills the bottom; in 3D the camera follows from behind
+  and above, the player about a fifth of the screen's height, the goal or the
+  way forward in view.
+- No empty space: a 2D sky gets a gradient and background layers (hills,
+  trees, clouds) moving slower than the ground; a 3D ground gets a texture and
+  props scattered across it (rocks, trees, grass), and the sky a colour that
+  fog fades into at the edges.
+- 3D light: a sky light (`HemisphereLight`) and a sun (`DirectionalLight`)
+  with shadows, ACES tone mapping and sRGB output; every model on the ground,
+  none floating or sunk (`omg model check` gives its size).
+- Feedback: a pickup sparkles and plays a sound, a hit flashes and shakes the
+  camera a little, a win has its own screen. Sounds come from the libraries
+  too (`omg assets search "coin pickup" --kind sound`).
+
+The interface (HUD and menus) is HTML over the canvas, styled with CSS, never
+text drawn into the game:
+
+- A title screen with the game's name, large, and one Start button; a win and
+  a lose screen, each with a button to play again. Every button big enough for
+  a thumb (at least 48 px) and working with Enter and Space as well.
+- The HUD in the corners, 16 to 24 px from the edges: score and lives as an
+  icon (the coin's own sprite) and a number, in a bold rounded font of 20 to
+  28 px, light text with a dark shadow or on a translucent panel so it reads
+  on any background.
+- Touch controls only on touch screens, translucent, in the bottom corners.
+- The canvas fills the window and follows it when it resizes; no debug text,
+  no default 300 × 150 canvas.
+
+Then look: after `omg play`, open its screenshots and check each point above.
+A game whose screenshot shows plain shapes, an empty sky or ground, a tiny or
+cut-off player, or unreadable text isn't done.
 
 ## Generate assets
 
