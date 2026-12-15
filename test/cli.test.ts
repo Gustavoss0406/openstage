@@ -788,6 +788,17 @@ describe("with the engine", () => {
     expect(phaser("params", "set", "broken", "4")).toMatchObject({ code: 2, stderr: expect.stringContaining("min must be under max") });
     writeFileSync(path.join(home, "phaser-game/game.js"), `${readFileSync(path.join(home, "phaser-game/game.js"), "utf8")}\nawait tibumParams.ready;\nwindow.__TIBUM_PLAYTEST__ = () => ({ speed: tibumParams.get("speed", 0), tint: tibumParams.get("tint"), missing: tibumParams.get("missing", "fallback") });\n`);
     expect(phaser("play", "--settle", "300").stdout).toContain('Game state: {"speed":7.5,"tint":"#ff8800","missing":"fallback"}');
+    // A platformer's level is proved beatable, or not, from its own map and movement: a 3-block wall where a jump rises 2.5.
+    const withLevel = (wall: number) => {
+      const rows = ["          ", "          ", "     #    ", "     #    ", "     #    ", "##########"].map((row, at) => (at < 5 - wall ? row.replace("#", " ") : row));
+      writeFileSync(path.join(home, "phaser-game/level.js"), `window.__TIBUM_LEVEL__ = ${JSON.stringify({ tile: 32, rows, solid: "#", start: [1, 4], goal: [9, 4], player: [20, 28], run: 200, jump: 400, gravity: 1000 })};`);
+      return phaser("play", "--settle", "100", "--path", "/level.html").stdout;
+    };
+    writeFileSync(path.join(home, "phaser-game/level.html"), '<script src="level.js"></script>');
+    expect(withLevel(3)).toContain("Level: not beatable: the furthest a player gets is column 4, row 4, before a wall 3 blocks high at column 5; a jump rises 80 px (2.5 blocks) and carries about 160 px (5 blocks). Lower it or give the jump more, then check again.");
+    expect(withLevel(2)).toContain("Level: beatable: runs, jumps and falls take a player from the start to the goal; a jump rises 80 px (2.5 blocks)");
+    writeFileSync(path.join(home, "phaser-game/level.js"), "window.__TIBUM_LEVEL__ = { tile: 32, rows: ['#'], solid: '#' };");
+    expect(phaser("play", "--settle", "100", "--path", "/level.html").stdout).toContain("Level: __TIBUM_LEVEL__ can't be checked: run, jump, gravity must be numbers above 0.");
     expect(phaser("params", "reset", "speed").stdout).toBe("Reset speed.");
     expect(phaser("params", "list").stdout).toContain("tint = \"#ff8800\"  on restart, made with \"#336699\"");
     expect(phaser("params", "list").stdout).toContain("Player / speed = 4 (1–10)  live  Player speed");

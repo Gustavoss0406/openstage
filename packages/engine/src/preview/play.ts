@@ -5,6 +5,7 @@ import path from "node:path";
 import type { Page } from "playwright-core";
 import { EngineError } from "../core/errors.ts";
 import { closeBrowser, launchBrowser, type PlayEngine, withTimeout } from "./browser.ts";
+import { type Level, levelProblem, reach } from "./reach.ts";
 import { record } from "./record.ts";
 
 export const STEP_HELP =
@@ -147,6 +148,8 @@ export interface PlayReport {
   failedRequests: string[];
   /** What the game put in `window.__TIBUM_PLAYTEST__`, if anything; with several players, each one's, in order. */
   state?: unknown;
+  /** Whether the level the game describes in `window.__TIBUM_LEVEL__` can be beaten from its start. */
+  level?: string;
   /** A three.js game's scene as it ended, from its scene runtime (tibum-scene.js): every node, parents first. */
   scene?: SceneNode[];
   /** With several players: how many, and whether their pages saw the same room (from the SDK's snapshot). */
@@ -345,6 +348,21 @@ export async function play(options: PlayOptions): Promise<PlayReport> {
         }),
       ),
     );
+    const level = await withTimeout(
+      pages[0]!.evaluate(() => {
+        const value = (globalThis as unknown as { __TIBUM_LEVEL__?: unknown }).__TIBUM_LEVEL__;
+        return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+      }),
+      READ_TIMEOUT_MS,
+      "reading __TIBUM_LEVEL__",
+    ).catch((cause: unknown) => {
+      report.errors.push(`__TIBUM_LEVEL__ could not be read: ${cause instanceof Error ? cause.message.split("\n")[0] : String(cause)}`);
+      return undefined;
+    });
+    if (level !== undefined) {
+      const problem = levelProblem(level);
+      report.level = problem ? `__TIBUM_LEVEL__ can't be checked: ${problem}.` : reach(level as Level).text;
+    }
     if (players > 1) {
       if (states.some((state) => state !== undefined)) report.state = states;
       const rooms = compareRooms(states);

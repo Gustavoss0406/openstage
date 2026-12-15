@@ -776,3 +776,20 @@ instead of getting simpler. A mesh that would lose a fifth of its surface is
 left as it was, and the command names it. Vertices stay: only the triangles
 are fewer, so a file shrinks little; textures are most of its bytes anyway.
 
+## A level is proved beatable, not played through
+
+An agent's Mario-like level had pillars its own jump could not clear; it
+had tested the end by starting the player there. A keyboard bot that held
+right and jumped at walls and pits couldn't beat even a sound level: it
+proves a level can be beaten only when it wins, and enemies beat it first.
+
+So a tile-based platformer describes its level in `window.__TIBUM_LEVEL__`:
+its map, which cells are solid or deadly, the start and goal cells, the
+player's body and its run, jump and gravity. `omg play` reads it and tries
+every run, jump (at several heights and speeds) and fall from each place a
+player can stand, until the goal is touched or nothing new is reached, and
+says where a player gets stuck and what is in the way (a wall so high, a pit
+so wide). It needs no steps and takes a fraction of a second. Enemies and
+moving platforms are left out, so a level that passes is beatable by a
+player who deals with them.
+

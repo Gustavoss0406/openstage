@@ -56,11 +56,21 @@ look at the screenshots it lists (read them as images).
 
 A level must be beatable from its start. A shortcut that starts the player
 further on skips what a player meets on the way, so it proves only the end.
-Size every wall, pillar and gap from the movement's own numbers, with a
-margin: a jump rises speed² / (2 × gravity) (jump speed 640 under gravity 1550
-clears 132 px, under three 48 px blocks), and a running jump crosses about
-run speed × 2 × jump speed / gravity. Then play it through from the start
-with held keys (`hold right+Space 400`), as far as `omg play` can.
+A tile-based platformer describes its level, and `omg play` then proves it
+can be beaten (every run, jump and fall from the start, until the goal is
+touched) or names where a player gets stuck and what is in the way:
+
+    window.__TIBUM_LEVEL__ = {
+      tile: 48, rows: level.map((row) => row.join("")), // top row first
+      solid: "#B?S", hazard: "^",                      // cell characters
+      start: [3, 11], goal: [156, 11],                 // [column, row] cells
+      player: [36, 92],                                // body width, height in px
+      run: P.runSpeed, jump: P.jump, gravity: P.gravity, // px/s, px/s, px/s²
+    };
+
+Give it the game's own numbers, so a change to a parameter is checked too.
+Enemies and moving platforms aren't counted: play those parts with held keys
+(`hold right+Space 400`).
 
     omg play --step "press Enter" --step "hold Space+ArrowLeft 1500" --step shot --step "hold right 800"
 

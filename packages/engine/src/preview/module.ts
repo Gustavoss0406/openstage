@@ -412,7 +412,7 @@ export function previewModule(): EngineModule {
         name: "play",
         command: ["play"],
         summary: "Playtest the game in a headless browser: act like a player, get screenshots and errors",
-        description: `Opens the project's preview in headless Chromium (or WebKit with --engine webkit to check Safari/iOS/macOS desktop issues), runs the steps in order, and reports screenshots (the last one is taken at the end), page errors, console errors and warnings, failed loads, what the game exposes as window.__TIBUM_PLAYTEST__ (a function, or an object with snapshot()), and a three.js game's scene (each node's path, position, rotation and scale) when it loads tibum-scene.js. Look at the screenshots. ${STEP_HELP} ${PLAYERS_HELP} The SDK's room client then reports each page's room, and the report says whether they agree.`,
+        description: `Opens the project's preview in headless Chromium (or WebKit with --engine webkit to check Safari/iOS/macOS desktop issues), runs the steps in order, and reports screenshots (the last one is taken at the end), page errors, console errors and warnings, failed loads, what the game exposes as window.__TIBUM_PLAYTEST__ (a function, or an object with snapshot()), whether a platformer's level can be beaten from its start when the game describes it in window.__TIBUM_LEVEL__ (its tile map and movement; the Tibum Skill says how), and a three.js game's scene (each node's path, position, rotation and scale) when it loads tibum-scene.js. Look at the screenshots. ${STEP_HELP} ${PLAYERS_HELP} The SDK's room client then reports each page's room, and the report says whether they agree.`,
         risk: "write",
         scope: "project",
         input: Type.Object({
@@ -504,6 +504,7 @@ function describeReport(report: PlayReport): string[] {
     ...section("Console", report.console),
     ...(report.rooms ? [`Rooms: ${report.rooms}`] : []),
     ...(report.state === undefined ? [] : report.players ? (report.state as unknown[]).map((state, at) => `Player ${at + 1}'s state: ${clip(JSON.stringify(state) ?? "none")}`) : [`Game state: ${JSON.stringify(report.state)}`]),
+    ...(report.level ? [`Level: ${report.level}`] : []),
     ...describeScene(report),
     ...describeDiagnostics(report),
     ...(report.video ? [`Recording: ${report.video}`] : report.noVideo ? [`No recording: ${report.noVideo}.`] : []),
