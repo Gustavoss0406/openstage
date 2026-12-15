@@ -122,7 +122,8 @@ Making one from a picture:
    follow what it says about missing textures and scale.
 3. `omg character rig <model.glb>`: fits the skeleton, weights the mesh,
    faces it +Z, 1.7 m tall (`--height`), and gives it Tibum's clips (idle,
-   walk, run, jump, wave, victory). A rig from elsewhere (Mixamo, VRoid,
+   walk, run, jump, wave, victory, attack, hurt, die; attack swings the
+   right hand, so attach a weapon there). A rig from elsewhere (Mixamo, VRoid,
    Blender): `omg character prepare <file.glb>` instead.
 4. Look at it: `omg model look <file.glb>` draws it at rest from four sides
    and each clip at four moments into a picture. Open the picture and check

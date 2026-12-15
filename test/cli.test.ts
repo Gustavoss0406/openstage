@@ -647,7 +647,7 @@ describe("with the engine", () => {
     // fitted, its vertices weighted, prepared, and given Tibum's own clips, each saying what it means to a game.
     writeFileSync(path.join(media, "body.glb"), body({ yawDegrees: 180, armDegrees: 35 }));
     expect(inOrbit("character", "check", ".tibum/media/body.glb").stdout.split("\n")[0]).toBe(".tibum/media/body.glb: no skeleton; if it is a humanoid, omg character rig .tibum/media/body.glb makes it a character.");
-    expect(inOrbit("character", "rig", ".tibum/media/body.glb").stdout).toMatch(/^\.tibum\/media\/body-character\.glb: 22 bones fitted and weighted over \d+ points, 1\.7 m tall, facing \+Z \(it faced -Z\)\.\nClips: idle, walk, run, jump, wave, victory\.\nNext: omg scene add \.tibum\/media\/body-character\.glb --clip idle\.$/);
+    expect(inOrbit("character", "rig", ".tibum/media/body.glb").stdout).toMatch(/^\.tibum\/media\/body-character\.glb: 22 bones fitted and weighted over \d+ points, 1\.7 m tall, facing \+Z \(it faced -Z\)\.\nClips: idle, walk, run, jump, wave, victory, attack, hurt, die\.\nNext: omg scene add \.tibum\/media\/body-character\.glb --clip idle\.$/);
     expect(inOrbit("character", "rig", ".tibum/media/body-character.glb")).toMatchObject({ code: 2, stderr: expect.stringContaining("already has a skeleton: run `omg character prepare .tibum/media/body-character.glb` instead") });
     expect(inOrbit("character", "rig", ".tibum/media/mixamo.glb", "--facing", "up")).toMatchObject({ code: 2 });
     const rigged = inOrbit("character", "check", ".tibum/media/body-character.glb").stdout.split("\n");
@@ -655,7 +655,7 @@ describe("with the engine", () => {
     expect(rigged.slice(2)).toEqual([
       "Sockets: head J_Bip_C_Head, leftHand J_Bip_L_Hand, rightHand J_Bip_R_Hand, leftFoot J_Bip_L_Foot, rightFoot J_Bip_R_Foot, back J_Bip_C_UpperChest.",
       expect.stringMatching(/^Collides as a capsule 0\.\d+ m round, 1\.7 m tall\.$/),
-      expect.stringMatching(/^Clips: idle \(3s, loops\), walk \(1s, loops, moves it 0\.\d+ m\/s\), run \(0\.67s, loops, moves it [\d.]+ m\/s\), jump \(1\.1s, once\), wave \(2s, loops\), victory \(1\.5s, loops\)\.$/),
+      expect.stringMatching(/^Clips: idle \(3s, loops\), walk \(1s, loops, moves it 0\.\d+ m\/s\), run \(0\.67s, loops, moves it [\d.]+ m\/s\), jump \(1\.1s, once\), wave \(2s, loops\), victory \(1\.5s, loops\), attack \(0\.8s, once\), hurt \(0\.5s, once\), die \(1\.2s, once\)\.$/),
     ]);
     // Every vertex follows at most four bones, weighted to one.
     const skinned = readGlb(readFileSync(path.join(media, "body-character.glb")), "body-character.glb");
@@ -701,7 +701,7 @@ describe("with the engine", () => {
     expect(inOrbit("model", "import", ".tibum/media/crate.mtl")).toMatchObject({ code: 2, stderr: expect.stringContaining("Tibum can't read .mtl models; it reads .glb, .gltf, .fbx, .obj, .dae, .stl, .ply, .3mf") });
     // Tibum's clips on a character with clips of its own; a clip Tibum hasn't, it says.
     expect(inOrbit("character", "animate", ".tibum/media/mixamo.glb", "--clips", "walk").stdout).toBe(".tibum/media/mixamo.glb plays walk now.");
-    expect(inOrbit("character", "animate", ".tibum/media/mixamo.glb", "--clips", "dance")).toMatchObject({ code: 1, stderr: expect.stringContaining("Tibum has no clip dance; it has idle, walk, run, jump, wave, victory") });
+    expect(inOrbit("character", "animate", ".tibum/media/mixamo.glb", "--clips", "dance")).toMatchObject({ code: 1, stderr: expect.stringContaining("Tibum has no clip dance; it has idle, walk, run, jump, wave, victory, attack, hurt, die") });
     // Items hang on any prepared character: the crate in a hand, then again bigger on the back; off without leaving its data behind.
     const plain = readFileSync(path.join(media, "body-character.glb")).byteLength;
     expect(inOrbit("character", "attach", ".tibum/media/body-character.glb", ".tibum/media/crate.glb", "--socket", "rightHand", "--size", "0.3").stdout).toBe(
@@ -736,7 +736,7 @@ describe("with the engine", () => {
       path.join(home, "orbit/game.js"),
       `${readFileSync(path.join(home, "orbit/game.js"), "utf8")}\nawait __tibumScene.objectsReady();\nconst runner = scene.getObjectByName("Runner");\nwindow.__TIBUM_PLAYTEST__ = () => ({ bones: runner.getObjectByName("J_Bip_L_UpperArm")?.type, ...__tibumScene.objectInfo(runner), walker: __tibumScene.objectInfo(scene.getObjectByName("Walker")) });\n`,
     );
-    expect(inOrbit("play", "--settle", "300").stdout).toContain('Game state: {"bones":"Bone","model":"models/mixamo.glb","clip":"wave","clips":["wave","walk"],"walker":{"model":"models/body-character.glb","clip":"walk","clips":["idle","walk","run","jump","wave","victory"]}}');
+    expect(inOrbit("play", "--settle", "300").stdout).toContain('Game state: {"bones":"Bone","model":"models/mixamo.glb","clip":"wave","clips":["wave","walk"],"walker":{"model":"models/body-character.glb","clip":"walk","clips":["idle","walk","run","jump","wave","victory","attack","hurt","die"]}}');
     expect(inOrbit("scene", "remove", "Runner", "Walker").code).toBe(0);
     // The preview serves the editor that runs in the game's page, with the three.js it imports, and nothing else of three.js.
     const orbitPreview = inOrbit("preview").stdout.trim();

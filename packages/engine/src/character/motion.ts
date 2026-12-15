@@ -98,6 +98,10 @@ const keys = (time: number, seconds: number, points: [number, number][]) => {
   return from + (to - from) * (t * t * (3 - 2 * t));
 };
 
+/** A direction eased through keys at shares of the clip, one per axis. */
+const along = (time: number, seconds: number, points: [number, [number, number, number]][]): [number, number, number] =>
+  [0, 1, 2].map((axis) => keys(time, seconds, points.map(([at, to]) => [at, to[axis]!]))) as [number, number, number];
+
 export const CLIPS: Record<string, Clip> = {
   idle: {
     seconds: 3,
@@ -180,6 +184,64 @@ export const CLIPS: Record<string, Clip> = {
           ...legs({ forward: 10 * hop, knee: 20 * hop }, { forward: 10 * hop, knee: 20 * hop }),
         },
         hips: [0, 0.08 * hop, 0],
+      };
+    },
+  },
+  // A right-handed swing: the arm draws back over the shoulder, cuts down in front and comes back, the body turning
+  // into it over a lunge. Tibum's clips have no weapon: one attached to the right hand follows it.
+  attack: {
+    seconds: 0.8,
+    loop: false,
+    pose(time) {
+      const reach = along(time, 0.8, [[0, [-0.35, -0.95, 0]], [0.3, [-0.3, 0.85, -0.4]], [0.48, [-0.1, 0.1, 1]], [0.62, [0.1, -0.7, 0.7]], [1, [-0.35, -0.95, 0]]]);
+      const cut = keys(time, 0.8, [[0, 0], [0.3, -1], [0.5, 1], [0.7, 0.8], [1, 0]]);
+      const lunge = up(cut);
+      return {
+        turns: {
+          spine: [[Y, -25 * cut], [X, 10 * lunge]],
+          chest: [[Y, -10 * cut]],
+          neck: [[Y, 20 * cut]],
+          ...arms({ down: 72, forward: 20, bend: 40 }, { down: 0 }),
+          rightUpperArm: aim([-1, 0, 0], reach),
+          rightLowerArm: [[Y, 10 + 70 * up(-cut)]],
+          ...legs({ forward: 20 * lunge, knee: 25 * lunge }, { forward: -15 * lunge, knee: 10 * lunge }),
+        },
+        hips: [0, 0, 0.06 * lunge],
+      };
+    },
+  },
+  hurt: {
+    seconds: 0.5,
+    loop: false,
+    pose(time) {
+      const hit = keys(time, 0.5, [[0, 0], [0.2, 1], [1, 0]]);
+      return {
+        turns: {
+          spine: [[X, -14 * hit], [Z, 5 * hit]],
+          neck: [[X, -18 * hit]],
+          ...arms({ down: 60 - 20 * hit, forward: 25 * hit, bend: 30 + 40 * hit }, { down: 60 - 20 * hit, forward: 25 * hit, bend: 30 + 40 * hit }),
+          ...legs({ forward: 0, knee: 3 + 12 * hit }, { forward: -10 * hit, knee: 3 + 12 * hit }),
+        },
+        hips: [0, 0, -0.08 * hit],
+      };
+    },
+  },
+  // Falls on its back and stays down: a game holds the last frame.
+  die: {
+    seconds: 1.2,
+    loop: false,
+    pose(time) {
+      const buckle = keys(time, 1.2, [[0, 0], [0.3, 1], [1, 0.3]]);
+      const fall = keys(time, 1.2, [[0, 0], [0.25, 0], [0.75, 1], [1, 1]]);
+      return {
+        turns: {
+          hips: [[X, -80 * fall]],
+          spine: [[X, 20 * buckle]],
+          neck: [[X, 15 * buckle - 10 * fall]],
+          ...arms({ down: 72 - 40 * fall, forward: 20 * buckle, bend: 20 }, { down: 72 - 40 * fall, forward: 20 * buckle, bend: 20 }),
+          ...legs({ forward: 30 * buckle, knee: 60 * buckle }, { forward: 20 * buckle, knee: 45 * buckle }),
+        },
+        hips: [0, 0, -0.5 * fall],
       };
     },
   },
