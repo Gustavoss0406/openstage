@@ -8,6 +8,7 @@ import { EngineError } from "../core/errors.ts";
 import { keyedLock, replaceFile } from "../core/stored.ts";
 import type { CanvasTable } from "@omg/protocol";
 import { defaults, mergePatch, nextPlace, type Board, type Json } from "./edit.ts";
+import { relativePath } from "../core/relative.ts";
 import { isTable } from "./table.ts";
 
 const ID = /^[a-zA-Z0-9_-]{1,120}$/;
@@ -338,5 +339,56 @@ export async function finishRun(run: NodeRun, outcome: { file: string; prompt: s
       await writeBoard(run.root, run.boardId, board);
     }
     await writeJob(run.root, { ...run.job, status: "succeeded", run: { files: [{ assetId, path: relative }] } });
+  });
+}
+
+export const CREDITS_FILE = "CREDITS.md";
+/** Licenses that ask for no credit. */
+const NO_CREDIT = /\bCC0\b|public domain|unlicense/i;
+/** Where a file someone else made came from, recorded in .tibum/assets.json and (when its license asks) CREDITS.md. */
+export interface Credit {
+  source?: string;
+  author?: string;
+  license?: string;
+  url?: string;
+}
+const cleanText = (value: unknown, max: number) => (typeof value === "string" && value.trim() ? value.replace(/[\r\n\t]+/g, " ").trim().slice(0, max) : undefined);
+const httpsUrl = (value: unknown) => (typeof value === "string" && value.startsWith("https://") && value.length <= 2000 ? value : undefined);
+
+/** Records a saved asset's credit in .tibum/assets.json and, when its license asks for it, adds a line to CREDITS.md. */
+export async function recordCredit(root: string, target: string, fallbackSource: string, given: Credit): Promise<void> {
+  const source = cleanText(given.source, 100) ?? fallbackSource;
+  const author = cleanText(given.author, 200);
+  const license = cleanText(given.license, 100);
+  const url = httpsUrl(given.url);
+  const relative = relativePath(root, target);
+  const name = path.basename(target);
+  const sourcedFrom = { source, ...(author ? { author } : {}), ...(license ? { license } : {}), ...(url ? { url } : {}) };
+  await withCanvasLock(root, async () => {
+    await registerAsset(root, { name, path: relative, sourcedFrom });
+    const needsCredit = Boolean((author || license) && !(license && NO_CREDIT.test(license)));
+    const credits = path.join(root, CREDITS_FILE);
+    // Written in place, so never through a link to a file outside the project.
+    const existing = await lstat(credits).catch(() => undefined);
+    if (existing && !existing.isFile()) throw new EngineError("conflict", `${CREDITS_FILE} is not a file in the project.`);
+    const current = existing ? await readFile(credits, "utf8") : undefined;
+    const prefix = `- \`${relative}\`:`;
+    if (!needsCredit) {
+      if (!current?.includes(prefix)) return;
+      const lines = current.split("\n").filter((line) => !line.startsWith(prefix));
+      await writeFile(credits, lines.join("\n"));
+      return;
+    }
+    const entry = `${prefix} ${name}${author ? ` by ${author}` : ""}${license ? `, ${license}` : ""}${url ? `, <${url}>` : ""}`;
+    if (current?.includes(prefix)) {
+      const updated = current
+        .split("\n")
+        .map((line) => (line.startsWith(prefix) ? entry : line))
+        .join("\n");
+      if (updated !== current) await writeFile(credits, updated);
+      return;
+    }
+    const start = current ?? "# Credits\n\nAssets from others, with the credit their licenses ask for.\n\n";
+    await writeFile(credits, `${start}${start.endsWith("\n") ? "" : "\n"}${entry}\n`);
   });
 }

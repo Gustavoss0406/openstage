@@ -730,8 +730,10 @@ written in code.
     shared key.
   - Licenses that forbid changes or sales (NC, ND) are never offered, and
     `get` refuses them. A game is changed and may be sold.
-  - Every file brought in is recorded in `.tibum/credits.json` with its
-    author, page and license, because CC BY requires credit.
+  - Every file brought in is credited the way a plugin's saves are: source,
+    author, license and page in `.tibum/assets.json`, which the assets panel
+    shows. A license that asks for credit (CC BY) also gets a line in the
+    game's `CREDITS.md`.
   - Fab has no public API. Polyfork's license is unverified. Both are left
     out until that changes.
 - **Items hang on sockets.** `omg character attach` puts any .glb under a

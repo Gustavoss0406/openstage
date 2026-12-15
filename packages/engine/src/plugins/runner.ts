@@ -7,6 +7,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import os from "node:os";
 import type { CallResult } from "@omg/protocol";
+import type { Credit } from "../canvas/store.ts";
 import { EngineError } from "../core/errors.ts";
 import type { EntrySpec } from "./manifest.ts";
 import { McpServers, type McpRequest } from "./mcp.ts";
@@ -140,13 +141,6 @@ export interface ExecRequest {
  */
 export type ExecAnswer = { exitCode: number | null; output: string; stdout: string; stderr: string } | { started: true; pid: number };
 
-/** Credit recorded in .tibum/assets.json and (when the license asks for it) CREDITS.md. */
-export interface SaveCredit {
-  source?: string;
-  author?: string;
-  license?: string;
-  url?: string;
-}
 
 /** What a run may ask the engine for. */
 export interface RunHooks {
@@ -154,11 +148,11 @@ export interface RunHooks {
   project?: string;
   progress(message: string, fraction?: number): void;
   fetch(request: FetchRequest, signal: AbortSignal): Promise<FetchAnswer>;
-  save(file: string, body: Uint8Array, credit?: SaveCredit): Promise<string>;
+  save(file: string, body: Uint8Array, credit?: Credit): Promise<string>;
   read(file: string): Promise<Uint8Array>;
   /** The names in a project folder, folders ending with "/". */
   list(folder: string): Promise<string[]>;
-  write(file: string, body: Uint8Array, credit?: SaveCredit): Promise<string>;
+  write(file: string, body: Uint8Array, credit?: Credit): Promise<string>;
   exec(request: ExecRequest, signal: AbortSignal): Promise<ExecAnswer>;
   which(program: string, all: boolean): Promise<string | string[] | null>;
   /** Asks one of its programs that is an MCP server (plugins/mcp.ts). */
@@ -179,10 +173,10 @@ type Message =
   | { type: "failed"; run: number; message: string }
   | { type: "progress"; run: number; message: string; fraction?: number }
   | ({ type: "fetch"; run: number; id: number } & FetchRequest)
-  | { type: "save"; run: number; id: number; file: string; body?: Uint8Array; credit?: SaveCredit }
+  | { type: "save"; run: number; id: number; file: string; body?: Uint8Array; credit?: Credit }
   | { type: "read"; run: number; id: number; file: string }
   | { type: "list"; run: number; id: number; folder: string }
-  | { type: "write"; run: number; id: number; file: string; body?: Uint8Array; credit?: SaveCredit }
+  | { type: "write"; run: number; id: number; file: string; body?: Uint8Array; credit?: Credit }
   | ({ type: "exec"; run: number; id: number } & ExecRequest)
   | { type: "which"; run: number; id: number; program: string; all?: boolean }
   | ({ type: "mcp"; run: number; id: number } & McpRequest)

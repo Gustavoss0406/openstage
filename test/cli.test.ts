@@ -1879,7 +1879,7 @@ describe("with the engine", () => {
     }
   });
 
-  test("omg assets finds models and sounds in open libraries, brings one in as a .glb, and credits its author", async () => {
+  test("omg assets finds models and sounds in open libraries and brings one in as a .glb, credited", async () => {
     // Fake libraries: Poly Haven's model list and a glTF with its .bin; Sketchfab's search, a model and its download
     // (behind the person's token); Openverse's sounds.
     const triangle = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, 0, 2, 0]).buffer);
@@ -1933,7 +1933,6 @@ describe("with the engine", () => {
         [
           ".tibum/media/library/mossy-rock.glb: 1 × 2 × 0 m (wide, tall, deep), standing at the origin; \"Mossy Rock\" by Rob Tuytel (https://polyhaven.com/a/rock_01), CC0 https://creativecommons.org/publicdomain/zero/1.0/.",
           "Next: omg model look .tibum/media/library/mossy-rock.glb, then make it fit: omg model edit .tibum/media/library/mossy-rock.glb --height <metres> (and --paint, --turn); a humanoid: omg character rig .tibum/media/library/mossy-rock.glb; then omg scene add .tibum/media/library/mossy-rock.glb.",
-          ".tibum/credits.json",
         ].join("\n"),
       );
       expect((await omg("model", "check", ".tibum/media/library/mossy-rock.glb")).stdout).toContain("Stone");
@@ -1951,14 +1950,17 @@ describe("with the engine", () => {
       expect(seen).toContain("/sf/v3/models/k1/download Token sf-good");
       expect(await omg("assets", "get", "sketchfab:k1", "--max-mb", "0.001")).toMatchObject({ code: 2, stderr: expect.stringContaining("over --max-mb") });
 
-      // An Openverse sound keeps its own file; the credits list all three.
+      // An Openverse sound keeps its own file. Each is credited in the project's assets (the panel shows it); only the
+      // CC BY one asks for a line in CREDITS.md.
       expect((await omg("assets", "get", "openverse:sound:a1")).stdout.split("\n")[0]).toBe('.tibum/media/library/forest-birds.mp3: "Forest birds" by Jo (https://freesound.org/s/1), CC0.');
       expect(readFileSync(path.join(game, ".tibum/media/library/forest-birds.mp3"), "utf8")).toBe("ID3 birds");
-      expect((await omg("assets", "credits")).stdout.split("\n")).toEqual([
-        '.tibum/media/library/mossy-rock.glb: "Mossy Rock" by Rob Tuytel (https://polyhaven.com/a/rock_01), CC0 https://creativecommons.org/publicdomain/zero/1.0/',
-        '.tibum/media/library/hero.glb: "Realistic Knight" by Ann Smith (https://sketchfab.com/3d-models/k1), CC Attribution https://creativecommons.org/licenses/by/4.0/',
-        '.tibum/media/library/forest-birds.mp3: "Forest birds" by Jo (https://freesound.org/s/1), CC0',
+      const recorded = Object.values(JSON.parse(readFileSync(path.join(game, ".tibum/assets.json"), "utf8")).assets as Record<string, { path: string; sourcedFrom?: object }>);
+      expect(recorded.map((asset) => [asset.path, asset.sourcedFrom])).toEqual([
+        [".tibum/media/library/mossy-rock.glb", { source: "Poly Haven", author: "Rob Tuytel", license: "CC0", url: "https://polyhaven.com/a/rock_01" }],
+        [".tibum/media/library/hero.glb", { source: "Sketchfab", author: "Ann Smith", license: "CC Attribution", url: "https://sketchfab.com/3d-models/k1" }],
+        [".tibum/media/library/forest-birds.mp3", { source: "Openverse", author: "Jo", license: "CC0", url: "https://freesound.org/s/1" }],
       ]);
+      expect(readFileSync(path.join(game, "CREDITS.md"), "utf8")).toBe("# Credits\n\nAssets from others, with the credit their licenses ask for.\n\n- `.tibum/media/library/hero.glb`: hero.glb by Ann Smith, CC Attribution, <https://sketchfab.com/3d-models/k1>\n");
       // The token is a secret: never in output.
       expect((await omg("assets", "key")).stdout).toBe("sketchfab  set");
       expect((await omg("config", "list", "--json")).stdout).not.toContain("sf-good");

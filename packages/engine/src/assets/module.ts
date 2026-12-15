@@ -1,13 +1,13 @@
 // Open asset libraries (docs/decisions.md, "Agents adapt the models they find"): `omg assets search` asks Poly Haven
 // (CC0 models), Sketchfab (downloadable Creative Commons models) and Openverse (open sounds and pictures) at once, and
-// `omg assets get` brings one into the project as a .glb (or the sound or picture), its author and license kept in
-// .tibum/credits.json. Sketchfab lets each person download with their own account: its API token is a secret, kept
-// like provider keys. OMG_ASSETS_POLYHAVEN_URL, OMG_ASSETS_SKETCHFAB_URL and OMG_ASSETS_OPENVERSE_URL point tests at
-// fake servers.
+// `omg assets get` brings one into the project as a .glb (or the sound or picture), credited like a plugin's saves.
+// Sketchfab lets each person download with their own account: its API token is a secret, kept like provider keys.
+// OMG_ASSETS_POLYHAVEN_URL, OMG_ASSETS_SKETCHFAB_URL and OMG_ASSETS_OPENVERSE_URL point tests at fake servers.
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { Type } from "typebox";
+import { CREDITS_FILE, recordCredit } from "../canvas/store.ts";
 import { importModel } from "../character/import.ts";
 import { settle } from "../character/workshop.ts";
 import { readGlb, sceneBounds, writeGlb } from "../character/glb.ts";
@@ -16,7 +16,7 @@ import { EngineError } from "../core/errors.ts";
 import type { EngineModule } from "../core/module.ts";
 import { netFetch } from "../core/network.ts";
 import { Secret } from "../core/secrets.ts";
-import { parseStored, readText, refuseUnreadable, stringsOf, writeAtomicAsync, writeStoredAsync } from "../core/stored.ts";
+import { parseStored, refuseUnreadable, stringsOf, writeAtomicAsync } from "../core/stored.ts";
 import { projectRoot } from "../project/paths.ts";
 import { relative } from "../scene/module.ts";
 
@@ -31,7 +31,6 @@ const TIMEOUT_MS = 30_000;
 /** Largest file `get` brings in unless told otherwise. */
 const MAX_MB = 100;
 const LIBRARY = path.join(".tibum", "media", "library");
-const CREDITS = path.join(".tibum", "credits.json");
 
 const base = (source: Source) =>
   ({
@@ -58,7 +57,7 @@ export interface Found {
   needsKey?: Keyed;
 }
 
-/** What credits.json keeps for each file brought in. */
+/** Who made a file brought in, and under which license. */
 type Credit = Omit<Found, "preview" | "triangles" | "bytes" | "needsKey" | "kind">;
 
 const LICENSES: Record<string, { label: string; url: string }> = {
@@ -203,8 +202,7 @@ const line = (found: Found, index: number) =>
   `${index + 1}. ${found.id}  ${found.name} · by ${found.author} · ${found.license}${found.triangles ? ` · ${found.triangles.toLocaleString("en")} triangles` : ""}${found.bytes ? ` · ${megabytes(found.bytes)}` : ""}`;
 const attribution = (credit: Credit) => `"${credit.name}" by ${credit.author} (${credit.page}), ${credit.license}${credit.licenseUrl ? ` ${credit.licenseUrl}` : ""}`;
 
-type Credits = { version: 1; assets: Record<string, Credit> };
-const creditsOf = (value: Record<string, unknown>) => (value.version === 1 && value.assets && typeof value.assets === "object" ? (value as Credits) : undefined);
+const SOURCE_NAMES: Record<Source, string> = { polyhaven: "Poly Haven", sketchfab: "Sketchfab", openverse: "Openverse" };
 
 export function assetsModule(): EngineModule {
   return ({ home, catalog }) => {
@@ -261,7 +259,7 @@ export function assetsModule(): EngineModule {
         command: ["assets", "get"],
         summary: "Bring a model, sound or picture from an open library into the project, credited",
         description: [
-          `Downloads what omg assets search found, by its id, into ${LIBRARY.split(path.sep).join("/")}/: a model as one .glb (textures inside), a sound or picture as its file. Its author, license and page go in ${CREDITS.split(path.sep).join("/")}, which omg assets credits turns into the game's credits.`,
+          `Downloads what omg assets search found, by its id, into ${LIBRARY.split(path.sep).join("/")}/: a model as one .glb (textures inside), a sound or picture as its file. Its source, author, license and page are kept with it (the assets panel shows them), and a license that asks for credit gets a line in the game's ${CREDITS_FILE}.`,
           "Then look at it (omg model look), make it fit (omg model edit: paint, resize, turn, take parts off; omg character rig for a humanoid) and put it in the scene (omg scene add).",
         ].join(" "),
         risk: "write",
@@ -346,34 +344,15 @@ export function assetsModule(): EngineModule {
           const file = path.join(root, LIBRARY, `${slug(input.name ?? credit.name)}.${extension}`);
           await writeAtomicAsync(file, bytes);
           const shown = relative(root, file);
-          const creditsFile = path.join(root, CREDITS);
-          const stored = parseStored<Credits>(readText(creditsFile), { version: 1, assets: {} }, creditsOf);
-          refuseUnreadable(stored, CREDITS);
-          await writeStoredAsync(creditsFile, { version: 1, assets: { ...stored.value.assets, [shown]: credit } });
+          await recordCredit(root, file, SOURCE_NAMES[credit.source], { source: SOURCE_NAMES[credit.source], author: credit.author, license: credit.license, url: credit.page });
           return {
             text: [
               `${shown}:${size} ${attribution(credit)}.${hint}`,
               extension === "glb" ? `Next: omg model look ${shown}, then make it fit: omg model edit ${shown} --height <metres> (and --paint, --turn); a humanoid: omg character rig ${shown}; then omg scene add ${shown}.` : `Use it from the game as ${shown}, copied in with the game's files.`,
             ].join("\n"),
             data: { file: shown, credit, bytes: bytes.byteLength },
-            files: [file, creditsFile],
+            files: [file],
           };
-        },
-      }),
-      defineEntry({
-        name: "assets_credits",
-        command: ["assets", "credits"],
-        summary: "List the authors and licenses of what the project brought in from libraries",
-        description: `Reads ${CREDITS.split(path.sep).join("/")} and writes the game's credits, one line per asset with its author, page and license: put them in the game's credits screen or README. CC BY assets must be credited; CC0 ones are credited out of courtesy.`,
-        risk: "read",
-        scope: "project",
-        input: Type.Object({}),
-        async run(_input, context) {
-          const root = await projectRoot(context.cwd ?? process.cwd());
-          const stored = parseStored<Credits>(readText(path.join(root, CREDITS)), { version: 1, assets: {} }, creditsOf);
-          refuseUnreadable(stored, CREDITS);
-          const lines = Object.entries(stored.value.assets).map(([file, credit]) => `${file}: ${attribution(credit)}`);
-          return { text: lines.length ? lines.join("\n") : "Nothing brought in from a library yet: omg assets search finds some.", data: stored.value };
         },
       }),
       defineEntry({
