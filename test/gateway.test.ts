@@ -744,10 +744,11 @@ describe("Tibum Engine: the free router behind the gateway", () => {
     expect(calls.filter((call) => call.includes("generativelanguage") && call.includes("chat/completions"))).toHaveLength(1);
     expect(calls.filter((call) => call.endsWith("/models"))).toHaveLength(2);
 
-    // A screenshot in the conversation: only a model that sees pictures will do, and Groq's list has none.
+    // A screenshot in the conversation wants a model that sees pictures, and Groq's list has none: a model that reads
+    // answers without it, told why, rather than none.
     const picture = await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: [{ type: "text", text: "and this?" }, { type: "image_url", image_url: { url: "data:image/png;base64,AA==" } }] }] } });
-    expect(picture.status).toBe(503);
-    expect(((await picture.json()) as { error: { message: string } }).error.message).toContain("groq: no free model that sees pictures");
+    expect(picture.headers.get("x-tibum-route")).toBe("groq/openai/gpt-oss-120b");
+    expect(sent.at(-1)).toMatchObject({ messages: [{ role: "user", content: [{ type: "text", text: "and this?" }, { type: "text", text: expect.stringContaining("no free model that sees pictures is available right now") }] }] });
 
     // One model failing on its own rests alone: the provider's next model answers, and the provider stays.
     const broken = await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: "broken" }] } });

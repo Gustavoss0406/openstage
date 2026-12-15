@@ -303,9 +303,22 @@ export class FreeRouter {
       return;
     }
     this.#log(`tibum-free (${kind}): no route; ${tried.join("; ")}`);
+    // No free model that sees is up: one that reads answers without the pictures, told why, rather than none at all.
+    if (kind === "vision" && !signal.aborted) return this.handle(withoutPictures(body), response, signal);
     response.writeHead(503, { "content-type": "application/json" });
     response.end(JSON.stringify({ type: "error", error: { type: "overloaded_error", message: noRoute(tried) } }));
   }
+}
+
+/** The request with each picture in it replaced by a note that it couldn't be shown. */
+function withoutPictures(body: Record<string, unknown>): Record<string, unknown> {
+  const note = { type: "text", text: "(A picture was here, but no free model that sees pictures is available right now: go by the text, such as omg play's errors and its Look and Level lines, and look again later.)" };
+  const messages = (body.messages as { content?: unknown }[]).map((message) =>
+    Array.isArray(message.content) && message.content.some((part: { type?: unknown }) => part?.type === "image_url")
+      ? { ...message, content: message.content.map((part: { type?: unknown }) => (part?.type === "image_url" ? note : part)) }
+      : message,
+  );
+  return { ...body, messages };
 }
 
 /** Whether a Chat Completions request has a picture in any message. */
