@@ -235,7 +235,7 @@ Agreed with the maintainers on 2026-12-06: the new plugins replace legacy v2 plu
 | Status | Plugins |
 | --- | --- |
 | Carried over | `antigravity-cli`, `aseprite`, `blender`, `codebuddy-code`, `command-code`, `elevenlabs`, `fal`, `fish-audio`, `godot`, `hyper3d`, `meshy`, `minimax`, `pixel-sprites`, `sketchfab`, `taptap-maker`, `tiled`, `tripo`, `unity`, `cocos-creator`, `wechat-minigame`, `douyin-minigame`, `bilibili-minigame`; renamed: `unreal-engine` → `unreal`, `seedance` → `volcengine` |
-| New in v3 | `gemini`, `openai`, `openrouter` (built into the daemon in the legacy app), `opencode`, `xiaohongshu` |
+| New in v3 | `gemini`, `openai`, `openrouter` (built into the daemon in the legacy app), `opencode`, `xiaohongshu`; the agents `kilo`, `gemini-cli`, `github-copilot-cli`, `qwen-code`, `cline` |
 | Author-published | Selected 2026-12-08 ([#1483](https://github.com/tibumhq/tibum/issues/1483)): panel plugins such as `pixelfx` ([dogxii/pixelfx](https://github.com/dogxii/pixelfx)) and `level-editor`, published under personal GitHub accounts rather than `tibum/*` |
 | Not carried over | `doubao-voice` (credentials separate from Volcengine Ark), `gpt-sovits`, `comfyui` (local server), `pixellab`, `taptap` (TapTap store publishing is handled by `taptap-maker`'s `taptap-release` Skill) |
 | Retired | `modelscope`, `siliconflow-cn` (covered by custom providers), `computer-use` (agents handle browser/UI natively), `game-tests` (replaced by `omg play` and playtest history), `feishu` (replaced by LAN mobile pairing unless requested later) |

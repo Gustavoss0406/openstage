@@ -168,6 +168,8 @@ interface AgentRow {
   default: boolean;
   hidden: boolean;
   needs?: "signIn" | "key";
+  install?: { command: string; url: string; signIn: string };
+  connects?: boolean;
 }
 
 /** Every ready agent's models, as a new chat's picker lists them; asked once the picker opens. */
@@ -175,12 +177,15 @@ function useNewChatModel() {
   const [agents, setAgents] = useState<AgentRow[]>();
   const { models, load: loadLists } = useAgentModels(engine);
   const [chosen, setPicked] = useState<{ agent: string; model: string; effort?: string; speed?: string }>();
-  useEffect(() => {
-    void engine.run("agents", {}).then(
-      (result) => setAgents((result.data as { agents: AgentRow[] }).agents),
-      () => setAgents([]),
-    );
-  }, []);
+  const loadAgents = useCallback(
+    () =>
+      engine.run("agents", {}).then(
+        (result) => setAgents((result.data as { agents: AgentRow[] }).agents),
+        () => setAgents((known) => known ?? []),
+      ),
+    [],
+  );
+  useEffect(() => void loadAgents(), [loadAgents]);
   const ready = (agents ?? []).filter((each) => each.installed && !each.hidden && !each.needs);
   // The agent set for new chats, on its model chosen last, as a new chat in a project starts.
   const defaultReady = ready.find((each) => each.default)?.name ?? ready[0]?.name;
@@ -211,7 +216,13 @@ function useNewChatModel() {
     model: picked?.model,
     effort: picked?.effort,
     speed: validSpeed(value, picked?.speed),
-    picker: { models: loaded.length || !pending ? loaded : undefined, failed: !loaded.length && lists.length > 0 && lists.every(({ list }) => list === "failed"), value },
+    picker: { models: loaded.length || !pending ? loaded : undefined, failed: !loaded.length && lists.length > 0 && lists.every(({ list }) => list === "failed"), value, agents },
+    /** Signs an agent in with its own sign-in page, then lists its models. */
+    connect: async (name: string) => {
+      await engine.run("chat_connect", { agent: name });
+      await loadAgents();
+      loadLists([name]);
+    },
     load,
     pick: (option: PickerModel, level?: string, chosenSpeed?: string) =>
       setPicked({
@@ -754,7 +765,7 @@ function NewGameDialog({
             />
           </div>
           <div className="prompt-box-actions">
-            <ModelPicker placement="below" models={model.picker.models} failed={model.picker.failed} value={model.picker.value} effort={model.effort} speed={model.speed} disabled={!!busy || model.none} onOpen={model.load} onPick={model.pick} onEffort={model.chooseEffort} onSpeed={model.chooseSpeed} />
+            <ModelPicker placement="below" models={model.picker.models} failed={model.picker.failed} value={model.picker.value} agents={model.picker.agents} onConnect={model.connect} effort={model.effort} speed={model.speed} disabled={!!busy || model.none} onOpen={model.load} onPick={model.pick} onEffort={model.chooseEffort} onSpeed={model.chooseSpeed} />
             <button className="icon-button send-button" type="submit" disabled={!text.trim() || !!busy || !projects || model.loading || model.none} title={t("creator.create")} aria-label={t("creator.create")}>
               {busy === "send" ? <Spinner size="sm" /> : <ArrowUp size="sm" />}
             </button>

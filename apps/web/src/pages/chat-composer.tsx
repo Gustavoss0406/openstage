@@ -1242,6 +1242,8 @@ function ModelSelector({ state }: { state: ChatState }) {
       models={picker.models}
       failed={picker.failed}
       value={picker.value}
+      agents={picker.agents}
+      onConnect={picker.connect}
       effort={state.effort}
       speed={state.speed}
       onOpen={state.loadModels}

@@ -201,9 +201,14 @@ provider. `OMG_PI` points at another `pi`.
 
 Other agents come from plugins that declare them and speak ACP (the Agent
 Client Protocol): Antigravity (`--agent antigravity`), OpenCode (`--agent opencode`),
+Kilo (`--agent kilo`), Gemini CLI (`--agent gemini`), GitHub Copilot
+(`--agent copilot`), Qwen Code (`--agent qwen`), Cline (`--agent cline`),
 CodeBuddy Code (`--agent codebuddy`) and Command Code (`--agent command-code`)
 come with Tibum and run once their
-program is installed and signed in; `omg chat agents` says how. Each runs with your
+program is installed and signed in; `omg chat agents` says how. One that
+signs in through ACP connects to your own account with `omg chat connect
+<agent>` (or Connect in the model menu): its sign-in page opens in the
+browser, and it keeps the tokens. Each runs with your
 own settings and sign-in, gets `omg mcp` and your MCP servers for the chat, and
 asks in the chat before steps that change things. Their models, thinking
 levels and `/` commands are what the agent lists; plan mode uses the agent's

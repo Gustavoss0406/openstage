@@ -1,0 +1,30 @@
+{
+  "name": "qwen-code",
+  "displayName": "Qwen Code",
+  "version": "0.1.0",
+  "description": {
+    "en": "Alibaba's Qwen Code as a coding agent in chats, with your own Qwen account",
+    "pt-BR": "Qwen Code da Alibaba como agente de código nos chats, com a sua própria conta Qwen",
+    "zh-CN": "在对话里用阿里的 Qwen Code 做编程智能体，使用你自己的 Qwen 账号"
+  },
+  "icon": "assets/icon.svg",
+  "categories": [
+    "agent"
+  ],
+  "agents": [
+    {
+      "id": "qwen",
+      "title": "Qwen Code",
+      "driver": "acp",
+      "command": "qwen",
+      "args": [
+        "--acp"
+      ],
+      "install": {
+        "command": "npm install -g @qwen-code/qwen-code",
+        "url": "https://qwenlm.github.io/qwen-code-docs/",
+        "signIn": "qwen"
+      }
+    }
+  ]
+}

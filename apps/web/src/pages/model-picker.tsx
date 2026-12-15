@@ -30,6 +30,22 @@ export interface PickerModel {
   defaultSpeed?: string;
 }
 
+/** An agent as the picker lists it beside its models, ready or not. */
+export interface PickerAgent {
+  name: string;
+  title: string;
+  installed: boolean;
+  hidden?: boolean;
+  /** What it needs before its models answer: signing in to its program, or a language model's key (Pi). */
+  needs?: "signIn" | "key";
+  install?: { command: string; url: string; signIn: string };
+  /** It signs in from Tibum, with its own sign-in page. */
+  connects?: boolean;
+}
+
+/** The agents listed first, as the leading ones; the open agents (OpenCode, Kilo, Gemini CLI…) follow. */
+const LEADING_AGENTS = ["claude", "codex"];
+
 /** What Pi's ids start with, by the names the companies go by. */
 const COMPANIES: Record<string, string> = {
   openai: "OpenAI",
@@ -264,6 +280,8 @@ export function ModelPicker({
   placement = "above",
   disabled = false,
   extra,
+  agents: givenAgents,
+  onConnect,
   onOpen,
   onPick,
   onEffort,
@@ -278,6 +296,10 @@ export function ModelPicker({
   disabled?: boolean;
   /** Below the card: the agent's subscription windows. */
   extra?: ReactNode;
+  /** Every agent, ready or not, listed beside the models; without it, the agents the models come from. */
+  agents?: readonly PickerAgent[];
+  /** Signs an agent in with its own sign-in page; resolves once it is connected. */
+  onConnect?: (agent: string) => Promise<void>;
   onOpen?: () => void;
   onPick: (model: PickerModel, effort?: string, speed?: string) => void;
   onEffort: (level: string) => void;
@@ -287,7 +309,9 @@ export function ModelPicker({
   // It opens as a card; browsing or typing shows every model in the same popup.
   const [browsing, setBrowsing] = useState(false);
   const [query, setQuery] = useState("");
-  const [groupFilter, setGroupFilter] = useState<string>();
+  // The agent whose models the list shows; undefined: the chosen model's.
+  const [agentFilter, setAgentFilter] = useState<string>();
+  const [connecting, setConnecting] = useState<{ agent: string; error?: string }>();
   // The row the arrow keys point at while the search box keeps focus; -1 is none.
   const [active, setActive] = useState(-1);
   const [recents, setRecents] = useState<Recent[]>([]);
@@ -299,7 +323,9 @@ export function ModelPicker({
   const menuId = useId();
   const all = models ?? [];
   const status = failed ? "error" : models ? "ready" : "loading";
-  const canSelect = all.length > 0;
+  const railAgents: readonly PickerAgent[] = (givenAgents ?? [...new Map(all.map((model): [string, PickerAgent] => [model.agent, { name: model.agent, title: model.groupName, installed: true }])).values()]).filter((agent) => !agent.hidden);
+  // An agent not connected yet is listed too, to connect it from here.
+  const canSelect = all.length > 0 || railAgents.some((agent) => !agent.installed || agent.needs);
   const levels = value?.efforts ?? [];
   const level = effort ?? value?.defaultEffort;
   const speeds = value?.speeds ?? [];
@@ -323,9 +349,12 @@ export function ModelPicker({
           })
           .slice(0, RECENT_ROWS)
       : [];
-  const groups = grouped(open && listing ? (query.trim() ? filterModels(all, query) : groupFilter ? all.filter((model) => model.group === groupFilter) : all) : []);
+  const shownAgent = agentFilter ?? value?.agent ?? railAgents.find((agent) => agent.installed && !agent.needs)?.name;
+  const shown = railAgents.find((agent) => agent.name === shownAgent);
+  const groups = grouped(open && listing ? (query.trim() ? filterModels(all, query) : all.filter((model) => model.agent === shownAgent)) : []);
   const listed = groups.flatMap((group) => group.models);
-  const tabs = open && listing ? grouped(all) : [];
+  // The agent chosen can't answer yet: the list says how to connect or get it.
+  const notReady = listing && !query.trim() && shown && (!shown.installed || shown.needs) ? shown : undefined;
   const rowCount = listing ? listed.length : canSelect ? recentRows.length + 1 : 0;
   const rowId = (index: number) => `${menuId}-row-${index}`;
   const unavailable = status === "loading" ? t("modelSelector.loading") : status === "error" ? t("modelSelector.error") : t("modelSelector.none");
@@ -340,7 +369,7 @@ export function ModelPicker({
     onOpen?.();
     setQuery("");
     setBrowsing(false);
-    setGroupFilter(undefined);
+    setAgentFilter(undefined);
     setActive(-1);
     setRecents(loadRecents());
     setPosition(undefined);
@@ -350,13 +379,13 @@ export function ModelPicker({
   function backToCard(): void {
     setBrowsing(false);
     setQuery("");
-    setGroupFilter(undefined);
+    setAgentFilter(undefined);
     setActive(-1);
     search.current?.focus();
   }
 
-  function browse(group?: string): void {
-    setGroupFilter(group);
+  function browse(agent?: string): void {
+    setAgentFilter(agent);
     setQuery("");
     setBrowsing(true);
     setActive(-1);
@@ -487,6 +516,34 @@ export function ModelPicker({
     navigate(`/settings/${section}`);
   };
 
+  async function connect(agent: string): Promise<void> {
+    if (!onConnect) return;
+    setConnecting({ agent });
+    try {
+      await onConnect(agent);
+      setConnecting(undefined);
+    } catch (cause) {
+      setConnecting({ agent, error: cause instanceof Error ? cause.message : String(cause) });
+    }
+  }
+
+  /** An agent's row in the list beside the models: its logo, its name, and what it still needs. */
+  const agentRow = (agent: PickerAgent) => {
+    const selected = !query.trim() && agent.name === shownAgent;
+    const state = !agent.installed ? t("modelSelector.agentGet") : agent.needs === "signIn" ? t("modelSelector.agentConnect") : agent.needs === "key" ? t("modelSelector.agentKey") : undefined;
+    return (
+      <button key={agent.name} type="button" role="tab" aria-selected={selected} className={`model-picker-agent${state ? " is-waiting" : ""}`} title={agent.title} onClick={() => browse(agent.name)}>
+        <ProviderMark provider={agent.name} name={agent.title} />
+        <span className="model-picker-agent-name">{agent.title}</span>
+        {state ? <span className="model-picker-agent-state">{state}</span> : null}
+      </button>
+    );
+  };
+  const leading = railAgents.filter((agent) => LEADING_AGENTS.includes(agent.name));
+  // The open ones that answer now come first, then those to connect, then those to get.
+  const readiness = (agent: PickerAgent) => (!agent.installed ? 2 : agent.needs ? 1 : 0);
+  const others = railAgents.filter((agent) => !LEADING_AGENTS.includes(agent.name)).sort((a, b) => readiness(a) - readiness(b));
+
   const row = (index: number, content: ReactNode, extraProps: { className?: string; title?: string; selected?: boolean } = {}) => (
     <button
       key={index}
@@ -506,7 +563,7 @@ export function ModelPicker({
   );
 
   // With nothing to choose from, the button leads to where models are connected.
-  if (status === "ready" && !all.length && !value && !disabled) {
+  if (status === "ready" && !canSelect && !value && !disabled) {
     return (
       <div className="model-selector">
         <button className="model-selector-trigger model-selector-connect" type="button" onClick={() => settings("providers")}>
@@ -599,56 +656,84 @@ export function ModelPicker({
               </div>
               {listing ? (
                 <>
-                  {tabs.length > 1 ? (
-                    <div className={`model-picker-tabs${query.trim() ? " is-searching" : ""}`} role="tablist" aria-label={t("modelSelector.providers")}>
-                      <button type="button" role="tab" aria-selected={!query.trim() && !groupFilter} onClick={() => browse()}>
-                        {t("modelSelector.allProviders")}
-                      </button>
-                      {tabs.map((group) => {
-                        const selected = !query.trim() && groupFilter === group.group;
-                        return (
-                          <button key={group.group} type="button" role="tab" aria-selected={selected} aria-label={group.groupName} title={group.groupName} onClick={() => browse(group.group)}>
-                            <ProviderMark provider={group.group} name={group.groupName} />
-                            {selected ? <span className="model-picker-tab-name">{group.groupName}</span> : null}
-                          </button>
-                        );
-                      })}
+                  <div className="model-picker-browse">
+                    <div className={`model-picker-agents${query.trim() ? " is-searching" : ""}`} role="tablist" aria-orientation="vertical" aria-label={t("modelSelector.agents")}>
+                      {leading.length ? <div className="model-picker-heading">{t("modelSelector.leading")}</div> : null}
+                      {leading.map(agentRow)}
+                      {others.length ? <div className="model-picker-heading">{t("modelSelector.open")}</div> : null}
+                      {others.map(agentRow)}
                     </div>
-                  ) : null}
-                  <div className="model-picker-list" ref={list} id={`${menuId}-rows`} role="listbox" aria-label={t("models.title")}>
-                    {(() => {
-                      let index = -1;
-                      return groups.map((group) => (
-                        <div className="model-picker-group" role="group" aria-label={group.groupName} key={group.group}>
-                          {groupFilter && !query.trim() ? null : (
-                            <div className="model-picker-heading">
-                              <ProviderMark provider={group.group} name={group.groupName} size={12} />
-                              {group.groupName}
+                    {notReady ? (
+                      <div className="model-picker-connect" role="status">
+                        <ProviderMark provider={notReady.name} name={notReady.title} size={28} />
+                        <strong>{notReady.title}</strong>
+                        {!notReady.installed ? (
+                          <>
+                            <p>{t("modelSelector.getAbout", { agent: notReady.title })}</p>
+                            {notReady.install ? <code>{notReady.install.command}</code> : null}
+                            <Button size="sm" onClick={() => settings("agents")}>
+                              {t("settings.nav.agents")}
+                            </Button>
+                          </>
+                        ) : notReady.needs === "key" ? (
+                          <>
+                            <p>{t("modelSelector.keyAbout")}</p>
+                            <Button size="sm" onClick={() => settings("providers")}>
+                              {t("settings.nav.providers")}
+                            </Button>
+                          </>
+                        ) : notReady.connects && onConnect ? (
+                          <>
+                            <p>{t("modelSelector.connectAbout", { agent: notReady.title })}</p>
+                            <Button size="sm" variant="primary" disabled={connecting?.agent === notReady.name && !connecting.error} onClick={() => void connect(notReady.name)}>
+                              {connecting?.agent === notReady.name && !connecting.error ? t("modelSelector.connecting") : t("modelSelector.connectButton", { agent: notReady.title })}
+                            </Button>
+                            {connecting?.agent === notReady.name && connecting.error ? <p className="model-picker-connect-error">{connecting.error}</p> : null}
+                          </>
+                        ) : (
+                          <>
+                            <p>{t("modelSelector.signInAbout", { agent: notReady.title })}</p>
+                            {notReady.install ? <code>{notReady.install.signIn}</code> : null}
+                          </>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="model-picker-list" ref={list} id={`${menuId}-rows`} role="listbox" aria-label={t("models.title")}>
+                        {(() => {
+                          let index = -1;
+                          return groups.map((group) => (
+                            <div className="model-picker-group" role="group" aria-label={group.groupName} key={group.group}>
+                              {groups.length > 1 || query.trim() ? (
+                                <div className="model-picker-heading">
+                                  <ProviderMark provider={group.group} name={group.groupName} size={12} />
+                                  {group.groupName}
+                                </div>
+                              ) : null}
+                              {group.models.map((model) => {
+                                index += 1;
+                                const selected = same(model, value);
+                                // Names an agent gives more than one of (its aliases set to one model) say which.
+                                const repeated = group.models.some((other) => other !== model && other.title === model.title);
+                                return row(
+                                  index,
+                                  <>
+                                    <span className="model-picker-item-name">{model.title}</span>
+                                    {repeated ? <span className="model-picker-item-source">{model.id}</span> : null}
+                                    {selected ? <Check className="model-picker-check" aria-hidden="true" size="sm" /> : null}
+                                  </>,
+                                  { title: model.id, selected },
+                                );
+                              })}
                             </div>
-                          )}
-                          {group.models.map((model) => {
-                            index += 1;
-                            const selected = same(model, value);
-                            // Names an agent gives more than one of (its aliases set to one model) say which.
-                            const repeated = group.models.some((other) => other !== model && other.title === model.title);
-                            return row(
-                              index,
-                              <>
-                                <span className="model-picker-item-name">{model.title}</span>
-                                {repeated ? <span className="model-picker-item-source">{model.id}</span> : null}
-                                {selected ? <Check className="model-picker-check" aria-hidden="true" size="sm" /> : null}
-                              </>,
-                              { title: model.id, selected },
-                            );
-                          })}
-                        </div>
-                      ));
-                    })()}
-                    {listed.length === 0 ? (
-                      <p className="model-picker-empty" role="status">
-                        {status === "ready" && query.trim() ? t("modelSelector.noMatch") : unavailable}
-                      </p>
-                    ) : null}
+                          ));
+                        })()}
+                        {listed.length === 0 ? (
+                          <p className="model-picker-empty" role="status">
+                            {status === "ready" && query.trim() ? t("modelSelector.noMatch") : unavailable}
+                          </p>
+                        ) : null}
+                      </div>
+                    )}
                   </div>
                 </>
               ) : (

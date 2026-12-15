@@ -1104,7 +1104,7 @@ describe("with the engine", () => {
   test("plugins that come with Tibum: the agents and model services count as installed (omg plugin list --all), omg plugin add <name>; a plugin that makes media is a provider", () => {
     type Row = { name: string; builtIn?: true; description: unknown; categories?: string[]; try?: unknown[]; keys: Record<string, boolean>; keyNotes: Record<string, unknown>; provides?: string[]; agents?: string[] };
     const listed = (JSON.parse(omg("plugin", "list", "--all", "--json").stdout) as { result: { data: { plugins: Row[]; available: { name: string }[] } } }).result.data;
-    expect(listed.plugins.map((plugin) => plugin.name)).toEqual(["antigravity-cli", "codebuddy-code", "command-code", "elevenlabs", "fal", "fish-audio", "gemini", "hyper3d", "meshy", "minimax", "openai", "opencode", "openrouter", "tripo", "volcengine"]);
+    expect(listed.plugins.map((plugin) => plugin.name)).toEqual(["antigravity-cli", "cline", "codebuddy-code", "command-code", "elevenlabs", "fal", "fish-audio", "gemini", "gemini-cli", "github-copilot-cli", "hyper3d", "kilo", "meshy", "minimax", "openai", "opencode", "openrouter", "qwen-code", "tripo", "volcengine"]);
     expect(listed.plugins.every((plugin) => plugin.builtIn)).toBe(true);
     expect(listed.available).toEqual([]);
     const both = { en: expect.any(String), "zh-CN": expect.any(String) };
@@ -2618,8 +2618,13 @@ describe("with the engine", () => {
         expect.stringMatching(/^  Codex: .+$/),
         expect.stringMatching(/^  Antigravity CLI: .+$/),
         expect.stringMatching(/^  OpenCode: .+$/),
+        "  Cline: npm install -g cline",
         "  CodeBuddy Code: npm install -g @tencent-ai/codebuddy-code",
         "  Command Code: npm install -g command-code",
+        "  Gemini CLI: npm install -g @google/gemini-cli",
+        "  GitHub Copilot: npm install -g @github/copilot",
+        "  Kilo: npm install -g @kilocode/cli",
+        "  Qwen Code: npm install -g @qwen-code/qwen-code",
         `! Playtests: OMG_BROWSER is ${env.OMG_BROWSER}, which isn't there`,
         "  Point OMG_BROWSER at a Chrome or Chromium, or unset it.",
         "! Plugin needs-tool: 0.1.0; omg-nothere isn't on this computer, so the entries that start it fail",
@@ -2649,8 +2654,13 @@ describe("with the engine", () => {
         expect.stringMatching(/^codex {9}Codex  not installed: .+codex/),
         expect.stringMatching(/^antigravity {3}Antigravity CLI  not installed: curl -fsSL https:\/\/antigravity\.google\/cli\/install\.sh \| bash$/),
         expect.stringMatching(/^opencode {6}OpenCode  not installed: .+install/),
+        "cline         Cline  not installed: npm install -g cline",
         "codebuddy     CodeBuddy Code  not installed: npm install -g @tencent-ai/codebuddy-code",
         "command-code  Command Code  not installed: npm install -g command-code",
+        "gemini        Gemini CLI  not installed: npm install -g @google/gemini-cli",
+        "copilot       GitHub Copilot  not installed: npm install -g @github/copilot",
+        "kilo          Kilo  not installed: npm install -g @kilocode/cli",
+        "qwen          Qwen Code  not installed: npm install -g @qwen-code/qwen-code",
       ]);
       // The bundle: the report, the log and the settings, with the engine's token and anything like a key taken out.
       const token = JSON.parse(readFileSync(path.join(doctorHome, "run/endpoint.json"), "utf8")).token as string;

@@ -3,17 +3,22 @@
 import anthropic from "./anthropic.svg";
 import antigravity from "./antigravity-color.svg";
 import claudeCode from "./claudecode-color.svg";
+import cline from "./cline.svg";
 import codebuddy from "./codebuddy-color.svg";
 import codex from "./codex-color.svg";
 import commandCode from "./commandcode.svg";
 import pi from "./pi-color.svg";
+import qwen from "./qwen-color.svg";
 import deepseek from "./deepseek-color.svg";
 import elevenlabs from "./elevenlabs.svg";
 import fal from "./fal-color.svg";
 import fishAudio from "./fishaudio.svg";
+import gemini from "./gemini-color.svg";
+import githubCopilot from "./githubcopilot.svg";
 import google from "./google-color.svg";
 import groq from "./groq.svg";
 import hyper3d from "./hyper3d.png";
+import kilo from "./kilocode.svg";
 import meshy from "./meshy-color.svg";
 import minimax from "./minimax-color.svg";
 import mistral from "./mistral-color.svg";
@@ -59,4 +64,9 @@ export const PROVIDER_ICONS: Readonly<Partial<Record<string, ProviderIcon>>> = {
   opencode: monochrome(opencode),
   codebuddy: color(codebuddy),
   "command-code": monochrome(commandCode),
+  kilo: monochrome(kilo),
+  gemini: color(gemini),
+  copilot: monochrome(githubCopilot),
+  qwen: color(qwen),
+  cline: monochrome(cline),
 };

@@ -1499,58 +1499,6 @@
   flex: 1;
   justify-content: center;
 }
-.model-picker-tabs {
-  display: flex;
-  flex: none;
-  gap: 2px;
-  margin-bottom: var(--space-1);
-  padding: 2px 2px 6px;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--color-border);
-  scrollbar-width: none;
-}
-.model-picker-tabs.is-searching {
-  opacity: 0.45;
-}
-.model-picker-tabs button {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 7px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--color-text-secondary);
-  font: inherit;
-  font-size: var(--text-sm);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.model-picker-tabs button[aria-selected="true"] {
-  max-width: min(220px, 50%);
-  overflow: hidden;
-}
-.model-picker-tab-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.model-picker-tabs button:hover {
-  background: var(--color-hover);
-  color: var(--color-text);
-}
-.model-picker-tabs button:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
-  color: var(--color-text);
-}
-.model-picker-tabs button[aria-selected="true"] {
-  background: var(--color-selected);
-  color: var(--color-text);
-}
 .model-picker-list {
   flex: 1;
   min-height: 0;

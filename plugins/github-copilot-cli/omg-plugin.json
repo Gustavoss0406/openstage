@@ -1,0 +1,30 @@
+{
+  "name": "github-copilot-cli",
+  "displayName": "GitHub Copilot",
+  "version": "0.1.0",
+  "description": {
+    "en": "GitHub Copilot CLI as a coding agent in chats, with your own GitHub account",
+    "pt-BR": "GitHub Copilot CLI como agente de código nos chats, com a sua própria conta GitHub",
+    "zh-CN": "在对话里用 GitHub Copilot CLI 做编程智能体，使用你自己的 GitHub 账号"
+  },
+  "icon": "assets/icon.svg",
+  "categories": [
+    "agent"
+  ],
+  "agents": [
+    {
+      "id": "copilot",
+      "title": "GitHub Copilot",
+      "driver": "acp",
+      "command": "copilot",
+      "args": [
+        "--acp"
+      ],
+      "install": {
+        "command": "npm install -g @github/copilot",
+        "url": "https://docs.github.com/copilot/how-tos/copilot-cli",
+        "signIn": "copilot login"
+      }
+    }
+  ]
+}

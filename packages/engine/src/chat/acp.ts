@@ -48,10 +48,10 @@ export function acpDriver(spec: AgentSpec, options: { program?: string } = {}): 
     program,
     version: () => programVersion(program(), ["--version"]),
     async auth() {
-      return withSignIn(program(), args, title, (session) => session.authStatus()).catch(() => undefined);
+      return withSignIn(program(), args, title, AUTH_STATUS_MS, (session) => session.authStatus()).catch(() => undefined);
     },
     async signIn(wait) {
-      return withSignIn(program(), args, title, async (session) => {
+      return withSignIn(program(), args, title, wait + AUTH_STATUS_MS, async (session) => {
         const how = await session.signIn(wait);
         if (!how) throw new Error(`${title} signs in only in a terminal${spec.install?.signIn ? `: ${spec.install.signIn}` : ""}.`);
         return (await session.authStatus()) ?? { signedIn: true, detail: how };
@@ -85,15 +85,22 @@ async function listed(program: string, args: string[], title: string, start: Omi
   }
 }
 
-/** Starts the agent only to ask about or do its sign-in (no session), then stops it. */
-async function withSignIn<T>(program: string, args: string[], title: string, then: (session: AcpSession) => Promise<T>): Promise<T> {
+/** How long an agent has to say whether it is signed in: `omg chat agents` waits for it. */
+const AUTH_STATUS_MS = 5_000;
+
+/** Starts the agent only to ask about or do its sign-in (no session) within `limit` ms, then stops it. */
+async function withSignIn<T>(program: string, args: string[], title: string, limit: number, then: (session: AcpSession) => Promise<T>): Promise<T> {
   const child = spawnProgram(program, args, { cwd: os.tmpdir(), env: process.env, stdio: ["pipe", "pipe", "pipe"] });
   const start = { cwd: os.tmpdir(), env: {}, mcp: [] } as unknown as StartOptions;
   const session = new AcpSession(child, { id: "auth", title, driver: "acp" }, start, QUIET, "auth");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${title} didn't answer about its sign-in in time.`)), limit);
+  });
   try {
-    await session.ready;
-    return await then(session);
+    return await Promise.race([session.ready.then(() => then(session)), late]);
   } finally {
+    clearTimeout(timer);
     await session.close();
   }
 }

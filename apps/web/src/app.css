@@ -7005,3 +7005,112 @@ a:not(:where(.markdown-content, .assistant-message, .user-message, .skill-markdo
   flex: 1;
   min-width: 200px;
 }
+
+/* All models: the agents in a column (the leading ones, then the open ones), the chosen one's models beside it. */
+.model-picker.is-listing {
+  width: 540px;
+}
+.model-picker-browse {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  gap: var(--space-1);
+}
+.model-picker-agents {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  padding-right: var(--space-1);
+  overflow: auto;
+  border-right: 1px solid var(--color-border);
+  overscroll-behavior: contain;
+}
+.model-picker-agents .model-picker-heading {
+  flex: none;
+}
+.model-picker-agents.is-searching {
+  opacity: 0.45;
+}
+.model-picker-agent {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: 30px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.model-picker-agent:hover {
+  background: var(--color-hover);
+}
+.model-picker-agent:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+.model-picker-agent[aria-selected="true"] {
+  background: var(--color-selected);
+}
+.model-picker-agent.is-waiting .model-picker-agent-name {
+  color: var(--color-text-secondary);
+}
+.model-picker-agent-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.model-picker-agent-state {
+  flex: none;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+}
+.model-picker-connect {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  overflow: auto;
+}
+.model-picker-connect p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+.model-picker-connect code {
+  max-width: 100%;
+  padding: 4px 6px;
+  overflow-wrap: anywhere;
+  border-radius: var(--radius-sm);
+  background: var(--color-hover);
+  font-size: var(--text-xs);
+}
+.model-picker-connect .model-picker-connect-error {
+  color: var(--color-danger);
+}
+@media (max-width: 600px) {
+  .model-picker-browse {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .model-picker-agents {
+    flex-direction: row;
+    padding: 0 0 var(--space-1);
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .model-picker-agents .model-picker-heading,
+  .model-picker-agent-state {
+    display: none;
+  }
+}

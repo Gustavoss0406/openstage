@@ -738,9 +738,11 @@ try {
     // Another agent's model: the chat moves to it with the next message, marked in the chat; the chat's own comes back.
     await page.click("button[aria-label=Model]");
     await page.click(".model-picker-more");
+    // All models opens on the chat's own agent; another's are beside its name in the list of agents.
+    await page.waitForSelector(".model-picker-item:has-text('Fake Small')");
+    if (await page.locator(".model-picker-item:has-text('Fake Smart')").count()) throw new Error("All models didn't open on the chat's own agent");
+    await page.click(".model-picker-agent:has-text('OpenCode')");
     await page.waitForSelector(".model-picker-item:has-text('Fake Smart')");
-    const names = await page.locator(".model-picker-item").allTextContents();
-    if (names.findIndex((name) => name.includes("Fake Small")) > names.findIndex((name) => name.includes("Fake Smart"))) throw new Error("The chat's own agent's models didn't come first");
     await page.screenshot({ path: path.join(out, "chat-models-agents.png") });
     await page.click(".model-picker-item:has-text('Fake Smart')");
     await page.waitForSelector(".model-selector-name:has-text('Fake Smart')");
@@ -755,6 +757,7 @@ try {
     }
     await page.click("button[aria-label=Model]");
     await page.click(".model-picker-more");
+    await page.click(".model-picker-agent:has-text('Fake agent')");
     await page.click(".model-picker-item:has-text('Fake Small')");
     await page.fill(field, "which model is this");
     await page.press(field, "Enter");

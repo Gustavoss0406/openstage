@@ -478,7 +478,7 @@ export function chatModule(options: ChatOptions): EngineModule {
           const agents = chats.agents.map((name, index) => {
             const install: AgentInstall | undefined = chats.drivers[name]?.install;
             const need = needs[index];
-            return { name, title: titleOf(name), installed: chats.installed(name), default: name === chosen, ...(hidden.has(name) ? { hidden: true } : {}), ...(install ? { install } : {}), ...(chats.drivers[name]?.steers ? { steers: true } : {}), ...(chats.drivers[name]?.plans ? { plans: true } : {}), ...(need ? { needs: need } : {}) };
+            return { name, title: titleOf(name), installed: chats.installed(name), default: name === chosen, ...(hidden.has(name) ? { hidden: true } : {}), ...(install ? { install } : {}), ...(chats.drivers[name]?.steers ? { steers: true } : {}), ...(chats.drivers[name]?.plans ? { plans: true } : {}), ...(need ? { needs: need } : {}), ...(chats.drivers[name]?.signIn ? { connects: true } : {}) };
           });
           const missing = agents.filter((agent) => !agent.installed);
           const notes = !missing.length ? "" : missing.length === agents.length ? `\n\nNo coding agent is installed. ${missing.flatMap((agent) => (agent.install ? [`${agent.title}: ${agent.install.command}`] : [])).join("; ")}.` : "";

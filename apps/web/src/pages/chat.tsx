@@ -38,6 +38,8 @@ interface Agent {
   needs?: "signIn" | "key";
   /** Left out of the pickers (Settings › Agent, chat.hidden); a chat already on it keeps it. */
   hidden?: boolean;
+  /** It signs in to the person's account from Tibum (`chat_connect`), with its own sign-in page. */
+  connects?: boolean;
 }
 
 export type ChatState = ReturnType<typeof useChat>;
@@ -368,7 +370,16 @@ export function useChat(client: EngineClient, root: string, { fresh = false, ini
 
   // Listing starts the agent's program, so it waits until the menu is opened; the engine keeps the list a while. Every
   // ready agent's models are offered, so choosing one chooses its agent; in a chat, its own agent's come first.
-  const listedAgents = useMemo(() => (chat ? [...agents.filter((candidate) => candidate.name === chat.agent), ...ready.filter((candidate) => candidate.name !== chat.agent && !candidate.hidden)] : ready.filter((candidate) => !candidate.hidden)), [chat, agents, ready]);
+  const listedAgents = useMemo(() => (chat ? [...agents.filter((candidate) => candidate.name === chat.agent), ...ready.filter((candidate) => candidate.name !== chat.agent && !candidate.hidden && !candidate.needs)] : ready.filter((candidate) => !candidate.hidden && !candidate.needs)), [chat, agents, ready]);
+  /** Signs an agent in with its own sign-in page, then lists its models. */
+  const connect = useCallback(
+    async (name: string) => {
+      await client.run("chat_connect", { agent: name });
+      await loadList();
+      loadLists([name]);
+    },
+    [client, loadList, loadLists],
+  );
   const loadModels = useCallback(() => {
     if (!agent) return;
     client.run("chat_limits", { agent }).then(
@@ -538,7 +549,7 @@ export function useChat(client: EngineClient, root: string, { fresh = false, ini
     model,
     models: ownModels,
     /** The models the picker lists, its choice, and whether none could be listed. */
-    picker: { ...picker, value: pickerValue },
+    picker: { ...picker, value: pickerValue, agents, connect },
     loadModels,
     /** The agent's subscription windows, once the model menu asked for them. */
     limits: agent ? (limits[agent] ?? []) : [],

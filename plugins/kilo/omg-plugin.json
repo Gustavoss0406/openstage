@@ -1,0 +1,30 @@
+{
+  "name": "kilo",
+  "displayName": "Kilo",
+  "version": "0.1.0",
+  "description": {
+    "en": "Kilo as a coding agent in chats, with its free models or the providers you sign in to",
+    "pt-BR": "Kilo como agente de código nos chats, com os modelos grátis dele ou os provedores em que você entrar",
+    "zh-CN": "在对话里用 Kilo 做编程智能体，可用它的免费模型或你登录的服务商"
+  },
+  "icon": "assets/icon.svg",
+  "categories": [
+    "agent"
+  ],
+  "agents": [
+    {
+      "id": "kilo",
+      "title": "Kilo",
+      "driver": "acp",
+      "command": "kilo",
+      "args": [
+        "acp"
+      ],
+      "install": {
+        "command": "npm install -g @kilocode/cli",
+        "url": "https://kilo.ai/docs/cli",
+        "signIn": "kilo auth login"
+      }
+    }
+  ]
+}
