@@ -45,7 +45,10 @@ A game is made in this order, and a step is not skipped because the code
    library search that gives it (see the libraries section). Get them,
    look at them (`omg model look`, the sprite sheets), fix them (size,
    facing, colour) before code uses them.
-6. **Implement.**
+6. **Implement**, ready for the person to change it after you in Tibum's
+   editor (see Tuning and the scene): the values they would tune as
+   parameters (`omg params setup`), and in a three.js game every model put in
+   with `omg scene add` or named in code, so the scene editor can move it.
 7. **Run it:** `omg play`, bare, with steps that play.
 8. **Test what it does:** each mechanic from step 3, by steps and by the
    game state it reports (see Checks by kind of game).
@@ -371,7 +374,7 @@ A game must run smoothly on a phone, not just on this computer.
 ## Tuning and the scene
 
 People tune and arrange the game in Tibum's panels without asking you, so
-make the game easy to tune:
+every game is made easy to tune; this is part of making it, not an extra:
 
 - Parameters: `omg params setup`, then define in `params.json` what a person
   would tune (speeds, sizes, counts, colours, difficulty), named in their
