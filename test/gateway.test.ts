@@ -13,7 +13,7 @@ import { Gateway, gatewayEntries, TIBUM_MEDIA_FILE, ownModels, parseRetryAfterMs
 import { syncTibumMedia } from "../packages/engine/src/generate/tibum.ts";
 import { TIBUM_PROVIDER, piProvider } from "../packages/engine/src/providers/custom.ts";
 import { piHasKey, providerKeys } from "../packages/engine/src/providers/module.ts";
-import { FREE_PROVIDER, FREE_PROVIDERS, pickModel, picturesFromPerson } from "../packages/engine/src/router/module.ts";
+import { FREE_PROVIDER, FREE_PROVIDERS, geminiBody, pickModel } from "../packages/engine/src/router/module.ts";
 import { fakeCloud, FAKE_USER, RELAY_MODELS, type FakeCloud } from "./fakes.ts";
 
 let home: string;
@@ -683,18 +683,19 @@ describe("Tibum Engine: the free router behind the gateway", () => {
     expect(pickModel(openrouter!, listed, "quality")).toBe("nvidia/nemotron-3.5-super-vl:free");
     expect(pickModel(openrouter!, listed.filter((model) => !model.includes("super-vl")), "quality")).toBe("z-ai/glm-5.3:free");
     expect(pickModel(openrouter!, listed.filter((model) => !model.includes("super-vl")), "vision")).toBe("google/gemma-4-31b-it:free");
-    // Gemini refuses a picture in a tool's answer: the pictures of a run of answers follow it in one of the person's.
-    expect(google?.picturesFromPerson).toBe(true);
+    // Gemini refuses fields OpenAI takes, and a picture in a tool's answer: the pictures of a run of answers follow it
+    // in one of the person's.
     const picture = { type: "image_url", image_url: { url: "data:image/png;base64,AA==" } };
     const call = { role: "assistant", content: null, tool_calls: [{ id: "a" }, { id: "b" }] };
-    expect(picturesFromPerson([{ role: "user", content: "look" }, call, { role: "tool", tool_call_id: "a", content: [{ type: "text", text: "Read a.png" }, picture] }, { role: "tool", tool_call_id: "b", content: "no picture" }, { role: "assistant", content: "seen" }])).toEqual([
+    expect(google!.adapt!({ model: "tibum-free", stream: true, store: false, prompt_cache_key: "s", metadata: {}, messages: [{ role: "user", content: "look" }, call, { role: "tool", tool_call_id: "a", content: [{ type: "text", text: "Read a.png" }, picture] }, { role: "tool", tool_call_id: "b", content: "no picture" }, { role: "assistant", content: "seen" }] })).toEqual({ model: "tibum-free", stream: true, messages: [
       { role: "user", content: "look" },
       call,
       { role: "tool", tool_call_id: "a", content: [{ type: "text", text: "Read a.png" }, { type: "text", text: "(Its picture follows in the next message.)" }] },
       { role: "tool", tool_call_id: "b", content: "no picture" },
       { role: "user", content: [{ type: "text", text: "The pictures the tools above returned:" }, picture] },
       { role: "assistant", content: "seen" },
-    ]);
+    ] });
+    expect(geminiBody({ model: "m" })).toEqual({ model: "m" });
   });
 
   test("signed out, tibum-free answers from the person's own free keys, moving past a rate-limited provider and resting it", async () => {

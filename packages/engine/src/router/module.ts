@@ -31,8 +31,8 @@ export interface FreeProvider {
    * `deep`, when a provider has no such model, falls back to `quality`.
    */
   prefer: Record<"quality" | "fast" | "vision", RegExp[]> & { deep?: RegExp[] };
-  /** Pictures only in the person's messages: ones a tool returned move to a message after the tools' answers. */
-  picturesFromPerson?: boolean;
+  /** The request as this provider takes it, when it differs from OpenAI's. */
+  adapt?: (body: Record<string, unknown>) => Record<string, unknown>;
 }
 
 /** Providers in the order the router tries them (see docs/decisions.md for why this order). */
@@ -56,8 +56,8 @@ export const FREE_PROVIDERS: FreeProvider[] = [
   {
     id: "google",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-    // compat: since 0.0.0-beta.6, remove from 0.0.0-beta.8 and 2027-01-15. Gemini's OpenAI endpoint answers 400 "Invalid content part type: image_url" to a picture in a tool's answer.
-    picturesFromPerson: true,
+    // compat: since 0.0.0-beta.6, remove from 0.0.0-beta.8 and 2027-01-15. Gemini's OpenAI endpoint refuses fields and pictures Pi sends.
+    adapt: (body) => geminiBody(body),
     prefer: {
       quality: [/^(models\/)?gemini-[\d.]+-flash$/, /^(models\/)?gemma-4-31b/],
       fast: [/^(models\/)?gemini-[\d.]+-flash-lite$/, /^(models\/)?gemini-[\d.]+-flash$/],
@@ -102,10 +102,18 @@ export function pickModel(provider: FreeProvider, models: string[], kind: keyof 
 }
 
 /**
+ * A request as Gemini's OpenAI endpoint takes it: it answers 400 to `store`, `prompt_cache_key` and `metadata`
+ * ("Unknown name"), and to a picture in a tool's answer ("Invalid content part type: image_url").
+ */
+export function geminiBody({ store: _store, prompt_cache_key: _cache, metadata: _metadata, ...body }: Record<string, unknown>): Record<string, unknown> {
+  return Array.isArray(body.messages) ? { ...body, messages: picturesFromPerson(body.messages) } : body;
+}
+
+/**
  * The conversation with every picture a tool returned moved into a message of the person's right after that run of
  * tools' answers (which must stay together after the call that asked for them), each answer saying where it went.
  */
-export function picturesFromPerson(messages: unknown[]): unknown[] {
+function picturesFromPerson(messages: unknown[]): unknown[] {
   const isPicture = (part: unknown) => (part as { type?: unknown })?.type === "image_url";
   const out: unknown[] = [];
   let held: unknown[] = [];
@@ -215,7 +223,7 @@ export class FreeRouter {
           upstream = await this.#fetch(`${provider.baseUrl}/chat/completions`, {
             method: "POST",
             headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-            body: JSON.stringify({ ...body, ...(provider.picturesFromPerson && Array.isArray(body.messages) ? { messages: picturesFromPerson(body.messages) } : {}), model }),
+            body: JSON.stringify({ ...(provider.adapt ? provider.adapt(body) : body), model }),
             signal: waiting.signal,
           });
         } catch (cause) {
