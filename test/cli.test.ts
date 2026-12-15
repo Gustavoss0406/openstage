@@ -1921,6 +1921,11 @@ describe("with the engine", () => {
   });
 
   test("omg assets finds models and sounds in open libraries and brings one in as a .glb, credited", async () => {
+    // Sketchfab's knight keeps its first material in glTF's old specular-glossiness form, as many there do.
+    const old = readGlb(readFileSync(path.join(root, "plugins/blender/templates/three/models/hero.glb")), "hero.glb");
+    (old.json.materials as object[])[0] = { name: "Armour", extensions: { KHR_materials_pbrSpecularGlossiness: { diffuseFactor: [0.8, 0.1, 0.1, 1], glossinessFactor: 0.25 } } };
+    old.json.extensionsUsed = [...((old.json.extensionsUsed as string[] | undefined) ?? []), "KHR_materials_pbrSpecularGlossiness"];
+    const oldKnight = writeGlb(old);
     // Fake libraries: Poly Haven's model list and a glTF with its .bin; Sketchfab's search, a model and its download
     // (behind the person's token); Openverse's sounds.
     const triangle = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, 0, 2, 0]).buffer);
@@ -1939,7 +1944,7 @@ describe("with the engine", () => {
       if (url.pathname === "/sf/v3/models/k1") return json(knight);
       if (url.pathname === "/sf/v3/models/nd1") return json({ ...knight, uid: "nd1", license: { slug: "by-nd", label: "CC Attribution-NoDerivs" } });
       if (url.pathname === "/sf/v3/models/k1/download") return request.headers.authorization === "Token sf-good" ? json({ glb: { url: `${base}/files/knight.glb`, size: 3000 } }) : response.writeHead(401).end();
-      if (url.pathname === "/files/knight.glb") return response.writeHead(200).end(readFileSync(path.join(root, "plugins/blender/templates/three/models/hero.glb")));
+      if (url.pathname === "/files/knight.glb") return response.writeHead(200).end(oldKnight);
       if (url.pathname === "/ov/v1/audio/") return json({ results: [{ id: "a1", title: "Forest birds", creator: "Jo", license: "cc0", url: `${base}/files/birds.mp3`, foreign_landing_url: "https://freesound.org/s/1", filetype: "mp3" }] });
       if (url.pathname === "/ov/v1/audio/a1/") return json({ id: "a1", title: "Forest birds", creator: "Jo", license: "cc0", url: `${base}/files/birds.mp3`, foreign_landing_url: "https://freesound.org/s/1", filetype: "mp3" });
       if (url.pathname === "/files/birds.mp3") return response.writeHead(200).end(Buffer.from("ID3 birds"));
@@ -1995,6 +2000,9 @@ describe("with the engine", () => {
       expect((await omg("assets", "get", "sketchfab:k1", "--name", "hero", "--height", "1.8")).stdout).toContain(".tibum/media/library/hero.glb: ");
       expect((await omg("model", "check", ".tibum/media/library/hero.glb")).stdout.split("\n")[0]).toMatch(/^\.tibum\/media\/library\/hero\.glb: [\d.]+ × 1\.8 × [\d.]+ m \(wide, tall, deep\), its bottom at y 0\.$/);
       expect(seen).toContain("/sf/v3/models/k1/download Token sf-good");
+      // Made a standard material, which three.js draws: the old form would come out white.
+      const got = readGlb(readFileSync(path.join(game, ".tibum/media/library/hero.glb")), "hero.glb").json;
+      expect([(got.materials as object[])[0], got.extensionsUsed ?? []]).toEqual([{ name: "Armour", pbrMetallicRoughness: { baseColorFactor: [0.8, 0.1, 0.1, 1], metallicFactor: 0, roughnessFactor: 0.75 } }, ["KHR_materials_emissive_strength"]]);
       // With the token set, the search says so: an agent once asked the person for a token they had already given.
       const keyed = JSON.parse((await omg("assets", "search", "knight", "--json")).stdout).result;
       expect([keyed.data.found[0].needsKey, keyed.text.split("\n").at(-1)]).toEqual([undefined, "Look at the previews (data.found[].preview), then bring one in: omg assets get <id>. The person's Sketchfab token is set: Sketchfab ones download like any other."]);

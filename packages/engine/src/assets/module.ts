@@ -10,7 +10,7 @@ import { Type } from "typebox";
 import { CREDITS_FILE, recordCredit } from "../canvas/store.ts";
 import { importModel } from "../character/import.ts";
 import { settle, trianglesOf } from "../character/workshop.ts";
-import { readGlb, sceneBounds, writeGlb } from "../character/glb.ts";
+import { readGlb, sceneBounds, standardMaterials, writeGlb } from "../character/glb.ts";
 import { defineEntry, requireLocal } from "../core/entry.ts";
 import { EngineError } from "../core/errors.ts";
 import type { EngineModule } from "../core/module.ts";
@@ -345,6 +345,7 @@ export function assetsModule(): EngineModule {
           if (extension === "glb") {
             // Standing on the ground at the origin, like every model Tibum places.
             const glb = readGlb(bytes, credit.name);
+            standardMaterials(glb);
             settle(glb, input.height !== undefined ? { height: input.height } : {});
             bytes = writeGlb(glb);
             const { min, max: top } = sceneBounds(glb);

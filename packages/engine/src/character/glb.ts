@@ -426,6 +426,38 @@ export function compactGlb(glb: Glb): void {
   for (const key of ["skins", "animations", "images", "samplers", "textures", "materials"] as const) if (!(json[key] as unknown[] | undefined)?.length) delete json[key];
 }
 
+/**
+ * Turns materials in glTF's old specular-glossiness form (`KHR_materials_pbrSpecularGlossiness`, still in many
+ * Sketchfab models) into the standard metal-roughness one, which three.js and Tibum's renderer draw: the diffuse
+ * colour and picture become the base ones, the surface plain (not metal), as rough as it isn't glossy. Without it such a
+ * model is drawn white. Returns how many materials changed.
+ */
+export function standardMaterials({ json }: Glb): number {
+  const NAME = "KHR_materials_pbrSpecularGlossiness";
+  type Old = { diffuseFactor?: number[]; diffuseTexture?: unknown; glossinessFactor?: number };
+  let changed = 0;
+  for (const material of (json.materials ?? []) as { extensions?: Record<string, unknown>; pbrMetallicRoughness?: Record<string, unknown> }[]) {
+    const old = material.extensions?.[NAME] as Old | undefined;
+    if (!old) continue;
+    material.pbrMetallicRoughness = {
+      ...(old.diffuseFactor ? { baseColorFactor: old.diffuseFactor } : {}),
+      ...(old.diffuseTexture ? { baseColorTexture: old.diffuseTexture } : {}),
+      metallicFactor: 0,
+      // Never a mirror: without its specular picture, a glossy finish draws dark.
+      roughnessFactor: Math.max(0.5, 1 - (old.glossinessFactor ?? 1)),
+    };
+    delete material.extensions![NAME];
+    if (!Object.keys(material.extensions!).length) delete material.extensions;
+    changed++;
+  }
+  if (changed) for (const key of ["extensionsUsed", "extensionsRequired"] as const) {
+    const names = (json[key] as string[] | undefined)?.filter((name) => name !== NAME);
+    if (names?.length) json[key] = names;
+    else delete json[key];
+  }
+  return changed;
+}
+
 /** Each node's place in the world at rest. */
 export function worldOf(json: Gltf): Matrix4[] {
   const parents = parentsOf(json);
