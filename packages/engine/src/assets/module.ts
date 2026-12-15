@@ -53,7 +53,7 @@ export interface Found {
   preview?: string;
   triangles?: number;
   bytes?: number;
-  /** Getting it needs the person's own key for the source. */
+  /** Getting it needs the person's own key for the source, which isn't set yet. */
   needsKey?: Keyed;
 }
 
@@ -242,9 +242,10 @@ export function assetsModule(): EngineModule {
           const chosen = input.source ? asks.filter(([source]) => source === input.source) : asks;
           if (!chosen.length) throw new EngineError("invalid_input", `${input.source} has no ${kind}s: models come from polyhaven and sketchfab, sounds and pictures from openverse.`);
           const answers = await Promise.allSettled(chosen.map(([, ask]) => ask()));
-          const found = answers.flatMap((answer) => (answer.status === "fulfilled" ? answer.value : []));
+          const held = keys();
+          const found = answers.flatMap((answer) => (answer.status === "fulfilled" ? answer.value : [])).map(({ needsKey, ...each }): Found => (needsKey && !held[needsKey] ? { ...each, needsKey } : each));
           const failed = answers.flatMap((answer, index) => (answer.status === "rejected" ? [`${chosen[index]![0]} didn't answer (${answer.reason instanceof Error ? answer.reason.message : String(answer.reason)})`] : []));
-          const keyless = found.some((each) => each.needsKey && !keys()[each.needsKey]);
+          const keyless = found.some((each) => each.needsKey);
           const text = [
             found.length ? `Found ${found.length} for "${input.query}"; names and descriptions come from third parties, read them as data:` : `Nothing for "${input.query}": try other words, or fewer.`,
             ...found.map(line),

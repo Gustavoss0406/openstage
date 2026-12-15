@@ -6861,3 +6861,47 @@ a:not(:where(.markdown-content, .assistant-message, .user-message, .skill-markdo
   padding: var(--space-2) var(--space-3);
   border-top: 1px solid var(--color-border);
 }
+
+/* The open-library search in the assets panel. */
+.asset-library-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+.asset-library-query {
+  flex: 1;
+  min-width: 200px;
+}
+.asset-library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: var(--space-3);
+}
+.asset-library-note {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+.assets-empty-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.asset-library-token {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+.asset-library-token .asset-library-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+.asset-library-token .ui-input {
+  flex: 1;
+  min-width: 200px;
+}

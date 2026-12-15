@@ -6,7 +6,7 @@ import { nativeGame, useNativeGame } from "../native-game.tsx";
 import { ago, fileUrl, isLocal, projectClient, useNow } from "../engine.ts";
 import { within } from "../paths.ts";
 import { language, t } from "../i18n.ts";
-import { ChevronLeft, ChevronRight, DangerCircle, Eye, FolderOpen, Image, MessageCircle, Pause, Play, Running, Search, Spinner, Upload, X } from "../icons.ts";
+import { ChevronLeft, ChevronRight, DangerCircle, Eye, FolderOpen, Globe2, Image, MessageCircle, Pause, Play, Running, Search, Spinner, Upload, X } from "../icons.ts";
 import { refreshProjects } from "../shell.tsx";
 import { Button, CategoryMark, ContextMenu, Empty, IconButton, MediaTile, SearchInput, Select, Tabs, useToast } from "../ui/index.ts";
 import { onceSeen } from "../seen.ts";
@@ -352,6 +352,8 @@ type AssetsProps = {
   onChanged: () => void;
   /** Sends an asset into the project's chat box. */
   onAttach?: (item: ChatDropItem) => void;
+  /** Opens the open-library search (omg assets search). */
+  onFindInLibrary: () => void;
   /** Shared drop/upload state so the panel header toolbar triggers the same picker. */
   importer: ReturnType<typeof useAssetImport>;
 };
@@ -529,7 +531,7 @@ export function useAssetImport(root: string, onImported: () => void) {
   };
 }
 
-export function AssetsPanel({ root, cover, icon, assets, jobs, actions, onChanged, onAttach, importer }: AssetsProps) {
+export function AssetsPanel({ root, cover, icon, assets, jobs, actions, onChanged, onAttach, importer, onFindInLibrary }: AssetsProps) {
   const [openFile, dialog] = useOpenFile(root, onChanged);
   const toast = useToast();
   const [kind, setKind] = useState<"all" | Asset["kind"]>("all");
@@ -676,7 +678,19 @@ export function AssetsPanel({ root, cover, icon, assets, jobs, actions, onChange
         }}
       />
       {!assets.length && !jobs.length ? (
-        <Empty fill art={<GameIcon name="palette" tone="neutral" size={40} />} title={t("assets.none")} action={uploadButton} />
+        <Empty
+          fill
+          art={<GameIcon name="palette" tone="neutral" size={40} />}
+          title={t("assets.none")}
+          action={
+            <div className="assets-empty-actions">
+              <Button variant="primary" size="sm" icon={<Globe2 size="sm" />} onClick={onFindInLibrary}>
+                {t("assets.library.open")}
+              </Button>
+              {uploadButton}
+            </div>
+          }
+        />
       ) : (
         <div className="assets scroll-on-hover">
           {assets.length > 0 && (

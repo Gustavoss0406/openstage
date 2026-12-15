@@ -64,6 +64,7 @@ import { isKind, openNewGame, startProject } from "./new-game.tsx";
 import { PluginBuilder, useProjectPlugin } from "./plugin-builder.tsx";
 import { VideoDialog } from "../video-trimmer.tsx";
 import { type GitState, CodePanel, MEDIA, extensionOf } from "./project-code.tsx";
+import { AssetLibrary } from "./asset-library.tsx";
 import { GAME_SIZES, type GameSize, GamePanel, PlaytestPanel, AssetsPanel, useAssetImport } from "./project-panels.tsx";
 import { BrowserPanel } from "./browser-panel.tsx";
 import { Browse } from "../markdown.tsx";
@@ -538,6 +539,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
 
   const [shareWanted, setShareWanted] = useState(false);
   const assetImport = useAssetImport(project.root, loadAssets);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   // A project file a chat reply or turn change links to: preview-only for images, code/text in the Code panel.
   const openCodeFile = useCallback((path: string) => {
     setCodeFile(path);
@@ -823,6 +825,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
         onChanged={loadContents}
         onAttach={attachToChat}
         importer={assetImport}
+        onFindInLibrary={() => setLibraryOpen(true)}
       />
     ),
     browser: () => <BrowserPanel root={project.root} client={client} />,
@@ -850,12 +853,16 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
     design: design.toolbar,
     assets: (
       <div className="preview-controls">
+        <IconButton size="sm" label={t("assets.library.open")} onClick={() => setLibraryOpen(true)}>
+          <Globe2 size="md" />
+        </IconButton>
         <IconButton size="sm" label={t(assetImport.importing ? "assets.importing" : "assets.upload")} disabled={assetImport.importing} onClick={assetImport.pick}>
           {assetImport.importing ? <Spinner size="sm" /> : <Upload size="md" />}
         </IconButton>
         <IconButton size="sm" label={t("assets.refresh")} onClick={loadAssets}>
           <RefreshCw size="md" />
         </IconButton>
+        <AssetLibrary root={project.root} open={libraryOpen} onClose={() => setLibraryOpen(false)} onAdded={loadAssets} />
       </div>
     ),
     // As Tibum's code panel: the file opens in its default app, an editor or its folder on this computer; a page

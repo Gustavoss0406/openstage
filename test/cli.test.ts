@@ -1948,6 +1948,7 @@ describe("with the engine", () => {
       expect((await omg("assets", "get", "sketchfab:k1", "--name", "hero", "--height", "1.8")).stdout).toContain(".tibum/media/library/hero.glb: ");
       expect((await omg("model", "check", ".tibum/media/library/hero.glb")).stdout.split("\n")[0]).toMatch(/^\.tibum\/media\/library\/hero\.glb: [\d.]+ × 1\.8 × [\d.]+ m \(wide, tall, deep\), its bottom at y 0\.$/);
       expect(seen).toContain("/sf/v3/models/k1/download Token sf-good");
+      expect(JSON.parse((await omg("assets", "search", "knight", "--json")).stdout).result.data.found[0].needsKey).toBeUndefined();
       expect(await omg("assets", "get", "sketchfab:k1", "--max-mb", "0.001")).toMatchObject({ code: 2, stderr: expect.stringContaining("over --max-mb") });
 
       // An Openverse sound keeps its own file. Each is credited in the project's assets (the panel shows it); only the
