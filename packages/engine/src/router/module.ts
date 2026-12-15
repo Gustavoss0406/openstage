@@ -74,7 +74,7 @@ const BUDGET_MS = 45_000;
 const ANSWER_MS = { streamed: 60_000, whole: 300_000 } as const;
 const MODELS_TTL_MS = 6 * 60 * 60_000;
 /** How long a provider rests after a failure, unless it says how long itself (`retry-after`). */
-const REST_MS = { limited: 60_000, refused: 10 * 60_000, failed: 30_000 } as const;
+const REST_MS = { limited: 60_000, refused: 10 * 60_000, failed: 30_000, silent: 5 * 60_000 } as const;
 const DROPPED_RESPONSE = new Set(["content-encoding", "content-length", "transfer-encoding", "connection", "keep-alive", "set-cookie"]);
 
 /** A model id's version numbers, for picking the newest of the ones a pattern matches. */
@@ -190,13 +190,13 @@ export class FreeRouter {
         } catch (cause) {
           if (signal.aborted) return;
           if (waiting.signal.aborted) {
-            // Silent, not failing: that model rests, the provider's next one is tried.
-            this.#rest(`${provider.id}/${model}`, REST_MS.failed);
+            // Silent: that model rests a while (a provider that holds one request tends to hold the next, so the next
+            // provider is tried rather than its other models).
+            this.#rest(`${provider.id}/${model}`, REST_MS.silent);
             tried.push(`${provider.id}/${model}: no answer in ${Math.round(patience / 1000)} s`);
             silence += patience;
             upstream = undefined;
-            if (++attempts >= MAX_ATTEMPTS) break;
-            continue;
+            break;
           }
           this.#rest(provider.id, REST_MS.failed);
           tried.push(`${provider.id}/${model}: ${cause instanceof Error ? cause.message : String(cause)}`);

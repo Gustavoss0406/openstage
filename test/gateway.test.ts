@@ -738,8 +738,11 @@ describe("Tibum Engine: the free router behind the gateway", () => {
     // A request a provider won't take rests nobody: the next request is answered there.
     expect((await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: "malformed" }] } })).status).toBe(503);
     expect((await ask("/chat/completions", { body: { model: "tibum-free-fast", messages: [] } })).headers.get("x-tibum-route")).toBe("groq/openai/gpt-oss-20b");
-    // A model that takes the request and stays silent is let go: the provider's next one answers.
+    // A model that takes the request and stays silent is let go, and rests: the next provider is asked, and later
+    // requests go to the provider's other models.
     const hushed = await ask("/chat/completions", { body: { model: "tibum-free-fast", stream: true, messages: [{ role: "user", content: "hush" }] } });
-    expect(hushed.headers.get("x-tibum-route")).toBe("groq/qwen/qwen3-32b");
+    expect(hushed.status).toBe(503);
+    expect(((await hushed.json()) as { error: { message: string } }).error.message).toContain("groq/openai/gpt-oss-20b: no answer in 0 s");
+    expect((await ask("/chat/completions", { body: { model: "tibum-free-fast", messages: [] } })).headers.get("x-tibum-route")).toBe("groq/qwen/qwen3-32b");
   });
 });
