@@ -671,6 +671,9 @@ describe("Tibum Engine: the free router behind the gateway", () => {
     // NVIDIA lists embedding and safety models named nemotron too: never a chat route.
     expect(pickModel(nvidia!, ["nvidia/nemotron-3.5-embed-8b", "nvidia/nemotron-3.5-content-safety", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"], "quality")).toBe("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning");
     expect(pickModel(nvidia!, ["nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3.5-super-vl-120b-a12b"], "quality")).toBe("nvidia/nemotron-3.5-super-vl-120b-a12b");
+    // tibum-free-deep: Ultra where there is one, else the provider's best; groq has no deep list and uses quality's.
+    expect(pickModel(nvidia!, ["nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3.5-super-vl-120b-a12b"], "deep")).toBe("nvidia/nemotron-3-ultra-550b-a55b");
+    expect(pickModel(FREE_PROVIDERS[3]!, ["openai/gpt-oss-120b", "openai/gpt-oss-20b"], "deep")).toBe("openai/gpt-oss-120b");
     expect(pickModel(google!, ["models/gemini-3.6-flash", "models/gemini-3.8-flash", "models/gemini-3.8-flash-lite", "models/gemini-3.8-pro"], "quality")).toBe("gemini-3.8-flash");
     expect(pickModel(google!, ["models/gemini-3.6-flash-lite", "models/gemini-3.8-flash"], "fast")).toBe("gemini-3.6-flash-lite");
     expect(pickModel(openrouter!, ["nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-31b-it:free"], "quality")).toBe("nvidia/nemotron-3-ultra-550b-a55b:free");
@@ -706,7 +709,7 @@ describe("Tibum Engine: the free router behind the gateway", () => {
 
     providerKeys(home).set("google", "google-key");
     providerKeys(home).set("groq", "groq-key");
-    expect(piProvider(home, FREE_PROVIDER)).toMatchObject({ name: "Tibum Engine", api: "openai-completions", models: [{ id: "tibum-free", input: ["text", "image"] }, { id: "tibum-free-fast", input: ["text", "image"] }] });
+    expect(piProvider(home, FREE_PROVIDER)).toMatchObject({ name: "Tibum Engine", api: "openai-completions", models: [{ id: "tibum-free", input: ["text", "image"] }, { id: "tibum-free-fast", input: ["text", "image"] }, { id: "tibum-free-deep", input: ["text", "image"] }] });
     const first = await ask("/chat/completions", { body: { model: "tibum-free", stream: true, messages: [{ role: "user", content: "oi" }] } });
     expect(first.status).toBe(200);
     expect(first.headers.get("x-tibum-route")).toBe("groq/openai/gpt-oss-120b");

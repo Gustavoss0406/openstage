@@ -15,7 +15,8 @@ import { providerKeys } from "../providers/module.ts";
 export const FREE_PROVIDER = "tibum-free";
 
 /** The models the gateway answers with the router: best quality first, or fastest first. */
-export const FREE_MODELS = { "tibum-free": "quality", "tibum-free-fast": "fast" } as const;
+// `tibum-free-deep` prefers the biggest reasoning model a provider has (Nemotron 3 Ultra), slower and steadier.
+export const FREE_MODELS = { "tibum-free": "quality", "tibum-free-fast": "fast", "tibum-free-deep": "deep" } as const;
 export type FreeModel = keyof typeof FREE_MODELS;
 export const isFreeModel = (model: unknown): model is FreeModel => typeof model === "string" && Object.hasOwn(FREE_MODELS, model);
 
@@ -25,8 +26,11 @@ export interface FreeProvider {
   baseUrl: string;
   /** Which of its models may be used for free: all, or only these. */
   free?: (model: string) => boolean;
-  /** Patterns in order of preference, for each kind of request: a request with a picture in it is for `vision`. */
-  prefer: Record<"quality" | "fast" | "vision", RegExp[]>;
+  /**
+   * Patterns in order of preference, for each kind of request: a request with a picture in it is for `vision`;
+   * `deep`, when a provider has no such model, falls back to `quality`.
+   */
+  prefer: Record<"quality" | "fast" | "vision", RegExp[]> & { deep?: RegExp[] };
 }
 
 /** Providers in the order the router tries them (see docs/decisions.md for why this order). */
@@ -37,6 +41,7 @@ export const FREE_PROVIDERS: FreeProvider[] = [
     free: (model) => model.endsWith(":free"),
     prefer: {
       quality: [/nemotron-[\d.]+-super-vl/, /\/glm-[\d.]+:free$/, /nemotron-3-ultra/, /gemma-4-31b/, /nemotron(?!.*(embed|safety|guard|reward))/],
+      deep: [/nemotron-3-ultra/, /nemotron-[\d.]+-super-vl/],
       fast: [/nemotron-[\d.]+-lightning/, /gemma-4-26b/, /lfm/],
       vision: [/nemotron-[\d.]+-super-vl/, /gemma-4-31b/, /gemma-4-26b/],
     },
@@ -44,7 +49,7 @@ export const FREE_PROVIDERS: FreeProvider[] = [
   {
     id: "nvidia",
     baseUrl: "https://integrate.api.nvidia.com/v1",
-    prefer: { quality: [/nemotron-[\d.]+-super-vl/, /nemotron-3-ultra/, /nemotron(?!.*(embed|safety|guard|reward))/], fast: [/nemotron.*(nano|lightning)/, /nemotron(?!.*(embed|safety|guard|reward))/], vision: [/nemotron-[\d.]+-super-vl/, /nemotron.*(vl|omni)/] },
+    prefer: { quality: [/nemotron-[\d.]+-super-vl/, /nemotron-3-ultra/, /nemotron(?!.*(embed|safety|guard|reward))/], deep: [/nemotron-3-ultra/, /nemotron-[\d.]+-super-vl/], fast: [/nemotron.*(nano|lightning)/, /nemotron(?!.*(embed|safety|guard|reward))/], vision: [/nemotron-[\d.]+-super-vl/, /nemotron.*(vl|omni)/] },
   },
   {
     id: "google",
@@ -79,7 +84,7 @@ function newer(a: string, b: string): number {
 /** The model of `models` a provider prefers for `kind`, or none. */
 export function pickModel(provider: FreeProvider, models: string[], kind: keyof FreeProvider["prefer"]): string | undefined {
   const usable = provider.free ? models.filter(provider.free) : models;
-  for (const pattern of provider.prefer[kind]) {
+  for (const pattern of provider.prefer[kind] ?? provider.prefer.quality) {
     const matches = usable.filter((model) => pattern.test(model)).sort(newer);
     if (matches[0]) return matches[0].replace(/^models\//, "");
   }
