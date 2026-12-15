@@ -120,7 +120,14 @@ export function Thread({ state, onOpenFile }: { state: ChatState; onOpenFile?: (
   }, [hasMention, loadMentions]);
   // Files later turns changed, which going back puts back.
   const changedAfter = (id: string) => items.some((item) => item.kind === "changes" && !item.undone && Number(item.id) > Number(id) && !folded.has(item.id));
-  const userMessage = (item: ChatItem & { kind: "user" }) => (
+  const userMessage = (item: ChatItem & { kind: "user" }) =>
+    item.check ? (
+      // Tibum's own message asking for fixes: what its check found is shown above, so its words stay folded.
+      <details key={item.id} className="chat-check-asked">
+        <summary>{t("chat.check.asked")}</summary>
+        <Markdown text={item.text} root={state.root} />
+      </details>
+    ) : (
     <div key={item.id} className="user-input">
       {item.images?.length ? (
         <div className="user-message-images">
@@ -264,7 +271,7 @@ export function Thread({ state, onOpenFile }: { state: ChatState; onOpenFile?: (
         </div>
       )}
     </div>
-  );
+    );
   // `live`: in the running turn, steps show what they made under them and keep a stable single-line slot; `latest`: the
   // frontier tool group shows the latest single step while ticking and morphs into "Thinking" once `thinking` (`quiet`)
   // settles, saving the group summary for when that phase finishes.
@@ -316,6 +323,8 @@ export function Thread({ state, onOpenFile }: { state: ChatState; onOpenFile?: (
       <TurnChanges key={item.id} item={item} root={state.root} busy={busy} onUndo={state.undo} onDiff={state.diff} onOpenFile={onOpenFile} />
     ) : item.kind === "skill" ? (
       <SkillSaved key={item.id} item={item} root={state.root} />
+    ) : item.kind === "check" ? (
+      <CheckResult key={item.id} item={item} root={state.root} onOpenFile={onOpenFile} />
     ) : null;
 
   return (
@@ -538,6 +547,50 @@ export function Event({ icon: Icon, text, muted = false, error = false, wrap = f
 }
 
 /** "Saved the Skill level-tips": the Skill a turn asked to save one wrote; View opens it, and it can go to every project. */
+/** Tibum's check of the game after a turn: its verdict, what blocks the game or couldn't be checked, and its last screenshot. */
+function CheckResult({ item, root, onOpenFile }: { item: ChatItem & { kind: "check" }; root: string; onOpenFile?: (file: string) => void }) {
+  const title =
+    item.status === "passed" ? t("chat.check.passed") : item.status === "failed" ? t(item.problems.length === 1 ? "chat.check.failedOne" : "chat.check.failed", { count: item.problems.length }) : t("chat.check.unverified");
+  const Icon = item.status === "passed" ? Check : item.status === "failed" ? DangerCircle : InfoCircle;
+  return (
+    <div className={`chat-check chat-check-${item.status}`}>
+      <div className="chat-check-head">
+        <Icon size="sm" aria-hidden="true" />
+        <div className="chat-check-copy">
+          <span className="chat-check-title">{title}</span>
+          <span className="chat-check-when">
+            {item.attempt ? t("chat.check.afterFix", { fix: item.attempt, of: 3 }) : t("chat.check.afterTurn")}
+            {item.final && item.status !== "passed" ? ` · ${t("chat.check.stopped")}` : ""}
+          </span>
+        </div>
+        {item.screenshot ? (
+          onOpenFile ? (
+            <button type="button" className="chat-check-shot" aria-label={t("chat.check.screenshot")} onClick={() => onOpenFile(item.screenshot!)}>
+              <img src={fileUrl(root, item.screenshot)} alt={t("chat.check.screenshot")} />
+            </button>
+          ) : (
+            <img className="chat-check-shot" src={fileUrl(root, item.screenshot)} alt={t("chat.check.screenshot")} />
+          )
+        ) : null}
+      </div>
+      {item.problems.length || item.unverified.length ? (
+        <ul className="chat-check-list">
+          {item.problems.map((problem) => (
+            <li key={problem.text}>
+              <span className="chat-check-kind">{t(`chat.check.kind.${problem.kind}`)}</span> {problem.text}
+            </li>
+          ))}
+          {item.unverified.map((line) => (
+            <li key={line} className="chat-check-unverified">
+              <span className="chat-check-kind">{t("chat.check.kind.unverified")}</span> {line}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 function SkillSaved({ item, root }: { item: ChatItem & { kind: "skill" }; root: string }) {
   const [moved, setMoved] = useState(false);
   const [working, setWorking] = useState(false);

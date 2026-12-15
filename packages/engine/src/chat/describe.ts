@@ -48,7 +48,7 @@ export function describeItem(item: ChatItem, agent: string, titleOf: (name: stri
   switch (item.kind) {
     case "user":
       // Numbered, as `omg chat edit` and `branch` take it.
-      return `You [${item.id}]: ${item.text}${item.images?.length ? ` [${item.images.length === 1 ? "a picture" : `${item.images.length} pictures`}: ${item.images.join(", ")}]` : ""}${item.files?.length ? ` [${item.files.length === 1 ? "a file" : `${item.files.length} files`}: ${item.files.join(", ")}]` : ""}${item.canvas ? ` [board "${item.canvas.name}"${item.canvas.selected ? `, ${item.canvas.selected} selected` : ""}]` : ""}${item.elements?.length ? ` [picked in the game: ${item.elements.join(", ")}]` : ""}${item.document ? ` [document "${item.document}"]` : ""}${item.skill ? (item.style ? " [save the style as a Skill]" : " [save as a Skill]") : ""}${item.plan ? " [plan mode]" : ""}`;
+      return `${item.check ? "Tibum" : "You"} [${item.id}]: ${item.text}${item.images?.length ? ` [${item.images.length === 1 ? "a picture" : `${item.images.length} pictures`}: ${item.images.join(", ")}]` : ""}${item.files?.length ? ` [${item.files.length === 1 ? "a file" : `${item.files.length} files`}: ${item.files.join(", ")}]` : ""}${item.canvas ? ` [board "${item.canvas.name}"${item.canvas.selected ? `, ${item.canvas.selected} selected` : ""}]` : ""}${item.elements?.length ? ` [picked in the game: ${item.elements.join(", ")}]` : ""}${item.document ? ` [document "${item.document}"]` : ""}${item.skill ? (item.style ? " [save the style as a Skill]" : " [save as a Skill]") : ""}${item.plan ? " [plan mode]" : ""}`;
     case "agent":
       return `${agent}: ${item.text}`;
     case "tool":
@@ -70,6 +70,12 @@ export function describeItem(item: ChatItem, agent: string, titleOf: (name: stri
       return `  To do (${item.todos.filter((todo) => todo.status === "done").length}/${item.todos.length} done):\n${item.todos.map((todo) => `    [${todo.status === "done" ? "x" : todo.status === "running" ? ">" : " "}] ${todo.text}`).join("\n")}`;
     case "note":
       return `  — ${item.text}`;
+    case "check": {
+      const verdict = item.status === "passed" ? "passed" : item.status === "failed" ? `${item.problems.length} ${item.problems.length === 1 ? "problem" : "problems"}` : "nothing blocks it, but not all could be checked";
+      const which = item.attempt ? `after fix ${item.attempt}` : "after the turn";
+      const end = item.final && item.status !== "passed" ? "; Tibum asks for no more fixes" : "";
+      return [`  ✓ Tibum's check of the game ${which}: ${verdict}${end}${item.playtest ? ` (${item.playtest})` : ""}`, ...item.problems.map((problem) => `    - [${problem.kind}] ${problem.text}`), ...item.unverified.map((line) => `    ? ${line}`)].join("\n");
+    }
     case "changes": {
       const shown = item.files
         .slice(0, 5)

@@ -56,6 +56,10 @@ export const CONFIG_KEYS = {
     description: "Seconds (60, 180 or 300) after which an agent's questions take their recommended answers when no one has answered; unset waits",
     check: (value: string) => (["60", "180", "300"].includes(value) ? undefined : "chat.answerAfter is 60, 180 or 300"),
   },
+  "chat.check": {
+    description: "on (the default): after an agent's turn that changed a web game, Tibum plays it, says what blocks it, and asks the agent to fix that, up to 3 times; off: it doesn't",
+    check: (value: string) => (["on", "off"].includes(value) ? undefined : "chat.check is on or off"),
+  },
   "chat.autoContinue": {
     description: "on: a turn that ends at the agent's usage limit continues by itself once the limit resets (as `omg chat later limit`); off (the default): it waits",
     check: (value: string) => (["on", "off"].includes(value) ? undefined : "chat.autoContinue is on or off"),

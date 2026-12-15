@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { UPLOADS } from "../core/server.ts";
 import path from "node:path";
-import { type ChatCommand, type ChatLaterEvent, type ChatModel, type ChatPermissionMode, type EntryDescriptor, UNTITLED_PROJECT } from "@omg/protocol";
+import { type ChatCheckProblem, type ChatCommand, type ChatLaterEvent, type ChatModel, type ChatPermissionMode, type EntryDescriptor, UNTITLED_PROJECT } from "@omg/protocol";
 import { type Static, Type } from "typebox";
 import { defineEntry } from "../core/entry.ts";
 import { EngineError } from "../core/errors.ts";
@@ -31,6 +31,7 @@ import { listSkills } from "../skills/library.ts";
 import { TITLE_LENGTH, foldedItems, oneLine, localTime, describeLater, speakers, describeItem, describeUsage, chatUsage, describeLimit, describeClear } from "./describe.ts";
 import { permissionOf } from "./permissions.ts";
 import { DAY_MS, type ChatOptions, type Outgoing, Chat, Chats } from "./chats.ts";
+import { CHECK_SIZE, CHECK_STEPS, MAX_FIXES, type PlayedReport, fixMessage, judge, needsFix, touchesGame } from "./check.ts";
 
 /** What agents take per picture (Claude's limit), and how many a message may carry. */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -307,6 +308,45 @@ export function chatModule(options: ChatOptions): EngineModule {
       if (!later.list(chat.project, chat.meta.id).some((item) => item.afterLimit && !item.missed)) later.add(chat.project, chat.meta.id, CONTINUE, at, true);
     };
     chats.onClearLimit = (chat) => later.dropAfterLimit(chat.project, chat.meta.id);
+    // Tibum's check of the game after a turn that changed it (check.ts): per chat, the fixes asked for since the
+    // person's last message and each check's problems, so a fix is told what the one before didn't clear.
+    const fixing = new Map<string, { fixes: number; earlier: ChatCheckProblem[][] }>();
+    chats.onTurnEnd = (chat, message, result) => {
+      if (!message.check) fixing.delete(chat.meta.id);
+      if (context.config.get("chat.check").value === "off" || !existsSync(path.join(chat.project, "index.html"))) return;
+      const changed = result.items.flatMap((item) => (item.kind === "changes" ? item.files.map((file) => file.path) : []));
+      // A fix is checked even when it changed nothing: the check, not the agent, says whether the game works.
+      if (!message.check && !touchesGame(changed)) return;
+      const play = context.catalog.get("play");
+      if (!play) return;
+      const asked = fixing.get(chat.meta.id) ?? { fixes: 0, earlier: [] };
+      context.job("play", { cwd: chat.project, subject: "Tibum's check of the game" }, async (signal) => {
+        const played = await play.run(
+          { step: CHECK_STEPS, path: "/", ...CHECK_SIZE, settle: 3000, engine: "chromium", record: false, players: 1 },
+          { cwd: chat.project, signal, progress: () => {}, home: context.home, chat: chat.meta.id },
+        );
+        const report = played.data as PlayedReport;
+        const verdict = judge(report);
+        const shot = report.screenshots.at(-1);
+        const screenshot = shot ? path.relative(chat.project, path.resolve(chat.project, shot)) : undefined;
+        const last = !needsFix(verdict) || asked.fixes >= MAX_FIXES;
+        chats.addCheck(chat, { kind: "check", status: verdict.status, attempt: asked.fixes, problems: verdict.problems, unverified: verdict.unverified, ...(screenshot ? { playtest: path.dirname(screenshot), screenshot } : {}), ...(last ? { final: true as const } : {}) });
+        if (last) {
+          fixing.delete(chat.meta.id);
+          return { text: `Tibum's check: ${verdict.status}.` };
+        }
+        // The person spoke while the game was played: their message goes, and no fix is asked for over it.
+        if (!chats.idle(chat)) return { text: `Tibum's check: ${verdict.status}; the person's message came first.` };
+        const fix = { fixes: asked.fixes + 1, earlier: [...asked.earlier, verdict.problems] };
+        fixing.set(chat.meta.id, fix);
+        const text = fixMessage(verdict, fix.fixes, asked.earlier, screenshot);
+        context.job("chat_send", { cwd: chat.project, subject: `Tibum asks for fix ${fix.fixes} of ${MAX_FIXES}` }, async (sending) => {
+          await chats.send(chat, { text, check: true }, () => {}, sending);
+          return { text: `Sent fix ${fix.fixes} of ${MAX_FIXES}.` };
+        });
+        return { text: `Tibum's check: ${verdict.status}; asked for fix ${fix.fixes} of ${MAX_FIXES}.` };
+      });
+    };
     // Whether Claude Code and Codex are signed in, known before the first chat picks its agent.
     for (const agent of chats.agents) void chats.auth(agent);
     // omg doctor: which agents are here, asked fresh as the chat page does.

@@ -93,6 +93,8 @@ export interface Outgoing {
   document?: string;
   /** A turn in plan mode: the agent plans and changes nothing. */
   plan?: boolean;
+  /** Sent by Tibum after its check of the game, asking for fixes (the user item says so). */
+  check?: boolean;
 }
 
 interface Waiting extends ChatQueued {
@@ -102,7 +104,7 @@ interface Waiting extends ChatQueued {
   release(go: boolean | Promise<TurnResult>): void;
 }
 
-type TurnResult = { items: ChatItem[]; error?: string };
+export type TurnResult = { items: ChatItem[]; error?: string };
 
 interface Turn {
   /** Items added or changed during it, by id. */
@@ -366,6 +368,18 @@ export class Chats {
   onLimit?: (chat: Chat, at: number) => void;
   /** The person sent a message or switched model/agent: clear any pending after-limit continuation for this chat. */
   onClearLimit?: (chat: Chat) => void;
+  /** A turn ended without an error: the module checks the game when the turn changed it (chat.check). */
+  onTurnEnd?: (chat: Chat, message: Outgoing, result: TurnResult) => void;
+
+  /** Adds Tibum's check of the game (see check.ts) to the chat. */
+  addCheck(chat: Chat, check: Omit<ChatItem & { kind: "check" }, "id" | "at">): ChatItem {
+    return this.#add(chat, check);
+  }
+
+  /** Whether the chat is free for Tibum to send it a message now: no turn running, settling or queued. */
+  idle(chat: Chat): boolean {
+    return !chat.turn && !chat.settling && !chat.handoff && !chat.queue.length && !chat.preparing;
+  }
 
   /** What to do about an agent that isn't installed: its official install command, then signing in. */
   #notInstalled(agent: string): EngineError {
@@ -718,11 +732,14 @@ export class Chats {
         return sent.into.finally(() => signal.removeEventListener("abort", stop));
       }
     }
+    let result: TurnResult | undefined;
     try {
-      return await this.#turn(chat, message, progress, signal, placed);
+      result = await this.#turn(chat, message, progress, signal, placed);
+      return result;
     } finally {
       this.#next(chat);
       void this.#autoClear(chat.project);
+      if (result && !result.error && !signal.aborted) this.onTurnEnd?.(chat, message, result);
     }
   }
 
@@ -808,7 +825,7 @@ export class Chats {
     const images = message.images ?? [];
     const files = message.files ?? [];
     const agent = chat.agent!;
-    const user = this.#add(chat, { kind: "user", text, ...(images.length ? { images: images.map((file) => relativeTo(chat.project, file)) } : {}), ...(files.length ? { files: files.map((file) => relativeTo(chat.project, file)) } : {}), ...(message.canvas ? { canvas: message.canvas } : {}), ...(message.elements ? { elements: message.elements } : {}), ...(message.skill ? { skill: true as const } : {}), ...(message.skill && message.style ? { style: true as const } : {}), ...(message.document ? { document: message.document } : {}), ...(message.plan ? { plan: true as const } : {}) }, true);
+    const user = this.#add(chat, { kind: "user", text, ...(images.length ? { images: images.map((file) => relativeTo(chat.project, file)) } : {}), ...(files.length ? { files: files.map((file) => relativeTo(chat.project, file)) } : {}), ...(message.canvas ? { canvas: message.canvas } : {}), ...(message.elements ? { elements: message.elements } : {}), ...(message.skill ? { skill: true as const } : {}), ...(message.skill && message.style ? { style: true as const } : {}), ...(message.document ? { document: message.document } : {}), ...(message.plan ? { plan: true as const } : {}), ...(message.check ? { check: true as const } : {}) }, true);
     this.#status(chat, "working");
     if (chat.turn) {
       chat.turn.user = user.id;

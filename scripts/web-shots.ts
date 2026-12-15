@@ -247,11 +247,16 @@ function seedChat(game: string): void {
     { item: { id: "6", at: at(8), kind: "confirm", title: 'Spend credits: omg gen image "Top-down boss battleship sprite, heavy armor plates, glowing red core, pointing down…"', always: true, answer: "always" } },
     { item: { id: "7", at: at(7), kind: "agent", text: "**The boss is in.** It comes after the last wave:\n\n- 40 HP, with a health bar at the top\n- a five-bullet spread every two seconds\n- its sprite is `assets/boss.png`\n\nThe playtest shows no errors." } },
     { item: { id: "8", at: at(7), kind: "usage", usage: { input: 2100, cacheRead: 148_000, cacheWrite: 3400, output: 1850 } } },
-    { item: { id: "9", at: at(6), kind: "switched", agent: "fake", from: "claude" } },
+    // Tibum's check of the game after that turn found problems, asked for a fix, and passed the game after it.
+    { item: { id: "9", at: at(7), kind: "check", status: "failed", attempt: 0, problems: [{ kind: "asset", text: "Failed to load GET /assets/boss-bullet.png: HTTP 404" }, { kind: "gameplay", text: "Look: the player stayed at 480, 560 while keys were held: moving doesn't work, or the game hadn't started (a title screen waiting for a click or a key?)." }], unverified: [] } },
+    { item: { id: "10", at: at(7), kind: "user", check: true, text: "Tibum played the game after your turn (with 8 steps that start it, move, jump and wait) and it isn't done yet. This is fix 1 of 3 Tibum asks for.\n\nWhat blocks it:\n- [asset] Failed to load GET /assets/boss-bullet.png: HTTP 404" } },
+    { item: { id: "11", at: at(7), kind: "agent", text: "Added the missing bullet sprite and started the game on a key as well as a click." } },
+    { item: { id: "12", at: at(7), kind: "check", status: "passed", attempt: 1, problems: [], unverified: [], final: true } },
+    { item: { id: "13", at: at(6), kind: "switched", agent: "fake", from: "claude" } },
     // A turn asked to save the chat as a Skill, and the Skill it wrote.
-    { item: { id: "10", at: at(6), kind: "user", text: "Keep how the boss fires", skill: true } },
-    { item: { id: "11", at: at(6), kind: "agent", text: "Saved it as **boss-patterns**." } },
-    { item: { id: "12", at: at(6), kind: "skill", name: "boss-patterns", description: "How meteor-run's bosses fire their spreads", updated: false } },
+    { item: { id: "14", at: at(6), kind: "user", text: "Keep how the boss fires", skill: true } },
+    { item: { id: "15", at: at(6), kind: "agent", text: "Saved it as **boss-patterns**." } },
+    { item: { id: "16", at: at(6), kind: "skill", name: "boss-patterns", description: "How meteor-run's bosses fire their spreads", updated: false } },
   ];
   mkdirSync(path.join(game, ".agents/skills/boss-patterns"), { recursive: true });
   writeFileSync(path.join(game, ".agents/skills/boss-patterns/SKILL.md"), "---\nname: boss-patterns\ndescription: How meteor-run's bosses fire their spreads\n---\n\nA five-bullet spread every two seconds, 15° apart.\n");

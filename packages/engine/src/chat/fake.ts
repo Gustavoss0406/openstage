@@ -11,6 +11,7 @@
 //   crash  quits mid-turn
 //   which model  says the model it is on
 //   what effort  says the effort it thinks at ("its own" when none was set)
+//   (Tibum's check asking for a fix)  puts fixed.html in place of index.html if there is one, else only says it fixed it
 //   write <file> <text>  writes the file in the project (once per message; \\n and \\0 in the text are a newline and a NUL); delete <file> removes it
 //   count  reports what the turn spent: 12,000 tokens in (10,000 from cache) and 340 out
 //   (Save as a Skill)  writes .agents/skills/level-tips/SKILL.md and says so
@@ -92,6 +93,19 @@ export const fakeDriver: AgentDriver = {
         closed = true;
         sink.exited("The fake agent crashed.");
         return;
+      }
+      // Tibum's check asked for a fix: it puts fixed.html in place of index.html when the project has one (a fix
+      // that works), and only says it fixed it otherwise (an agent that ignores what the check found).
+      if (text.startsWith("Tibum played the game after your turn")) {
+        const fixed = path.join(options.cwd, "fixed.html");
+        let had = false;
+        try {
+          writeFileSync(path.join(options.cwd, "index.html"), readFileSync(fixed));
+          rmSync(fixed);
+          had = true;
+        } catch {}
+        sink.text(id, had ? "Fixed it." : "Fixed it, it works now.");
+        return sink.ended({});
       }
       const named = /call it ([^\n.]+)/.exec(text);
       if (named) {

@@ -2486,6 +2486,106 @@ a.project-row-open {
 }
 
 /* A Skill a turn saved: quiet card under the reply, matching TurnChanges' grammar. */
+.chat-check {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 4px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+
+.chat-check-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.chat-check-head > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.chat-check-passed .chat-check-head > svg {
+  color: var(--color-success);
+}
+
+.chat-check-failed .chat-check-head > svg {
+  color: var(--color-danger);
+}
+
+.chat-check-unverified .chat-check-head > svg {
+  color: var(--color-text-secondary);
+}
+
+.chat-check-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.chat-check-title {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+  line-height: 1.4;
+}
+
+.chat-check-when {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.chat-check-shot {
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: none;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.chat-check-shot img,
+img.chat-check-shot {
+  display: block;
+  width: 96px;
+  height: 54px;
+  object-fit: cover;
+}
+
+.chat-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0 0 0 calc(16px + var(--space-2));
+  list-style: none;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.chat-check-kind {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+.chat-check-asked {
+  margin: 6px 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.chat-check-asked > summary {
+  cursor: pointer;
+}
+
 .chat-skill-saved {
   display: flex;
   flex-direction: column;

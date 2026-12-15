@@ -1798,6 +1798,70 @@ describe("with the engine", () => {
     expect(run({ home, cwd: game }, ["file", "history"]).stdout).toBe("No turns kept.");
   });
 
+  test("after a turn that changed a web game, Tibum plays it, says what blocks it and asks for fixes, at most three", async () => {
+    const game = path.join(home, "checked-game");
+    mkdirSync(game);
+    writeFileSync(path.join(game, "tibum.json"), "{}\n");
+    const send = (text: string) => run({ home, cwd: game }, ["chat", "send", text]);
+    const shown = () => run({ home, cwd: game }, ["chat", "show"]).stdout;
+    // Each check runs after its turn, as a job of its own: wait until the chat shows the one that ends the round.
+    const checks = () => shown().split("\n").filter((line) => line.includes("Tibum's check of the game"));
+    const settled = async (count: number) => {
+      for (let tries = 0; checks().length < count && tries < 600; tries++) await new Promise((resolve) => setTimeout(resolve, 100));
+      for (let tries = 0; !/\(idle\)/.test(shown().split("\n")[0]!) && tries < 300; tries++) await new Promise((resolve) => setTimeout(resolve, 100));
+      return checks();
+    };
+    // A game that fills the window with colour and reports a player the arrows move: correct, in colours nobody
+    // planned, which the check doesn't judge.
+    const good = "<body style='margin:0'><canvas id='c'></canvas><script>const c = document.getElementById('c'); c.width = innerWidth; c.height = innerHeight; const g = c.getContext('2d'); const player = { x: 10, y: 0 }; addEventListener('keydown', (event) => { if (event.key === 'ArrowRight') player.x += 1; }); for (let i = 0; i < 8; i++) { g.fillStyle = `hsl(${i * 45}, 70%, 50%)`; g.fillRect((i * c.width) / 8, 0, c.width / 8, c.height); } window.__TIBUM_PLAYTEST__ = () => ({ player });</script>";
+    send(`write index.html ${good}`);
+    expect(await settled(1)).toEqual(["  ✓ Tibum's check of the game after the turn: passed (.tibum/playtest/" + checks()[0]!.split("(.tibum/playtest/")[1]]);
+    // A turn that changed only notes isn't checked.
+    send("write NOTES.md later");
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(checks()).toHaveLength(1);
+    // Broken every measured way at once: a page error, a missing picture, the browser's default canvas on a blank
+    // page (one colour), a player that never moves and a wall a jump can't clear.
+    const level = { tile: 32, rows: ["          ", "          ", "     #    ", "     #    ", "     #    ", "##########"], solid: "#", start: [1, 4], goal: [9, 4], player: [20, 28], run: 200, jump: 400, gravity: 1000 };
+    const broken = `<body style='margin:0;background:#fff'><canvas></canvas><img src='missing.png'><script>window.__TIBUM_PLAYTEST__ = () => ({ player: { x: 3, y: 1 } }); window.__TIBUM_LEVEL__ = ${JSON.stringify(level)}; throw new Error('boom');</script>`;
+    // The agent's fix works: the next check passes, and no more fixes are asked for.
+    writeFileSync(path.join(game, "fixed.html"), good);
+    send(`write index.html ${broken}`);
+    const fixed = await settled(3);
+    expect(fixed[1]).toMatch(/^ {2}✓ Tibum's check of the game after the turn: 6 problems \(\.tibum\/playtest\//);
+    const listed = shown();
+    expect(listed).toContain("    - [runtime] Page error: boom");
+    expect(listed).toMatch(/ {4}- \[asset\] Failed to load GET \/missing\.png: HTTP 404/);
+    expect(listed).toContain("    - [gameplay] Level: not beatable");
+    expect(listed).toMatch(/ {4}- \[visual\] Look: the game's canvas covers \d+% of the 1280 × 720 window/);
+    expect(listed).toContain("    - [gameplay] Look: the player stayed at 3, 1 while keys were held");
+    expect(listed).toMatch(/ {4}- \[visual\] Look: the last screenshot is \d+% one colour/);
+    expect(listed).toMatch(/Tibum \[\d+\]: Tibum played the game after your turn .* This is fix 1 of 3 Tibum asks for\./);
+    expect(fixed[2]).toMatch(/^ {2}✓ Tibum's check of the game after fix 1: passed/);
+    // An agent that says it fixed it and changed nothing: checked again after each fix, told at the second and third
+    // that the problems stayed, and at the third to try another way; then the check stops asking, problems listed.
+    send(`write index.html ${broken}`);
+    const ignored = await settled(7);
+    expect(ignored.slice(3)).toEqual([
+      expect.stringMatching(/after the turn: 6 problems/),
+      expect.stringMatching(/after fix 1: 6 problems/),
+      expect.stringMatching(/after fix 2: 6 problems/),
+      expect.stringMatching(/after fix 3: 6 problems; Tibum asks for no more fixes/),
+    ]);
+    const asked = shown().split("\n").filter((line) => line.startsWith("Tibum ["));
+    expect(asked.slice(1)).toEqual([expect.stringContaining("This is fix 1 of 3"), expect.stringContaining("This is fix 2 of 3"), expect.stringContaining("This is fix 3 of 3")]);
+    const third = JSON.parse(run({ home, cwd: game }, ["chat", "show", "--json"]).stdout).result.data.items.filter((item: { kind: string; check?: boolean }) => item.kind === "user" && item.check).at(-1).text;
+    expect(third).toContain("These were there at the last check too, so what you changed didn't fix them:");
+    expect(third).toContain("Don't try the same again: find the cause another way");
+    expect(shown()).not.toMatch(/fix 4/);
+    // With chat.check off, nothing is checked.
+    expect(run({ home, cwd: game }, ["config", "set", "chat.check", "off"]).code).toBe(0);
+    send(`write index.html ${good}`);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(checks()).toHaveLength(7);
+    run({ home, cwd: game }, ["config", "unset", "chat.check"]);
+  }, 240_000);
+
   test("omg browser opens a page in the project's tab, reads it with refs, acts on them, downloads; the panel's frames stream", async () => {
     const page = `<!doctype html><title>Asset shop</title><h1>Free knights</h1><label>Find <input id="q"></label><label>Password <input type="password" id="secret"></label><button onclick="document.querySelector('h1').textContent='Found ' + q.value">Search</button><a href="/pack.zip" download>Download pack</a>`;
     const server = createServer((request, response) => {

@@ -371,6 +371,13 @@ export interface ChatStep {
 }
 
 /** One thing in a chat. Items keep their id when they change (a tool finishing, a confirm answered). */
+export type ChatCheckStatus = "passed" | "failed" | "unverified";
+/** One thing that stops the game being done, and its kind, which says what a fix needs. */
+export interface ChatCheckProblem {
+  kind: "runtime" | "asset" | "visual" | "gameplay" | "unplayable";
+  text: string;
+}
+
 export type ChatItem = { id: string; at: string } & (
   /**
    * `images`: pictures sent with it, project-relative, in the chat's own folder (`GET /v1/files` serves them).
@@ -381,7 +388,8 @@ export type ChatItem = { id: string; at: string } & (
    * in plan mode: the agent plans and changes nothing (`chat_send --plan`). `steered`: sent into the turn running
    * (`chat_send_now`), which carries on.
    */
-  | { kind: "user"; text: string; images?: string[]; files?: string[]; canvas?: { name: string; selected: number }; elements?: string[]; skill?: true; style?: true; document?: string; plan?: true; steered?: true }
+  /** `check`: sent by Tibum after its check of the game found problems, asking the agent to fix them (see `check`). */
+  | { kind: "user"; text: string; images?: string[]; files?: string[]; canvas?: { name: string; selected: number }; elements?: string[]; skill?: true; style?: true; document?: string; plan?: true; steered?: true; check?: true }
   | { kind: "agent"; text: string }
   /**
    * A step the agent took. `detail`: what it returned, shortened. `files`: the project's pictures, models, sounds and
@@ -410,6 +418,14 @@ export type ChatItem = { id: string; at: string } & (
    * words, changed in place for each try). Absent in chats from before it was said.
    */
   | { kind: "note"; text: string; about?: "stopped" | "error" | "limit" | "signedOut" | "retrying"; resets?: string }
+  /**
+   * Tibum's own check of the game after a turn that changed it (the chat.check setting): it played the game and judged
+   * what it saw, not the agent. `passed`: nothing blocks it and what it does could be checked; `failed`: `problems`
+   * block it; `unverified`: nothing blocks it, but `unverified` lists what couldn't be checked. `attempt`: 0 for the
+   * check after the person's message, then 1 to 3 after each fix Tibum asked for; `final`: no more fixes will be
+   * asked (it passed, or the third fix didn't). `playtest`: the playtest's folder, with its report and screenshots.
+   */
+  | { kind: "check"; status: ChatCheckStatus; attempt: number; problems: ChatCheckProblem[]; unverified: string[]; playtest?: string; screenshot?: string; final?: true }
   /**
    * The project files a turn changed, after it (at most 200 listed; `count` is all). `chat_undo` with this item's id
    * puts them back and sets `undone`; `chat_redo` puts the turn's versions again. `kept`: files edited since that the
