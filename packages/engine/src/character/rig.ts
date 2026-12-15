@@ -5,7 +5,7 @@
 // Characters", 2007), on the mesh's own edges so models with holes and seams work too. For a character standing in a
 // T-pose or an A-pose, as a 3D generator makes one from a T-pose picture.
 import { EngineError } from "../core/errors.ts";
-import { addAccessor, type Glb, type Gltf, localOf, Matrix4, parentsOf, Quaternion, readAccessor, topDown, Vector3 } from "./glb.ts";
+import { addAccessor, compactGlb, type Glb, type Gltf, Matrix4, Quaternion, readAccessor, Vector3, worldOf } from "./glb.ts";
 import { type Bone, BONES, PARENT } from "./profile.ts";
 
 export type Facing = "+Z" | "-Z" | "+X" | "-X";
@@ -33,18 +33,11 @@ interface Part {
 /** The model's triangles in its world, with vertices at the same place welded into one point. */
 function surfaceOf(glb: Glb, name: string) {
   const { json } = glb;
-  const parents = parentsOf(json);
-  const world: Matrix4[] = [];
-  for (const node of topDown(json)) {
-    const { position, rotation, scale } = localOf(json.nodes![node]!);
-    const local = new Matrix4().compose(position, rotation, scale);
-    world[node] = parents[node]! < 0 ? local : world[parents[node]!]!.clone().multiply(local);
-  }
+  const world = worldOf(json);
   const raw: { node: number; primitive: Part["primitive"]; positions: Float32Array; triangles: Uint32Array }[] = [];
   const seenMeshes = new Set<number>();
   json.nodes?.forEach((node, index) => {
     if (node.mesh === undefined) return;
-    if (node.skin !== undefined) throw new EngineError("invalid_input", `${name} already has a skeleton: run \`omg character prepare ${name}\` instead.`);
     if (seenMeshes.has(node.mesh)) throw new EngineError("invalid_input", `${name} uses one mesh in two places; Tibum rigs a model whose meshes are each used once.`);
     seenMeshes.add(node.mesh);
     for (const primitive of json.meshes?.[node.mesh]?.primitives ?? []) {
@@ -445,6 +438,49 @@ function weigh(xyz: Float64Array, edges: Map<number, Map<number, number>>, joint
     });
   }
   return { joint, weight };
+}
+
+/**
+ * Takes a skeleton Tibum doesn't know off a model: each skinned mesh keeps its bind pose, the shape it was weighted
+ * in (glTF's skinned vertices are already where that pose puts them in the world), and the skins and the clips that
+ * moved them go. Libraries' models often come rigged with bones named by no convention, which `prepare` can't map
+ * and `autoRig` fits anew.
+ */
+export function unskin(glb: Glb): void {
+  const { json } = glb;
+  const world = worldOf(json);
+  const point = new Vector3();
+  json.nodes?.forEach((node, index) => {
+    if (node.skin === undefined) return;
+    delete node.skin;
+    if (node.mesh === undefined) return;
+    // A skinned mesh ignores its node's place; once plain, the node's place would move it, so its vertices undo it.
+    const back = world[index]!.clone().invert();
+    for (const primitive of json.meshes?.[node.mesh]?.primitives ?? []) {
+      const { attributes } = primitive;
+      if (attributes.POSITION !== undefined) {
+        const positions = readAccessor(glb, attributes.POSITION);
+        for (let at = 0; at < positions.length; at += 3) positions.set(point.fromArray(positions, at).applyMatrix4(back).toArray(), at);
+        attributes.POSITION = addAccessor(glb, positions, "VEC3");
+      }
+      if (attributes.NORMAL !== undefined) {
+        const normals = readAccessor(glb, attributes.NORMAL);
+        for (let at = 0; at < normals.length; at += 3) normals.set(point.fromArray(normals, at).transformDirection(back).toArray(), at);
+        attributes.NORMAL = addAccessor(glb, normals, "VEC3");
+      }
+      delete attributes.JOINTS_0;
+      delete attributes.WEIGHTS_0;
+    }
+  });
+  // The old joints go too, unless a mesh hangs under one (a helmet on the head).
+  const joints = new Set((json.skins ?? []).flatMap((skin) => skin.joints));
+  const holdsMesh = (node: number): boolean => json.nodes![node]!.mesh !== undefined || (json.nodes![node]!.children ?? []).some(holdsMesh);
+  const gone = new Set([...joints].filter((joint) => !holdsMesh(joint)));
+  for (const node of json.nodes ?? []) if (node.children) node.children = node.children.filter((child) => !gone.has(child));
+  for (const scene of json.scenes ?? []) if (scene.nodes) scene.nodes = scene.nodes.filter((node) => !gone.has(node));
+  delete json.skins;
+  delete json.animations;
+  compactGlb(glb);
 }
 
 /**

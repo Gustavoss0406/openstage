@@ -16,7 +16,7 @@ import { look, lookRows, MOMENTS } from "./look.ts";
 import { SPRITE_VIEWS, type SpriteView, sprites } from "./sprites.ts";
 import { builtInMotion, CLIPS } from "./motion.ts";
 import { type Bone, BONES, PROFILE } from "./profile.ts";
-import { autoRig } from "./rig.ts";
+import { autoRig, unskin } from "./rig.ts";
 import { wardrobeEntries } from "./wardrobe.ts";
 import { workshopEntries } from "./workshop.ts";
 import { addAccessor, type Glb, type Gltf, localOf, Matrix4, parentsOf, Quaternion, readAccessor, readGlb, topDown, Vector3, writeGlb } from "./glb.ts";
@@ -759,7 +759,7 @@ export function characterModule(): EngineModule {
         command: ["character", "rig"],
         summary: "Give a humanoid model a skeleton and Tibum's clips, on this computer",
         description: [
-          `For a model with no skeleton, as a 3D generator makes one from a T-pose picture: fits the ${PROFILE} skeleton to its body (legs, arms, neck), weights each vertex to the bones near it by bone heat, prepares it (facing +Z, --height metres, feet at the origin) and gives it Tibum's clips (${Object.keys(CLIPS).join(", ")}).`,
+          `For a model with no skeleton, as a 3D generator makes one from a T-pose picture, or with one Tibum doesn't know (taken off with its clips): fits the ${PROFILE} skeleton to its body (legs, arms, neck), weights each vertex to the bones near it by bone heat, prepares it (facing +Z, --height metres, feet at the origin) and gives it Tibum's clips (${Object.keys(CLIPS).join(", ")}).`,
           "It finds which way the model faces from its feet; give --facing when it guesses (it says so). Free and offline. Writes <name>-character.glb beside the model unless --to. Works best on one character standing in a T-pose or an A-pose, arms away from the body.",
         ].join(" "),
         risk: "write",
@@ -777,6 +777,10 @@ export function characterModule(): EngineModule {
           const out = input.to ? path.resolve(root, input.to) : file.replace(/\.glb$/i, "-character.glb");
           if (!/\.glb$/i.test(out)) throw new EngineError("invalid_input", `${input.to} isn't a .glb.`);
           return lock(out, async () => {
+            const skinned = Boolean(glb.json.skins?.length);
+            if (skinned && !profileOf(glb.json).missing.length) throw new EngineError("invalid_input", `${name} already has a humanoid skeleton Tibum knows: run \`omg character prepare ${name}\` instead.`);
+            // A skeleton Tibum can't map goes, and the model is rigged as if it had none.
+            if (skinned) unskin(glb);
             const rigged = autoRig(glb, name, input.facing ? { facing: input.facing } : {});
             const { info, bones } = prepare(glb, name, input.height);
             const clips = input.clips === false ? [] : giveOwnClips(glb, name, {});
@@ -784,6 +788,7 @@ export function characterModule(): EngineModule {
             const shown = relative(root, out);
             return {
               text: [
+                ...(skinned ? [`Its own skeleton isn't one Tibum knows, so it was taken off with its clips.`] : []),
                 `${shown}: ${bones} bones fitted and weighted over ${rigged.points} points, ${info.height} m tall, facing +Z (it faced ${rigged.facing}${rigged.guessed ? ", a guess: its feet don't say; give --facing if it looks backwards" : ""}).`,
                 clips.length ? `Clips: ${clips.join(", ")}.` : "No clips: omg character animate gives it Tibum's.",
                 `Next: omg scene add ${shown}${clips.length ? " --clip idle" : ""}.`,

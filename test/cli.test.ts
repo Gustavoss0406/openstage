@@ -13,7 +13,7 @@ import { packageName } from "../packages/engine/src/update/module.ts";
 import { ENDPOINT_FILE, type Catalog, type Endpoint, type PluginEventData } from "../packages/protocol/src/index.ts";
 import { EngineClient } from "../packages/client/src/index.ts";
 import { body, humanoid, NAMES } from "./humanoid.ts";
-import { localOf, Matrix4, readAccessor, readGlb, Vector3 } from "../packages/engine/src/character/glb.ts";
+import { localOf, Matrix4, readAccessor, readGlb, Vector3, writeGlb } from "../packages/engine/src/character/glb.ts";
 import { FAKE_USER, fakeCloud, fakeExamples, fakeProxy, noPluginAgents, pause, programFile, writeProgram } from "./fakes.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -648,7 +648,16 @@ describe("with the engine", () => {
     writeFileSync(path.join(media, "body.glb"), body({ yawDegrees: 180, armDegrees: 35 }));
     expect(inOrbit("character", "check", ".tibum/media/body.glb").stdout.split("\n")[0]).toBe(".tibum/media/body.glb: no skeleton; if it is a humanoid, omg character rig .tibum/media/body.glb makes it a character.");
     expect(inOrbit("character", "rig", ".tibum/media/body.glb").stdout).toMatch(/^\.tibum\/media\/body-character\.glb: 22 bones fitted and weighted over \d+ points, 1\.7 m tall, facing \+Z \(it faced -Z\)\.\nClips: idle, walk, run, jump, wave, victory, attack, hurt, die\.\nNext: omg scene add \.tibum\/media\/body-character\.glb --clip idle\.$/);
-    expect(inOrbit("character", "rig", ".tibum/media/body-character.glb")).toMatchObject({ code: 2, stderr: expect.stringContaining("already has a skeleton: run `omg character prepare .tibum/media/body-character.glb` instead") });
+    expect(inOrbit("character", "rig", ".tibum/media/body-character.glb")).toMatchObject({ code: 2, stderr: expect.stringContaining("already has a humanoid skeleton Tibum knows: run `omg character prepare .tibum/media/body-character.glb` instead") });
+    // A library's model rigged with bones named by no convention: prepare can't map them, so rig takes them off,
+    // keeping the shape they hold, and fits Tibum's skeleton as on a model with none.
+    const odd = readGlb(readFileSync(path.join(media, "body-character.glb")), "odd.glb");
+    for (const joint of odd.json.skins![0]!.joints) odd.json.nodes![joint]!.name = `Bone.${joint}`;
+    writeFileSync(path.join(media, "odd.glb"), writeGlb(odd));
+    expect(inOrbit("character", "prepare", ".tibum/media/odd.glb")).toMatchObject({ code: 2, stderr: expect.stringContaining("skeleton isn't a humanoid one Tibum knows") });
+    expect(inOrbit("character", "rig", ".tibum/media/odd.glb").stdout).toMatch(/^Its own skeleton isn't one Tibum knows, so it was taken off with its clips\.\n\.tibum\/media\/odd-character\.glb: 22 bones fitted and weighted over \d+ points, 1\.7 m tall, facing \+Z \(it faced -Z\)\.\nClips: idle, /);
+    const refit = readGlb(readFileSync(path.join(media, "odd-character.glb")), "odd-character.glb").json;
+    expect([refit.skins!.length, refit.nodes!.filter((node) => node.name?.startsWith("Bone.")).length]).toEqual([1, 0]);
     expect(inOrbit("character", "rig", ".tibum/media/mixamo.glb", "--facing", "up")).toMatchObject({ code: 2 });
     const rigged = inOrbit("character", "check", ".tibum/media/body-character.glb").stdout.split("\n");
     expect(rigged[0]).toBe(".tibum/media/body-character.glb: a tibum-humanoid-22 character, 1.7 m tall, facing +Z, rest in an A-pose.");
