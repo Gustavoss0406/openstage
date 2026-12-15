@@ -74,6 +74,8 @@ try {
       copyFileSync(path.join(root, "plugins/blender/templates/three/models/hero.glb"), path.join(work, "orbit/.tibum/media/generated/hero.glb"));
       // A person with no skeleton yet, to make a character of.
       writeFileSync(path.join(work, "orbit/.tibum/media/generated/person.glb"), body({ yawDegrees: 180, armDegrees: 35 }));
+      // And a character made from parts, to change in the creator.
+      omg(["character", "make", "ada", "--preset", "explorer"], path.join(work, "orbit"));
       // And parameters to tune, one of each kind.
       omg(["params", "setup"], path.join(work, "orbit"));
       writeFileSync(

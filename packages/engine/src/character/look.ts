@@ -28,6 +28,7 @@ ${IMPORT_MAP}
 <script type="module">
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const plan = JSON.parse(document.getElementById("plan").textContent);
 const columns = 4;
 const width = columns * ${CELL};
@@ -40,6 +41,9 @@ renderer.setSize(width, height);
 renderer.setClearColor(0xe9ecef);
 renderer.setScissorTest(true);
 const scene = new THREE.Scene();
+// A room's light to reflect, so metal looks like metal.
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.35;
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 2.2));
 const sun = new THREE.DirectionalLight(0xffffff, 2);
 sun.position.set(2, 4, 3);
@@ -60,7 +64,11 @@ try {
   grid.position.y = box.min.y;
   scene.add(grid);
   const camera = new THREE.PerspectiveCamera(35, 1, tall / 100, tall * 20);
-  const distance = (tall * 0.75) / Math.tan((35 * Math.PI) / 360);
+  // A wide, low model (a world, a floor) is seen from above, framed by its width; anything else from eye level.
+  const wide = Math.max(size.x, size.z);
+  const flat = size.y < wide * 0.6;
+  const rise = flat ? 0.85 : 0.12;
+  const distance = ((flat ? wide * 0.62 : tall * 0.75) / Math.tan((35 * Math.PI) / 360));
   const mixer = new THREE.AnimationMixer(model);
   const rest = () => model.traverse((node) => node.isSkinnedMesh && node.skeleton.pose());
   plan.rows.forEach((row, line) => {
@@ -74,7 +82,8 @@ try {
       }
       model.updateMatrixWorld(true);
       const angle = (cell.view * Math.PI) / 180;
-      camera.position.set(centre.x + Math.sin(angle) * distance, centre.y + tall * 0.12, centre.z + Math.cos(angle) * distance);
+      const across = flat ? distance * Math.cos(rise) : distance;
+      camera.position.set(centre.x + Math.sin(angle) * across, centre.y + (flat ? distance * Math.sin(rise) : tall * rise), centre.z + Math.cos(angle) * across);
       camera.lookAt(centre.x, centre.y, centre.z);
       const top = line * (${CELL} + ${LABEL}) + ${LABEL};
       const y = height - top - ${CELL};

@@ -16,6 +16,8 @@ import { look, lookRows, MOMENTS } from "./look.ts";
 import { builtInMotion, CLIPS } from "./motion.ts";
 import { type Bone, BONES, PROFILE } from "./profile.ts";
 import { autoRig } from "./rig.ts";
+import { wardrobeEntries } from "./wardrobe.ts";
+import { workshopEntries } from "./workshop.ts";
 import { addAccessor, type Glb, type Gltf, localOf, Matrix4, parentsOf, Quaternion, readAccessor, readGlb, topDown, Vector3, writeGlb } from "./glb.ts";
 
 const ROOT_NAME = "tibum_character";
@@ -549,7 +551,7 @@ export function characterModule(): EngineModule {
         name: "character_check",
         command: ["character", "check"],
         summary: "Say whether a model is a character Tibum can animate",
-        description: `Reads a .glb's skeleton: which of the ${PROFILE} profile's bones it has (from its VRM humanoid, or from bone names as Mixamo, VRoid, Unreal, Unity, Blender and Tripo spell them), how tall it is, how its arms rest, and its clips.`,
+        description: `Reads a .glb's skeleton: which of the ${PROFILE} profile's bones it has (from its VRM humanoid, or from bone names as Mixamo, VRoid, Unreal, Unity, Blender and Tripo spell them), how tall it is, how its arms rest, and its clips; for a character omg character make made, its recipe and items.`,
         risk: "read",
         scope: "project",
         positional: ["model"],
@@ -557,7 +559,9 @@ export function characterModule(): EngineModule {
         async run(input, context) {
           const { name, glb } = await open(context.cwd, input.model);
           const seen = inspect(glb);
-          return { text: describe(name, seen), data: { model: name, ...seen } };
+          // A character omg character make made carries its recipe and items: what the creator edits.
+          const { tibumRecipe: recipe, tibumItems: items } = glb.json.asset.extras ?? {};
+          return { text: describe(name, seen), data: { model: name, ...seen, ...(recipe ? { recipe, items: items ?? [] } : {}) } };
         },
       }),
       defineEntry({
@@ -732,6 +736,8 @@ export function characterModule(): EngineModule {
           });
         },
       }),
+      ...wardrobeEntries({ open, lock }),
+      ...workshopEntries({ open, lock }),
     );
     return { stop: async () => {} };
   };

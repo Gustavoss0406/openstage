@@ -3,10 +3,15 @@
 // https://threejs.org/docs. For models (.glb), GLTFLoader is in vendor/addons:
 // import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 // Objects with a name can be placed in Tibum's scene editor and keep their place by that name (scene.json); give the
-// ones people may want to move a name.
+// ones people may want to move a name. With a world (`omg world make`), the player walks it: tibum-world.js gives the
+// ground's height, what is solid, the start and the sky.
 import * as THREE from "three";
 
-const ARENA = 12;
+/** The world `omg world make` made, or null: then the game is a small arena. */
+const world = (await window.__tibumWorld?.ready()) ?? null;
+const ARENA = world ? world.size / 2 - 1 : 12;
+const heightAt = (x, z) => (world ? window.__tibumWorld.heightAt(x, z) : 0);
+const blocked = (x, z) => world !== null && window.__tibumWorld.blocked(x, z, 0.45);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
@@ -32,6 +37,12 @@ ground.name = "Ground";
 const grid = new THREE.GridHelper(ARENA * 2, ARENA * 2, 0x3d4454, 0x3d4454);
 grid.name = "Grid";
 scene.add(ground, grid);
+if (world) {
+  // The world brings its own land, sky and light.
+  ground.visible = grid.visible = false;
+  scene.children.filter((node) => node.isLight).forEach((light) => (light.visible = false));
+  window.__tibumWorld.dress(scene, THREE);
+}
 
 const player = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x4fc3f7 }));
 player.position.y = 0.5;
@@ -41,6 +52,11 @@ const dot = new THREE.Mesh(new THREE.SphereGeometry(0.35, 24, 16), new THREE.Mes
 dot.castShadow = true;
 dot.name = "Coin";
 scene.add(player, dot);
+if (world) {
+  const [x, y, z] = world.spawn.position;
+  player.position.set(x, y + 0.5, z);
+  player.rotation.y = (world.spawn.facing * Math.PI) / 180;
+}
 
 let score = 0;
 const keys = new Set();
@@ -52,7 +68,15 @@ const hint = document.getElementById("hint");
 hint.textContent = matchMedia("(pointer: coarse)").matches ? "Hold and drag to move" : "Arrow keys or WASD to move";
 
 function placeDot() {
-  dot.position.set((Math.random() * 2 - 1) * (ARENA - 2), 0.5, (Math.random() * 2 - 1) * (ARENA - 2));
+  // Near the player in a world, somewhere it can be reached.
+  const reach = world ? 14 : ARENA - 2;
+  const centre = world ? player.position : new THREE.Vector3();
+  for (let tries = 0; tries < 50; tries++) {
+    const x = THREE.MathUtils.clamp(centre.x + (Math.random() * 2 - 1) * reach, -ARENA + 1, ARENA - 1);
+    const z = THREE.MathUtils.clamp(centre.z + (Math.random() * 2 - 1) * reach, -ARENA + 1, ARENA - 1);
+    dot.position.set(x, heightAt(x, z) + 0.5, z);
+    if (!blocked(x, z)) return;
+  }
 }
 
 function resize() {
@@ -64,7 +88,7 @@ function resize() {
 function aim(event) {
   const ndc = new THREE.Vector2((event.clientX / innerWidth) * 2 - 1, -(event.clientY / innerHeight) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
-  pointer = raycaster.intersectObject(ground)[0]?.point ?? pointer;
+  pointer = raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -player.position.y + 0.5), new THREE.Vector3()) ?? pointer;
 }
 
 function update(seconds) {
@@ -77,17 +101,22 @@ function update(seconds) {
   if (direction.lengthSq()) {
     hint.style.display = "none";
     direction.normalize().multiplyScalar(8 * seconds);
-    player.position.add(direction);
-    player.position.clamp(new THREE.Vector3(-ARENA + 0.5, 0.5, -ARENA + 0.5), new THREE.Vector3(ARENA - 0.5, 0.5, ARENA - 0.5));
     player.rotation.y = Math.atan2(direction.x, direction.z);
+    // Slide along what is solid: each axis moves on its own if it can.
+    const { x, z } = player.position;
+    if (!blocked(x + direction.x, z)) player.position.x = THREE.MathUtils.clamp(x + direction.x, -ARENA + 0.5, ARENA - 0.5);
+    if (!blocked(player.position.x, z + direction.z)) player.position.z = THREE.MathUtils.clamp(z + direction.z, -ARENA + 0.5, ARENA - 0.5);
   }
-  dot.position.y = 0.5 + Math.sin(performance.now() / 300) * 0.15;
+  // On the ground wherever it is, also where the scene editor put it.
+  if (world) player.position.y = heightAt(player.position.x, player.position.z) + 0.5;
+  dot.position.y = heightAt(dot.position.x, dot.position.z) + 0.5 + Math.sin(performance.now() / 300) * 0.15;
   if (player.position.distanceTo(dot.position) < 0.9) {
     score += 1;
     scoreText.textContent = `Score ${score}`;
     placeDot();
   }
-  camera.position.set(player.position.x, 10, player.position.z + 9);
+  // Steeper over a world, so roofs and trees don't come between the camera and the player.
+  camera.position.set(player.position.x, player.position.y + (world ? 14 : 10), player.position.z + (world ? 7 : 9));
   camera.lookAt(player.position);
 }
 

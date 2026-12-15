@@ -17,7 +17,7 @@ import { gameContents } from "../share/pack.ts";
 
 export const RUNTIME = "tibum-scene.js";
 export const SCENE_FILE = "scene.json";
-const RUNTIME_SOURCE = path.join(TEMPLATES, "three", RUNTIME);
+export const RUNTIME_SOURCE = path.join(TEMPLATES, "three", RUNTIME);
 const MAX_PATH = 500;
 const MAX_NODES = 5000;
 const MAX_OBJECTS = 500;
@@ -146,7 +146,7 @@ const digest = async (file: string) => createHash("sha256").update(await readFil
  * A model's path from scene.json: as it is when the game already serves it, else a copy in models/ (the same
  * content found there is used again rather than copied twice). `given` is relative to the project, or absolute.
  */
-async function bringModel(root: string, folder: string, given: string): Promise<{ model: string; copied: boolean }> {
+export async function bringModel(root: string, folder: string, given: string): Promise<{ model: string; copied: boolean }> {
   const file = path.resolve(root, given);
   if (!MODEL_FILE.test(file)) throw new EngineError("invalid_input", `${given} isn't a model the scene can load: use a .glb or a .gltf.`);
   const facts = await stat(file).catch(() => undefined);
@@ -174,16 +174,19 @@ async function bringModel(root: string, folder: string, given: string): Promise<
 const nodeInput = Type.String({ minLength: 1, maxLength: MAX_PATH, description: 'The node\'s path from the scene: names joined by "/", "Name[2]" for the third sibling of that name (an unnamed node goes by its type)' });
 const tripleInput = (what: string) => Type.Array(Type.Number(), { minItems: 3, maxItems: 3, description: what });
 
-export function sceneModule(): EngineModule {
-  return ({ catalog }) => {
-    /** One change at a time per game, so two quick edits never lose one. */
-    const lock = keyedLock();
-    const change = async (
-      cwd: string | undefined,
-      edit: (scene: { nodes: Record<string, Placement>; objects: Record<string, SceneObject> }, places: { root: string; folder: string }) => string | Promise<string>,
-    ) => {
+/** One change at a time per game, so two quick edits (from the editor, an agent, the world) never lose one. */
+const sceneLock = keyedLock();
+
+/**
+ * Changes a game's scene.json: `edit` changes its placements and objects and says what it did. Other modules (the
+ * world) add objects through it, so every change to a scene is one at a time and written the same way.
+ */
+export async function changeScene(
+  cwd: string | undefined,
+  edit: (scene: { nodes: Record<string, Placement>; objects: Record<string, SceneObject> }, places: { root: string; folder: string }) => string | Promise<string>,
+) {
       const root = await projectRoot(cwd ?? process.cwd());
-      return lock(root, async () => {
+      return sceneLock(root, async () => {
         const scene = await readScene(root);
         refuseUnreadable(scene.stored, relative(root, scene.file));
         const nodes = { ...scene.stored.value.nodes };
@@ -195,7 +198,11 @@ export function sceneModule(): EngineModule {
         const hint = scene.loaded ? "" : `\nThe game doesn't load ${RUNTIME} yet, so placements and objects don't show: run \`omg scene setup\`.`;
         return { text: text + hint, data: { file: relative(root, scene.file), loaded: scene.loaded, nodes, objects } };
       });
-    };
+}
+
+export function sceneModule(): EngineModule {
+  return ({ catalog }) => {
+    const change = changeScene;
     /** The placements kept for an object's node and what is under it. */
     const placementsOf = (nodes: Record<string, Placement>, name: string) => Object.fromEntries(Object.entries(nodes).filter(([node]) => node === name || node.startsWith(`${name}/`)));
 

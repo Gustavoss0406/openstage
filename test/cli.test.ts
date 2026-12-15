@@ -686,13 +686,79 @@ describe("with the engine", () => {
     // Tibum's clips on a character with clips of its own; a clip Tibum hasn't, it says.
     expect(inOrbit("character", "animate", ".tibum/media/mixamo.glb", "--clips", "walk").stdout).toBe(".tibum/media/mixamo.glb plays walk now.");
     expect(inOrbit("character", "animate", ".tibum/media/mixamo.glb", "--clips", "dance")).toMatchObject({ code: 1, stderr: expect.stringContaining("Tibum has no clip dance; it has idle, walk, run, jump, wave, victory") });
+    // A character made from parts, changed part by part, holding things: its recipe and items stay in the .glb.
+    expect(inOrbit("character", "parts").stdout).toContain("hair.style: bald | buzz | short | spiky | bob | long | ponytail | bun | curly | mohawk | pigtails (short). Hair style.");
+    expect(inOrbit("character", "make", "ada", "--preset", "explorer", "--set", "hair.color=red", "--set", "body.height=1.6").stdout).toBe(
+      [
+        ".tibum/media/ada.glb: a 1.6 m character with short red hair, a green jacket, beige shorts, chestnut boots, beige cap, orange backpack.",
+        "Clips: idle, walk, run, jump, wave, victory.",
+        "Change any part: omg character edit .tibum/media/ada.glb --set hair.style=bun (omg character parts lists them); hang things on it: omg character attach .tibum/media/ada.glb <item.glb> --socket rightHand; look: omg model look .tibum/media/ada.glb.",
+      ].join("\n"),
+    );
+    expect(inOrbit("character", "check", ".tibum/media/ada.glb").stdout.split("\n")[0]).toBe(".tibum/media/ada.glb: a tibum-humanoid-22 character, 1.6 m tall, facing +Z, rest in a T-pose.");
+    expect(inOrbit("character", "make", "ada", "--set", "hair.colour=red")).toMatchObject({ code: 2, stderr: expect.stringContaining("A character has no part hair.colour") });
+    expect(inOrbit("character", "make", "ada", "--set", "hair.style=dreadlocks")).toMatchObject({ code: 2, stderr: expect.stringContaining("hair.style is one of bald, buzz, short") });
+    expect(inOrbit("character", "make", "mixamo")).toMatchObject({ code: 2, stderr: expect.stringContaining(".tibum/media/mixamo.glb is there and wasn't made by omg character make") });
+    expect(inOrbit("character", "edit", ".tibum/media/ada.glb", "--set", "hair.style=bun", "--set", "headwear.style=none").stdout.split("\n")[0]).toBe("Changed hair.style short → bun, headwear.style cap → none.");
+    expect(inOrbit("character", "edit", ".tibum/media/mixamo.glb", "--set", "hair.style=bun")).toMatchObject({ code: 2, stderr: expect.stringContaining("wasn't made by omg character make") });
+    // Items: the crate in a hand, then again bigger; off again.
+    expect(inOrbit("character", "attach", ".tibum/media/ada.glb", ".tibum/media/crate.glb", "--socket", "rightHand", "--size", "0.3").stdout).toBe(
+      "crate (.tibum/media/crate.glb, 0.3 m) is on .tibum/media/ada.glb's rightHand. Move it with --offset and --turn; look: omg model look .tibum/media/ada.glb.",
+    );
+    expect(inOrbit("character", "attach", ".tibum/media/ada.glb", ".tibum/media/crate.glb", "--socket", "back", "--size", "0.4").stdout).toContain("crate (.tibum/media/crate.glb, 0.4 m) moved to .tibum/media/ada.glb's back.");
+    // Changing a part keeps the item on.
+    expect(inOrbit("character", "edit", ".tibum/media/ada.glb", "--set", "top.color=blue").stdout).toContain("Changed top.color green → blue.");
+    const held = readGlb(readFileSync(path.join(media, "ada.glb")), "ada.glb").json;
+    expect([held.nodes!.filter((node) => node.extras?.tibumItem === "crate").length, (held.asset.extras!.tibumItems as { socket: string }[])[0]!.socket]).toEqual([1, "back"]);
+    expect(inOrbit("character", "detach", ".tibum/media/ada.glb", "crate").stdout).toBe("crate is off .tibum/media/ada.glb.");
+    expect(inOrbit("character", "detach", ".tibum/media/ada.glb", "crate")).toMatchObject({ code: 1, stderr: expect.stringContaining(".tibum/media/ada.glb has no item crate.") });
+    // Items hang on any prepared character, and come off without leaving their data behind.
+    const plain = readFileSync(path.join(media, "body-character.glb")).byteLength;
+    expect(inOrbit("character", "attach", ".tibum/media/body-character.glb", ".tibum/media/crate.glb", "--socket", "head", "--name", "Hat").code).toBe(0);
+    expect(inOrbit("character", "detach", ".tibum/media/body-character.glb", "Hat").code).toBe(0);
+    expect(readFileSync(path.join(media, "body-character.glb")).byteLength).toBeLessThanOrEqual(plain + 64);
+    // A model is built from named shapes, read back, and changed by its parts.
+    const lamp = [{ name: "post", shape: "cylinder", size: [0.1, 2, 0.1], at: [0, 1, 0], color: "black", finish: "metal" }, { name: "bulb", shape: "sphere", size: [0.4, 0.4, 0.4], at: [0, 2.1, 0], color: "#ffd27a", glow: 0.8 }];
+    expect(inOrbit("model", "build", "lamp", "--parts", JSON.stringify(lamp)).stdout.split("\n").slice(0, 3)).toEqual([
+      ".tibum/media/lamp.glb: 0.4 × 2.3 × 0.4 m (wide, tall, deep), its bottom at y 0.",
+      "Parts: post (post, 96 triangles), bulb (bulb, 768 triangles).",
+      "Materials: post #24262b metal, bulb #ffd27a satin glowing.",
+    ]);
+    expect(inOrbit("model", "build", "lamp", "--parts", '[{"shape":"box","size":[1,1,1],"color":"mauve"}]')).toMatchObject({ code: 2, stderr: expect.stringContaining("Part 1's colour is #rrggbb or one of") });
+    expect(inOrbit("model", "build", "hero", "--parts", JSON.stringify(lamp))).toMatchObject({ code: 2, stderr: expect.stringContaining("wasn't built by omg model build") });
+    expect(inOrbit("model", "check", ".tibum/media/lamp.glb").stdout).toContain(`Built from 2 parts: omg model build lamp --parts '${JSON.stringify(lamp)}' builds it again.`);
+    expect(inOrbit("model", "edit", ".tibum/media/lamp.glb", "--paint", "bulb=red", "--finish", "post=matte", "--rename", "post=pole", "--height", "3", "--turn", "90").stdout.split("\n").slice(0, 4)).toEqual([
+      "Changed .tibum/media/lamp.glb: painted bulb red, post matte, renamed post pole, 3 m tall, turned 90°.",
+      ".tibum/media/lamp.glb: 0.522 × 3 × 0.522 m (wide, tall, deep), its bottom at y 0.",
+      "Parts: pole (post, 96 triangles), bulb (bulb, 768 triangles).",
+      "Materials: post #24262b matte, bulb #d94141 satin glowing.",
+    ]);
+    expect(inOrbit("model", "edit", ".tibum/media/lamp.glb", "--remove", "moon")).toMatchObject({ code: 1, stderr: expect.stringContaining("The model has no part moon") });
+    expect(inOrbit("model", "edit", ".tibum/media/lamp.glb")).toMatchObject({ code: 2, stderr: expect.stringContaining("Say what to change") });
+    expect(inOrbit("model", "edit", ".tibum/media/body-character.glb", "--height", "2")).toMatchObject({ code: 2, stderr: expect.stringContaining("is a character") });
+    // A world is made from a biome and a seed, changed a knob at a time, and filled with models where they can stand.
+    expect(inOrbit("world", "edit", "--set", "seed=2")).toMatchObject({ code: 1, stderr: expect.stringContaining("This game has no world yet") });
+    const world = inOrbit("world", "make", "forest", "--set", "density=0.3", "--set", "size=40", "--set", "landmarks=2").stdout.split("\n");
+    expect(world.slice(0, 3)).toEqual([
+      "World: forest, seed 1, 40 × 40 m, density 0.3, hills 1 (world.glb, world.json).",
+      "Start: (0, -1.28, 0), facing -166.74°.",
+      "Landmarks: Sunlit Glade, a stone circle at (-2.36, -0.94, -10.01); Old Oak, a giant tree at (2.4, -1.25, 8.88).",
+    ]);
+    expect(readFileSync(path.join(home, "orbit/index.html"), "utf8")).toContain('<script src="tibum-world.js"></script>');
+    expect(inOrbit("world", "make", "--set", "biome=moon")).toMatchObject({ code: 2, stderr: expect.stringContaining("biome is one of forest, mountains, village") });
+    expect(inOrbit("world", "place", ".tibum/media/lamp.glb", "--count", "3", "--near", "path").stdout.split("\n")[0]).toBe("Placed 3 × lamp.glb near path: lamp 1 to lamp 3.");
+    expect(inOrbit("world", "place", ".tibum/media/lamp.glb", "--near", "moon")).toMatchObject({ code: 2, stderr: expect.stringContaining("a landmark: Sunlit Glade, Old Oak; not moon") });
+    expect(inOrbit("world", "edit", "--set", "landmarks=3").stdout.split("\n")[0]).toBe("Changed landmarks 2 → 3.");
+    expect(inOrbit("world", "check", "--at", "0,0", "--at", "19.9,0").stdout).toContain("Placed: 3 × lamp.glb.\nAt (0, 0): ground at y -1.28, clear.\nAt (19.9, 0): ground at y");
+    const placed = JSON.parse(readFileSync(path.join(home, "orbit/scene.json"), "utf8"));
+    expect(placed.objects).toMatchObject({ World: { model: "world.glb" }, "lamp 1": { model: "models/lamp.glb" } });
     expect(inOrbit("scene", "add", ".tibum/media/body-character.glb", "--name", "Walker", "--clip", "walk").code).toBe(0);
     expect(inOrbit("scene", "add", ".tibum/media/mixamo.glb", "--name", "Runner", "--clip", "wave").code).toBe(0);
     writeFileSync(
       path.join(home, "orbit/game.js"),
-      `${readFileSync(path.join(home, "orbit/game.js"), "utf8")}\nawait __tibumScene.objectsReady();\nconst runner = scene.getObjectByName("Runner");\nwindow.__TIBUM_PLAYTEST__ = () => ({ bones: runner.getObjectByName("J_Bip_L_UpperArm")?.type, ...__tibumScene.objectInfo(runner), walker: __tibumScene.objectInfo(scene.getObjectByName("Walker")) });\n`,
+      `${readFileSync(path.join(home, "orbit/game.js"), "utf8")}\nawait __tibumScene.objectsReady();\nconst runner = scene.getObjectByName("Runner");\nwindow.__TIBUM_PLAYTEST__ = () => ({ bones: runner.getObjectByName("J_Bip_L_UpperArm")?.type, ...__tibumScene.objectInfo(runner), walker: __tibumScene.objectInfo(scene.getObjectByName("Walker")), world: __tibumWorld.data().recipe.biome, standing: +(player.position.y - __tibumWorld.heightAt(player.position.x, player.position.z)).toFixed(2), ground: __tibumScene.objectInfo(scene.getObjectByName("World")).model });\n`,
     );
-    expect(inOrbit("play", "--settle", "300").stdout).toContain('Game state: {"bones":"Bone","model":"models/mixamo.glb","clip":"wave","clips":["wave","walk"],"walker":{"model":"models/body-character.glb","clip":"walk","clips":["idle","walk","run","jump","wave","victory"]}}');
+    expect(inOrbit("play", "--settle", "300").stdout).toContain('Game state: {"bones":"Bone","model":"models/mixamo.glb","clip":"wave","clips":["wave","walk"],"walker":{"model":"models/body-character.glb","clip":"walk","clips":["idle","walk","run","jump","wave","victory"]},"world":"forest","standing":0.5,"ground":"world.glb"}');
     expect(inOrbit("scene", "remove", "Runner", "Walker").code).toBe(0);
     // The preview serves the editor that runs in the game's page, with the three.js it imports, and nothing else of three.js.
     const orbitPreview = inOrbit("preview").stdout.trim();

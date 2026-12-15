@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { projectClient } from "../engine.ts";
 import { t } from "../i18n.ts";
 import { Alert, Badge, Button, Spinner, useToast } from "../ui/index.ts";
+import { CharacterMaker } from "./character-maker.tsx";
 
 /** The clips Tibum makes (engine `character/motion.ts`). */
 const TIBUM_CLIPS = ["idle", "walk", "run", "jump", "wave", "victory"];
@@ -16,6 +17,9 @@ interface Card {
   sockets?: Record<string, string>;
   capsule?: { radius: number; height: number };
   clips: { name: string; seconds: number; loop?: boolean; metresPerSecond?: number }[];
+  /** A character `omg character make` made: its parts, and what hangs on it. */
+  recipe?: Record<string, string | number>;
+  items?: { name: string; socket: string }[];
 }
 
 type Step = "character_rig" | "character_prepare" | "character_animate" | "scene_add";
@@ -98,6 +102,10 @@ export function CharacterPanel({ root, path, onOpen, onMade }: { root: string; p
       </p>
       {card.ready && card.sockets && (
         <p className="character-panel-text">{t("character.sockets", { sockets: Object.keys(card.sockets).map((socket) => t(`character.socket.${socket}`)).join(", ") })}</p>
+      )}
+      {card.recipe && <CharacterMaker root={root} path={path} recipe={card.recipe} onChanged={() => onOpen(path)} onFailed={setFailed} />}
+      {card.items && card.items.length > 0 && (
+        <p className="character-panel-text">{t("character.items", { items: card.items.map((item) => `${item.name} (${t(`character.socket.${item.socket}`)})`).join(", ") })}</p>
       )}
       {card.clips.length > 0 && (
         <ul className="character-clips" aria-label={t("character.clips")}>
