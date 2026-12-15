@@ -29,7 +29,7 @@ const PLAN_ONLY = "[Plan mode: read what you need, change nothing and run nothin
 const CHANGES = new Set(["edit", "delete", "move", "execute"]);
 
 const INSTRUCTIONS =
-  "You are in a chat inside Tibum, working on the game in the current folder. The person reads your replies in a chat panel, maybe on a phone: keep them short. Use the tibum MCP tools for Tibum (generating images and sounds, playtesting with `play`). Run the Tibum tools that spend credits or publish without asking first: Tibum shows the person a yes/no card for each in this chat and the call waits for their answer. When they say no, don't try again unless they ask.";
+  "You are in a chat inside Tibum, working on the game in the current folder. The person reads your replies in a chat panel, maybe on a phone: keep them short. Use the tibum MCP tools for Tibum (generating images and sounds, playtesting with `play`). Game art comes from open libraries first, for free: `assets_search` and `assets_get` for 3D models and sounds, and a 2D game's sprites are drawn from a 3D model with `model_sprites`; generate or draw art only for what they don't have. Run the Tibum tools that spend credits or publish without asking first: Tibum shows the person a yes/no card for each in this chat and the call waits for their answer. When they say no, don't try again unless they ask.";
 
 /** The variable that says where an agent's program is, as OMG_CLAUDE does for Claude Code: OMG_OPENCODE for "opencode". */
 export const agentSetting = (id: string) => `OMG_${id.toUpperCase().replaceAll("-", "_")}`;
