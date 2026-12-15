@@ -24,6 +24,70 @@ words joined with `_` (`omg gen image` is `gen_image`, `omg job wait` is
    command's arguments, defaults and risk. Read it before the first use of a
    command instead of guessing flags.
 
+## Making a game: the cycle, every time
+
+A game is made in this order, and a step is not skipped because the code
+"looks right". Writing code is step 6 of 10.
+
+1. **Understand the request.** What kind of game, which camera (2D side,
+   top-down, 3D), what the player does, what wins and what loses. Decide
+   what the person didn't say yourself, sensibly; ask only what only they
+   can decide.
+2. **Inspect the project.** `omg status`; read `tibum.json`, `index.html`,
+   `game.js`, `GAME_PLAN.md` if there is one. Know the engine (Phaser,
+   three.js, plain canvas) before writing a line.
+3. **Scope and mechanics.** One level, done well, beats three half-made.
+   List the mechanics (move, jump, attack, collect, enemies, goal) and the
+   rules of winning and losing.
+4. **Visual direction.** Style, four to six colours, camera, and the
+   interface (see Make it look good).
+5. **Assets.** Every thing the player will see and hear, each with the
+   library search that gives it (see the libraries section). Get them,
+   look at them (`omg model look`, the sprite sheets), fix them (size,
+   facing, colour) before code uses them.
+6. **Implement.**
+7. **Run it:** `omg play`, bare, with steps that play.
+8. **Test what it does:** each mechanic from step 3, by steps and by the
+   game state it reports (see Checks by kind of game).
+9. **Fix** every page error, every `Look:` line, every failed check, every
+   thing the screenshots show wrong.
+10. **Run again and validate**, back to 7, until a run shows no errors and
+    the screenshots look like the plan. Then say what was verified.
+
+### GAME_PLAN.md
+
+Keep a `GAME_PLAN.md` at the project's root from step 3 on, and update it
+as the work goes, so a long session (or the next one) doesn't lose what was
+decided:
+
+    # <Game name>
+    ## Concept         one or two sentences
+    ## Mechanics       each one, and how it is tested
+    ## Visual direction  style, colours, camera, interface
+    ## Assets          each file, where it came from, its credit
+    ## Architecture    files, scenes, main objects, the state the game reports
+    ## Progress        each feature: implemented, partly, untested or verified
+    ## Known bugs
+    ## Next
+
+Read it first when you come back to a project.
+
+### Only what is proved is done
+
+Never say a feature is implemented, working, optimized or tested without
+direct evidence: an `omg play` run whose steps did it, its screenshot
+showing it, or the game state proving it. When you report, keep four words
+apart and use them honestly:
+
+- **verified**: a playtest did it and you saw the result;
+- **implemented, untested**: the code is there, nothing proved it runs;
+- **partly implemented**: some of it works; say which part;
+- **not done**.
+
+"Should work" is not "works". A game with page errors, a `Look:` line, a
+`Level:` line that isn't beatable, or a screenshot that shows a blank
+screen, a tiny player or plain shapes is not done, whatever the code says.
+
 ## Models, sounds and pictures from open libraries
 
 Don't draw models in code. Find one: `omg assets search "<what>"` asks Poly
@@ -65,47 +129,101 @@ they belong together.
 ## Make it look good
 
 A game is judged by its first screenshot. Before writing code, decide in a few
-lines and say them: the style (pixel art, low poly, stylized, realistic), four
-to six colours, the camera, and every thing the player will see with the
-library search that gives it. Then build to that plan.
+lines, say them and put them in `GAME_PLAN.md`: the style (pixel art, low
+poly, stylized, realistic), four to six colours, the camera, the interface,
+and every thing the player will see with the library search that gives it.
+Then build to that plan, and check the screenshots against it.
 
-- One style: every model from the same kind of search ("low poly …"), checked
-  in its preview; a realistic rock beside a cartoon knight looks broken.
-- Frame the action: in 2D the level fills the screen (Phaser's
-  `scale: { mode: Phaser.Scale.FIT }` or a camera zoom, never a strip with
-  empty space below), the player is about an eighth of the screen's height,
-  standing on the ground, and the ground fills the bottom; in 3D the camera follows from behind
-  and above, the player about a fifth of the screen's height, the goal or the
-  way forward in view.
-- No empty space: a 2D sky gets a gradient and background layers (hills,
-  trees, clouds) moving slower than the ground; a 3D ground gets a texture and
-  props scattered across it (rocks, trees, grass), and the sky a colour that
-  fog fades into at the edges.
-- 3D light: a sky light (`HemisphereLight`) and a sun (`DirectionalLight`)
-  with shadows, ACES tone mapping and sRGB output; every model on the ground,
-  none floating or sunk (`omg model check` gives its size).
-- Feedback: a pickup sparkles and plays a sound, a hit flashes and shakes the
-  camera a little, a win has its own screen. Sounds come from the libraries
-  too (`omg assets search "coin pickup" --kind sound`).
+### Everything from the libraries
 
-The interface (HUD and menus) is HTML over the canvas, styled with CSS, never
-text drawn into the game:
+- Every thing on screen comes from a library model or picture: the player,
+  enemies, coins, keys, crates, tiles, trees, clouds, the goal. A 2D game
+  draws them as sprites from 3D models (`omg model sprites`). Shapes drawn
+  in code (rectangles, circles, `Graphics`, `BoxGeometry` as a character)
+  are not art, only placeholders while a search runs; none is left at the
+  end.
+- One style: every model from the same kind of search ("low poly …",
+  "stylized …", "pixel …"), checked in its preview; a realistic rock beside
+  a cartoon knight looks broken.
+- Look at every asset before code uses it: `omg model look` for a model, the
+  sheet for sprites. Wrong facing, a thin line, a white untextured model, a
+  colour lost on the background: fix it or pick another.
 
-- A title screen with the game's name, large, and one Start button; a win and
-  a lose screen, each with a button to play again. Every button big enough for
-  a thumb (at least 48 px) and working with Enter and Space as well.
-- The HUD in the corners, 16 to 24 px from the edges: score and lives as an
-  icon (the coin's own sprite) and a number, in a bold rounded font of 20 to
-  28 px, light text with a dark shadow or on a translucent panel so it reads
-  on any background.
-- Touch controls only on touch screens, translucent, in the bottom corners.
-- The canvas fills the window and follows it when it resizes; no debug text,
-  no default 300 × 150 canvas.
+### 2D (Phaser): the numbers
 
-Then look: after `omg play`, open its screenshots and check each point above.
-A game whose screenshot shows plain shapes, an empty sky or ground, a tiny or
-cut-off player, a thing drawn as a thin line, or unreadable text isn't done;
-nor is a platformer whose `Level:` line says anything but beatable.
+- A 1280 × 720 game scaled to the window:
+  `scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: 1280, height: 720 }`,
+  the page's background the same colour as the sky, no margins.
+- The level fills that frame: the ground's top about a fifth of the height
+  from the bottom (y ≈ 580), the ground filling the rest down to the edge;
+  platforms in the air between, nothing more than half the screen empty.
+- Tiles 48 to 64 px. The player 90 to 120 px tall on screen (an eighth to a
+  sixth of the height): `setDisplaySize`, or `setScale` worked out from the
+  frame's size, never left at whatever the sheet is. Enemies about the
+  player's height or a little less; coins 32 to 48 px.
+- The player's body matches the visible figure (`body.setSize` and
+  `setOffset`), its feet on the tile's top: no floating, no sinking.
+- The camera follows the player (`startFollow`, with a dead zone) inside the
+  level's bounds (`setBounds`).
+- Background: a sky gradient, then two or three layers (far hills or
+  mountains, trees, clouds) as sprites, scrolling slower than the ground
+  (`setScrollFactor(0.2)`, `0.5`).
+- Pixel art: every sprite at the same `--pixel`, `pixelArt: true` in the
+  game config, whole-number scales.
+
+### 3D (three.js): the numbers
+
+- Renderer: the whole window, `setPixelRatio(Math.min(devicePixelRatio, 2))`,
+  resized on `resize`, ACES tone mapping, sRGB output, shadows on.
+- Light: a `HemisphereLight` (sky and ground colours) and a
+  `DirectionalLight` sun with shadows that cover the play area.
+- Sky: a colour or gradient, and `scene.fog` of the same colour, so the edge
+  of the world fades instead of ending.
+- Camera: third person, behind and above the player (about 4 m up and 7 m
+  back), looking a little ahead of them, following smoothly (`lerp`); the
+  player about a fifth of the screen's height, the goal or the way forward in
+  view. After the first `omg play`, check the screenshot shows the player and
+  the ground: a screen of only sky means the camera or the player is wrong.
+- Ground: a model or a large plane with colour and detail, and props from
+  the libraries scattered on it (rocks, trees, grass, fences), sized with
+  `omg model edit --height`, every one standing on the ground.
+- Characters: prepared (`omg character rig` or `prepare`), playing idle, walk
+  or run and attack by name, moving at the speed `omg character check` gives
+  so their feet don't slide.
+
+### The interface
+
+The interface (title, HUD, menus) is HTML over the canvas, styled with CSS,
+never text drawn into the game, in the person's language:
+
+- A title screen with the game's name, large, over the game's own scene or
+  art (not a flat colour), and one Start button; a pause screen; a win and a
+  lose screen, each with a button to play again. Buttons at least 48 px tall,
+  working with a click, a tap, Enter and Space; the title screen goes away
+  when the game starts.
+- The HUD in the corners, 16 to 24 px from the edges: each value as an icon
+  (the coin's own sprite, a heart) and a number, in a bold rounded font of
+  20 to 28 px, light text with a dark shadow or on a translucent rounded
+  panel, so it reads on any background. Nothing cut off, nothing overlapping.
+- Touch controls only on touch screens, translucent, in the bottom corners,
+  at least 64 px.
+- No debug text, no default 300 × 150 canvas, no English text in a game
+  asked for in Portuguese.
+
+### Feedback
+
+A pickup sparkles and plays a sound, a hit flashes and shakes the camera a
+little, a jump and a landing are heard, a win has its own screen and sound.
+Sounds come from the libraries too (`omg assets search "coin pickup" --kind
+sound`), at moderate volume, with a mute button.
+
+### Look
+
+After `omg play`, open its screenshots and check each point above, and read
+its `Look:` lines. A game whose screenshot shows plain shapes, an empty sky
+or ground, a tiny, floating or cut-off player, a thing drawn as a thin line,
+a game that doesn't fill the window, or unreadable text isn't done; nor is a
+platformer whose `Level:` line says anything but beatable.
 
 ## Generate assets
 
@@ -187,6 +305,68 @@ number is everyone's at once, and `2: type {{1:#code}}` types what player
 1's page shows at `#code`, such as an invite code. The report says whether
 every page saw the same room. Don't install Playwright or open browsers of
 your own for this.
+
+## Checks by kind of game
+
+Each mechanic in `GAME_PLAN.md` gets a check: steps that do it, and the game
+state (`__TIBUM_PLAYTEST__`) that proves it happened. Report the state the
+checks need; a check that only loads the game proves only that it loads.
+
+- **Platformer:** the player stands on the ground at the start (not
+  falling, not sunk); runs both ways; jumps onto a platform; collides with
+  walls; collects a coin (score goes up); an enemy hurts and stomping it
+  removes it; falling into a pit costs a life; touching the goal wins.
+  Describe the level in `__TIBUM_LEVEL__`: `Level:` must say beatable.
+- **3D action or adventure:** the player moves forward, back and sideways
+  relative to the camera; the camera keeps them in view; attacks hit an
+  enemy (its health goes down, it dies); the goal is reachable and wins.
+- **Top-down or RPG:** movement in four or eight directions with walls;
+  talking to a character; picking up an item (the inventory shows it);
+  combat lowers health on both sides; levelling or another progression
+  shows; saving and loading keep the state (the game SDK's saves, `omg sdk setup`).
+- **Racing:** speed builds and drops; steering; collisions with walls slow
+  or bounce; every checkpoint is passed in order; laps and time count; the
+  finish ends the race.
+- **Puzzle:** each puzzle's solution, played as steps, solves it; a wrong
+  move doesn't; the win condition fires only when it should; the level can
+  be restarted.
+- **Shooter:** shots leave from the weapon, hit what they aim at, and are
+  limited (ammo or rate); enemies fire back; health and death work.
+- **Multiplayer:** `omg play --players 2`: both join the same room, each
+  sees the other move, the state matches on both pages, a player who leaves
+  and comes back gets the room again.
+
+## Performance
+
+A game must run smoothly on a phone, not just on this computer.
+
+- Report it: put `fps` (frames in the last second) in the game state, and in
+  three.js `drawCalls: renderer.info.render.calls` and
+  `triangles: renderer.info.render.triangles`. Aim for 60 fps on this
+  computer, under about 200 draw calls and a million triangles on screen.
+  `omg play --engine webkit` also reports frame timing and stalls.
+- Weight: models under budget (`--max-triangles`, `omg model edit
+  --triangles`), textures 1k or 2k unless a close-up needs more, the many
+  copies of one prop as one `InstancedMesh`, sprites in sheets, sounds as
+  short MP3 or OGG. Check the project's size (`du -sh assets models`): a
+  web game loads best under about 50 MB.
+- Loading: a loading screen or bar while assets load; nothing appears
+  half-made; `--settle` in `omg play` as long as a real load takes.
+- Phones: touch controls, no hover-only actions, text readable at 375 px
+  wide, the pixel ratio capped at 2.
+
+## Accessibility and comfort
+
+- Pause and resume (Escape or P, and a button on screen); the game pauses
+  when its tab is hidden.
+- Controls written on the title or pause screen; arrows and WASD both work;
+  remappable keys when the game has more than a few.
+- Any screen shape: landscape and portrait, from a phone to a wide monitor;
+  nothing important cut off at the edges.
+- Sound on and off, and a volume level, kept between visits
+  (`localStorage`); nothing depends on sound alone or on colour alone.
+- Text large and contrasting enough to read on a small screen; flashing and
+  shaking kept short and gentle.
 
 ## Tuning and the scene
 
@@ -300,3 +480,11 @@ customize it.
 - Anything public (publishing, sharing) only previews without `--yes`. Show
   the person the preview and get their go-ahead before adding `--yes`.
 - Never print or ask for API keys; the person sets providers up in Tibum.
+- Follow the cycle (Making a game): plan, assets, code, play, fix, play
+  again. Keep `GAME_PLAN.md` up to date.
+- Every thing on screen comes from the open libraries, in 2D too; nothing
+  is left drawn as shapes in code.
+- Say a thing is done, working or tested only with evidence from `omg play`
+  (its steps, screenshots, state); otherwise say implemented but untested,
+  partly implemented, or not done.
+- Write the game's text and your replies in the person's language.
