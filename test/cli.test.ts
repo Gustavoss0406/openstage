@@ -1838,8 +1838,9 @@ describe("with the engine", () => {
     expect(listed).toMatch(/ {4}- \[visual\] Look: the last screenshot is \d+% one colour/);
     expect(listed).toMatch(/Tibum \[\d+\]: Tibum played the game after your turn .* This is fix 1 of 3 Tibum asks for\./);
     expect(fixed[2]).toMatch(/^ {2}✓ Tibum's check of the game after fix 1: passed/);
-    // An agent that says it fixed it and changed nothing: checked again after each fix, told at the second and third
-    // that the problems stayed, and at the third to try another way; then the check stops asking, problems listed.
+    // An agent that says it fixed it, changes nothing and ends with an error (no free model up): checked again after
+    // each fix all the same, told at the second and third that the problems stayed, and at the third to try another
+    // way; then the check stops asking, problems listed.
     send(`write index.html ${broken}`);
     const ignored = await settled(7);
     expect(ignored.slice(3)).toEqual([

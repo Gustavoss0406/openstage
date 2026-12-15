@@ -11,7 +11,8 @@
 //   crash  quits mid-turn
 //   which model  says the model it is on
 //   what effort  says the effort it thinks at ("its own" when none was set)
-//   (Tibum's check asking for a fix)  puts fixed.html in place of index.html if there is one, else only says it fixed it
+//   (Tibum's check asking for a fix)  puts fixed.html in place of index.html if there is one; else it says it fixed it and
+//          ends with an error, as a turn does when no free model is up
 //   write <file> <text>  writes the file in the project (once per message; \\n and \\0 in the text are a newline and a NUL); delete <file> removes it
 //   count  reports what the turn spent: 12,000 tokens in (10,000 from cache) and 340 out
 //   (Save as a Skill)  writes .agents/skills/level-tips/SKILL.md and says so
@@ -105,7 +106,7 @@ export const fakeDriver: AgentDriver = {
           had = true;
         } catch {}
         sink.text(id, had ? "Fixed it." : "Fixed it, it works now.");
-        return sink.ended({});
+        return sink.ended(had ? {} : { error: "503: every free provider is unavailable right now" });
       }
       const named = /call it ([^\n.]+)/.exec(text);
       if (named) {

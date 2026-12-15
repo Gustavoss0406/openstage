@@ -315,7 +315,8 @@ export function chatModule(options: ChatOptions): EngineModule {
       if (!message.check) fixing.delete(chat.meta.id);
       if (context.config.get("chat.check").value === "off" || !existsSync(path.join(chat.project, "index.html"))) return;
       const changed = result.items.flatMap((item) => (item.kind === "changes" ? item.files.map((file) => file.path) : []));
-      // A fix is checked even when it changed nothing: the check, not the agent, says whether the game works.
+      // A fix is checked even when it changed nothing or ended with an error (no free model up): the check, not the
+      // agent, says whether the game works, and a fix that didn't finish counts as one of the three.
       if (!message.check && !touchesGame(changed)) return;
       const play = context.catalog.get("play");
       if (!play) return;

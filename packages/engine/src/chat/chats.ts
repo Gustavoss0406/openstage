@@ -368,7 +368,7 @@ export class Chats {
   onLimit?: (chat: Chat, at: number) => void;
   /** The person sent a message or switched model/agent: clear any pending after-limit continuation for this chat. */
   onClearLimit?: (chat: Chat) => void;
-  /** A turn ended without an error: the module checks the game when the turn changed it (chat.check). */
+  /** A turn ended, also with an error (what it changed stays): the module checks the game when the turn changed it (chat.check). */
   onTurnEnd?: (chat: Chat, message: Outgoing, result: TurnResult) => void;
 
   /** Adds Tibum's check of the game (see check.ts) to the chat. */
@@ -739,7 +739,7 @@ export class Chats {
     } finally {
       this.#next(chat);
       void this.#autoClear(chat.project);
-      if (result && !result.error && !signal.aborted) this.onTurnEnd?.(chat, message, result);
+      if (result && !signal.aborted) this.onTurnEnd?.(chat, message, result);
     }
   }
 
