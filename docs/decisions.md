@@ -687,6 +687,12 @@ file it wrote.
   quarters (so a short cycle inside a clip isn't caught at one point), on a
   ground grid. An agent that reads pictures checks a rig, a facing or a clip
   by eye and fixes what it sees, as a person would.
+- **People see the same card.** A .glb opened from the assets shows,
+  beside its viewer, what `omg character check` says it is and only the next
+  step that makes it usable: make it a character (rig), prepare it, give it
+  Tibum's clips, or add it to the scene. Each button is the same catalog
+  command an agent runs, so a person and an agent never get different
+  results; rigging opens the character it wrote.
 - **Any model in.** `omg model import` reads the common formats with
   three.js's own loaders in the same browser and writes one .glb, textures
   inside, so everything else stays .glb-only. It reports what the file turned

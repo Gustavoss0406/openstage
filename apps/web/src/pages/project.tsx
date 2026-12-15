@@ -53,6 +53,7 @@ import { ChatActions, ChatInput, ChatPane, chatTitle, MAX_PICKS, type PickedElem
 import { waitsForAnswer } from "./chat-thread.tsx";
 import type { CanvasFocus } from "./canvas.tsx";
 import { type DesignReference, documentTitle, useDesign } from "./design.tsx";
+import { CharacterPanel } from "./character-panel.tsx";
 import { ModelDialog, viewable } from "./model-view.tsx";
 import { PluginPanel } from "./plugin-panel.tsx";
 import { PluginLogsDialog } from "./plugin-dialogs.tsx";
@@ -1285,7 +1286,7 @@ export function useOpenFile(
 ): [(path: string, details?: ReactNode) => void, ReactNode] {
   const onOpenCode = options?.onOpenCode;
   const editable = options?.editable ?? true;
-  const [shown, setShown] = useState<{ path: string; details?: ReactNode }>();
+  const [shown, setShown] = useState<{ path: string; details?: ReactNode; version?: number }>();
   const toast = useToast();
   const openFile = useCallback(
     (path: string, details?: ReactNode) => (viewable(path) || MEDIA[extensionOf(path)] ? setShown({ path, details }) : onOpenCode ? onOpenCode(path) : open(fileUrl(root, path), "_blank")),
@@ -1302,7 +1303,22 @@ export function useOpenFile(
   };
   const kind = MEDIA[extensionOf(path)];
   const dialog = viewable(path) ? (
-    <ModelDialog url={fileUrl(root, path)} name={name} details={details} onClose={close} />
+    <ModelDialog
+      key={`${path}#${shown.version ?? 0}`}
+      url={fileUrl(root, path)}
+      name={name}
+      details={
+        editable && /\.glb$/i.test(path) ? (
+          <>
+            {details}
+            <CharacterPanel root={root} path={path} onMade={onMade} onOpen={(next) => setShown({ path: next, version: Date.now(), ...(next === path ? { details } : {}) })} />
+          </>
+        ) : (
+          details
+        )
+      }
+      onClose={close}
+    />
   ) : kind === "video" ? (
     <VideoDialog root={root} path={path} details={details} onClose={close} onSaved={(saved) => made([saved])} />
   ) : kind === "image" ? (

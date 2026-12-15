@@ -16,6 +16,7 @@ import os from "node:os";
 import path from "node:path";
 import { assertWebBuilt } from "./web-built.ts";
 import { noPluginAgents } from "../test/fakes.ts";
+import { body } from "../test/humanoid.ts";
 import { startFakeGitHub } from "../test/fixtures/fake-github.ts";
 import { launchBrowser, writePicture } from "../packages/engine/src/index.ts";
 
@@ -66,11 +67,13 @@ try {
       omg(["new", "space-rocks", "--template", "godot/2d"]);
     }
     // With OMG_SHOTS_THREE=1 there is also orbit, a three.js game whose scene can be edited, with a generated model
-    // to put in it.
+    // to put in it and a person to make a character of.
     if (process.env.OMG_SHOTS_THREE === "1") {
       omg(["new", "orbit", "--template", "three"]);
       mkdirSync(path.join(work, "orbit/.tibum/media/generated"), { recursive: true });
       copyFileSync(path.join(root, "plugins/blender/templates/three/models/hero.glb"), path.join(work, "orbit/.tibum/media/generated/hero.glb"));
+      // A person with no skeleton yet, to make a character of.
+      writeFileSync(path.join(work, "orbit/.tibum/media/generated/person.glb"), body({ yawDegrees: 180, armDegrees: 35 }));
       // And parameters to tune, one of each kind.
       omg(["params", "setup"], path.join(work, "orbit"));
       writeFileSync(

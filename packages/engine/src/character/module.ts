@@ -84,10 +84,10 @@ function boneOfName(raw: string): { bone: string; side?: "left" | "right" } | un
   return { bone, ...(side ? { side } : {}) };
 }
 
-/** How a model's skeleton maps onto the profile: from its VRM humanoid when it has one, otherwise from bone names. */
+/** How a model's skeleton maps onto the profile: from its VRM humanoid when it has one, otherwise from bone names; none without one. */
 export function bonesOf(json: Gltf): Partial<Record<Bone, number>> {
   const joints = new Set((json.skins ?? []).flatMap((skin) => skin.joints));
-  if (!joints.size) throw new EngineError("invalid_input", "The model has no skeleton: rig it first (omg tripo rig, Mixamo, Blender).");
+  if (!joints.size) return {};
   const vrm1 = (json.extensions?.VRMC_vrm as { humanoid?: { humanBones?: Record<string, { node: number }> } } | undefined)?.humanoid?.humanBones;
   const vrm0 = (json.extensions?.VRM as { humanoid?: { humanBones?: { bone: string; node: number }[] } } | undefined)?.humanoid?.humanBones;
   const fromVrm = vrm1 ? Object.entries(vrm1).map(([bone, { node }]) => [bone, node] as const) : vrm0?.map(({ bone, node }) => [bone, node] as const);
@@ -159,7 +159,8 @@ function profileOf(json: Gltf) {
 
 function needBones(json: Gltf, name: string) {
   const { bones, missing } = profileOf(json);
-  if (missing.length) throw new EngineError("invalid_input", `${name}'s skeleton isn't a humanoid one Tibum knows: no ${missing.join(", ")}. Rig it as a biped (omg tripo rig) or name its bones as Mixamo, VRM or Unreal do.`);
+  if (!json.skins?.length) throw new EngineError("invalid_input", `${name} has no skeleton: omg character rig ${name} gives it one.`);
+  if (missing.length) throw new EngineError("invalid_input", `${name}'s skeleton isn't a humanoid one Tibum knows: no ${missing.join(", ")}. Name its bones as Mixamo, VRM or Unreal do.`);
   return bones as Record<Bone, number | undefined> & Record<(typeof REQUIRED)[number], number>;
 }
 
@@ -301,6 +302,7 @@ export function inspect(glb: Glb) {
   const radius = Math.round(Math.min(0.3 * height, Math.max(0.1 * height, ((max.z - min.z) / 2) * 1.1)) * 100) / 100;
   return {
     profile: info?.profile,
+    skinned: Boolean(json.skins?.length),
     ready: Boolean(info) && !missing.length && Object.entries(bones).every(([bone, index]) => json.nodes![index!]!.name === BONES[bone as Bone]),
     bones: Object.fromEntries((Object.keys(BONES) as Bone[]).filter((bone) => bones[bone] !== undefined).map((bone) => [bone, json.nodes![bones[bone]!]!.name ?? `node ${bones[bone]}`])),
     missing,
@@ -534,7 +536,7 @@ export function characterModule(): EngineModule {
     };
     const describe = (name: string, seen: ReturnType<typeof inspect>) =>
       [
-        seen.ready ? `${name}: a ${PROFILE} character, ${seen.height} m tall, facing +Z, rest in ${restIn(seen.pose!)}.` : seen.missing.length ? `${name}: not a humanoid Tibum knows; no ${seen.missing.join(", ")}.` : `${name}: a humanoid skeleton, ${seen.height} tall, not prepared yet: omg character prepare ${name}.`,
+        seen.ready ? `${name}: a ${PROFILE} character, ${seen.height} m tall, facing +Z, rest in ${restIn(seen.pose!)}.` : !seen.skinned ? `${name}: no skeleton; if it is a humanoid, omg character rig ${name} makes it a character.` : seen.missing.length ? `${name}: not a humanoid Tibum knows; no ${seen.missing.join(", ")}.` : `${name}: a humanoid skeleton, ${seen.height} tall in its own units, not prepared yet: omg character prepare ${name}.`,
         `Bones: ${Object.entries(seen.bones).map(([bone, node]) => (node === BONES[bone as Bone] ? bone : `${bone} (${node})`)).join(", ") || "none"}.`,
         ...(seen.sockets ? [`Sockets: ${Object.entries(seen.sockets).map(([socket, node]) => `${socket} ${node}`).join(", ")}.`, `Collides as a capsule ${seen.capsule!.radius} m round, ${seen.capsule!.height} m tall.`] : []),
         seen.clips.length

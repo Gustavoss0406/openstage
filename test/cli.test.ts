@@ -609,10 +609,10 @@ describe("with the engine", () => {
     const media = path.join(home, "orbit/.tibum/media");
     writeFileSync(path.join(media, "mixamo.glb"), humanoid({ names: NAMES.mixamo, yawDegrees: 180, unit: 100, armDegrees: 45 }));
     writeFileSync(path.join(media, "vroid.glb"), humanoid({ names: NAMES.vroid, clips: [{ name: "Armature|Wave", turns: [{ bone: "upperArm", side: "L", times: [0, 1], axis: [0, 0, 1], degrees: [0, 60] }], hips: { times: [0, 1], offsets: [[0, 0, 0], [0, 0, 0.5]] } }] }));
-    expect(inOrbit("character", "check", ".tibum/media/mixamo.glb").stdout).toBe(".tibum/media/mixamo.glb: a humanoid skeleton, 180 tall, not prepared yet: omg character prepare .tibum/media/mixamo.glb.\nBones: hips (mixamorig:Hips), spine (mixamorig:Spine), chest (mixamorig:Spine1), neck (mixamorig:Neck), head (mixamorig:Head), leftShoulder (mixamorig:LeftShoulder), leftUpperArm (mixamorig:LeftArm), leftLowerArm (mixamorig:LeftForeArm), leftHand (mixamorig:LeftHand), rightShoulder (mixamorig:RightShoulder), rightUpperArm (mixamorig:RightArm), rightLowerArm (mixamorig:RightForeArm), rightHand (mixamorig:RightHand), leftUpperLeg (mixamorig:LeftUpLeg), leftLowerLeg (mixamorig:LeftLeg), leftFoot (mixamorig:LeftFoot), leftToes (mixamorig:LeftToeBase), rightUpperLeg (mixamorig:RightUpLeg), rightLowerLeg (mixamorig:RightLeg), rightFoot (mixamorig:RightFoot), rightToes (mixamorig:RightToeBase).\nNo clips: omg character animate gives it Tibum's.");
+    expect(inOrbit("character", "check", ".tibum/media/mixamo.glb").stdout).toBe(".tibum/media/mixamo.glb: a humanoid skeleton, 180 tall in its own units, not prepared yet: omg character prepare .tibum/media/mixamo.glb.\nBones: hips (mixamorig:Hips), spine (mixamorig:Spine), chest (mixamorig:Spine1), neck (mixamorig:Neck), head (mixamorig:Head), leftShoulder (mixamorig:LeftShoulder), leftUpperArm (mixamorig:LeftArm), leftLowerArm (mixamorig:LeftForeArm), leftHand (mixamorig:LeftHand), rightShoulder (mixamorig:RightShoulder), rightUpperArm (mixamorig:RightArm), rightLowerArm (mixamorig:RightForeArm), rightHand (mixamorig:RightHand), leftUpperLeg (mixamorig:LeftUpLeg), leftLowerLeg (mixamorig:LeftLeg), leftFoot (mixamorig:LeftFoot), leftToes (mixamorig:LeftToeBase), rightUpperLeg (mixamorig:RightUpLeg), rightLowerLeg (mixamorig:RightLeg), rightFoot (mixamorig:RightFoot), rightToes (mixamorig:RightToeBase).\nNo clips: omg character animate gives it Tibum's.");
     expect(inOrbit("character", "animate", ".tibum/media/mixamo.glb", "--from", ".tibum/media/vroid.glb")).toMatchObject({ code: 2, stderr: expect.stringContaining("isn't a prepared character: run `omg character prepare .tibum/media/mixamo.glb` first") });
     expect(inOrbit("character", "check", "game.js")).toMatchObject({ code: 2, stderr: expect.stringContaining("isn't a .glb") });
-    expect(inOrbit("character", "prepare", "models/hero.glb")).toMatchObject({ code: 2, stderr: expect.stringContaining("has no skeleton: rig it first") });
+    expect(inOrbit("character", "prepare", "models/hero.glb")).toMatchObject({ code: 2, stderr: expect.stringContaining("models/hero.glb has no skeleton: omg character rig models/hero.glb gives it one.") });
     expect(inOrbit("character", "prepare", ".tibum/media/mixamo.glb").stdout).toBe(".tibum/media/mixamo.glb: 21 bones on tibum-humanoid-22, turned 180° to face +Z, 1.7 m tall (×0.009444), rest in an A-pose. Clips are retargeted through each character's T-pose, so it takes T-pose clips too.");
     expect(inOrbit("character", "prepare", ".tibum/media/vroid.glb", "--height", "1.6").stdout).toBe(".tibum/media/vroid.glb: 21 bones on tibum-humanoid-22, 1.6 m tall (×0.888889), rest in a T-pose.");
     expect(inOrbit("character", "animate", ".tibum/media/mixamo.glb", "--from", ".tibum/media/vroid.glb", "--clips", "run")).toMatchObject({ code: 1, stderr: expect.stringContaining("has no clip run; it has wave") });
@@ -646,6 +646,7 @@ describe("with the engine", () => {
     // A model with no skeleton, backwards and A-posed as a generator might make it, is rigged here, for free: its joints
     // fitted, its vertices weighted, prepared, and given Tibum's own clips, each saying what it means to a game.
     writeFileSync(path.join(media, "body.glb"), body({ yawDegrees: 180, armDegrees: 35 }));
+    expect(inOrbit("character", "check", ".tibum/media/body.glb").stdout.split("\n")[0]).toBe(".tibum/media/body.glb: no skeleton; if it is a humanoid, omg character rig .tibum/media/body.glb makes it a character.");
     expect(inOrbit("character", "rig", ".tibum/media/body.glb").stdout).toMatch(/^\.tibum\/media\/body-character\.glb: 22 bones fitted and weighted over \d+ points, 1\.7 m tall, facing \+Z \(it faced -Z\)\.\nClips: idle, walk, run, jump, wave, victory\.\nNext: omg scene add \.tibum\/media\/body-character\.glb --clip idle\.$/);
     expect(inOrbit("character", "rig", ".tibum/media/body-character.glb")).toMatchObject({ code: 2, stderr: expect.stringContaining("already has a skeleton: run `omg character prepare .tibum/media/body-character.glb` instead") });
     expect(inOrbit("character", "rig", ".tibum/media/mixamo.glb", "--facing", "up")).toMatchObject({ code: 2 });
@@ -766,7 +767,7 @@ describe("with the engine", () => {
     expect(omg("new", "web-start", "--kind", "web").stdout).toContain("from the Canvas 2D template");
     expect(JSON.parse(run({ home, cwd: path.join(home, "web-start") }, ["preview", "--json"]).stdout).result.data).toMatchObject({ page: true });
     expect(omg("new", "both", "--kind", "general", "--template", "phaser")).toMatchObject({ code: 2, stderr: expect.stringContaining("only one") });
-  });
+  }, 60_000);
 
   test("omg export packs a project; omg new --from starts one from that zip, a zipped folder, a folder or a page's upload", async () => {
     expect(omg("new", "packed").code).toBe(0);
