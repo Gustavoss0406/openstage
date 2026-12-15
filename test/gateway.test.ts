@@ -693,9 +693,12 @@ describe("Tibum Engine: the free router behind the gateway", () => {
       calls.push(`${init?.method ?? "GET"} ${url}`);
       if (url.startsWith("https://generativelanguage.googleapis.com/v1beta/openai/models")) return Response.json({ data: [{ id: "models/gemini-3.6-flash" }, { id: "models/gemini-3.8-flash" }] });
       if (url.startsWith("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")) return new Response("slow down", { status: 429, headers: { "retry-after": "60" } });
-      if (url.startsWith("https://api.groq.com/openai/v1/models")) return Response.json({ data: [{ id: "openai/gpt-oss-20b" }, { id: "openai/gpt-oss-120b" }] });
+      if (url.startsWith("https://api.groq.com/openai/v1/models")) return Response.json({ data: [{ id: "openai/gpt-oss-20b" }, { id: "openai/gpt-oss-120b" }, { id: "qwen/qwen3-32b" }] });
       if (url.startsWith("https://api.groq.com/openai/v1/chat/completions")) {
         expect(new Headers(init?.headers).get("authorization")).toBe("Bearer groq-key");
+        const asked = String(init?.body);
+        if (asked.includes("broken") && asked.includes("gpt-oss-120b")) return new Response("down", { status: 500 });
+        if (asked.includes("malformed")) return new Response("bad request", { status: 400 });
         sent.push(JSON.parse(String(init?.body)));
         return new Response("data: hi\n\ndata: [DONE]\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
       }
@@ -726,5 +729,12 @@ describe("Tibum Engine: the free router behind the gateway", () => {
     const picture = await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: [{ type: "text", text: "and this?" }, { type: "image_url", image_url: { url: "data:image/png;base64,AA==" } }] }] } });
     expect(picture.status).toBe(503);
     expect(((await picture.json()) as { error: { message: string } }).error.message).toContain("groq: no free model that sees pictures");
+
+    // One model failing on its own rests alone: the provider's next model answers, and the provider stays.
+    const broken = await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: "broken" }] } });
+    expect(broken.headers.get("x-tibum-route")).toBe("groq/qwen/qwen3-32b");
+    // A request a provider won't take rests nobody: the next request is answered there.
+    expect((await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: "malformed" }] } })).status).toBe(503);
+    expect((await ask("/chat/completions", { body: { model: "tibum-free-fast", messages: [] } })).headers.get("x-tibum-route")).toBe("groq/openai/gpt-oss-20b");
   });
 });

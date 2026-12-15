@@ -82,8 +82,8 @@ function newer(a: string, b: string): number {
 }
 
 /** The model of `models` a provider prefers for `kind`, or none. */
-export function pickModel(provider: FreeProvider, models: string[], kind: keyof FreeProvider["prefer"]): string | undefined {
-  const usable = provider.free ? models.filter(provider.free) : models;
+export function pickModel(provider: FreeProvider, models: string[], kind: keyof FreeProvider["prefer"], skip: (model: string) => boolean = () => false): string | undefined {
+  const usable = (provider.free ? models.filter(provider.free) : models).filter((model) => !skip(model.replace(/^models\//, "")));
   for (const pattern of provider.prefer[kind] ?? provider.prefer.quality) {
     const matches = usable.filter((model) => pattern.test(model)).sort(newer);
     if (matches[0]) return matches[0].replace(/^models\//, "");
@@ -150,9 +150,9 @@ export class FreeRouter {
         continue;
       }
       attempts++;
-      let model: string | undefined;
+      let models: string[];
       try {
-        model = pickModel(provider, await this.#list(provider, key, signal), kind);
+        models = await this.#list(provider, key, signal);
       } catch (cause) {
         if (signal.aborted) return;
         const status = (cause as { status?: number }).status;
@@ -160,44 +160,54 @@ export class FreeRouter {
         tried.push(`${provider.id}: ${cause instanceof Error ? cause.message : String(cause)}`);
         continue;
       }
-      if (!model) {
-        tried.push(`${provider.id}: no free model ${kind === "vision" ? "that sees pictures" : "fits"}`);
-        continue;
-      }
-      let upstream: Response;
-      try {
-        upstream = await this.#fetch(`${provider.baseUrl}/chat/completions`, {
-          method: "POST",
-          headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-          body: JSON.stringify({ ...body, model }),
-          signal,
-        });
-      } catch (cause) {
-        if (signal.aborted) return;
-        this.#rest(provider.id, REST_MS.failed);
-        tried.push(`${provider.id}/${model}: ${cause instanceof Error ? cause.message : String(cause)}`);
-        continue;
-      }
-      if (!upstream.ok) {
+      // A model that failed on its own (a server error) rests alone: the provider's next one is tried before moving on.
+      let model: string | undefined;
+      let upstream: Response | undefined;
+      while ((model = pickModel(provider, models, kind, (each) => (this.#resting.get(`${provider.id}/${each}`) ?? 0) > this.#now()))) {
+        try {
+          upstream = await this.#fetch(`${provider.baseUrl}/chat/completions`, {
+            method: "POST",
+            headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+            body: JSON.stringify({ ...body, model }),
+            signal,
+          });
+        } catch (cause) {
+          if (signal.aborted) return;
+          this.#rest(provider.id, REST_MS.failed);
+          tried.push(`${provider.id}/${model}: ${cause instanceof Error ? cause.message : String(cause)}`);
+          break;
+        }
+        if (upstream.ok) break;
         await upstream.body?.cancel().catch(() => {});
+        tried.push(`${provider.id}/${model}: HTTP ${upstream.status}`);
+        const status = upstream.status;
+        if (status >= 500) {
+          this.#rest(`${provider.id}/${model}`, REST_MS.failed);
+          if (++attempts >= MAX_ATTEMPTS || this.#now() - started > BUDGET_MS) break;
+          continue;
+        }
+        // A request this provider won't take (400, 413, 422) says nothing about the next one: no rest.
+        if (status !== 429 && status !== 401 && status !== 402 && status !== 403 && status !== 404) break;
         const retryAfter = Number(upstream.headers.get("retry-after"));
         // OpenRouter's daily free quota says when it comes back (x-ratelimit-reset, epoch milliseconds or seconds).
         const reset = Number(upstream.headers.get("x-ratelimit-reset"));
         const untilReset = Number.isFinite(reset) && reset > 0 ? (reset > 1e12 ? reset : reset * 1000) - this.#now() : 0;
-        const rest =
-          upstream.status === 429
+        this.#rest(
+          provider.id,
+          status === 429
             ? Number.isFinite(retryAfter) && retryAfter > 0
               ? retryAfter * 1000
               : untilReset > 0
                 ? untilReset
                 : REST_MS.limited
-            : upstream.status === 401 || upstream.status === 402 || upstream.status === 403
-              ? REST_MS.refused
-              : upstream.status === 404
-                ? (this.#models.delete(provider.id), REST_MS.failed)
-                : REST_MS.failed;
-        this.#rest(provider.id, rest);
-        tried.push(`${provider.id}/${model}: HTTP ${upstream.status}`);
+            : status === 404
+              ? (this.#models.delete(provider.id), REST_MS.failed)
+              : REST_MS.refused,
+        );
+        break;
+      }
+      if (!upstream?.ok || !model) {
+        if (!upstream) tried.push(`${provider.id}: no free model ${kind === "vision" ? "that sees pictures" : "fits"}`);
         continue;
       }
       // Taken: the answer goes back as it comes, saying which model answered.
