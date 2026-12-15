@@ -739,3 +739,32 @@ written in code.
 - **Items hang on sockets.** `omg character attach` puts any .glb under a
   hand, the head, the back or a foot as a child of that bone, so it moves with
   every clip. The items stay listed in `tibumItems`, to move or take off.
+
+## 2D games draw their sprites from 3D models
+
+No open library of 2D sprites has a search API. Kenney and OpenGameArt have
+none, and Openverse indexes museums and photos, not game art. Asked for a
+Mario-like knight, an agent drew pixel art in code.
+
+`omg model sprites` renders a .glb as a sprite sheet: one row per clip, from
+the side, with an orthographic camera on a transparent background. Every
+frame shares one framing, so the sprite never jumps or grows. A .json beside
+it gives each clip's frames for Phaser's loader. `--pixel` draws it small and
+scales it up sharp, for pixel art.
+
+So a 2D game uses the same libraries and the same rig and clips as a 3D one.
+Studios such as Dead Cells made their 2D art this way.
+
+## Library models are chosen light, not reduced
+
+A realistic scene an agent assembled from library models came to about 8
+million triangles. It ran at 40 frames per second on a desktop.
+
+`omg assets search --max-triangles` keeps results under a budget. Sketchfab
+filters its search with `max_face_count`. Poly Haven's list is filtered by its
+polycount. `omg assets get` names a model's triangles and warns past 150,000.
+
+Reducing a heavy model would need a mesh simplifier such as meshoptimizer.
+That is a new dependency, not added yet. three.js's own SimplifyModifier is
+too slow for millions of triangles.
+

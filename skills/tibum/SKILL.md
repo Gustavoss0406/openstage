@@ -152,6 +152,17 @@ character rig`, and put it in with `omg scene add`. Adapt it before adding it:
 `scene add` copies it into the game's `models/` once, so a model already in
 the scene is changed there (`omg model edit models/<name>.glb`).
 
+Mind the weight: `--max-triangles` keeps a search under a budget (about
+20,000 for a prop, 60,000 for a character, 200,000 for a big piece of
+scenery); a whole scene under a million triangles runs on phones.
+
+A 2D game gets its sprites the same way: find a 3D model, prepare it if it is
+a humanoid (`omg character rig`, `omg character prepare` for Tibum's clips),
+then `omg model sprites <file.glb> --clips idle --clips walk --clips jump`
+draws a sprite sheet from the side (`--pixel 64` for pixel art, `--tilt` for
+top-down) into `assets/sprites/`, with a .json of each clip's frames for
+Phaser's spritesheet loader. Look at the sheet before using it.
+
 ## Adapting a model
 
 `omg model check <file.glb>` reads any model's parts, materials and size;

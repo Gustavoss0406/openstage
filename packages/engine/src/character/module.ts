@@ -13,6 +13,7 @@ import { projectRoot } from "../project/paths.ts";
 import { relative } from "../scene/module.ts";
 import { FORMATS, importModel } from "./import.ts";
 import { look, lookRows, MOMENTS } from "./look.ts";
+import { SPRITE_VIEWS, type SpriteView, sprites } from "./sprites.ts";
 import { builtInMotion, CLIPS } from "./motion.ts";
 import { type Bone, BONES, PROFILE } from "./profile.ts";
 import { autoRig } from "./rig.ts";
@@ -692,6 +693,64 @@ export function characterModule(): EngineModule {
             text: `${shown}: ${name} at rest from its front, front-left, left and back${rows.length > 1 ? `; then ${rows.slice(1).map((row) => row.clip).join(", ")}, a row each, at ${MOMENTS.map((share) => share * 100).join(", ")}% through it, from the front-left` : ""}. Open it to look.`,
             data: { model: name, picture: shown, rows: rows.map((row) => ({ ...(row.clip ? { clip: row.clip } : {}), cells: row.cells.map((cell) => cell.label) })) },
             files: [out],
+          };
+        },
+      }),
+      defineEntry({
+        name: "model_sprites",
+        command: ["model", "sprites"],
+        summary: "Draw a 3D model as a 2D sprite sheet: a row of frames per clip, from the side",
+        description: [
+          "For 2D games: draws a .glb's clips (a prepared character's walk, run, jump…; omg character prepare gives it Tibum's) as a sprite sheet PNG on a transparent background, one row per clip, from the side (--view right, so it faces right) with a flat camera, every frame in one frame so it never jumps or grows. --pixel 32 draws it at 32 pixels and scales it up sharp: pixel art. --tilt looks down from above, for top-down or isometric games.",
+          "Beside the PNG, a .json says the frame size, each clip's row, first and last frame and frames per second, which a game (Phaser's spritesheet loader) reads. Writes assets/sprites/<name>.png unless --to.",
+        ].join(" "),
+        risk: "write",
+        scope: "project",
+        positional: ["model"],
+        input: Type.Object({
+          model: Type.String({ minLength: 1, maxLength: 1000, description: "The .glb, relative to the project or absolute" }),
+          clips: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 200 }), { maxItems: 12, description: "Only these clips, in this order (the first eight by default)" })),
+          frames: Type.Optional(Type.Integer({ minimum: 1, maximum: 32, description: "Frames per clip (8)" })),
+          size: Type.Optional(Type.Integer({ minimum: 16, maximum: 1024, description: "Each frame's side in pixels (128)" })),
+          pixel: Type.Optional(Type.Integer({ minimum: 8, maximum: 256, description: "Pixel art: draw at this many pixels a side, then scale up sharp" })),
+          view: Type.Optional(Type.Union(Object.keys(SPRITE_VIEWS).map((view) => Type.Literal(view)), { description: `From where: ${Object.keys(SPRITE_VIEWS).join(", ")} (right: it faces right)` })),
+          tilt: Type.Optional(Type.Number({ minimum: 0, maximum: 90, description: "Degrees from above (0, level)" })),
+          to: Type.Optional(Type.String({ minLength: 1, maxLength: 1000, description: "Write the sheet here (.png)" })),
+        }),
+        async run(input, context) {
+          const { root, file, name, glb } = await open(context.cwd, input.model);
+          const stem = path.basename(file, path.extname(file));
+          const out = input.to ? path.resolve(root, input.to) : path.join(root, "assets", "sprites", `${stem}.png`);
+          if (!/\.png$/i.test(out)) throw new EngineError("invalid_input", `${input.to} isn't a .png.`);
+          const size = input.size ?? 128;
+          if (input.pixel !== undefined && input.pixel > size) throw new EngineError("invalid_input", `--pixel ${input.pixel} is more than --size ${size}: pixel art is drawn smaller, then scaled up.`);
+          const clips = clipsOf(glb.json);
+          const chosen = input.clips?.length ? input.clips.map((clip) => clips.find((each) => each.name === clip) ?? missingClip(clip)) : clips.slice(0, 8);
+          function missingClip(clip: string): never {
+            throw new EngineError("not_found", `${name} has no clip ${clip}; it has ${clips.map((each) => each.name).join(", ") || "none"}.`);
+          }
+          const frames = input.frames ?? 8;
+          const rows = chosen.length
+            ? chosen.map((clip) => ({ clip: clip.name, name: clip.name, seconds: clip.seconds, frames, loop: clip.loop !== false }))
+            : [{ name: "rest", seconds: 0, frames: 1, loop: false }];
+          const view = (input.view ?? "right") as SpriteView;
+          const sheet = await sprites(writeGlb(glb), { rows, size, ...(input.pixel ? { pixel: input.pixel } : {}), view: SPRITE_VIEWS[view], tilt: input.tilt ?? 0 });
+          const columns = Math.max(...rows.map((row) => row.frames));
+          const shown = relative(root, out);
+          const animations = Object.fromEntries(
+            rows.map((row, line) => [row.name, { row: line, start: line * columns, end: line * columns + row.frames - 1, frames: row.frames, fps: row.seconds ? Math.max(1, Math.round(row.frames / row.seconds)) : 1, loop: row.loop }]),
+          );
+          const facts = { image: path.basename(out), frameWidth: size, frameHeight: size, columns, view, animations };
+          const json = out.replace(/\.png$/i, ".json");
+          await writeAtomicAsync(out, sheet.png);
+          await writeAtomicAsync(json, `${JSON.stringify(facts, null, 2)}\n`);
+          return {
+            text: [
+              `${shown}: ${name} from the ${view}, ${rows.length === 1 && !chosen.length ? "at rest (it has no clips: omg character prepare gives a humanoid Tibum's)" : rows.map((row) => `${row.name} (${row.frames} frames)`).join(", ")}; ${size} × ${size} px frames${input.pixel ? `, pixel art from ${input.pixel} px` : ""}, ${sheet.width} × ${sheet.height} px in all.`,
+              `${relative(root, json)} says each clip's frames: in Phaser, this.load.spritesheet(key, "${shown}", { frameWidth: ${size}, frameHeight: ${size} }), then an animation per clip from its start to end frame. Look at the sheet before using it.`,
+            ].join("\n"),
+            data: { model: name, sheet: shown, json: relative(root, json), ...facts },
+            files: [out, json],
           };
         },
       }),

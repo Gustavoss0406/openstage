@@ -9,7 +9,7 @@ import path from "node:path";
 import { Type } from "typebox";
 import { CREDITS_FILE, recordCredit } from "../canvas/store.ts";
 import { importModel } from "../character/import.ts";
-import { settle } from "../character/workshop.ts";
+import { describeModel, settle } from "../character/workshop.ts";
 import { readGlb, sceneBounds, writeGlb } from "../character/glb.ts";
 import { defineEntry, requireLocal } from "../core/entry.ts";
 import { EngineError } from "../core/errors.ts";
@@ -30,6 +30,8 @@ type Keyed = (typeof KEYED)[number];
 const TIMEOUT_MS = 30_000;
 /** Largest file `get` brings in unless told otherwise. */
 const MAX_MB = 100;
+/** Past this many triangles one model weighs on a phone: get says so, and search can keep under a limit. */
+const HEAVY = 150_000;
 const LIBRARY = path.join(".tibum", "media", "library");
 
 const base = (source: Source) =>
@@ -109,7 +111,7 @@ const havenFound = (id: string, asset: HavenAsset): Found => ({
   ...(asset.polycount ? { triangles: asset.polycount } : {}),
 });
 
-async function searchHaven(query: string, limit: number, signal?: AbortSignal): Promise<Found[]> {
+async function searchHaven(query: string, limit: number, maxTriangles: number | undefined, signal?: AbortSignal): Promise<Found[]> {
   const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   const words = wordsOf(query);
   const scored = Object.entries(await havenModels(signal)).map(([id, asset]) => {
@@ -118,7 +120,7 @@ async function searchHaven(query: string, limit: number, signal?: AbortSignal): 
     return { id, asset, score: words.filter((word) => known.has(word) || known.has(`${word}s`) || known.has(`${word}es`)).length };
   });
   return scored
-    .filter((each) => each.score > 0)
+    .filter((each) => each.score > 0 && (maxTriangles === undefined || (each.asset.polycount ?? 0) <= maxTriangles))
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map(({ id, asset }) => havenFound(id, asset));
@@ -153,10 +155,10 @@ const sketchfabFound = (model: SketchfabModel): Found => ({
   needsKey: "sketchfab",
 });
 
-async function searchSketchfab(query: string, limit: number, licenses: string[], signal?: AbortSignal): Promise<Found[]> {
+async function searchSketchfab(query: string, limit: number, licenses: string[], maxTriangles: number | undefined, signal?: AbortSignal): Promise<Found[]> {
   const url = new URL(`${base("sketchfab")}/v3/search`);
   // Sketchfab takes several licenses as the parameter repeated, and refuses them comma-joined.
-  url.search = new URLSearchParams([["type", "models"] as [string, string], ["q", query], ["downloadable", "true"], ["count", String(limit)], ...licenses.map((license): [string, string] => ["license", license])]).toString();
+  url.search = new URLSearchParams([["type", "models"] as [string, string], ["q", query], ["downloadable", "true"], ["count", String(limit)], ...(maxTriangles === undefined ? [] : [["max_face_count", String(maxTriangles)] as [string, string]]), ...licenses.map((license): [string, string] => ["license", license])]).toString();
   const { results } = await getJson<{ results: SketchfabModel[] }>(url.toString(), signal);
   return results.map(sketchfabFound);
 }
@@ -216,7 +218,7 @@ export function assetsModule(): EngineModule {
         summary: "Find models, sounds and pictures in open libraries: Poly Haven, Sketchfab, Openverse",
         description: [
           "Searches open libraries at once, for what the game needs: models (Poly Haven's CC0 ones and Sketchfab's downloadable Creative Commons ones, realistic or stylized, props, characters, buildings, landscapes), sounds and pictures (Openverse).",
-          "Each result has an id for omg assets get, its author, its license, its size and a preview picture. Prefer one that already looks like what the person asked for, in the game's style, then adapt it (omg model edit, omg character rig). --license cc0 keeps to public domain; by default CC BY is in too, and the game credits its author.",
+          "Each result has an id for omg assets get, its author, its license, its size and a preview picture. Prefer one that already looks like what the person asked for, in the game's style, then adapt it (omg model edit, omg character rig). --license cc0 keeps to public domain; by default CC BY is in too, and the game credits its author. Mind the weight: --max-triangles keeps under a budget (about 20,000 for a prop, 60,000 for a character, 200,000 for a big piece of scenery; a whole scene under a million runs on phones). For a 2D game, find a 3D model and draw it as sprites: omg model sprites.",
         ].join(" "),
         risk: "read",
         scope: "global",
@@ -227,6 +229,7 @@ export function assetsModule(): EngineModule {
           license: Type.Optional(Type.Union([Type.Literal("cc0"), Type.Literal("open")], { description: "cc0, or open (CC0 and CC BY; the default)" })),
           source: Type.Optional(Type.Union(ASSET_SOURCES.map((source) => Type.Literal(source)), { description: "Only this library" })),
           limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 24, description: "Results per library (8)" })),
+          maxTriangles: Type.Optional(Type.Integer({ minimum: 100, maximum: 10_000_000, description: "Only models up to this many triangles" })),
         }),
         async run(input, call) {
           const kind = input.kind ?? "model";
@@ -235,8 +238,8 @@ export function assetsModule(): EngineModule {
           const asks: [Source, () => Promise<Found[]>][] =
             kind === "model"
               ? [
-                  ["polyhaven", () => searchHaven(input.query, limit, call.signal)],
-                  ["sketchfab", () => searchSketchfab(input.query, limit, cc0 ? ["cc0"] : ["cc0", "by"], call.signal)],
+                  ["polyhaven", () => searchHaven(input.query, limit, input.maxTriangles, call.signal)],
+                  ["sketchfab", () => searchSketchfab(input.query, limit, cc0 ? ["cc0"] : ["cc0", "by"], input.maxTriangles, call.signal)],
                 ]
               : [["openverse", () => searchOpenverse(kind, input.query, limit, cc0 ? ["cc0", "pdm"] : ["cc0", "pdm", "by"], call.signal)]];
           const chosen = input.source ? asks.filter(([source]) => source === input.source) : asks;
@@ -339,8 +342,11 @@ export function assetsModule(): EngineModule {
             const { min, max: top } = sceneBounds(glb);
             const sides = [top.x - min.x, top.y - min.y, top.z - min.z].map((value) => Math.round(value * 100) / 100);
             size = ` ${sides.join(" × ")} m (wide, tall, deep), standing at the origin;`;
+            const triangles = describeModel(glb).parts.reduce((sum, part) => sum + part.triangles, 0);
+            size += ` ${triangles.toLocaleString("en")} triangle${triangles === 1 ? "" : "s"};`;
+            if (triangles > HEAVY) hint += ` That's heavy for one model (a phone draws about a million for a whole scene): for a game that runs everywhere, pick a lighter one (omg assets search --max-triangles ${HEAVY / 3}).`;
             const tallest = Math.max(...sides);
-            if (input.height === undefined && (tallest > 50 || tallest < 0.05)) hint = ` It is ${tallest} m: get it again with --height <metres> if that isn't its real size.`;
+            if (input.height === undefined && (tallest > 50 || tallest < 0.05)) hint += ` It is ${tallest} m: get it again with --height <metres> if that isn't its real size.`;
           }
           const file = path.join(root, LIBRARY, `${slug(input.name ?? credit.name)}.${extension}`);
           await writeAtomicAsync(file, bytes);

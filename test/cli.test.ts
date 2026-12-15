@@ -666,6 +666,22 @@ describe("with the engine", () => {
     const picture = readFileSync(path.join(home, "orbit/.tibum/looks/body-character.png"));
     expect([picture.subarray(1, 4).toString(), picture.readUInt32BE(16), picture.readUInt32BE(20)]).toEqual(["PNG", 1024, 3 * 278]);
     expect(inOrbit("model", "look", ".tibum/media/body-character.glb", "--clips", "dance")).toMatchObject({ code: 1, stderr: expect.stringContaining("has no clip dance; it has idle, walk") });
+    // For 2D games: the clips as a sprite sheet from the side, transparent around it, and what a game needs to read it.
+    expect(inOrbit("model", "sprites", ".tibum/media/body-character.glb", "--clips", "walk", "--clips", "jump", "--frames", "4", "--size", "64", "--pixel", "32").stdout.split("\n")[0]).toBe(
+      "assets/sprites/body-character.png: .tibum/media/body-character.glb from the right, walk (4 frames), jump (4 frames); 64 × 64 px frames, pixel art from 32 px, 256 × 128 px in all.",
+    );
+    const sheet = readFileSync(path.join(home, "orbit/assets/sprites/body-character.png"));
+    // RGBA (colour type 6): the background stays see-through.
+    expect([sheet.subarray(1, 4).toString(), sheet.readUInt32BE(16), sheet.readUInt32BE(20), sheet[25]]).toEqual(["PNG", 256, 128, 6]);
+    expect(JSON.parse(readFileSync(path.join(home, "orbit/assets/sprites/body-character.json"), "utf8"))).toEqual({
+      image: "body-character.png",
+      frameWidth: 64,
+      frameHeight: 64,
+      columns: 4,
+      view: "right",
+      animations: { walk: { row: 0, start: 0, end: 3, frames: 4, fps: 4, loop: true }, jump: { row: 1, start: 4, end: 7, frames: 4, fps: 4, loop: false } },
+    });
+    expect(inOrbit("model", "sprites", ".tibum/media/body-character.glb", "--pixel", "200")).toMatchObject({ code: 2, stderr: expect.stringContaining("--pixel 200 is more than --size 128") });
     // Any common format comes in as a .glb, told back as what it turned out to be: here an .obj made in centimetres,
     // its .mtl beside it and its texture not.
     const corners = [[-50, 0, -50], [50, 0, -50], [50, 100, -50], [-50, 100, -50], [-50, 0, 50], [50, 0, 50], [50, 100, 50], [-50, 100, 50]];
@@ -1890,7 +1906,7 @@ describe("with the engine", () => {
       const url = new URL(request.url!, "http://x");
       seen.push(`${url.pathname}${url.search}${request.headers.authorization ? ` ${request.headers.authorization}` : ""}`);
       const json = (value: unknown) => response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(value));
-      if (url.pathname === "/ph/assets") return json({ rock_01: { name: "Mossy Rock", categories: ["nature"], tags: ["rock", "stone"], authors: { "Rob Tuytel": "All" }, polycount: 12 }, chair_01: { name: "Chair", categories: ["furniture"], tags: ["wood", "rocking"], authors: { Kirill: "All" } } });
+      if (url.pathname === "/ph/assets") return json({ rock_01: { name: "Mossy Rock", categories: ["nature"], tags: ["rock", "stone"], authors: { "Rob Tuytel": "All" }, polycount: 12 }, cliff_01: { name: "Cliff", categories: ["nature"], tags: ["rock"], authors: { Rico: "All" }, polycount: 900000 }, chair_01: { name: "Chair", categories: ["furniture"], tags: ["wood", "rocking"], authors: { Kirill: "All" } } });
       if (url.pathname === "/ph/files/rock_01") return json({ gltf: { "1k": { gltf: { url: `${base}/files/rock_01.gltf`, include: { "rock.bin": { url: `${base}/files/rock.bin` } } } } } });
       if (url.pathname === "/files/rock_01.gltf") return json(gltf);
       if (url.pathname === "/files/rock.bin") return response.writeHead(200).end(triangle);
@@ -1924,6 +1940,10 @@ describe("with the engine", () => {
       expect(JSON.parse(knights.stdout).result.data.found).toMatchObject([{ id: "sketchfab:k1", author: "Ann Smith", license: "CC Attribution", needsKey: "sketchfab", triangles: 12000 }]);
       expect(JSON.parse(knights.stdout).result.text).toContain("omg assets key sketchfab <token>");
       expect(seen).toContain("/sf/v3/search?type=models&q=knight&downloadable=true&count=8&license=cc0&license=by");
+      // Under a weight: Sketchfab is asked for it, Poly Haven's list is filtered here (the cliff has 900,000 triangles).
+      expect((await omg("assets", "search", "rock", "--source", "polyhaven")).stdout).toContain("polyhaven:cliff_01");
+      expect((await omg("assets", "search", "rock", "--max-triangles", "1000")).stdout.split("\n").slice(1, -1)).toEqual(["1. polyhaven:rock_01  Mossy Rock · by Rob Tuytel · CC0 · 12 triangles"]);
+      expect(seen).toContain("/sf/v3/search?type=models&q=rock&downloadable=true&count=8&max_face_count=1000&license=cc0&license=by");
       expect((await omg("assets", "search", "birds", "--kind", "sound", "--license", "cc0")).stdout).toContain("1. openverse:sound:a1  Forest birds · by Jo · CC0");
       expect(seen).toContain("/ov/v1/audio/?q=birds&page_size=8&license=cc0%2Cpdm");
       expect(await omg("assets", "search", "rock", "--kind", "sound", "--source", "polyhaven")).toMatchObject({ code: 2, stderr: expect.stringContaining("polyhaven has no sounds") });
@@ -1931,7 +1951,7 @@ describe("with the engine", () => {
       // A Poly Haven model: its glTF and .bin become one .glb, credited.
       expect((await omg("assets", "get", "polyhaven:rock_01")).stdout).toBe(
         [
-          ".tibum/media/library/mossy-rock.glb: 1 × 2 × 0 m (wide, tall, deep), standing at the origin; \"Mossy Rock\" by Rob Tuytel (https://polyhaven.com/a/rock_01), CC0 https://creativecommons.org/publicdomain/zero/1.0/.",
+          ".tibum/media/library/mossy-rock.glb: 1 × 2 × 0 m (wide, tall, deep), standing at the origin; 1 triangle; \"Mossy Rock\" by Rob Tuytel (https://polyhaven.com/a/rock_01), CC0 https://creativecommons.org/publicdomain/zero/1.0/.",
           "Next: omg model look .tibum/media/library/mossy-rock.glb, then make it fit: omg model edit .tibum/media/library/mossy-rock.glb --height <metres> (and --paint, --turn); a humanoid: omg character rig .tibum/media/library/mossy-rock.glb; then omg scene add .tibum/media/library/mossy-rock.glb.",
         ].join("\n"),
       );
