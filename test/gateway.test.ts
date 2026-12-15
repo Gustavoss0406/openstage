@@ -686,10 +686,14 @@ describe("Tibum Engine: the free router behind the gateway", () => {
     // Gemini refuses fields OpenAI takes, and a picture in a tool's answer: the pictures of a run of answers follow it
     // in one of the person's.
     const picture = { type: "image_url", image_url: { url: "data:image/png;base64,AA==" } };
-    const call = { role: "assistant", content: null, tool_calls: [{ id: "a" }, { id: "b" }] };
+    // A call made by another provider's model has no thought signature: it gets Gemini's placeholder; one that has
+    // its own keeps it.
+    const own = { id: "b", extra_content: { google: { thought_signature: "real" } } };
+    const call = { role: "assistant", content: null, tool_calls: [{ id: "a" }, own] };
+    const signedCall = { ...call, tool_calls: [{ id: "a", extra_content: { google: { thought_signature: "skip_thought_signature_validator" } } }, own] };
     expect(google!.adapt!({ model: "tibum-free", stream: true, store: false, prompt_cache_key: "s", metadata: {}, messages: [{ role: "user", content: "look" }, call, { role: "tool", tool_call_id: "a", content: [{ type: "text", text: "Read a.png" }, picture] }, { role: "tool", tool_call_id: "b", content: "no picture" }, { role: "assistant", content: "seen" }] })).toEqual({ model: "tibum-free", stream: true, messages: [
       { role: "user", content: "look" },
-      call,
+      signedCall,
       { role: "tool", tool_call_id: "a", content: [{ type: "text", text: "Read a.png" }, { type: "text", text: "(Its picture follows in the next message.)" }] },
       { role: "tool", tool_call_id: "b", content: "no picture" },
       { role: "user", content: [{ type: "text", text: "The pictures the tools above returned:" }, picture] },

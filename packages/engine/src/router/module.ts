@@ -103,10 +103,21 @@ export function pickModel(provider: FreeProvider, models: string[], kind: keyof 
 
 /**
  * A request as Gemini's OpenAI endpoint takes it: it answers 400 to `store`, `prompt_cache_key` and `metadata`
- * ("Unknown name"), and to a picture in a tool's answer ("Invalid content part type: image_url").
+ * ("Unknown name"), to a picture in a tool's answer ("Invalid content part type: image_url"), and to a tool call with
+ * no thought signature ("Function call is missing a thought_signature"), as every call made by another provider's
+ * model is: those get the placeholder Gemini takes in place of one.
  */
 export function geminiBody({ store: _store, prompt_cache_key: _cache, metadata: _metadata, ...body }: Record<string, unknown>): Record<string, unknown> {
-  return Array.isArray(body.messages) ? { ...body, messages: picturesFromPerson(body.messages) } : body;
+  if (!Array.isArray(body.messages)) return body;
+  const signed = (call: Record<string, unknown>) =>
+    (call.extra_content as { google?: { thought_signature?: unknown } } | undefined)?.google?.thought_signature
+      ? call
+      : { ...call, extra_content: { ...(call.extra_content as object), google: { ...(call.extra_content as { google?: object } | undefined)?.google, thought_signature: "skip_thought_signature_validator" } } };
+  const messages = picturesFromPerson(body.messages).map((message) => {
+    const calls = (message as { tool_calls?: unknown }).tool_calls;
+    return Array.isArray(calls) ? { ...(message as object), tool_calls: calls.map((call) => signed(call as Record<string, unknown>)) } : message;
+  });
+  return { ...body, messages };
 }
 
 /**
