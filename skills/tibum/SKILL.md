@@ -94,8 +94,10 @@ screen, a tiny player or plain shapes is not done, whatever the code says.
 ## Models, sounds and pictures from open libraries
 
 Don't draw models in code. Find one: `omg assets search "<what>"` asks Poly
-Haven and Sketchfab for models (`--kind sound|picture` asks Openverse), each
-with its author, license, size and a preview picture to look at. Pick the one
+Haven, Polyfork, Sketchfab and Fab for models; `--kind` asks for a `material`
+(PBR maps), an `environment` (an HDRI sky), a `sound`, `picture`, `font` or
+`icon`. Each comes with its author, license, size and a preview picture to look
+at; Polyfork's say their kit: keep a game to one kit, so its things match. Pick the one
 closest to what the person asked, in the game's style, then `omg assets get
 <id>`: it lands in `.tibum/media/library/` as one .glb, standing on the
 ground (`--height` sets its size), credited with its author and license (a CC

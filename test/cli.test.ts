@@ -2007,14 +2007,25 @@ describe("with the engine", () => {
     }
   });
 
-  test("omg assets finds models and sounds in open libraries and brings one in as a .glb, credited", async () => {
+  test("omg assets finds models, materials, HDRIs, sounds, fonts and icons in open libraries and brings them in, credited", async () => {
     // Sketchfab's knight keeps its first material in glTF's old specular-glossiness form, as many there do.
     const old = readGlb(readFileSync(path.join(root, "plugins/blender/templates/three/models/hero.glb")), "hero.glb");
     (old.json.materials as object[])[0] = { name: "Armour", extensions: { KHR_materials_pbrSpecularGlossiness: { diffuseFactor: [0.8, 0.1, 0.1, 1], glossinessFactor: 0.25 } } };
     old.json.extensionsUsed = [...((old.json.extensionsUsed as string[] | undefined) ?? []), "KHR_materials_pbrSpecularGlossiness"];
     const oldKnight = writeGlb(old);
-    // Fake libraries: Poly Haven's model list and a glTF with its .bin; Sketchfab's search, a model and its download
-    // (behind the person's token); Openverse's sounds.
+    // Fake libraries: Poly Haven's model, texture and HDRI lists, a glTF with its .bin, a material's maps and an HDRI;
+    // Sketchfab's search, a model and its download (behind the person's token); Openverse's sounds; Polyfork's search
+    // and a model; Fab's search and a listing; ambientCG's search and a material's zip; Fontsource's fonts; Iconify's
+    // icons and their sets.
+    const hero = readFileSync(path.join(root, "plugins/blender/templates/three/models/hero.glb"));
+    const grassFolder = mkdtempSync(path.join(home, "grass-"));
+    const grassMaps = ["Grass005_1K-JPG_Color.jpg", "Grass005_1K-JPG_NormalGL.jpg", "Grass005_1K-JPG_NormalDX.jpg"];
+    for (const file of grassMaps) writeFileSync(path.join(grassFolder, file), file);
+    await writeZip(grassFolder, grassMaps.map((file) => ({ path: file, bytes: file.length })), `${grassFolder}.zip`);
+    const grassZip = readFileSync(`${grassFolder}.zip`);
+    const windmill = { id: "windmill-1", title: "Windmill", kit: "village-kit", triangles: 1, page: "https://polyfork.dev/asset/windmill-1", free: true, download: { glb: "" } };
+    const fabMill = { uid: "f1", title: "Old Windmill", user: { sellerName: "Quixel Megascans" }, licenses: [{ name: "Standard License" }] };
+    const grass = { assetId: "Grass005", displayName: "Grass 005", shortLink: "https://ambientcg.com/a/Grass005", downloadFolders: { default: { downloadFiletypeCategories: { zip: { downloads: [{ attribute: "1K-JPG", downloadLink: "" }] } } } } };
     const triangle = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, 0, 2, 0]).buffer);
     const gltf = { asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name: "Stone", mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }], buffers: [{ uri: "rock.bin", byteLength: 36 }], bufferViews: [{ buffer: 0, byteLength: 36 }], accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: "VEC3", min: [0, 0, 0], max: [1, 2, 0] }] };
     const knight = { uid: "k1", name: "Realistic Knight", faceCount: 12000, user: { username: "smith", displayName: "Ann Smith" }, license: { slug: "by", label: "CC Attribution", url: "https://creativecommons.org/licenses/by/4.0/" }, archives: { glb: { size: 3000 } }, viewerUrl: "https://sketchfab.com/3d-models/k1" };
@@ -2023,6 +2034,23 @@ describe("with the engine", () => {
       const url = new URL(request.url!, "http://x");
       seen.push(`${url.pathname}${url.search}${request.headers.authorization ? ` ${request.headers.authorization}` : ""}`);
       const json = (value: unknown) => response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(value));
+      if (url.pathname === "/ph/assets" && url.searchParams.get("t") === "textures") return json({ grass_01: { name: "Green Grass", categories: ["natural"], tags: ["grass", "ground"], authors: { "Rob Tuytel": "All" } } });
+      if (url.pathname === "/ph/assets" && url.searchParams.get("t") === "hdris") return json({ sky_01: { name: "Clear Sky", categories: ["skies"], tags: ["sky", "sunset"], authors: { "Greg Zaal": "All" } } });
+      if (url.pathname === "/ph/files/grass_01") return json(Object.fromEntries(["Diffuse", "nor_gl", "Rough"].map((map) => [map, { "1k": { jpg: { url: `${base}/files/${map}.jpg` } } }])));
+      if (url.pathname === "/ph/files/sky_01") return json({ hdri: { "1k": { hdr: { url: `${base}/files/sky.hdr` } } } });
+      if (/^\/files\/\w+\.(jpg|hdr|woff2)$/.test(url.pathname)) return response.writeHead(200).end(url.pathname);
+      if (url.pathname === "/pf/api/assets") return json({ assets: url.searchParams.get("q") === "windmill" ? [{ ...windmill, download: { glb: `${base}/files/hero.glb` } }] : [] });
+      if (url.pathname === "/pf/api/assets/windmill-1") return json({ ...windmill, download: { glb: `${base}/files/hero.glb` } });
+      if (url.pathname === "/files/hero.glb") return response.writeHead(200).end(hero);
+      if (url.pathname === "/fab/i/listings/search") return json({ results: url.searchParams.get("q") === "windmill" ? [fabMill] : [] });
+      if (url.pathname === "/fab/i/listings/f1") return json(fabMill);
+      if (url.pathname === "/acg/api/v2/full_json") return json({ foundAssets: url.searchParams.get("q") === "grass" || url.searchParams.get("id") === "Grass005" ? [{ ...grass, downloadFolders: { default: { downloadFiletypeCategories: { zip: { downloads: [{ attribute: "1K-JPG", downloadLink: `${base}/files/grass.zip` }] } } } } }] : [] });
+      if (url.pathname === "/files/grass.zip") return response.writeHead(200).end(grassZip);
+      if (url.pathname === "/fs/v1/fonts") return json([{ id: "pixel-sans", family: "Pixel Sans", category: "display", license: "OFL-1.1", weights: [400] }, { id: "pixel-closed", family: "Pixel Closed", category: "display", license: "CC-BY-NC-4.0", weights: [400] }]);
+      if (url.pathname === "/fs/v1/fonts/pixel-sans") return json({ id: "pixel-sans", family: "Pixel Sans", license: "OFL-1.1", weights: [400], defSubset: "latin", variants: { "400": { normal: { latin: { url: { woff2: `${base}/files/pixel.woff2` } } } } } });
+      if (url.pathname === "/ic/search") return json({ icons: ["mdi:sword", "gpl-set:sword"] });
+      if (url.pathname === "/ic/collections") return json({ mdi: { name: "Material Design Icons", author: { name: "Pictogrammers" }, license: { title: "Apache 2.0", spdx: "Apache-2.0", url: "https://example.com/LICENSE" } }, "gpl-set": { name: "GPL Set", license: { title: "GPL 3", spdx: "GPL-3.0" } } });
+      if (url.pathname === "/ic/mdi/sword.svg") return response.writeHead(200, { "content-type": "image/svg+xml" }).end("<svg/>");
       if (url.pathname === "/ph/assets") return json({ rock_01: { name: "Mossy Rock", categories: ["nature"], tags: ["rock", "stone"], authors: { "Rob Tuytel": "All" }, polycount: 12 }, cliff_01: { name: "Cliff", categories: ["nature"], tags: ["rock"], authors: { Rico: "All" }, polycount: 900000 }, chair_01: { name: "Chair", categories: ["furniture"], tags: ["wood", "rocking"], authors: { Kirill: "All" } } });
       if (url.pathname === "/ph/files/rock_01") return json({ gltf: { "1k": { gltf: { url: `${base}/files/rock_01.gltf`, include: { "rock.bin": { url: `${base}/files/rock.bin` } } } } } });
       if (url.pathname === "/files/rock_01.gltf") return json(gltf);
@@ -2043,7 +2071,16 @@ describe("with the engine", () => {
     const game = path.join(assetsHome, "quest");
     mkdirSync(game, { recursive: true });
     writeFileSync(path.join(game, "tibum.json"), "{}\n");
-    const env = { OMG_ASSETS_POLYHAVEN_URL: `${base}/ph`, OMG_ASSETS_SKETCHFAB_URL: `${base}/sf`, OMG_ASSETS_OPENVERSE_URL: `${base}/ov` };
+    const env = {
+      OMG_ASSETS_POLYHAVEN_URL: `${base}/ph`,
+      OMG_ASSETS_SKETCHFAB_URL: `${base}/sf`,
+      OMG_ASSETS_OPENVERSE_URL: `${base}/ov`,
+      OMG_ASSETS_POLYFORK_URL: `${base}/pf`,
+      OMG_ASSETS_FAB_URL: `${base}/fab`,
+      OMG_ASSETS_AMBIENTCG_URL: `${base}/acg`,
+      OMG_ASSETS_FONTSOURCE_URL: `${base}/fs`,
+      OMG_ASSETS_ICONIFY_URL: `${base}/ic`,
+    };
     const omg = (...args: string[]) => runAsync({ home: assetsHome, cwd: game, env }, args);
     try {
       // Both model libraries at once, open licenses only; a Sketchfab one says it needs the person's own token.
@@ -2095,6 +2132,31 @@ describe("with the engine", () => {
       expect([keyed.data.found[0].needsKey, keyed.text.split("\n").at(-1)]).toEqual([undefined, "Look at the previews (data.found[].preview), then bring one in: omg assets get <id>. The person's Sketchfab token is set: Sketchfab ones download like any other."]);
       expect(await omg("assets", "get", "sketchfab:k1", "--max-mb", "0.001")).toMatchObject({ code: 2, stderr: expect.stringContaining("over --max-mb") });
 
+      // Polyfork's low-poly models say their kit, whose things look alike; Fab's say only the person can download them.
+      const mills = (await omg("assets", "search", "windmill")).stdout.split("\n");
+      expect(mills.slice(1, 3)).toEqual(["1. polyfork:windmill-1  Windmill · by Polyfork · CC BY 4.0 · 1 triangles · kit village-kit", "2. fab:f1  Old Windmill · by Quixel Megascans · Standard License · downloaded by the person"]);
+      expect(mills.at(-1)).toContain("keep a game to one kit where you can. Fab ones only the person can download, signed in at fab.com");
+      expect((await omg("assets", "search", "windmill", "--license", "cc0")).stdout).toBe('Nothing for "windmill": try other words, or fewer.');
+      expect((await omg("assets", "get", "polyfork:windmill-1")).stdout).toContain('.tibum/media/library/windmill.glb: ');
+      // Fab: only the person downloads, signed in; their file comes in with Fab's credit.
+      expect(await omg("assets", "get", "fab:f1")).toMatchObject({ code: 2, stderr: expect.stringContaining("Only the person can download Old Windmill from Fab, signed in with their Epic account: ask them to open https://www.fab.com/listings/f1") });
+      writeFileSync(path.join(assetsHome, "mill.glb"), hero);
+      expect((await omg("assets", "get", "fab:f1", "--file", path.join(assetsHome, "mill.glb"))).stdout).toContain('.tibum/media/library/old-windmill.glb: ');
+      // Materials, from both libraries: a folder of maps each (ambientCG's DirectX normal left out); HDRIs as their file.
+      expect((await omg("assets", "search", "grass", "--kind", "material")).stdout.split("\n").slice(1, 3)).toEqual(["1. polyhaven:material:grass_01  Green Grass · by Rob Tuytel · CC0", "2. ambientcg:material:Grass005  Grass 005 · by ambientCG · CC0"]);
+      expect((await omg("assets", "get", "polyhaven:material:grass_01")).stdout.split("\n")[0]).toBe('.tibum/media/library/green-grass/: color.jpg, normal.jpg, roughness.jpg; "Green Grass" by Rob Tuytel (https://polyhaven.com/a/grass_01), CC0 https://creativecommons.org/publicdomain/zero/1.0/.');
+      expect(readFileSync(path.join(game, ".tibum/media/library/green-grass/normal.jpg"), "utf8")).toBe("/files/nor_gl.jpg");
+      expect((await omg("assets", "get", "ambientcg:material:Grass005")).stdout.split("\n")[0]).toMatch(/^\.tibum\/media\/library\/grass-005\/: color\.jpg, normal\.jpg; "Grass 005" by ambientCG/);
+      expect(readFileSync(path.join(game, ".tibum/media/library/grass-005/normal.jpg"), "utf8")).toBe("Grass005_1K-JPG_NormalGL.jpg");
+      expect((await omg("assets", "search", "sky", "--kind", "environment")).stdout).toContain("1. polyhaven:environment:sky_01  Clear Sky · by Greg Zaal · CC0");
+      expect((await omg("assets", "get", "polyhaven:environment:sky_01")).stdout).toContain(".tibum/media/library/clear-sky.hdr: ");
+      // Fonts and icons under licenses a game may use: the NC font and the GPL icon set are left out.
+      expect((await omg("assets", "search", "pixel", "--kind", "font")).stdout.split("\n").slice(1, -1)).toEqual(["1. fontsource:pixel-sans  Pixel Sans · by The Pixel Sans authors · OFL-1.1"]);
+      expect((await omg("assets", "get", "fontsource:pixel-sans")).stdout).toContain('@font-face { font-family: "Pixel Sans"; src: url(".tibum/media/library/pixel-sans.woff2") format("woff2"); }');
+      expect((await omg("assets", "search", "sword", "--kind", "icon")).stdout.split("\n").slice(1, -1)).toEqual(["1. iconify:mdi:sword  sword (Material Design Icons) · by Pictogrammers · Apache-2.0"]);
+      expect((await omg("assets", "get", "iconify:mdi:sword")).stdout).toContain(".tibum/media/library/sword-material-design-icons.svg: ");
+      expect(readFileSync(path.join(game, ".tibum/media/library/sword-material-design-icons.svg"), "utf8")).toBe("<svg/>");
+
       // An Openverse sound keeps its own file. Each is credited in the project's assets (the panel shows it); only the
       // CC BY one asks for a line in CREDITS.md.
       expect((await omg("assets", "get", "openverse:sound:a1")).stdout.split("\n")[0]).toBe('.tibum/media/library/forest-birds.mp3: "Forest birds" by Jo (https://freesound.org/s/1), CC0.');
@@ -2103,9 +2165,16 @@ describe("with the engine", () => {
       expect(recorded.map((asset) => [asset.path, asset.sourcedFrom])).toEqual([
         [".tibum/media/library/mossy-rock.glb", { source: "Poly Haven", author: "Rob Tuytel", license: "CC0", url: "https://polyhaven.com/a/rock_01" }],
         [".tibum/media/library/hero.glb", { source: "Sketchfab", author: "Ann Smith", license: "CC Attribution", url: "https://sketchfab.com/3d-models/k1" }],
+        [".tibum/media/library/windmill.glb", { source: "Polyfork", author: "Polyfork", license: "CC BY 4.0", url: "https://polyfork.dev/asset/windmill-1" }],
+        [".tibum/media/library/old-windmill.glb", { source: "Fab", author: "Quixel Megascans", license: "Standard License", url: "https://www.fab.com/listings/f1" }],
+        ...["color", "normal", "roughness"].map((map) => [`.tibum/media/library/green-grass/${map}.jpg`, { source: "Poly Haven", author: "Rob Tuytel", license: "CC0", url: "https://polyhaven.com/a/grass_01" }]),
+        ...["color", "normal"].map((map) => [`.tibum/media/library/grass-005/${map}.jpg`, { source: "ambientCG", author: "ambientCG", license: "CC0", url: "https://ambientcg.com/a/Grass005" }]),
+        [".tibum/media/library/clear-sky.hdr", { source: "Poly Haven", author: "Greg Zaal", license: "CC0", url: "https://polyhaven.com/a/sky_01" }],
+        [".tibum/media/library/pixel-sans.woff2", { source: "Fontsource", author: "The Pixel Sans authors", license: "OFL-1.1", url: "https://fontsource.org/fonts/pixel-sans" }],
+        [".tibum/media/library/sword-material-design-icons.svg", { source: "Iconify", author: "Pictogrammers", license: "Apache-2.0", url: "https://icon-sets.iconify.design/mdi/sword/" }],
         [".tibum/media/library/forest-birds.mp3", { source: "Openverse", author: "Jo", license: "CC0", url: "https://freesound.org/s/1" }],
       ]);
-      expect(readFileSync(path.join(game, "CREDITS.md"), "utf8")).toBe("# Credits\n\nAssets from others, with the credit their licenses ask for.\n\n- `.tibum/media/library/hero.glb`: hero.glb by Ann Smith, CC Attribution, <https://sketchfab.com/3d-models/k1>\n");
+      expect(readFileSync(path.join(game, "CREDITS.md"), "utf8")).toBe("# Credits\n\nAssets from others, with the credit their licenses ask for.\n\n- `.tibum/media/library/hero.glb`: hero.glb by Ann Smith, CC Attribution, <https://sketchfab.com/3d-models/k1>\n- `.tibum/media/library/windmill.glb`: windmill.glb by Polyfork, CC BY 4.0, <https://polyfork.dev/asset/windmill-1>\n- `.tibum/media/library/old-windmill.glb`: old-windmill.glb by Quixel Megascans, Standard License, <https://www.fab.com/listings/f1>\n- `.tibum/media/library/pixel-sans.woff2`: pixel-sans.woff2 by The Pixel Sans authors, OFL-1.1, <https://fontsource.org/fonts/pixel-sans>\n- `.tibum/media/library/sword-material-design-icons.svg`: sword-material-design-icons.svg by Pictogrammers, Apache-2.0, <https://icon-sets.iconify.design/mdi/sword/>\n");
       // The token is a secret: never in output.
       expect((await omg("assets", "key")).stdout).toBe("sketchfab  set");
       expect((await omg("config", "list", "--json")).stdout).not.toContain("sf-good");

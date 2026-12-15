@@ -725,8 +725,20 @@ written in code.
   `omg model edit` paints, refinishes, removes, renames, resizes and turns it
   by those names. Rig, prepare and animate make a found humanoid a character.
 - **Sources.** `omg assets search` asks every library at once. Models come
-  from Poly Haven (CC0, no key) and from Sketchfab: downloadable CC0 and CC BY
-  models. Sounds and pictures come from Openverse.
+  from Poly Haven (CC0, no key), Polyfork (low-poly, CC BY 4.0 with its
+  credit line, grouped in kits that share a style and scale, so a game can keep
+  to one), Sketchfab (downloadable CC0 and CC BY models) and Fab (free
+  listings, Quixel Megascans among them). Materials (PBR maps, a folder per
+  material) and HDRIs come from Poly Haven and ambientCG (CC0), sounds and
+  pictures from Openverse, fonts (WOFF2, at a pinned version) from Fontsource
+  and icons (SVG) from Iconify, whose sets are kept to licenses a game may use.
+  - Fab lets only a signed-in Epic account download, after the account takes
+    the listing under Fab's license: Tibum doesn't sign in or accept that for
+    the person. Its search is Fab's own page search (`/i/listings/search`, not
+    a documented API, so it may change); `get` says to download on the page,
+    and `get --file` brings the person's file in, credited. The person decides
+    whether Fab's license fits their game: it forbids sharing the files as
+    assets on their own.
   - Sketchfab gives files only to a signed-in account, so each person uses
     their own API token, kept as a secret like provider keys. Tibum holds no
     shared key.

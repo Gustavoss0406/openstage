@@ -1,15 +1,15 @@
-// Open libraries from the assets panel: what `omg assets search` finds (Poly Haven, Sketchfab, Openverse), each with
-// its preview, author and license, and `omg assets get` to bring one into the project. Both are catalog commands, so
-// an agent does the same from a chat.
+// Open libraries from the assets panel: what `omg assets search` finds (models, materials, HDRIs, sounds, pictures,
+// fonts and icons), each with its preview, author and license, and `omg assets get` to bring one into the project.
+// Both are catalog commands, so an agent does the same from a chat. A Fab one only the person downloads, from its page.
 import { type FormEvent, useState } from "react";
 import { projectClient } from "../engine.ts";
 import { t } from "../i18n.ts";
-import { Download, Search, Spinner } from "../icons.ts";
+import { Download, ExternalLink, Search, Spinner } from "../icons.ts";
 import { Button, Dialog, Empty, IconButton, Input, MediaTile, SearchInput, Tabs, useToast } from "../ui/index.ts";
 
-type Kind = "model" | "sound" | "picture";
-const KINDS: Kind[] = ["model", "sound", "picture"];
-const CATEGORY = { model: "model", sound: "audio", picture: "image" } as const;
+type Kind = "model" | "material" | "environment" | "sound" | "picture" | "font" | "icon";
+const KINDS: Kind[] = ["model", "material", "environment", "sound", "picture", "font", "icon"];
+const CATEGORY = { model: "model", material: "image", environment: "image", sound: "audio", picture: "image", font: "text", icon: "image" } as const;
 
 interface Found {
   id: string;
@@ -22,6 +22,8 @@ interface Found {
   triangles?: number;
   bytes?: number;
   needsKey?: string;
+  set?: string;
+  byHand?: true;
 }
 
 const failure = (cause: unknown) => (cause as { body?: { message?: string } }).body?.message ?? (cause instanceof Error ? cause.message : String(cause));
@@ -126,13 +128,20 @@ export function AssetLibrary({ root, open, onClose, onAdded }: { root: string; o
               category={CATEGORY[item.kind]}
               name={item.name}
               title={`${item.name} · ${item.page}`}
-              meta={[t("assets.library.by", { author: item.author }), item.license, item.triangles ? t("assets.library.triangles", { count: item.triangles }) : undefined, item.bytes ? megabytes(item.bytes) : undefined].filter(Boolean).join(" · ")}
-              badge={item.needsKey ? t("assets.library.needsKey") : undefined}
+              meta={[t("assets.library.by", { author: item.author }), item.license, item.triangles ? t("assets.library.triangles", { count: item.triangles }) : undefined, item.bytes ? megabytes(item.bytes) : undefined, item.set ? t("assets.library.kit", { kit: item.set }) : undefined].filter(Boolean).join(" · ")}
+              badge={item.needsKey ? t("assets.library.needsKey") : item.byHand ? t("assets.library.byHand") : undefined}
               onClick={() => window.open(item.page, "_blank", "noreferrer")}
               action={
-                <IconButton size="sm" label={t("assets.library.get", { name: item.name })} disabled={!!getting} onClick={() => void get(item)}>
-                  {getting === item.id ? <Spinner size="sm" /> : <Download size="md" />}
-                </IconButton>
+                item.byHand ? (
+                  // Only the person can download it, signed in on its page; an agent then brings their file in, credited.
+                  <IconButton size="sm" label={t("assets.library.openPage", { name: item.name })} onClick={() => window.open(item.page, "_blank", "noreferrer")}>
+                    <ExternalLink size="md" />
+                  </IconButton>
+                ) : (
+                  <IconButton size="sm" label={t("assets.library.get", { name: item.name })} disabled={!!getting} onClick={() => void get(item)}>
+                    {getting === item.id ? <Spinner size="sm" /> : <Download size="md" />}
+                  </IconButton>
+                )
               }
             />
           ))}
