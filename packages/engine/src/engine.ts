@@ -180,7 +180,7 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
     let pageRules: PageCalls | undefined;
     const pageCalls: PageCalls = (page, entry, input) => (pageRules ? pageRules(page, entry, input) : Promise.reject(new EngineError("invalid_input", "This engine has no plugin pages")));
     const shared = { catalog, jobs, events, home, onActivity: touch, settled, onCall, onMcpClient: (client: string) => mcpClients.called(client), webDirectory: webDirectory(), routes, files, askInChat, pageCalls };
-    const gateway = new Gateway({ home, config, account, token, ...(options.fetch ? { fetch: options.fetch } : {}) });
+    const gateway = new Gateway({ home, config, account, token, log, ...(options.fetch ? { fetch: options.fetch } : {}) });
     // Pi's Tibum provider follows the account; its address follows this engine's.
     // Chats with Pi that wait start again with them, and the pages that list models read them again.
     const syncPi = () =>

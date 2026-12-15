@@ -36,7 +36,7 @@ export const FREE_PROVIDERS: FreeProvider[] = [
     baseUrl: "https://openrouter.ai/api/v1",
     free: (model) => model.endsWith(":free"),
     prefer: {
-      quality: [/nemotron-[\d.]+-super-vl/, /\/glm-[\d.]+:free$/, /nemotron-3-ultra/, /gemma-4-31b/, /nemotron/],
+      quality: [/nemotron-[\d.]+-super-vl/, /\/glm-[\d.]+:free$/, /nemotron-3-ultra/, /gemma-4-31b/, /nemotron(?!.*(embed|safety|guard|reward))/],
       fast: [/nemotron-[\d.]+-lightning/, /gemma-4-26b/, /lfm/],
       vision: [/nemotron-[\d.]+-super-vl/, /gemma-4-31b/, /gemma-4-26b/],
     },
@@ -44,7 +44,7 @@ export const FREE_PROVIDERS: FreeProvider[] = [
   {
     id: "nvidia",
     baseUrl: "https://integrate.api.nvidia.com/v1",
-    prefer: { quality: [/nemotron-[\d.]+-super-vl/, /nemotron-3-ultra/, /nemotron/], fast: [/nemotron.*(nano|lightning)/, /nemotron/], vision: [/nemotron-[\d.]+-super-vl/, /nemotron.*(vl|omni)/] },
+    prefer: { quality: [/nemotron-[\d.]+-super-vl/, /nemotron-3-ultra/, /nemotron(?!.*(embed|safety|guard|reward))/], fast: [/nemotron.*(nano|lightning)/, /nemotron(?!.*(embed|safety|guard|reward))/], vision: [/nemotron-[\d.]+-super-vl/, /nemotron.*(vl|omni)/] },
   },
   {
     id: "google",
@@ -96,15 +96,17 @@ export class FreeRouter {
   readonly #home: string;
   readonly #fetch: typeof fetch;
   readonly #now: () => number;
+  readonly #log: (message: string) => void;
   readonly #providers: FreeProvider[];
   /** Until when each provider rests. */
   readonly #resting = new Map<string, number>();
   readonly #models = new Map<string, { at: number; key: string; models: string[] }>();
 
-  constructor(options: { home: string; fetch: typeof fetch; now?: () => number; providers?: FreeProvider[] }) {
+  constructor(options: { home: string; fetch: typeof fetch; now?: () => number; providers?: FreeProvider[]; log?: (message: string) => void }) {
     this.#home = options.home;
     this.#fetch = options.fetch;
     this.#now = options.now ?? Date.now;
+    this.#log = options.log ?? (() => {});
     this.#providers = options.providers ?? FREE_PROVIDERS;
   }
 
@@ -190,6 +192,8 @@ export class FreeRouter {
       }
       // Taken: the answer goes back as it comes, saying which model answered.
       const back: Record<string, string> = { "x-tibum-route": `${provider.id}/${model}` };
+      // Which model answered, in the engine's log: a free agent's work is only as good as the model it got.
+      this.#log(`tibum-free (${kind}): ${provider.id}/${model}${tried.length ? `, after ${tried.join("; ")}` : ""}`);
       upstream.headers.forEach((value, name) => DROPPED_RESPONSE.has(name) || (back[name] = value));
       response.writeHead(upstream.status, back);
       if (!upstream.body) return void response.end();
@@ -199,6 +203,7 @@ export class FreeRouter {
       await new Promise<void>((resolve) => response.on("close", resolve));
       return;
     }
+    this.#log(`tibum-free (${kind}): no route; ${tried.join("; ")}`);
     response.writeHead(503, { "content-type": "application/json" });
     response.end(JSON.stringify({ type: "error", error: { type: "overloaded_error", message: noRoute(tried) } }));
   }

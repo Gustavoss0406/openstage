@@ -667,7 +667,10 @@ describe("gateway races, caching, quotas, errors, and LAN locality", () => {
 
 describe("Tibum Engine: the free router behind the gateway", () => {
   test("picks each provider's newest preferred model, and only OpenRouter's free ones", () => {
-    const [openrouter, , google] = FREE_PROVIDERS;
+    const [openrouter, nvidia, google] = FREE_PROVIDERS;
+    // NVIDIA lists embedding and safety models named nemotron too: never a chat route.
+    expect(pickModel(nvidia!, ["nvidia/nemotron-3.5-embed-8b", "nvidia/nemotron-3.5-content-safety", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"], "quality")).toBe("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning");
+    expect(pickModel(nvidia!, ["nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3.5-super-vl-120b-a12b"], "quality")).toBe("nvidia/nemotron-3.5-super-vl-120b-a12b");
     expect(pickModel(google!, ["models/gemini-3.6-flash", "models/gemini-3.8-flash", "models/gemini-3.8-flash-lite", "models/gemini-3.8-pro"], "quality")).toBe("gemini-3.8-flash");
     expect(pickModel(google!, ["models/gemini-3.6-flash-lite", "models/gemini-3.8-flash"], "fast")).toBe("gemini-3.6-flash-lite");
     expect(pickModel(openrouter!, ["nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-31b-it:free"], "quality")).toBe("nvidia/nemotron-3-ultra-550b-a55b:free");
