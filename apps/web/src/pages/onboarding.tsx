@@ -1,6 +1,6 @@
 // First-run 3-step setup (onboarding.tsx): Step 1 asks the language and how much the person has made games, with
-// the perched Pixel Pup; Step 2 connects AI, free keys for Tibum Engine first, then a Tibum account, an installed coding
-// agent or a paid provider's key; Step 3 picks the studio mode (Simple or Pro, suggested by step 1), which shows or
+// the perched Pixel Pup; Step 2 connects AI: the person's own coding agent first (Claude Code and Codex, then the open
+// agents, connected to their own accounts), then a Tibum account or a provider's key; Step 3 picks the studio mode (Simple or Pro, suggested by step 1), which shows or
 // hides the advanced pages. Theme and palette are in Settings › Appearance. Reopening from Settings › About runs in
 // replay mode and returns there without resetting the saved completion flag.
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
@@ -23,8 +23,8 @@ const LEVELS = ["new", "casual", "engine", "dev"] as const;
 type Level = (typeof LEVELS)[number];
 const GOALS = ["fun", "learn", "publish", "work"] as const;
 const suggestedMode = (level: Level): StudioMode => (level === "new" || level === "casual" ? "simple" : "pro");
-/** The providers whose free keys Tibum Engine routes over, in its order (packages/engine/src/router/module.ts). */
-const FREE_PROVIDERS = ["google", "groq", "openrouter", "nvidia", "zai"];
+/** The agents listed first, as the model menu does; the open ones follow. */
+const LEADING_AGENTS = ["claude", "codex"];
 
 interface AgentRow {
   name: string;
@@ -33,6 +33,9 @@ interface AgentRow {
   default: boolean;
   hidden: boolean;
   needs?: "signIn" | "key";
+  install?: { command: string; url: string; signIn: string };
+  /** It signs in from Tibum, with its own sign-in page. */
+  connects?: boolean;
 }
 
 interface ProviderRow {
@@ -92,9 +95,13 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
     heading.current?.focus({ preventScroll: true });
   }, [step]);
 
-  const installedAgents = (agents ?? []).filter((each) => each.installed && each.name !== "pi" && !each.hidden);
+  // Pi runs on a provider's key, below; the others on the person's own account.
+  const codingAgents = (agents ?? []).filter((each) => each.name !== "pi" && !each.hidden);
+  const installedAgents = codingAgents.filter((each) => each.installed);
+  const readiness = (agent: AgentRow) => (!agent.installed ? 2 : agent.needs ? 1 : 0);
+  const leadingAgents = codingAgents.filter((each) => LEADING_AGENTS.includes(each.name));
+  const openAgents = codingAgents.filter((each) => !LEADING_AGENTS.includes(each.name)).sort((a, b) => readiness(a) - readiness(b));
   const languageProviders = (providers ?? []).filter((each) => each.kinds.includes("language") && each.enabled !== false);
-  const freeProviders = FREE_PROVIDERS.flatMap((id) => languageProviders.filter((each) => each.id === id));
   const hasOwnSubscription = Boolean(user && ownModels.length > 0);
   const ready =
     hasOwnSubscription ||
@@ -112,6 +119,65 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
     } finally {
       setSaving(undefined);
     }
+  };
+
+  const connectAgent = async (name: string) => {
+    setSaving(`connect:${name}`);
+    setError(undefined);
+    try {
+      await engine.run("chat_connect", { agent: name });
+      loadConnect();
+    } catch (cause) {
+      setError(failure(cause));
+    } finally {
+      setSaving(undefined);
+    }
+  };
+
+  /** An agent's row: ready to use, to connect to the person's account, to sign in in a terminal, or to install. */
+  const agentRow = (agent: AgentRow) => {
+    const status = !agent.installed
+      ? agent.install
+        ? t("onboarding.agentGet", { command: agent.install.command })
+        : t("onboarding.agentMissing")
+      : agent.needs === "signIn"
+        ? agent.connects
+          ? t("onboarding.agentConnectHint")
+          : t("onboarding.agentSignIn", { command: agent.install?.signIn ?? "" })
+        : t("onboarding.agentReady");
+    return (
+      <div key={agent.name} className="onboarding-row">
+        <div className="onboarding-row-main">
+          <SettingsMark id={agent.name} name={agent.title} />
+          <span className="onboarding-row-copy">
+            <strong>{agent.title}</strong>
+            <small>{status}</small>
+          </span>
+        </div>
+        {!agent.installed ? (
+          agent.install ? (
+            <a className="provider-key-link" href={agent.install.url} target="_blank" rel="noreferrer">
+              {t("onboarding.howToInstall")}
+            </a>
+          ) : null
+        ) : agent.needs === "signIn" ? (
+          agent.connects ? (
+            <Button size="sm" variant="primary" disabled={saving === `connect:${agent.name}`} icon={saving === `connect:${agent.name}` ? <Spinner size="xs" /> : <LogIn size="sm" />} onClick={() => void connectAgent(agent.name)}>
+              {saving === `connect:${agent.name}` ? t("onboarding.connecting") : t("onboarding.connect")}
+            </Button>
+          ) : null
+        ) : agent.default ? (
+          <span className="onboarding-ready-tag">
+            <Check size="xs" />
+            {t("onboarding.selected")}
+          </span>
+        ) : (
+          <Button size="sm" variant="secondary" disabled={saving === `agent:${agent.name}`} onClick={() => void selectAgent(agent.name)}>
+            {saving === `agent:${agent.name}` ? <Spinner size="xs" /> : t("onboarding.useAgent")}
+          </Button>
+        )}
+      </div>
+    );
   };
 
   const saveKey = async (event: FormEvent, providerId: string) => {
@@ -153,7 +219,7 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
     onFinish();
   };
 
-  const keyRow = (provider: ProviderRow, hint?: string) => {
+  const keyRow = (provider: ProviderRow) => {
     const open = editingProvider === provider.id;
     const busy = saving === `provider:${provider.id}`;
     return (
@@ -163,7 +229,6 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
             <SettingsMark id={provider.id} name={provider.title} />
             <span className="onboarding-row-copy">
               <strong>{provider.title}</strong>
-              {hint ? <small>{hint}</small> : null}
             </span>
           </div>
           {provider.set ? (
@@ -173,11 +238,6 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
             </span>
           ) : (
             <span className="onboarding-row-actions">
-              {hint && provider.keyUrl && !open ? (
-                <a className="provider-key-link" href={provider.keyUrl} target="_blank" rel="noreferrer">
-                  {t("onboarding.getFreeKey")}
-                </a>
-              ) : null}
               <Button
                 size="sm"
                 variant={open ? "ghost" : "secondary"}
@@ -188,7 +248,7 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
                   setError(undefined);
                 }}
               >
-                {open ? t("common.cancel") : hint ? t("onboarding.pasteKey") : t("onboarding.configure")}
+                {open ? t("common.cancel") : t("onboarding.configure")}
               </Button>
             </span>
           )}
@@ -206,7 +266,7 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
   };
 
   const trimmedQuery = query.trim().toLowerCase();
-  const matchedProviders = languageProviders.filter((each) => !FREE_PROVIDERS.includes(each.id)).filter((each) => !trimmedQuery || `${each.title} ${each.id}`.toLowerCase().includes(trimmedQuery));
+  const matchedProviders = languageProviders.filter((each) => !trimmedQuery || `${each.title} ${each.id}`.toLowerCase().includes(trimmedQuery));
   const primaryProviders = trimmedQuery || showAllProviders ? matchedProviders : matchedProviders.filter((each) => each.set || POPULAR_PROVIDERS.has(each.id));
   const hiddenCount = Math.max(0, matchedProviders.length - primaryProviders.length);
 
@@ -327,25 +387,38 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
             ) : null}
 
             <div className="onboarding-connect-stack">
-              {/* 0. Free keys, which Tibum Engine routes over */}
-              <section className="onboarding-section" aria-label={t("onboarding.freeSection")}>
+              {/* 1. The person's own coding agent: the leading ones, then the open ones */}
+              <section className="onboarding-section" aria-label={t("onboarding.agentsSection")}>
                 <div className="onboarding-section-head">
-                  <span className="onboarding-section-title">{t("onboarding.freeSection")}</span>
-                  <span className="onboarding-section-note">{t("onboarding.freeNote")}</span>
+                  <span className="onboarding-section-title">{t("onboarding.agentsSection")}</span>
+                  <span className="onboarding-section-note">{t("onboarding.agentsNote")}</span>
                 </div>
-                <div className="onboarding-card onboarding-provider-card">
-                  {!providers ? (
+                {!agents ? (
+                  <div className="onboarding-card">
                     <p className="onboarding-card-status" role="status">
                       <Spinner size="sm" />
-                      {t("onboarding.loadingProviders")}
+                      {t("onboarding.loadingAgents")}
                     </p>
-                  ) : (
-                    <div className="onboarding-free-list">{freeProviders.map((provider) => keyRow(provider, t(`onboarding.freeHints.${provider.id}`)))}</div>
-                  )}
-                </div>
+                  </div>
+                ) : (
+                  <>
+                    {leadingAgents.length ? (
+                      <div className="onboarding-card" role="group" aria-label={t("onboarding.leadingAgents")}>
+                        <span className="onboarding-card-label">{t("onboarding.leadingAgents")}</span>
+                        {leadingAgents.map(agentRow)}
+                      </div>
+                    ) : null}
+                    {openAgents.length ? (
+                      <div className="onboarding-card" role="group" aria-label={t("onboarding.openAgents")}>
+                        <span className="onboarding-card-label">{t("onboarding.openAgents")}</span>
+                        {openAgents.map(agentRow)}
+                      </div>
+                    ) : null}
+                  </>
+                )}
               </section>
 
-              {/* 1. Tibum Account */}
+              {/* 2. Tibum Account */}
               <section className="onboarding-section" aria-label={t("onboarding.accountSection")}>
                 <div className="onboarding-section-head">
                   <span className="onboarding-section-title">{t("onboarding.accountSection")}</span>
@@ -389,49 +462,6 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
                   </div>
                 </div>
               </section>
-
-              {/* 2. Installed Local Coding Agents */}
-              {installedAgents.length ? (
-                <section className="onboarding-section" aria-label={t("onboarding.detectedAgents")}>
-                  <div className="onboarding-section-head">
-                    <span className="onboarding-section-title">{t("onboarding.detectedAgents")}</span>
-                  </div>
-                  <div className="onboarding-card">
-                    {installedAgents.map((agent) => (
-                      <div key={agent.name} className="onboarding-row">
-                        <div className="onboarding-row-main">
-                          <SettingsMark id={agent.name} name={agent.title} />
-                          <span className="onboarding-row-copy">
-                            <strong>{agent.title}</strong>
-                            <small>{agent.needs === "signIn" ? t("onboarding.agentSignedOut") : t("onboarding.agentReady")}</small>
-                          </span>
-                        </div>
-                        {agent.needs === "signIn" ? (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              onFinish();
-                              navigate(`/settings/agents/${encodeURIComponent(agent.name)}`);
-                            }}
-                          >
-                            {t("sidebar.signIn")}
-                          </Button>
-                        ) : agent.default ? (
-                          <span className="onboarding-ready-tag">
-                            <Check size="xs" />
-                            {t("onboarding.selected")}
-                          </span>
-                        ) : (
-                          <Button size="sm" variant="secondary" disabled={saving === `agent:${agent.name}`} onClick={() => void selectAgent(agent.name)}>
-                            {saving === `agent:${agent.name}` ? <Spinner size="xs" /> : t("onboarding.useAgent")}
-                          </Button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              ) : null}
 
               {/* 3. Model Providers for built-in Pi */}
               <section className="onboarding-section" aria-label={t("onboarding.providers")}>

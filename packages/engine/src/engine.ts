@@ -25,11 +25,10 @@ import type { AskInChat, PageCalls } from "./core/consent.ts";
 import { createEngineServer, type RouteHandler } from "./core/server.ts";
 import { openBrowser, WebAccess, webDirectory, webEntries } from "./core/web.ts";
 import { pluginShotEntry } from "./plugins/shot.ts";
-import { GATEWAY_KEY_VARIABLE, GATEWAY_PATH, Gateway, gatewayEntries } from "./gateway/module.ts";
+import { Gateway, gatewayEntries } from "./gateway/module.ts";
 import { syncTibumMedia } from "./generate/tibum.ts";
 import { TIBUM_PROVIDER } from "./providers/custom.ts";
 import { providerKeys } from "./providers/module.ts";
-import { FREE_PROVIDER, FREE_PROVIDERS, syncFreePi } from "./router/module.ts";
 import { replaceWith } from "./core/stored.ts";
 
 export { ENGINE_VERSION } from "./core/version.ts";
@@ -52,8 +51,6 @@ export interface EngineOptions {
   lanAddress?: () => string | undefined;
   /** For talking to the sign-in service; tests pass a fake. */
   fetch?: typeof fetch;
-  /** How long a free model may stay silent before the next is tried; tests shorten it. */
-  routerMs?: { streamed: number; whole: number; wait: number };
   /** Settings' defaults; by default what the package was built with. */
   defaults?: ConfigDefaults;
   /** The installed package `omg update` replaces; by default found from where the engine runs. */
@@ -182,7 +179,7 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
     let pageRules: PageCalls | undefined;
     const pageCalls: PageCalls = (page, entry, input) => (pageRules ? pageRules(page, entry, input) : Promise.reject(new EngineError("invalid_input", "This engine has no plugin pages")));
     const shared = { catalog, jobs, events, home, onActivity: touch, settled, onCall, onMcpClient: (client: string) => mcpClients.called(client), webDirectory: webDirectory(), routes, files, askInChat, pageCalls };
-    const gateway = new Gateway({ home, config, account, token, log, ...(options.fetch ? { fetch: options.fetch } : {}), ...(options.routerMs ? { routerMs: options.routerMs } : {}) });
+    const gateway = new Gateway({ home, config, account, token, ...(options.fetch ? { fetch: options.fetch } : {}) });
     // Pi's Tibum provider follows the account; its address follows this engine's.
     // Chats with Pi that wait start again with them, and the pages that list models read them again.
     const syncPi = () =>
@@ -196,15 +193,7 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
         .catch((cause: unknown) => log(`Tibum's models for Pi: ${cause instanceof Error ? cause.message : String(cause)}`));
     // `omg gen`'s Tibum models follow the account too.
     const syncMedia = () => syncTibumMedia(catalog, gateway).catch((cause: unknown) => log(`Tibum's media models: ${cause instanceof Error ? cause.message : String(cause)}`));
-    // Pi's Tibum Engine provider follows the person's free keys, signed in or not.
-    const syncFree = () => {
-      if (!syncFreePi(gateway.router, home, url, GATEWAY_PATH, GATEWAY_KEY_VARIABLE)) return;
-      providerKeys(home).changed(FREE_PROVIDER);
-      events.publish("providers.changed", { provider: FREE_PROVIDER });
-    };
-    providerKeys(home).onChange((id) => id !== FREE_PROVIDER && FREE_PROVIDERS.some((provider) => provider.id === id) && syncFree());
     const refreshModels = async () => {
-      syncFree();
       await Promise.all([syncPi(), syncMedia()]);
     };
     account.onChange.push(({ user, previous, switched }) => {

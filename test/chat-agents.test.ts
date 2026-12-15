@@ -1704,7 +1704,7 @@ describe("ACP agent", () => {
     await engine.close();
     await start();
     const agent = async () => ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents.find((each) => each.name === "fake");
-    expect(await agent()).toMatchObject({ signedIn: false, needs: "signIn" });
+    expect(await agent()).toMatchObject({ signedIn: false, needs: "signIn", connects: true });
     const connected = await client.run("chat_connect", { agent: "fake", timeout: 30 });
     expect(connected).toMatchObject({ text: "Fake ACP is connected (Fake Free).", data: { agent: "fake", signedIn: true, authDetail: "Fake Free" } });
     // Only its own flow is used (never the terminal one), and the account's email isn't passed on.
@@ -1839,7 +1839,7 @@ test("omg chat agents says which agents are here and their versions; chat.agent 
     expect((listed.data as { agents: unknown[] }).agents).toEqual([
       { name: "claude", title: "Claude Code", installed: true, hidden: false, default: true, version: "2.9.0 (Claude Code)", install: expect.objectContaining({ signIn: "claude auth login" }), signedIn: true, account: "pat@example.com", authDetail: "Max", program: process.execPath, programSet: null, programFixed: false, identifyAsTibum: true },
       { name: "codex", title: "Codex", installed: true, hidden: false, default: false, version: "codex-cli 0.130.0", install: expect.objectContaining({ signIn: expect.any(String) }), signedIn: true, authDetail: "ChatGPT", program: process.execPath, programSet: null, programFixed: false },
-      { name: "other", title: "Other", installed: false, hidden: false, default: false, install: expect.any(Object), program: null, programSet: null, programFixed: false },
+      { name: "other", title: "Other", installed: false, hidden: false, default: false, install: expect.any(Object), connects: true, program: null, programSet: null, programFixed: false },
     ]);
     expect(listed.text.split("\n")[0]).toBe("claude  Claude Code  2.9.0 (Claude Code)  (new chats)");
     expect(listed.text.split("\n")[2]).toMatch(/^other   Other  not installed: /);

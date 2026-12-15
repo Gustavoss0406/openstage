@@ -70,8 +70,6 @@ export const PROVIDERS: ProviderSpec[] = [
   { id: "xai", title: "xAI", kinds: ["language"], keyUrl: "https://console.x.ai", pi: { provider: "xai", env: "XAI_API_KEY", api: "openai-responses", defaultUrl: "https://api.x.ai/v1" } },
   { id: "mistral", title: "Mistral", kinds: ["language"], keyUrl: "https://console.mistral.ai/api-keys", pi: { provider: "mistral", env: "MISTRAL_API_KEY", api: "openai-completions", defaultUrl: "https://api.mistral.ai/v1" } },
   { id: "groq", title: "Groq", kinds: ["language"], keyUrl: "https://console.groq.com/keys", pi: { provider: "groq", env: "GROQ_API_KEY", api: "openai-completions", defaultUrl: "https://api.groq.com/openai/v1" } },
-  { id: "nvidia", title: "NVIDIA (Nemotron)", kinds: ["language"], keyUrl: "https://build.nvidia.com/settings/api-keys", pi: { provider: "nvidia", env: "NVIDIA_API_KEY", api: "openai-completions", defaultUrl: "https://integrate.api.nvidia.com/v1" } },
-  { id: "zai", title: "Z.ai (GLM)", kinds: ["language"], keyUrl: "https://z.ai/manage-apikey/apikey-list", pi: { provider: "zai", env: "ZAI_API_KEY", api: "openai-completions", defaultUrl: "https://api.z.ai/api/paas/v4" } },
   { id: "moonshot", title: "Moonshot AI (Kimi)", kinds: ["language"], keyUrl: "https://platform.moonshot.ai/console/api-keys", pi: { provider: "moonshotai", env: "MOONSHOT_API_KEY", api: "openai-completions", defaultUrl: "https://api.moonshot.ai/v1" } },
 ];
 

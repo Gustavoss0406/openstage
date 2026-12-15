@@ -509,7 +509,7 @@ export function chatModule(options: ChatOptions): EngineModule {
               const program = driver?.program ? { program: installed ? driver.program() : null, programSet: programs[name] ?? null, programFixed: programFromEnv(name) } : {};
               const client = name === "claude" ? { identifyAsTibum: chats.identifyClaudeAsTibum } : {};
               const authInfo = auth ? { signedIn: auth.signedIn, ...(auth.account ? { account: auth.account } : {}), ...(auth.detail ? { authDetail: auth.detail } : {}) } : {};
-              return { name, title: titleOf(name), installed, hidden: hidden.has(name), ...(version ? { version } : {}), ...(driver?.install ? { install: driver.install } : {}), ...(needs ? { needs } : {}), ...authInfo, ...program, ...client };
+              return { name, title: titleOf(name), installed, hidden: hidden.has(name), ...(version ? { version } : {}), ...(driver?.install ? { install: driver.install } : {}), ...(needs ? { needs } : {}), ...(driver?.signIn ? { connects: true } : {}), ...authInfo, ...program, ...client };
             }),
           );
           // The default once every agent has said whether it is signed in: one asked later may change it.

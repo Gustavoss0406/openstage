@@ -12,8 +12,7 @@ import { Config } from "../packages/engine/src/core/config.ts";
 import { Gateway, gatewayEntries, TIBUM_MEDIA_FILE, ownModels, parseRetryAfterMs, relayError } from "../packages/engine/src/gateway/module.ts";
 import { syncTibumMedia } from "../packages/engine/src/generate/tibum.ts";
 import { TIBUM_PROVIDER, piProvider } from "../packages/engine/src/providers/custom.ts";
-import { piHasKey, providerKeys } from "../packages/engine/src/providers/module.ts";
-import { FREE_PROVIDER, FREE_PROVIDERS, geminiBody, pickModel } from "../packages/engine/src/router/module.ts";
+import { piHasKey } from "../packages/engine/src/providers/module.ts";
 import { fakeCloud, FAKE_USER, RELAY_MODELS, type FakeCloud } from "./fakes.ts";
 
 let home: string;
@@ -662,123 +661,5 @@ describe("gateway races, caching, quotas, errors, and LAN locality", () => {
     expect(openedUrls).toEqual([]);
     expect(remoteCheckout.data).toMatchObject({ opened: false });
     expect(remoteBilling.data).toMatchObject({ opened: false });
-  });
-});
-
-describe("Tibum Engine: the free router behind the gateway", () => {
-  test("picks each provider's newest preferred model, and only OpenRouter's free ones", () => {
-    const [openrouter, nvidia, google] = FREE_PROVIDERS;
-    // NVIDIA lists embedding and safety models named nemotron too: never a chat route.
-    expect(pickModel(nvidia!, ["nvidia/nemotron-3.5-embed-8b", "nvidia/nemotron-3.5-content-safety", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"], "quality")).toBe("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning");
-    expect(pickModel(nvidia!, ["nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3.5-super-vl-120b-a12b"], "quality")).toBe("nvidia/nemotron-3.5-super-vl-120b-a12b");
-    // tibum-free-deep: Ultra where there is one, else the provider's best; groq has no deep list and uses quality's.
-    expect(pickModel(nvidia!, ["nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3.5-super-vl-120b-a12b"], "deep")).toBe("nvidia/nemotron-3-ultra-550b-a55b");
-    expect(pickModel(FREE_PROVIDERS[3]!, ["openai/gpt-oss-120b", "openai/gpt-oss-20b"], "deep")).toBe("openai/gpt-oss-120b");
-    expect(pickModel(google!, ["models/gemini-3.6-flash", "models/gemini-3.8-flash", "models/gemini-3.8-flash-lite", "models/gemini-3.8-pro"], "quality")).toBe("gemini-3.8-flash");
-    expect(pickModel(google!, ["models/gemini-3.6-flash-lite", "models/gemini-3.8-flash"], "fast")).toBe("gemini-3.6-flash-lite");
-    expect(pickModel(openrouter!, ["nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-31b-it:free"], "quality")).toBe("nvidia/nemotron-3-ultra-550b-a55b:free");
-    expect(pickModel(openrouter!, ["nvidia/nemotron-3-ultra-550b-a55b"], "quality")).toBeUndefined();
-    // Nemotron Super VL first, then a numbered GLM (not the moving ~latest alias); a picture needs a model that sees.
-    const listed = ["~z-ai/glm-latest:free", "z-ai/glm-5.3:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free"];
-    expect(pickModel(openrouter!, listed, "quality")).toBe("nvidia/nemotron-3.5-super-vl:free");
-    expect(pickModel(openrouter!, listed.filter((model) => !model.includes("super-vl")), "quality")).toBe("z-ai/glm-5.3:free");
-    expect(pickModel(openrouter!, listed.filter((model) => !model.includes("super-vl")), "vision")).toBe("google/gemma-4-31b-it:free");
-    // Gemini refuses fields OpenAI takes, and a picture in a tool's answer: the pictures of a run of answers follow it
-    // in one of the person's.
-    const picture = { type: "image_url", image_url: { url: "data:image/png;base64,AA==" } };
-    // A call made by another provider's model has no thought signature: it gets Gemini's placeholder; one that has
-    // its own keeps it.
-    const own = { id: "b", extra_content: { google: { thought_signature: "real" } } };
-    const call = { role: "assistant", content: null, tool_calls: [{ id: "a" }, own] };
-    const signedCall = { ...call, tool_calls: [{ id: "a", extra_content: { google: { thought_signature: "skip_thought_signature_validator" } } }, own] };
-    expect(google!.adapt!({ model: "tibum-free", stream: true, store: false, prompt_cache_key: "s", metadata: {}, messages: [{ role: "user", content: "look" }, call, { role: "tool", tool_call_id: "a", content: [{ type: "text", text: "Read a.png" }, picture] }, { role: "tool", tool_call_id: "b", content: "no picture" }, { role: "assistant", content: "seen" }] })).toEqual({ model: "tibum-free", stream: true, messages: [
-      { role: "user", content: "look" },
-      signedCall,
-      { role: "tool", tool_call_id: "a", content: [{ type: "text", text: "Read a.png" }, { type: "text", text: "(Its picture follows in the next message.)" }] },
-      { role: "tool", tool_call_id: "b", content: "no picture" },
-      { role: "user", content: [{ type: "text", text: "The pictures the tools above returned:" }, picture] },
-      { role: "assistant", content: "seen" },
-    ] });
-    expect(geminiBody({ model: "m" })).toEqual({ model: "m" });
-  });
-
-  test("signed out, tibum-free answers from the person's own free keys, moving past a rate-limited provider and resting it", async () => {
-    const calls: string[] = [];
-    const sent: unknown[] = [];
-    const fake = (async (input: string | URL | Request, init?: RequestInit) => {
-      const url = String(input);
-      calls.push(`${init?.method ?? "GET"} ${url}`);
-      if (url.startsWith("https://generativelanguage.googleapis.com/v1beta/openai/models")) return Response.json({ data: [{ id: "models/gemini-3.6-flash" }, { id: "models/gemini-3.8-flash" }] });
-      if (url.startsWith("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")) return new Response("slow down", { status: 429, headers: { "retry-after": "60" } });
-      if (url.startsWith("https://api.groq.com/openai/v1/models")) return Response.json({ data: [{ id: "openai/gpt-oss-20b" }, { id: "openai/gpt-oss-120b" }, { id: "qwen/qwen3-32b" }] });
-      if (url.startsWith("https://api.groq.com/openai/v1/chat/completions")) {
-        expect(new Headers(init?.headers).get("authorization")).toBe("Bearer groq-key");
-        const asked = String(init?.body);
-        if (asked.includes("broken") && asked.includes("gpt-oss-120b")) return new Response("down", { status: 500 });
-        if (asked.includes("malformed")) return new Response("bad request", { status: 400 });
-        // Takes the request and says nothing, as NVIDIA's free endpoints sometimes do for minutes.
-        if (asked.includes("hush") && asked.includes("gpt-oss-20b")) return new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal?.reason)));
-        sent.push(JSON.parse(String(init?.body)));
-        // What Groq says of its limits: no requests left until a second from now, or 40 tokens a minute.
-        const limits: Record<string, string> = asked.includes("spent") ? { "x-ratelimit-remaining-requests": "0", "x-ratelimit-reset-requests": "1s" } : asked.includes("tight") ? { "x-ratelimit-limit-tokens": "40" } : {};
-        return new Response("data: hi\n\ndata: [DONE]\n\n", { status: 200, headers: { "content-type": "text/event-stream", ...limits } });
-      }
-      return new Response("unexpected", { status: 500 });
-    }) as typeof fetch;
-    engine = await startEngine({ home, modules: [], fetch: fake, routerMs: { streamed: 300, whole: 300, wait: 2000 } });
-    expect(piProvider(home, FREE_PROVIDER)).toBeUndefined();
-    const none = await ask("/chat/completions", { body: { model: "tibum-free", messages: [] } });
-    expect(none.status).toBe(503);
-    expect(((await none.json()) as { error: { message: string } }).error.message).toContain("Settings → Providers");
-
-    providerKeys(home).set("google", "google-key");
-    providerKeys(home).set("groq", "groq-key");
-    expect(piProvider(home, FREE_PROVIDER)).toMatchObject({ name: "Tibum Engine", api: "openai-completions", models: [{ id: "tibum-free", input: ["text", "image"] }, { id: "tibum-free-fast", input: ["text", "image"] }, { id: "tibum-free-deep", input: ["text", "image"] }] });
-    const first = await ask("/chat/completions", { body: { model: "tibum-free", stream: true, messages: [{ role: "user", content: "oi" }] } });
-    expect(first.status).toBe(200);
-    expect(first.headers.get("x-tibum-route")).toBe("groq/openai/gpt-oss-120b");
-    expect(await first.text()).toBe("data: hi\n\ndata: [DONE]\n\n");
-    expect(sent[0]).toMatchObject({ model: "openai/gpt-oss-120b", stream: true, messages: [{ role: "user", content: "oi" }] });
-
-    // Google said to wait 60 s: the next request goes straight to Groq, with each list read once.
-    const second = await ask("/chat/completions", { body: { model: "tibum-free-fast", messages: [] } });
-    expect(second.headers.get("x-tibum-route")).toBe("groq/openai/gpt-oss-20b");
-    expect(calls.filter((call) => call.includes("generativelanguage") && call.includes("chat/completions"))).toHaveLength(1);
-    expect(calls.filter((call) => call.endsWith("/models"))).toHaveLength(2);
-
-    // A screenshot in the conversation wants a model that sees pictures, and Groq's list has none: a model that reads
-    // answers without it, told why, rather than none.
-    const picture = await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: [{ type: "text", text: "and this?" }, { type: "image_url", image_url: { url: "data:image/png;base64,AA==" } }] }] } });
-    expect(picture.headers.get("x-tibum-route")).toBe("groq/openai/gpt-oss-120b");
-    expect(sent.at(-1)).toMatchObject({ messages: [{ role: "user", content: [{ type: "text", text: "and this?" }, { type: "text", text: expect.stringContaining("no free model that sees pictures is available right now") }] }] });
-
-    // One model failing on its own rests alone: the provider's next model answers, and the provider stays.
-    const broken = await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: "broken" }] } });
-    expect(broken.headers.get("x-tibum-route")).toBe("groq/qwen/qwen3-32b");
-    // A request a provider won't take rests nobody: the next request is answered there.
-    expect((await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: "malformed" }] } })).status).toBe(503);
-    expect((await ask("/chat/completions", { body: { model: "tibum-free-fast", messages: [] } })).headers.get("x-tibum-route")).toBe("groq/openai/gpt-oss-20b");
-    // A model that takes the request and stays silent is let go, and rests: the next provider is asked, and later
-    // requests go to the provider's other models.
-    const hushed = await ask("/chat/completions", { body: { model: "tibum-free-fast", stream: true, messages: [{ role: "user", content: "hush" }] } });
-    expect(hushed.status).toBe(503);
-    expect(((await hushed.json()) as { error: { message: string } }).error.message).toContain("groq/openai/gpt-oss-20b: no answer in 0 s");
-    expect((await ask("/chat/completions", { body: { model: "tibum-free-fast", messages: [] } })).headers.get("x-tibum-route")).toBe("groq/qwen/qwen3-32b");
-    // Groq refuses the reasoning another model wrote in an earlier answer: it never gets it.
-    await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: "oi" }, { role: "assistant", content: "Olá", reasoning_content: "thinking" }, { role: "user", content: "e aí" }] } });
-    expect((sent.at(-1) as { messages: unknown[] }).messages[1]).toEqual({ role: "assistant", content: "Olá" });
-    // A provider that says it has no requests left rests until they come back, before it answers 429; with every
-    // provider resting, a request waits for the first one back (Groq, in a second; Google rests a minute) and is answered.
-    await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: "spent" }] } });
-    const before = Date.now();
-    const waited = await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: "later" }] } });
-    // (its gpt-oss-120b still rests from failing above, so its next model answers)
-    expect(waited.headers.get("x-tibum-route")).toBe("groq/qwen/qwen3-32b");
-    expect(Date.now() - before).toBeGreaterThanOrEqual(900);
-    // A request bigger than all a provider takes in a minute isn't sent there: it would only be refused.
-    await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: "tight" }] } });
-    const big = await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: "x".repeat(400) }] } });
-    expect(big.status).toBe(503);
-    expect(((await big.json()) as { error: { message: string } }).error.message).toContain("is more than its 40 tokens a minute");
   });
 });

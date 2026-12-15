@@ -5514,6 +5514,14 @@ a:not(:where(.markdown-content, .assistant-message, .user-message, .skill-markdo
   letter-spacing: 0.02em;
 }
 
+/* Leading, then open: the agents' two groups, each in its own card. */
+.onboarding-card-label {
+  display: block;
+  padding: var(--space-2) var(--space-4) 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+}
+
 .onboarding-section-note {
   color: var(--color-text-tertiary);
   font-size: var(--text-xs);
