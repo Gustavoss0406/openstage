@@ -9,7 +9,8 @@ import os from "node:os";
 import path from "node:path";
 import { Type } from "typebox";
 import { importModel } from "../character/import.ts";
-import { readGlb, sceneBounds } from "../character/glb.ts";
+import { settle } from "../character/workshop.ts";
+import { readGlb, sceneBounds, writeGlb } from "../character/glb.ts";
 import { defineEntry, requireLocal } from "../core/entry.ts";
 import { EngineError } from "../core/errors.ts";
 import type { EngineModule } from "../core/module.ts";
@@ -270,6 +271,7 @@ export function assetsModule(): EngineModule {
           id: Type.String({ minLength: 3, maxLength: 200, description: "The id omg assets search gave: polyhaven:…, sketchfab:…, openverse:sound:…" }),
           name: Type.Optional(Type.String({ minLength: 1, maxLength: 60, pattern: "^[\\w][\\w .-]*$", description: "The file's name; the asset's when left out" })),
           resolution: Type.Optional(Type.Union([Type.Literal("1k"), Type.Literal("2k"), Type.Literal("4k")], { description: "Poly Haven texture size (1k)" })),
+          height: Type.Optional(Type.Number({ exclusiveMinimum: 0, maximum: 1000, description: "A model's height in metres; as the library made it when left out" })),
           maxMb: Type.Optional(Type.Number({ exclusiveMinimum: 0, maximum: 2000, description: `Refuse a file larger than this (${MAX_MB})` })),
         }),
         async run(input, context) {
@@ -328,6 +330,19 @@ export function assetsModule(): EngineModule {
             const { preview: _, bytes: __, kind: ___, ...kept } = openverseFound(kind, item);
             credit = kept;
           }
+          let size = "";
+          let hint = "";
+          if (extension === "glb") {
+            // Standing on the ground at the origin, like every model Tibum places.
+            const glb = readGlb(bytes, credit.name);
+            settle(glb, input.height !== undefined ? { height: input.height } : {});
+            bytes = writeGlb(glb);
+            const { min, max: top } = sceneBounds(glb);
+            const sides = [top.x - min.x, top.y - min.y, top.z - min.z].map((value) => Math.round(value * 100) / 100);
+            size = ` ${sides.join(" × ")} m (wide, tall, deep), standing at the origin;`;
+            const tallest = Math.max(...sides);
+            if (input.height === undefined && (tallest > 50 || tallest < 0.05)) hint = ` It is ${tallest} m: get it again with --height <metres> if that isn't its real size.`;
+          }
           const file = path.join(root, LIBRARY, `${slug(input.name ?? credit.name)}.${extension}`);
           await writeAtomicAsync(file, bytes);
           const shown = relative(root, file);
@@ -335,14 +350,9 @@ export function assetsModule(): EngineModule {
           const stored = parseStored<Credits>(readText(creditsFile), { version: 1, assets: {} }, creditsOf);
           refuseUnreadable(stored, CREDITS);
           await writeStoredAsync(creditsFile, { version: 1, assets: { ...stored.value.assets, [shown]: credit } });
-          let size = "";
-          if (extension === "glb") {
-            const { min, max: top } = sceneBounds(readGlb(bytes, shown));
-            size = ` ${[top.x - min.x, top.y - min.y, top.z - min.z].map((value) => Math.round(value * 100) / 100).join(" × ")} m (wide, tall, deep), its bottom at y ${Math.round(min.y * 100) / 100};`;
-          }
           return {
             text: [
-              `${shown}:${size} ${attribution(credit)}.`,
+              `${shown}:${size} ${attribution(credit)}.${hint}`,
               extension === "glb" ? `Next: omg model look ${shown}, then make it fit: omg model edit ${shown} --height <metres> (and --paint, --turn); a humanoid: omg character rig ${shown}; then omg scene add ${shown}.` : `Use it from the game as ${shown}, copied in with the game's files.`,
             ].join("\n"),
             data: { file: shown, credit, bytes: bytes.byteLength },

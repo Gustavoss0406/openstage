@@ -82,6 +82,28 @@ const pairs = (values: string[] | undefined, flag: string) =>
     return [value.slice(0, split).trim(), value.slice(split + 1).trim()] as const;
   });
 
+/**
+ * Stands a model on the ground at the origin, turned by `turn` degrees and `height` metres tall when given: one node
+ * above everything holds the change, so the parts stay as they were.
+ */
+export function settle(glb: Glb, { height, turn = 0 }: { height?: number; turn?: number } = {}): void {
+  const { json } = glb;
+  const scene = json.scenes![json.scene ?? 0]!;
+  json.nodes = [...(json.nodes ?? []), { name: "tibum_model", children: scene.nodes ?? [] }];
+  scene.nodes = [json.nodes.length - 1];
+  const top = json.nodes.at(-1)!;
+  const turning = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (turn * Math.PI) / 180);
+  top.matrix = new Matrix4().makeRotationFromQuaternion(turning).toArray();
+  const { min, max } = sceneBounds(glb);
+  const scale = height !== undefined ? height / Math.max(max.y - min.y, 1e-9) : 1;
+  const shift = new Vector3(-(min.x + max.x) / 2, -min.y, -(min.z + max.z) / 2).multiplyScalar(scale);
+  top.matrix = new Matrix4()
+    .compose(shift, new Quaternion(), new Vector3(scale, scale, scale))
+    .multiply(new Matrix4().makeRotationFromQuaternion(turning))
+    .toArray()
+    .map((value) => Math.round(value * 1e6) / 1e6);
+}
+
 export function workshopEntries({ open, lock }: { open: (cwd: string | undefined, given: string) => Promise<{ root: string; file: string; name: string; glb: Glb }>; lock: <T>(key: string, run: () => Promise<T>) => Promise<T> }) {
   const card = (name: string, glb: Glb) => {
     const seen = describeModel(glb);
@@ -172,21 +194,7 @@ export function workshopEntries({ open, lock }: { open: (cwd: string | undefined
             compactGlb(glb);
           }
           if (input.height !== undefined || input.turn !== undefined) {
-            // One node above everything holds the change, so the parts stay as they were.
-            const scene = json.scenes![json.scene ?? 0]!;
-            json.nodes!.push({ name: "tibum_model", children: scene.nodes ?? [] });
-            scene.nodes = [json.nodes!.length - 1];
-            const top = json.nodes!.at(-1)!;
-            const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), ((input.turn ?? 0) * Math.PI) / 180);
-            top.matrix = new Matrix4().makeRotationFromQuaternion(turn).toArray();
-            const { min, max } = sceneBounds(glb);
-            const scale = input.height !== undefined ? input.height / Math.max(max.y - min.y, 1e-9) : 1;
-            const shift = new Vector3(-(min.x + max.x) / 2, -min.y, -(min.z + max.z) / 2).multiplyScalar(scale);
-            top.matrix = new Matrix4()
-              .compose(shift, new Quaternion(), new Vector3(scale, scale, scale))
-              .multiply(new Matrix4().makeRotationFromQuaternion(turn))
-              .toArray()
-              .map((value) => Math.round(value * 1e6) / 1e6);
+            settle(glb, input);
             if (input.height !== undefined) done.push(`${input.height} m tall`);
             if (input.turn) done.push(`turned ${input.turn}°`);
           }
