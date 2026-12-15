@@ -58,7 +58,8 @@ Everything else on screen comes the same way, not drawn in code: enemies,
 coins, keys, crates, tiles (a grass block or a stone wall seen from the front
 is a tile), trees and clouds for the background. A model with no clips draws
 one still frame; search for it by what it is and its style ("low poly gold
-coin", "stylized tree"). Draw every sprite of a game at the same `--pixel` so
+coin", "stylized tree"). A flat thing (a coin, a sign, a flag) is drawn from
+the front (`--view front`): from the side it is a thin line. Draw every sprite of a game at the same `--pixel` so
 they belong together.
 
 ## Make it look good
@@ -70,8 +71,10 @@ library search that gives it. Then build to that plan.
 
 - One style: every model from the same kind of search ("low poly …"), checked
   in its preview; a realistic rock beside a cartoon knight looks broken.
-- Frame the action: in 2D the player is about an eighth of the screen's
-  height and the ground fills the bottom; in 3D the camera follows from behind
+- Frame the action: in 2D the level fills the screen (Phaser's
+  `scale: { mode: Phaser.Scale.FIT }` or a camera zoom, never a strip with
+  empty space below), the player is about an eighth of the screen's height,
+  standing on the ground, and the ground fills the bottom; in 3D the camera follows from behind
   and above, the player about a fifth of the screen's height, the goal or the
   way forward in view.
 - No empty space: a 2D sky gets a gradient and background layers (hills,
@@ -101,7 +104,8 @@ text drawn into the game:
 
 Then look: after `omg play`, open its screenshots and check each point above.
 A game whose screenshot shows plain shapes, an empty sky or ground, a tiny or
-cut-off player, or unreadable text isn't done.
+cut-off player, a thing drawn as a thin line, or unreadable text isn't done;
+nor is a platformer whose `Level:` line says anything but beatable.
 
 ## Generate assets
 
