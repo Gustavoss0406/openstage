@@ -24,7 +24,41 @@ words joined with `_` (`omg gen image` is `gen_image`, `omg job wait` is
    command's arguments, defaults and risk. Read it before the first use of a
    command instead of guessing flags.
 
-## Make assets
+## Models, sounds and pictures from open libraries
+
+Don't draw models in code. Find one: `omg assets search "<what>"` asks Poly
+Haven and Sketchfab for models (`--kind sound|picture` asks Openverse), each
+with its author, license, size and a preview picture to look at. Pick the one
+closest to what the person asked, in the game's style, then `omg assets get
+<id>`: it lands in `.tibum/media/library/` as one .glb, standing on the
+ground (`--height` sets its size), credited with its author and license (a CC
+BY one also gets a line in the game's `CREDITS.md`).
+Sketchfab needs the person's own token (`omg assets key sketchfab`); ask them
+for it, or use Poly Haven. Then adapt it as below, rig a humanoid with `omg
+character rig`, and put it in with `omg scene add`. Adapt it before adding it:
+`scene add` copies it into the game's `models/` once, so a model already in
+the scene is changed there (`omg model edit models/<name>.glb`).
+
+Mind the weight: `--max-triangles` keeps a search under a budget (about
+20,000 for a prop, 60,000 for a character, 200,000 for a big piece of
+scenery); a whole scene under a million triangles runs on phones. A model
+that is right but heavy: `omg model edit <file.glb> --triangles 40000`, then
+look at it.
+
+A 2D game gets its sprites the same way: find a 3D model, prepare it if it is
+a humanoid (`omg character rig`, `omg character prepare` for Tibum's clips),
+then `omg model sprites <file.glb> --clips idle --clips walk --clips jump`
+draws a sprite sheet from the side (`--pixel 64` for pixel art, `--tilt` for
+top-down) into `assets/sprites/`, with a .json of each clip's frames for
+Phaser's spritesheet loader. Look at the sheet before using it: pick a model
+whose colours read on the game's background (a black-armoured knight is a dark
+blot on a bright sky), and one whose look fits the game's style.
+
+## Generate assets
+
+Only for what the open libraries (above) don't have. If generation fails, is
+rate-limited or has no credits, don't wait and retry in a loop: go back to
+the libraries, or tell the person what is missing.
 
 - See what will be used: `omg models image` (also `audio`, `video`, `3d`). Pick a different model only when the person asks or the
   default can't do the job.
@@ -128,7 +162,9 @@ Hang things on any prepared character with `omg character attach <hero.glb>
 `rightFoot`; `--size`, `--offset`, `--turn`); `omg character detach` takes
 them off.
 
-Making one from a picture:
+Getting one: find it in the open libraries first (`omg assets search
+"knight"`, then `omg assets get <id>`), and go on from step 3. Only when none
+fits, make one from a picture:
 
 1. A reference picture: the whole character from the front in a strict
    T-pose (shoulders and hips level, arms straight out at shoulder height,
@@ -155,36 +191,6 @@ Making one from a picture:
    another prepared character's.
 7. `omg scene add <hero.glb> --clip idle`; in code, play clips by name with an
    `AnimationMixer`, and attach things to the socket bones by name.
-
-## Models, sounds and pictures from open libraries
-
-Don't draw models in code. Find one: `omg assets search "<what>"` asks Poly
-Haven and Sketchfab for models (`--kind sound|picture` asks Openverse), each
-with its author, license, size and a preview picture to look at. Pick the one
-closest to what the person asked, in the game's style, then `omg assets get
-<id>`: it lands in `.tibum/media/library/` as one .glb, standing on the
-ground (`--height` sets its size), credited with its author and license (a CC
-BY one also gets a line in the game's `CREDITS.md`).
-Sketchfab needs the person's own token (`omg assets key sketchfab`); ask them
-for it, or use Poly Haven. Then adapt it as below, rig a humanoid with `omg
-character rig`, and put it in with `omg scene add`. Adapt it before adding it:
-`scene add` copies it into the game's `models/` once, so a model already in
-the scene is changed there (`omg model edit models/<name>.glb`).
-
-Mind the weight: `--max-triangles` keeps a search under a budget (about
-20,000 for a prop, 60,000 for a character, 200,000 for a big piece of
-scenery); a whole scene under a million triangles runs on phones. A model
-that is right but heavy: `omg model edit <file.glb> --triangles 40000`, then
-look at it.
-
-A 2D game gets its sprites the same way: find a 3D model, prepare it if it is
-a humanoid (`omg character rig`, `omg character prepare` for Tibum's clips),
-then `omg model sprites <file.glb> --clips idle --clips walk --clips jump`
-draws a sprite sheet from the side (`--pixel 64` for pixel art, `--tilt` for
-top-down) into `assets/sprites/`, with a .json of each clip's frames for
-Phaser's spritesheet loader. Look at the sheet before using it: pick a model
-whose colours read on the game's background (a black-armoured knight is a dark
-blot on a bright sky), and one whose look fits the game's style.
 
 ## Adapting a model
 
