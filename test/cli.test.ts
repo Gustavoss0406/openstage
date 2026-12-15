@@ -814,6 +814,11 @@ describe("with the engine", () => {
     expect(phaser("play", "--settle", "100", "--path", "/small.html", "--width", "1000", "--height", "600").stdout).toContain(
       "Look: the game's canvas covers 8% of the 1000 × 600 window: make it fill the window and follow its size.\nLook: the last screenshot is 100% one colour: a blank screen, only sky or floor, or a camera looking at nothing. Look at it.",
     );
+    // A game that reports its player, whose player doesn't move while keys are held: measured from that state.
+    writeFileSync(path.join(home, "phaser-game/stuck.html"), "<script>window.__TIBUM_PLAYTEST__ = () => ({ player: { x: 3, y: 0.5, z: -2 } });</script>");
+    expect(phaser("play", "--settle", "100", "--path", "/stuck.html", "--step", "hold right 200").stdout).toContain(
+      "Look: the player stayed at 3, 0.5, -2 while keys were held: moving doesn't work, or the game hadn't started (a title screen waiting for a click or a key?).",
+    );
     // A platformer's level is proved beatable, or not, from its own map and movement: a 3-block wall where a jump rises 2.5.
     const withLevel = (wall: number) => {
       const rows = ["          ", "          ", "     #    ", "     #    ", "     #    ", "##########"].map((row, at) => (at < 5 - wall ? row.replace("#", " ") : row));

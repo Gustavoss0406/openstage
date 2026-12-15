@@ -173,6 +173,27 @@ export interface PlayReport {
  * covering little of the window (a default 300 × 150 one, a fixed size never fitted), and a screenshot of nearly one
  * colour (a blank page, only sky, a camera pointing at nothing).
  */
+/** What the game put in `window.__TIBUM_PLAYTEST__`: a function, an object with snapshot() (Tibum's playtest bridge, and the SDK's room client), or the state itself. */
+function stateOf(page: Page): Promise<unknown> {
+  return page.evaluate(() => {
+    const hook = (globalThis as unknown as { __TIBUM_PLAYTEST__?: unknown }).__TIBUM_PLAYTEST__;
+    const snapshot = typeof hook === "object" && hook !== null ? (hook as { snapshot?: unknown }).snapshot : undefined;
+    const value = typeof hook === "function" ? (hook as () => unknown)() : typeof snapshot === "function" ? (snapshot as () => unknown).call(hook) : hook;
+    return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+  });
+}
+
+/** The player's place, when the game reported the same one before keys were held and at the end. */
+function stayed(before: unknown, after: unknown): string | undefined {
+  const place = (state: unknown) => {
+    const player = (state as { player?: Record<string, unknown> } | null | undefined)?.player;
+    const axes = ["x", "y", "z"].filter((axis) => typeof player?.[axis] === "number");
+    return axes.length >= 2 ? axes.map((axis) => Math.round((player![axis] as number) * 100) / 100).join(", ") : undefined;
+  };
+  const from = place(before);
+  return from !== undefined && from === place(after) ? from : undefined;
+}
+
 async function lookAt(page: Page, screenshot: string, width: number, height: number): Promise<string[]> {
   const found: string[] = [];
   const canvas = await withTimeout(
@@ -354,8 +375,11 @@ export async function play(options: PlayOptions): Promise<PlayReport> {
       report.screenshots.push(file);
       await pages[player - 1]!.screenshot({ path: file });
     };
+    // Where the game says its player is when keys are first held, to tell at the end whether holding them moved it.
+    let heldFrom: unknown;
     for (const [index, step] of options.steps.entries()) {
       if (options.signal.aborted) throw new EngineError("cancelled", "Playtest cancelled");
+      if (players === 1 && step.kind === "hold" && heldFrom === undefined) heldFrom = await withTimeout(stateOf(pages[0]!), READ_TIMEOUT_MS, "reading __TIBUM_PLAYTEST__").catch(() => null);
       options.progress(`Step ${index + 1} of ${options.steps.length}`);
       try {
         // A step for every player happens on every page at once (players moving together).
@@ -373,13 +397,7 @@ export async function play(options: PlayOptions): Promise<PlayReport> {
     const states = await Promise.all(
       pages.map((page, at) =>
         withTimeout(
-          page.evaluate(() => {
-            const hook = (globalThis as unknown as { __TIBUM_PLAYTEST__?: unknown }).__TIBUM_PLAYTEST__;
-            // A function, an object with snapshot() (Tibum's playtest bridge, and the SDK's room client), or the state itself.
-            const snapshot = typeof hook === "object" && hook !== null ? (hook as { snapshot?: unknown }).snapshot : undefined;
-            const value = typeof hook === "function" ? (hook as () => unknown)() : typeof snapshot === "function" ? (snapshot as () => unknown).call(hook) : hook;
-            return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
-          }),
+          stateOf(page),
           READ_TIMEOUT_MS,
           "reading __TIBUM_PLAYTEST__",
         ).catch((cause: unknown) => {
@@ -404,6 +422,8 @@ export async function play(options: PlayOptions): Promise<PlayReport> {
       report.level = problem ? `__TIBUM_LEVEL__ can't be checked: ${problem}.` : reach(level as Level).text;
     }
     const look = await lookAt(pages[0]!, report.screenshots.at(players > 1 ? -players : -1)!, options.width, options.height);
+    const stuck = stayed(heldFrom, states[0]);
+    if (stuck) look.push(`the player stayed at ${stuck} while keys were held: moving doesn't work, or the game hadn't started (a title screen waiting for a click or a key?).`);
     if (look.length) report.look = look;
     if (players > 1) {
       if (states.some((state) => state !== undefined)) report.state = states;

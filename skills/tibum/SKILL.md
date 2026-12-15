@@ -224,7 +224,7 @@ sound`), at moderate volume, with a mute button.
 ### Look
 
 After `omg play`, open its screenshots and check each point above, and read
-its `Look:` lines. A game whose screenshot shows plain shapes, an empty sky
+its `Look:` lines (measured: a canvas that doesn't fill the window, a screen of one colour, a player that stayed put while keys were held, when the game reports `player` with x and y in `__TIBUM_PLAYTEST__`). A game whose screenshot shows plain shapes, an empty sky
 or ground, a tiny, floating or cut-off player, a thing drawn as a thin line,
 a game that doesn't fill the window, or unreadable text isn't done; nor is a
 platformer whose `Level:` line says anything but beatable.
