@@ -1890,7 +1890,7 @@ describe("with the engine", () => {
       const url = new URL(request.url!, "http://x");
       seen.push(`${url.pathname}${url.search}${request.headers.authorization ? ` ${request.headers.authorization}` : ""}`);
       const json = (value: unknown) => response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(value));
-      if (url.pathname === "/ph/assets") return json({ rock_01: { name: "Mossy Rock", categories: ["nature"], tags: ["rock", "stone"], authors: { "Rob Tuytel": "All" }, polycount: 12 }, chair_01: { name: "Chair", categories: ["furniture"], tags: ["wood"], authors: { Kirill: "All" } } });
+      if (url.pathname === "/ph/assets") return json({ rock_01: { name: "Mossy Rock", categories: ["nature"], tags: ["rock", "stone"], authors: { "Rob Tuytel": "All" }, polycount: 12 }, chair_01: { name: "Chair", categories: ["furniture"], tags: ["wood", "rocking"], authors: { Kirill: "All" } } });
       if (url.pathname === "/ph/files/rock_01") return json({ gltf: { "1k": { gltf: { url: `${base}/files/rock_01.gltf`, include: { "rock.bin": { url: `${base}/files/rock.bin` } } } } } });
       if (url.pathname === "/files/rock_01.gltf") return json(gltf);
       if (url.pathname === "/files/rock.bin") return response.writeHead(200).end(triangle);
@@ -1923,7 +1923,7 @@ describe("with the engine", () => {
       const knights = await omg("assets", "search", "knight", "--json");
       expect(JSON.parse(knights.stdout).result.data.found).toMatchObject([{ id: "sketchfab:k1", author: "Ann Smith", license: "CC Attribution", needsKey: "sketchfab", triangles: 12000 }]);
       expect(JSON.parse(knights.stdout).result.text).toContain("omg assets key sketchfab <token>");
-      expect(seen).toContain("/sf/v3/search?type=models&q=knight&downloadable=true&count=8&license=cc0%2Cby");
+      expect(seen).toContain("/sf/v3/search?type=models&q=knight&downloadable=true&count=8&license=cc0&license=by");
       expect((await omg("assets", "search", "birds", "--kind", "sound", "--license", "cc0")).stdout).toContain("1. openverse:sound:a1  Forest birds · by Jo · CC0");
       expect(seen).toContain("/ov/v1/audio/?q=birds&page_size=8&license=cc0%2Cpdm");
       expect(await omg("assets", "search", "rock", "--kind", "sound", "--source", "polyhaven")).toMatchObject({ code: 2, stderr: expect.stringContaining("polyhaven has no sounds") });

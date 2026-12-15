@@ -110,10 +110,12 @@ const havenFound = (id: string, asset: HavenAsset): Found => ({
 });
 
 async function searchHaven(query: string, limit: number, signal?: AbortSignal): Promise<Found[]> {
-  const words = query.toLowerCase().split(/\W+/).filter(Boolean);
+  const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const words = wordsOf(query);
   const scored = Object.entries(await havenModels(signal)).map(([id, asset]) => {
-    const haystack = [asset.name, id, ...asset.tags, ...asset.categories].join(" ").toLowerCase();
-    return { id, asset, score: words.filter((word) => haystack.includes(word)).length };
+    // Whole words, plurals too: "rock" finds rocks, not a rocking chair; "peak" no speaker.
+    const known = new Set(wordsOf([asset.name, id, ...asset.tags, ...asset.categories].join(" ")));
+    return { id, asset, score: words.filter((word) => known.has(word) || known.has(`${word}s`) || known.has(`${word}es`)).length };
   });
   return scored
     .filter((each) => each.score > 0)
@@ -153,7 +155,8 @@ const sketchfabFound = (model: SketchfabModel): Found => ({
 
 async function searchSketchfab(query: string, limit: number, licenses: string[], signal?: AbortSignal): Promise<Found[]> {
   const url = new URL(`${base("sketchfab")}/v3/search`);
-  url.search = new URLSearchParams({ type: "models", q: query, downloadable: "true", count: String(limit), license: licenses.join(",") }).toString();
+  // Sketchfab takes several licenses as the parameter repeated, and refuses them comma-joined.
+  url.search = new URLSearchParams([["type", "models"] as [string, string], ["q", query], ["downloadable", "true"], ["count", String(limit)], ...licenses.map((license): [string, string] => ["license", license])]).toString();
   const { results } = await getJson<{ results: SketchfabModel[] }>(url.toString(), signal);
   return results.map(sketchfabFound);
 }
