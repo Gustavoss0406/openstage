@@ -719,11 +719,13 @@ describe("Tibum Engine: the free router behind the gateway", () => {
         // Takes the request and says nothing, as NVIDIA's free endpoints sometimes do for minutes.
         if (asked.includes("hush") && asked.includes("gpt-oss-20b")) return new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal?.reason)));
         sent.push(JSON.parse(String(init?.body)));
-        return new Response("data: hi\n\ndata: [DONE]\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
+        // What Groq says of its limits: no requests left until a second from now, or 40 tokens a minute.
+        const limits: Record<string, string> = asked.includes("spent") ? { "x-ratelimit-remaining-requests": "0", "x-ratelimit-reset-requests": "1s" } : asked.includes("tight") ? { "x-ratelimit-limit-tokens": "40" } : {};
+        return new Response("data: hi\n\ndata: [DONE]\n\n", { status: 200, headers: { "content-type": "text/event-stream", ...limits } });
       }
       return new Response("unexpected", { status: 500 });
     }) as typeof fetch;
-    engine = await startEngine({ home, modules: [], fetch: fake, answerMs: { streamed: 300, whole: 300 } });
+    engine = await startEngine({ home, modules: [], fetch: fake, routerMs: { streamed: 300, whole: 300, wait: 2000 } });
     expect(piProvider(home, FREE_PROVIDER)).toBeUndefined();
     const none = await ask("/chat/completions", { body: { model: "tibum-free", messages: [] } });
     expect(none.status).toBe(503);
@@ -762,5 +764,21 @@ describe("Tibum Engine: the free router behind the gateway", () => {
     expect(hushed.status).toBe(503);
     expect(((await hushed.json()) as { error: { message: string } }).error.message).toContain("groq/openai/gpt-oss-20b: no answer in 0 s");
     expect((await ask("/chat/completions", { body: { model: "tibum-free-fast", messages: [] } })).headers.get("x-tibum-route")).toBe("groq/qwen/qwen3-32b");
+    // Groq refuses the reasoning another model wrote in an earlier answer: it never gets it.
+    await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: "oi" }, { role: "assistant", content: "Olá", reasoning_content: "thinking" }, { role: "user", content: "e aí" }] } });
+    expect((sent.at(-1) as { messages: unknown[] }).messages[1]).toEqual({ role: "assistant", content: "Olá" });
+    // A provider that says it has no requests left rests until they come back, before it answers 429; with every
+    // provider resting, a request waits for the first one back (Groq, in a second; Google rests a minute) and is answered.
+    await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: "spent" }] } });
+    const before = Date.now();
+    const waited = await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: "later" }] } });
+    // (its gpt-oss-120b still rests from failing above, so its next model answers)
+    expect(waited.headers.get("x-tibum-route")).toBe("groq/qwen/qwen3-32b");
+    expect(Date.now() - before).toBeGreaterThanOrEqual(900);
+    // A request bigger than all a provider takes in a minute isn't sent there: it would only be refused.
+    await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: "tight" }] } });
+    const big = await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: "x".repeat(400) }] } });
+    expect(big.status).toBe(503);
+    expect(((await big.json()) as { error: { message: string } }).error.message).toContain("is more than its 40 tokens a minute");
   });
 });

@@ -64,7 +64,7 @@ export const FREE_PROVIDERS: FreeProvider[] = [
       vision: [/^(models\/)?gemini-[\d.]+-flash$/, /^(models\/)?gemini-[\d.]+-flash-lite$/],
     },
   },
-  { id: "groq", baseUrl: "https://api.groq.com/openai/v1", prefer: { quality: [/gpt-oss-120b/, /qwen3/], fast: [/gpt-oss-20b/, /qwen3/], vision: [/llama-4-(scout|maverick)/] } },
+  { id: "groq", baseUrl: "https://api.groq.com/openai/v1", adapt: (body) => withoutReasoning(body), prefer: { quality: [/gpt-oss-120b/, /qwen3/], fast: [/gpt-oss-20b/, /qwen3/], vision: [/llama-4-(scout|maverick)/] } },
   { id: "zai", baseUrl: "https://api.z.ai/api/paas/v4", prefer: { quality: [/^glm-[\d.]+-flash$/], fast: [/^glm-[\d.]+-flash$/], vision: [/^glm-[\d.]+v-flash$/] } },
 ];
 
@@ -76,6 +76,11 @@ const BUDGET_MS = 45_000;
  * arrives only when written.
  */
 const ANSWER_MS = { streamed: 60_000, whole: 300_000 } as const;
+/**
+ * The longest the router waits for a resting provider to come back when every provider rests: NVIDIA's free models
+ * answer 429 when busy, at any pace, and take requests again within a minute, so a request waits rather than fails.
+ */
+const WAIT_MS = 60_000;
 const MODELS_TTL_MS = 6 * 60 * 60_000;
 /** How long a provider rests after a failure, unless it says how long itself (`retry-after`). */
 const REST_MS = { limited: 60_000, refused: 10 * 60_000, failed: 30_000, silent: 5 * 60_000 } as const;
@@ -99,6 +104,27 @@ export function pickModel(provider: FreeProvider, models: string[], kind: keyof 
     if (matches[0]) return matches[0].replace(/^models\//, "");
   }
   return undefined;
+}
+
+/** A request without the reasoning other models wrote in earlier answers (`reasoning_content`), which Groq refuses (400). */
+export function withoutReasoning(body: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(body.messages)) return body;
+  const drop = ({ reasoning_content: _reasoning, ...rest }: Record<string, unknown>) => rest;
+  return { ...body, messages: body.messages.map((message) => (message && typeof message === "object" ? drop(message as Record<string, unknown>) : message)) };
+}
+
+/** A duration as Groq writes it in its rate-limit headers ("14m24s", "7.66s", "840ms"), in milliseconds. */
+export function headerMs(value: string | null): number | undefined {
+  if (!value) return undefined;
+  if (/^\d+(\.\d+)?$/.test(value)) return Number(value) * 1000;
+  const parts = [...value.matchAll(/(\d+(?:\.\d+)?)(ms|h|m|s)/g)];
+  if (!parts.length) return undefined;
+  return parts.reduce((sum, [, amount, unit]) => sum + Number(amount) * { ms: 1, s: 1000, m: 60_000, h: 3_600_000 }[unit as "ms"], 0);
+}
+
+/** About how many tokens a request's messages take, at four characters a token. */
+function tokensOf(body: Record<string, unknown>): number {
+  return Math.ceil(JSON.stringify(body.messages ?? []).length / 4);
 }
 
 /**
@@ -159,18 +185,20 @@ export class FreeRouter {
   readonly #now: () => number;
   readonly #log: (message: string) => void;
   readonly #providers: FreeProvider[];
-  readonly #answerMs: { streamed: number; whole: number };
+  readonly #ms: { streamed: number; whole: number; wait: number };
   /** Until when each provider rests. */
   readonly #resting = new Map<string, number>();
+  /** The tokens a minute each provider said it takes, where it says (Groq's free keys take 8000). */
+  readonly #tokens = new Map<string, number>();
   readonly #models = new Map<string, { at: number; key: string; models: string[] }>();
 
-  constructor(options: { home: string; fetch: typeof fetch; now?: () => number; providers?: FreeProvider[]; log?: (message: string) => void; answerMs?: { streamed: number; whole: number } }) {
+  constructor(options: { home: string; fetch: typeof fetch; now?: () => number; providers?: FreeProvider[]; log?: (message: string) => void; routerMs?: { streamed: number; whole: number; wait: number } }) {
     this.#home = options.home;
     this.#fetch = options.fetch;
     this.#now = options.now ?? Date.now;
     this.#log = options.log ?? (() => {});
     this.#providers = options.providers ?? FREE_PROVIDERS;
-    this.#answerMs = options.answerMs ?? ANSWER_MS;
+    this.#ms = options.routerMs ?? { ...ANSWER_MS, wait: WAIT_MS };
   }
 
   /** The providers the person has a key for, in order. */
@@ -194,6 +222,21 @@ export class FreeRouter {
     this.#resting.set(provider, this.#now() + ms);
   }
 
+  /**
+   * What a provider's answer says of its limits (Groq: x-ratelimit-*-requests and -tokens; OpenRouter:
+   * x-ratelimit-remaining and -reset): one with no requests left rests until they come back, before it answers 429.
+   */
+  #heed(provider: string, headers: Headers): void {
+    const tokens = Number(headers.get("x-ratelimit-limit-tokens"));
+    if (tokens > 0) this.#tokens.set(provider, tokens);
+    const left = headers.get("x-ratelimit-remaining-requests") ?? headers.get("x-ratelimit-remaining");
+    if (left === null || Number(left) > 0) return;
+    const groq = headerMs(headers.get("x-ratelimit-reset-requests"));
+    const reset = Number(headers.get("x-ratelimit-reset"));
+    const until = groq ?? (Number.isFinite(reset) && reset > 0 ? (reset > 1e12 ? reset : reset * 1000) - this.#now() : undefined);
+    this.#rest(provider, until && until > 0 ? until : REST_MS.limited);
+  }
+
   /** Answers one Chat Completions request on `response`, trying providers in order until one takes it. */
   async handle(body: Record<string, unknown>, response: ServerResponse, signal: AbortSignal): Promise<void> {
     // A picture in the conversation (a playtest's screenshot) needs a model that sees: other requests choose by name.
@@ -201,107 +244,132 @@ export class FreeRouter {
     const started = this.#now();
     const tried: string[] = [];
     let attempts = 0;
-    // Time spent on a silent model isn't held against the budget, which is for retrying the ones that answer "no".
+    // Time spent on a silent model or waiting for a resting one isn't held against the budget, which is for retrying
+    // the ones that answer "no".
     let silence = 0;
-    for (const { provider, key } of this.usable()) {
-      if (attempts >= MAX_ATTEMPTS || this.#now() - started - silence > BUDGET_MS || signal.aborted) break;
-      if ((this.#resting.get(provider.id) ?? 0) > this.#now()) {
-        tried.push(`${provider.id}: resting`);
-        continue;
-      }
-      attempts++;
-      let models: string[];
-      try {
-        models = await this.#list(provider, key, signal);
-      } catch (cause) {
-        if (signal.aborted) return;
-        const status = (cause as { status?: number }).status;
-        this.#rest(provider.id, status === 401 || status === 403 ? REST_MS.refused : REST_MS.failed);
-        tried.push(`${provider.id}: ${cause instanceof Error ? cause.message : String(cause)}`);
-        continue;
-      }
-      // A model that failed on its own (a server error) rests alone: the provider's next one is tried before moving on.
-      let model: string | undefined;
-      let upstream: Response | undefined;
-      while ((model = pickModel(provider, models, kind, (each) => (this.#resting.get(`${provider.id}/${each}`) ?? 0) > this.#now()))) {
-        // Aborted with the request, or when the model says nothing in time; once it answers, only with the request.
-        const waiting = new AbortController();
-        const forward = () => waiting.abort();
-        signal.addEventListener("abort", forward);
-        const patience = body.stream ? this.#answerMs.streamed : this.#answerMs.whole;
-        const silent = setTimeout(() => waiting.abort(), patience);
-        try {
-          upstream = await this.#fetch(`${provider.baseUrl}/chat/completions`, {
-            method: "POST",
-            headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-            body: JSON.stringify({ ...(provider.adapt ? provider.adapt(body) : body), model }),
-            signal: waiting.signal,
-          });
-        } catch (cause) {
-          if (signal.aborted) return;
-          if (waiting.signal.aborted) {
-            // Silent: that model rests a while (a provider that holds one request tends to hold the next, so the next
-            // provider is tried rather than its other models).
-            this.#rest(`${provider.id}/${model}`, REST_MS.silent);
-            tried.push(`${provider.id}/${model}: no answer in ${Math.round(patience / 1000)} s`);
-            silence += patience;
-            upstream = undefined;
-            break;
-          }
-          this.#rest(provider.id, REST_MS.failed);
-          tried.push(`${provider.id}/${model}: ${cause instanceof Error ? cause.message : String(cause)}`);
-          break;
-        } finally {
-          // The listener stays: the answer's body still stops when the request does.
-          clearTimeout(silent);
-        }
-        if (upstream.ok) break;
-        // A refused request says why, the one failure the next request may repeat: its first words go in the log.
-        const why = upstream.status === 400 || upstream.status === 422 ? (await upstream.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 240) : (await upstream.body?.cancel().catch(() => {}), "");
-        tried.push(`${provider.id}/${model}: HTTP ${upstream.status}${why ? ` (${why})` : ""}`);
-        const status = upstream.status;
-        if (status >= 500) {
-          this.#rest(`${provider.id}/${model}`, REST_MS.failed);
-          if (++attempts >= MAX_ATTEMPTS || this.#now() - started - silence > BUDGET_MS) break;
+    let waited = 0;
+    const size = tokensOf(body);
+    for (;;) {
+      for (const { provider, key } of this.usable()) {
+        if (attempts >= MAX_ATTEMPTS || this.#now() - started - silence - waited > BUDGET_MS || signal.aborted) break;
+        if ((this.#resting.get(provider.id) ?? 0) > this.#now()) {
+          tried.push(`${provider.id}: resting`);
           continue;
         }
-        // A request this provider won't take (400, 413, 422) says nothing about the next one: no rest.
-        if (status !== 429 && status !== 401 && status !== 402 && status !== 403 && status !== 404) break;
-        const retryAfter = Number(upstream.headers.get("retry-after"));
-        // OpenRouter's daily free quota says when it comes back (x-ratelimit-reset, epoch milliseconds or seconds).
-        const reset = Number(upstream.headers.get("x-ratelimit-reset"));
-        const untilReset = Number.isFinite(reset) && reset > 0 ? (reset > 1e12 ? reset : reset * 1000) - this.#now() : 0;
-        this.#rest(
-          provider.id,
-          status === 429
-            ? Number.isFinite(retryAfter) && retryAfter > 0
-              ? retryAfter * 1000
-              : untilReset > 0
-                ? untilReset
-                : REST_MS.limited
-            : status === 404
-              ? (this.#models.delete(provider.id), REST_MS.failed)
-              : REST_MS.refused,
-        );
-        break;
+        // Bigger than all a provider takes in a minute: it would only answer 413 or 429.
+        const most = this.#tokens.get(provider.id);
+        if (most && size > most) {
+          tried.push(`${provider.id}: the request (about ${size} tokens) is more than its ${most} tokens a minute`);
+          continue;
+        }
+        attempts++;
+        let models: string[];
+        try {
+          models = await this.#list(provider, key, signal);
+        } catch (cause) {
+          if (signal.aborted) return;
+          const status = (cause as { status?: number }).status;
+          this.#rest(provider.id, status === 401 || status === 403 ? REST_MS.refused : REST_MS.failed);
+          tried.push(`${provider.id}: ${cause instanceof Error ? cause.message : String(cause)}`);
+          continue;
+        }
+        // A model that failed on its own (a server error) rests alone: the provider's next one is tried before moving on.
+        let model: string | undefined;
+        let upstream: Response | undefined;
+        while ((model = pickModel(provider, models, kind, (each) => (this.#resting.get(`${provider.id}/${each}`) ?? 0) > this.#now()))) {
+          // Aborted with the request, or when the model says nothing in time; once it answers, only with the request.
+          const waiting = new AbortController();
+          const forward = () => waiting.abort();
+          signal.addEventListener("abort", forward);
+          const patience = body.stream ? this.#ms.streamed : this.#ms.whole;
+          const silent = setTimeout(() => waiting.abort(), patience);
+          try {
+            upstream = await this.#fetch(`${provider.baseUrl}/chat/completions`, {
+              method: "POST",
+              headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+              body: JSON.stringify({ ...(provider.adapt ? provider.adapt(body) : body), model }),
+              signal: waiting.signal,
+            });
+          } catch (cause) {
+            if (signal.aborted) return;
+            if (waiting.signal.aborted) {
+              // Silent: that model rests a while (a provider that holds one request tends to hold the next, so the next
+              // provider is tried rather than its other models).
+              this.#rest(`${provider.id}/${model}`, REST_MS.silent);
+              tried.push(`${provider.id}/${model}: no answer in ${Math.round(patience / 1000)} s`);
+              silence += patience;
+              upstream = undefined;
+              break;
+            }
+            this.#rest(provider.id, REST_MS.failed);
+            tried.push(`${provider.id}/${model}: ${cause instanceof Error ? cause.message : String(cause)}`);
+            break;
+          } finally {
+            // The listener stays: the answer's body still stops when the request does.
+            clearTimeout(silent);
+          }
+          this.#heed(provider.id, upstream.headers);
+          if (upstream.ok) break;
+          // A refused request says why, the one failure the next request may repeat: its first words go in the log.
+          const why = upstream.status === 400 || upstream.status === 422 ? (await upstream.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 240) : (await upstream.body?.cancel().catch(() => {}), "");
+          tried.push(`${provider.id}/${model}: HTTP ${upstream.status}${why ? ` (${why})` : ""}`);
+          const status = upstream.status;
+          if (status >= 500) {
+            this.#rest(`${provider.id}/${model}`, REST_MS.failed);
+            if (++attempts >= MAX_ATTEMPTS || this.#now() - started - silence - waited > BUDGET_MS) break;
+            continue;
+          }
+          // A request this provider won't take (400, 413, 422) says nothing about the next one: no rest.
+          if (status !== 429 && status !== 401 && status !== 402 && status !== 403 && status !== 404) break;
+          const retryAfter = Number(upstream.headers.get("retry-after"));
+          // OpenRouter's daily free quota says when it comes back (x-ratelimit-reset, epoch milliseconds or seconds).
+          const reset = Number(upstream.headers.get("x-ratelimit-reset"));
+          const untilReset = Number.isFinite(reset) && reset > 0 ? (reset > 1e12 ? reset : reset * 1000) - this.#now() : 0;
+          this.#rest(
+            provider.id,
+            status === 429
+              ? Number.isFinite(retryAfter) && retryAfter > 0
+                ? retryAfter * 1000
+                : untilReset > 0
+                  ? untilReset
+                  : REST_MS.limited
+              : status === 404
+                ? (this.#models.delete(provider.id), REST_MS.failed)
+                : REST_MS.refused,
+          );
+          break;
+        }
+        if (!upstream?.ok || !model) {
+          if (!upstream && !tried.some((each) => each.startsWith(`${provider.id}/`))) tried.push(`${provider.id}: no free model ${kind === "vision" ? "that sees pictures" : "fits"}`);
+          continue;
+        }
+        // Taken: the answer goes back as it comes, saying which model answered.
+        const back: Record<string, string> = { "x-tibum-route": `${provider.id}/${model}` };
+        // Which model answered, in the engine's log: a free agent's work is only as good as the model it got.
+        this.#log(`tibum-free (${kind}): ${provider.id}/${model}${tried.length ? `, after ${tried.join("; ")}` : ""}`);
+        upstream.headers.forEach((value, name) => DROPPED_RESPONSE.has(name) || (back[name] = value));
+        response.writeHead(upstream.status, back);
+        if (!upstream.body) return void response.end();
+        const stream = Readable.fromWeb(upstream.body as never);
+        stream.on("error", () => response.destroy());
+        stream.pipe(response);
+        await new Promise<void>((resolve) => response.on("close", resolve));
+        return;
       }
-      if (!upstream?.ok || !model) {
-        if (!upstream && !tried.some((each) => each.startsWith(`${provider.id}/`))) tried.push(`${provider.id}: no free model ${kind === "vision" ? "that sees pictures" : "fits"}`);
-        continue;
-      }
-      // Taken: the answer goes back as it comes, saying which model answered.
-      const back: Record<string, string> = { "x-tibum-route": `${provider.id}/${model}` };
-      // Which model answered, in the engine's log: a free agent's work is only as good as the model it got.
-      this.#log(`tibum-free (${kind}): ${provider.id}/${model}${tried.length ? `, after ${tried.join("; ")}` : ""}`);
-      upstream.headers.forEach((value, name) => DROPPED_RESPONSE.has(name) || (back[name] = value));
-      response.writeHead(upstream.status, back);
-      if (!upstream.body) return void response.end();
-      const stream = Readable.fromWeb(upstream.body as never);
-      stream.on("error", () => response.destroy());
-      stream.pipe(response);
-      await new Promise<void>((resolve) => response.on("close", resolve));
-      return;
+      // Every provider failed or rests: when one comes back soon (a busy model's 429), wait for it rather than fail.
+      const now = this.#now();
+      const soonest = Math.min(...this.usable().map(({ provider }) => this.#resting.get(provider.id) ?? 0).filter((until) => until > now));
+      if (signal.aborted || !Number.isFinite(soonest) || waited + (soonest - now) > this.#ms.wait) break;
+      tried.push(`waited ${Math.round((soonest - now) / 1000)} s`);
+      await new Promise<void>((resolve) => {
+        const done = () => (clearTimeout(timer), resolve());
+        const timer = setTimeout(done, soonest - now);
+        signal.addEventListener("abort", done, { once: true });
+      });
+      waited += soonest - now;
+      attempts = 0;
     }
+    if (signal.aborted) return;
     this.#log(`tibum-free (${kind}): no route; ${tried.join("; ")}`);
     // No free model that sees is up: one that reads answers without the pictures, told why, rather than none at all.
     if (kind === "vision" && !signal.aborted) return this.handle(withoutPictures(body), response, signal);

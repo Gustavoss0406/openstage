@@ -53,7 +53,7 @@ export interface EngineOptions {
   /** For talking to the sign-in service; tests pass a fake. */
   fetch?: typeof fetch;
   /** How long a free model may stay silent before the next is tried; tests shorten it. */
-  answerMs?: { streamed: number; whole: number };
+  routerMs?: { streamed: number; whole: number; wait: number };
   /** Settings' defaults; by default what the package was built with. */
   defaults?: ConfigDefaults;
   /** The installed package `omg update` replaces; by default found from where the engine runs. */
@@ -182,7 +182,7 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
     let pageRules: PageCalls | undefined;
     const pageCalls: PageCalls = (page, entry, input) => (pageRules ? pageRules(page, entry, input) : Promise.reject(new EngineError("invalid_input", "This engine has no plugin pages")));
     const shared = { catalog, jobs, events, home, onActivity: touch, settled, onCall, onMcpClient: (client: string) => mcpClients.called(client), webDirectory: webDirectory(), routes, files, askInChat, pageCalls };
-    const gateway = new Gateway({ home, config, account, token, log, ...(options.fetch ? { fetch: options.fetch } : {}), ...(options.answerMs ? { answerMs: options.answerMs } : {}) });
+    const gateway = new Gateway({ home, config, account, token, log, ...(options.fetch ? { fetch: options.fetch } : {}), ...(options.routerMs ? { routerMs: options.routerMs } : {}) });
     // Pi's Tibum provider follows the account; its address follows this engine's.
     // Chats with Pi that wait start again with them, and the pages that list models read them again.
     const syncPi = () =>
