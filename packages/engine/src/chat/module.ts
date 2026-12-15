@@ -524,6 +524,27 @@ export function chatModule(options: ChatOptions): EngineModule {
         },
       }),
       defineEntry({
+        name: "chat_connect",
+        command: ["chat", "connect"],
+        agents: false,
+        localOnly: true,
+        summary: "Connect an agent to the person's own account: its sign-in page opens in the browser",
+        description: "For agents that sign in through the Agent Client Protocol (OpenCode, Kilo, Gemini CLI, GitHub Copilot and others): the agent opens its own sign-in page (OAuth), the person signs in there, and the agent keeps the tokens; Tibum never sees them. Waits until the person finishes, up to --timeout seconds. An agent that signs in only in a terminal says its command.",
+        risk: "write",
+        scope: "global",
+        positional: ["agent"],
+        input: Type.Object({
+          agent: Type.String({ minLength: 1, description: "The agent, as `omg chat agents` names it" }),
+          timeout: Type.Optional(Type.Integer({ minimum: 10, maximum: 1800, description: "Seconds to wait for the person to finish signing in (300)" })),
+        }),
+        async run(input) {
+          if (!chats.drivers[input.agent]) throw new EngineError("invalid_input", `There is no agent ${input.agent}; \`omg chat agents\` lists them.`);
+          const auth = await chats.signIn(input.agent, (input.timeout ?? 300) * 1000);
+          const title = titleOf(input.agent);
+          return { text: auth.signedIn ? `${title} is connected${auth.detail ? ` (${auth.detail})` : ""}.` : `${title} isn't connected yet: sign in on the page it opened, then try again.`, data: { agent: input.agent, signedIn: auth.signedIn, ...(auth.detail ? { authDetail: auth.detail } : {}) } };
+        },
+      }),
+      defineEntry({
         name: "chat_program",
         command: ["chat", "program"],
         agents: false,

@@ -269,6 +269,26 @@ describe("before the engine runs", () => {
     }
   });
 
+  test("omg chat connect signs an ACP agent in with its own flow, and chats then run on the person's account", async () => {
+    const other = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-cli-connect-")));
+    try {
+      // OpenCode's plugin, run by a stand-in that signs in through ACP.
+      const env = { OMG_OPENCODE: writeProgram(path.join(other, "opencode"), path.join(root, "test/fixtures/fake-acp.ts")), FAKE_ACP_AUTH: path.join(other, "signed-in"), FAKE_ACP_STATE: path.join(other, "sessions") };
+      const game = path.join(other, "game");
+      mkdirSync(game);
+      writeFileSync(path.join(game, "tibum.json"), "{}\n");
+      const there = (...args: string[]) => run({ home: other, cwd: game, env }, args);
+      expect(there("chat", "agents").stdout).toMatch(/^opencode +OpenCode {2}fake-acp 1\.2\.3 {2}not signed in: opencode auth login$/m);
+      expect(there("chat", "connect", "opencode", "--timeout", "30")).toMatchObject({ code: 0, stdout: "OpenCode is connected (Fake Free)." });
+      expect(there("chat", "agents").stdout).not.toMatch(/^opencode.*not signed in/m);
+      expect(there("chat", "send", "--agent", "opencode", "hello")).toMatchObject({ code: 0, stdout: expect.stringContaining("You said: hello") });
+      expect(there("chat", "connect", "nobody")).toMatchObject({ code: 2, stderr: expect.stringContaining("There is no agent nobody") });
+    } finally {
+      run({ home: other }, ["stop", "--no-start"]);
+      rmSync(other, { recursive: true, force: true, maxRetries: 20 });
+    }
+  });
+
   test("Claude Code reports Tibum by default and changing it resumes the same chat on the next turn", async () => {
     const other = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-cli-claude-client-")));
     try {

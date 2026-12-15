@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import type { ChatAnswer, ChatCommand, ChatModel, ChatPermissionMode, ChatQuestion, ChatQuestionAnswers, ChatStep, ChatUsage } from "@omg/protocol";
 import type { AgentSpec } from "../plugins/manifest.ts";
 import { readSkill, stageSkills } from "../skills/library.ts";
-import { type AgentDriver, AgentProcess, type DriverSink, type StartOptions, type UserMessage, attachedNote, effortsOf, findProgram, imageType, isFound, isSlashControlCommand, programVersion, todoList, withInstructions } from "./driver.ts";
+import { type AgentAuth, type AgentDriver, AgentProcess, type DriverSink, type StartOptions, type UserMessage, attachedNote, effortsOf, findProgram, imageType, isFound, isSlashControlCommand, programVersion, todoList, withInstructions } from "./driver.ts";
 import { commandPermissionKey, isTibumMcpTool, mcpPermissionKey, parseMcpTool, pathPermissionKey } from "./permissions.ts";
 import { relativePath } from "../core/relative.ts";
 
@@ -47,6 +47,16 @@ export function acpDriver(spec: AgentSpec, options: { program?: string } = {}): 
     installed: () => isFound(program()),
     program,
     version: () => programVersion(program(), ["--version"]),
+    async auth() {
+      return withSignIn(program(), args, title, (session) => session.authStatus()).catch(() => undefined);
+    },
+    async signIn(wait) {
+      return withSignIn(program(), args, title, async (session) => {
+        const how = await session.signIn(wait);
+        if (!how) throw new Error(`${title} signs in only in a terminal${spec.install?.signIn ? `: ${spec.install.signIn}` : ""}.`);
+        return (await session.authStatus()) ?? { signedIn: true, detail: how };
+      });
+    },
     async models(start) {
       return (await listed(program(), args, title, start)).models;
     },
@@ -63,7 +73,7 @@ export function acpDriver(spec: AgentSpec, options: { program?: string } = {}): 
 /** What the agent offers in a session made only to ask, then closed (deleted when it can be): no model request. */
 async function listed(program: string, args: string[], title: string, start: Omit<StartOptions, "resume" | "fork" | "model">): Promise<{ models: ChatModel[]; commands: ChatCommand[] }> {
   const child = spawnProgram(program, args, { cwd: start.cwd, env: { ...process.env, ...start.env }, stdio: ["pipe", "pipe", "pipe"] });
-  const session = new AcpSession(child, { id: "list", title, driver: "acp" }, { ...start, mcp: [] }, QUIET, true);
+  const session = new AcpSession(child, { id: "list", title, driver: "acp" }, { ...start, mcp: [] }, QUIET, "list");
   try {
     await session.ready;
     // Commands come in an update just after the session is made.
@@ -71,6 +81,19 @@ async function listed(program: string, args: string[], title: string, start: Omi
     return { models: session.models(), commands: session.commands };
   } finally {
     await session.discard();
+    await session.close();
+  }
+}
+
+/** Starts the agent only to ask about or do its sign-in (no session), then stops it. */
+async function withSignIn<T>(program: string, args: string[], title: string, then: (session: AcpSession) => Promise<T>): Promise<T> {
+  const child = spawnProgram(program, args, { cwd: os.tmpdir(), env: process.env, stdio: ["pipe", "pipe", "pipe"] });
+  const start = { cwd: os.tmpdir(), env: {}, mcp: [] } as unknown as StartOptions;
+  const session = new AcpSession(child, { id: "auth", title, driver: "acp" }, start, QUIET, "auth");
+  try {
+    await session.ready;
+    return await then(session);
+  } finally {
     await session.close();
   }
 }
@@ -145,7 +168,11 @@ class AcpSession {
   /** The process quit or never ran: the chat is told by `exited`. */
   #gone = false;
 
-  constructor(child: ChildProcess, spec: AgentSpec, start: StartOptions, sink: DriverSink, listing = false) {
+  /** How the agent signs in, as `initialize` said (`authMethods`). */
+  #authMethods: Message[] = [];
+
+  /** `mode`: "chat" for a chat's session; "list" to ask what it offers; "auth" only to ask about or do its sign-in (no session). */
+  constructor(child: ChildProcess, spec: AgentSpec, start: StartOptions, sink: DriverSink, mode: "chat" | "list" | "auth" = "chat") {
     this.#spec = spec;
     this.#start = start;
     this.#sink = sink;
@@ -160,18 +187,21 @@ class AcpSession {
         sink.exited(why);
       },
     });
-    this.ready = this.#open(listing);
+    this.ready = this.#open(mode);
     // A failure to open shows when the first message goes.
     this.ready.catch(() => {});
   }
 
-  async #open(listing: boolean): Promise<void> {
+  async #open(mode: "chat" | "list" | "auth"): Promise<void> {
+    const listing = mode !== "chat";
     const init = await this.#request("initialize", {
       protocolVersion: PROTOCOL_VERSION,
       clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} } },
       clientInfo: { name: "tibum", title: "Tibum", version: "1" },
     });
     this.#capabilities = init.agentCapabilities ?? {};
+    this.#authMethods = Array.isArray(init.authMethods) ? init.authMethods : [];
+    if (mode === "auth") return;
     const sessions: Message = this.#capabilities.sessionCapabilities ?? {};
     const params = { cwd: this.#start.cwd, mcpServers: listing ? [] : this.#mcpServers(), ...(sessions.additionalDirectories && this.#skillsFolder() ? { additionalDirectories: [this.#skillsFolder()] } : {}) };
     const resume = this.#start.resume;
@@ -440,6 +470,29 @@ class AcpSession {
     if (!this.#busy) return;
     this.#stopped = true;
     if (this.#session) this.#notify("session/cancel", { sessionId: this.#session });
+  }
+
+  /** Whether the agent is signed in and as what (`auth/status`), when it says; undefined when it doesn't. */
+  async authStatus(): Promise<AgentAuth | undefined> {
+    if (!this.#capabilities.auth?.status) return undefined;
+    const status = await this.#request("auth/status", {});
+    if (status.state === "unknown" || typeof status.state !== "string") return undefined;
+    const accounts: Message[] = Array.isArray(status.accounts) ? status.accounts : [];
+    const account = accounts.find((each) => each.active) ?? accounts[0];
+    // Only the account's label, as the agent shows it: its email stays out of Tibum's answers.
+    const label = typeof account?.label === "string" ? account.label : undefined;
+    return { signedIn: status.state !== "unauthenticated", ...(label ? { detail: label } : {}) };
+  }
+
+  /**
+   * Signs in with the agent's own flow (the first method it handles itself, which opens its sign-in page in the
+   * browser), waiting up to `wait` ms for the person to finish there. Undefined when it has no such method.
+   */
+  async signIn(wait: number): Promise<string | undefined> {
+    const method = this.#authMethods.find((each) => typeof each.id === "string" && (each.type === undefined || each.type === "agent"));
+    if (!method) return undefined;
+    await this.#request("authenticate", { methodId: method.id }, wait);
+    return typeof method.name === "string" ? method.name : method.id;
   }
 
   /** Removes a session made only to list what the agent offers, when the agent can. */

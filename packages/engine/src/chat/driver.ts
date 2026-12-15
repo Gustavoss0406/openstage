@@ -200,6 +200,12 @@ export interface AgentDriver {
    */
   auth?(): Promise<AgentAuth | undefined>;
   /**
+   * Optional: signs in with the agent's own flow, which opens its sign-in page (OAuth) in the browser, and waits up
+   * to `wait` ms for the person to finish there; its tokens stay with the agent. Throws when it signs in only in a
+   * terminal.
+   */
+  signIn?(wait: number): Promise<AgentAuth>;
+  /**
    * One short answer to `prompt` from the agent's model, with no tools, no project and nothing kept: for a plugin's
    * `ai_answer`. Throws when the program fails or `signal` aborts it.
    */

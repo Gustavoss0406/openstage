@@ -15,6 +15,8 @@
 // In plan mode (the mode, or a message that starts "[Plan mode") a turn asks to edit notes.txt, then answers with a
 // plan saying what it was told.
 // Anything else: "You said: <message>". FAKE_ACP_SIGNED_OUT makes session/new fail as a signed-out agent's does.
+// FAKE_ACP_AUTH=<file> makes it sign in through ACP: it says it is signed in (auth/status) while that file is there,
+// `authenticate` writes it (as an agent does after its sign-in page), and session/new fails without it.
 // FAKE_ACP_HOLD_START=<file> makes session/new wait until that file is there.
 // FAKE_ACP_REQUIRE_MODEL_SET makes session/prompt fail until session/set_config_option has set the model at least once.
 // FAKE_ACP_LOG names a file each request's method and params go to, one JSON line each.
@@ -32,6 +34,7 @@ if (process.argv.includes("--version")) {
 const state = process.env.FAKE_ACP_STATE ?? path.join(process.cwd(), ".fake-acp");
 mkdirSync(state, { recursive: true });
 const log = process.env.FAKE_ACP_LOG;
+const signInFile = process.env.FAKE_ACP_AUTH;
 
 interface Session {
   id: string;
@@ -196,15 +199,21 @@ async function prompt(session: Session, blocks: Message[]): Promise<Message> {
 async function handle(record: Message): Promise<Message> {
   const params: Message = record.params ?? {};
   switch (record.method) {
+    case "auth/status":
+      return existsSync(signInFile!) ? { state: "authenticated", accounts: [{ label: "Fake Free", active: true, email: "someone@example.com" }] } : { state: "unauthenticated" };
+    case "authenticate":
+      if (params.methodId !== "fake-oauth") throw new Error(`no method ${params.methodId}`);
+      writeFileSync(signInFile!, "signed in");
+      return {};
     case "initialize":
       return {
         protocolVersion: 1,
-        agentCapabilities: { loadSession: false, promptCapabilities: { image: false }, mcpCapabilities: { http: true }, sessionCapabilities: { resume: {}, close: {}, delete: {} } },
+        agentCapabilities: { loadSession: false, promptCapabilities: { image: false }, mcpCapabilities: { http: true }, sessionCapabilities: { resume: {}, close: {}, delete: {} }, ...(signInFile ? { auth: { status: {} } } : {}) },
         agentInfo: { name: "fake-acp", version: "1.2.3" },
-        authMethods: [],
+        authMethods: signInFile ? [{ id: "terminal-login", name: "Log in from the terminal", type: "terminal", args: ["--login"] }, { id: "fake-oauth", name: "Fake account" }] : [],
       };
     case "session/new": {
-      if (process.env.FAKE_ACP_SIGNED_OUT) throw Object.assign(new Error("Authentication required"), { code: -32000 });
+      if (process.env.FAKE_ACP_SIGNED_OUT || (signInFile && !existsSync(signInFile))) throw Object.assign(new Error("Authentication required"), { code: -32000 });
       const hold = process.env.FAKE_ACP_HOLD_START;
       while (hold && !existsSync(hold)) await new Promise((resolve) => setTimeout(resolve, 20));
       const session: Session = { id: randomUUID(), cwd: params.cwd, model: "fake-fast", effort: "low", mode: "build", cost: 0, messages: [] };

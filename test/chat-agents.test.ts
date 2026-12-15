@@ -1475,6 +1475,7 @@ describe("ACP agent", () => {
   afterEach(async () => {
     await engine.close();
     delete process.env.FAKE_ACP_SIGNED_OUT;
+    delete process.env.FAKE_ACP_AUTH;
     delete process.env.FAKE_ACP_REQUIRE_MODEL_SET;
     rmSync(temp, { recursive: true, force: true, maxRetries: 20 });
   });
@@ -1697,7 +1698,27 @@ describe("ACP agent", () => {
     }
   });
 
-  test("signed out, the chat says how to sign in; not installed, how to install", async () => {
+  test("signed out, the chat says how to sign in, and connecting signs it in with its own flow; not installed, how to install", async () => {
+    // An agent that signs in through ACP: Tibum asks it (auth/status) and connects it with its own flow (authenticate).
+    process.env.FAKE_ACP_AUTH = path.join(temp, "signed-in");
+    await engine.close();
+    await start();
+    const agent = async () => ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents.find((each) => each.name === "fake");
+    expect(await agent()).toMatchObject({ signedIn: false, needs: "signIn" });
+    const connected = await client.run("chat_connect", { agent: "fake", timeout: 30 });
+    expect(connected).toMatchObject({ text: "Fake ACP is connected (Fake Free).", data: { agent: "fake", signedIn: true, authDetail: "Fake Free" } });
+    // Only its own flow is used (never the terminal one), and the account's email isn't passed on.
+    expect(requests("authenticate").map((each) => each.params)).toEqual([{ methodId: "fake-oauth" }]);
+    expect(JSON.stringify(await agent())).not.toContain("someone@");
+    expect(await agent()).toMatchObject({ signedIn: true, authDetail: "Fake Free" });
+    await client.run("chat_start", { agent: "fake" });
+    expect(texts((await send("hi")).items).at(-1)).toBe("agent:You said: hi");
+    delete process.env.FAKE_ACP_AUTH;
+    await engine.close();
+    await start();
+    // One that signs in only in a terminal says its command.
+    expect(await failure(client.run("chat_connect", { agent: "fake" }))).toMatchObject({ message: expect.stringContaining("Fake ACP signs in only in a terminal: fake-acp --login") });
+
     process.env.FAKE_ACP_SIGNED_OUT = "1";
     await client.run("chat_start", { agent: "fake" });
     expect(await failure(client.run("chat_send", { text: "hi" }))).toMatchObject({ code: "failed", message: expect.stringContaining("Fake ACP isn't signed in: run `fake-acp --login` in a terminal") });

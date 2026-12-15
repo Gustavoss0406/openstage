@@ -338,6 +338,16 @@ export class Chats {
     return value;
   }
 
+  /** Signs the agent in with its own flow (its sign-in page opens in the browser); what it says after is kept. */
+  async signIn(agent: string, wait: number): Promise<import("./driver.ts").AgentAuth> {
+    const driver = this.#drivers[agent];
+    if (!driver?.signIn) throw new EngineError("invalid_input", `${driver?.title ?? agent} doesn't sign in from Tibum${driver?.install?.signIn ? `: run \`${driver.install.signIn}\` in a terminal` : ""}.`);
+    if (!this.installed(agent)) throw new EngineError("invalid_input", `${driver.title} isn't installed${driver.install ? `: ${driver.install.command}` : ""}.`);
+    const value = await driver.signIn(wait);
+    this.#auth.set(agent, { at: Date.now(), value });
+    return value;
+  }
+
   /** Whether the agent said it is signed out the last time it was asked. */
   signedOut(agent: string): boolean {
     return this.#auth.get(agent)?.value?.signedIn === false;
