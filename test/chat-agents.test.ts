@@ -14,7 +14,7 @@ import { EngineCallError, EngineClient } from "../packages/client/src/index.ts";
 import { mcpServers } from "../packages/engine/src/mcp/module.ts";
 import { piHasKey, providerKeys } from "../packages/engine/src/providers/module.ts";
 import { lookupModelsDev } from "../packages/engine/src/providers/custom.ts";
-import { maybeRefreshPiCatalog } from "../packages/engine/src/chat/pi.ts";
+import { confirmExtension, maybeRefreshPiCatalog } from "../packages/engine/src/chat/pi.ts";
 import { CLAUDE_SIGNED_OUT, claudeCustomAuth, claudeLimits, describeTool, toolStep } from "../packages/engine/src/chat/claude.ts";
 import { codexCustomAuth, codexLimits } from "../packages/engine/src/chat/codex.ts";
 import { acpDriver } from "../packages/engine/src/chat/acp.ts";
@@ -1179,6 +1179,17 @@ describe("Pi", () => {
     expect(existsSync(path.join(temp, "outside.txt"))).toBe(false);
     // The extension is in Pi's folder, as Tibum wrote it.
     expect(readFileSync(path.join(temp, "home/pi/tibum-confirm.mjs"), "utf8")).toMatch(/^\/\/ Written by Tibum.*\nexport default function confirmExtension\(pi\)/s);
+  });
+
+  test("Pi's questions card asks for a recommended option before it waits on the person", async () => {
+    const tools: Record<string, { execute: (...args: unknown[]) => Promise<{ content: { text: string }[] }> }> = {};
+    confirmExtension({ on: () => {}, registerTool: (tool: { name: string }) => (tools[tool.name] = tool as never) });
+    const asked: string[] = [];
+    const ctx = { ui: { input: async (_kind: string, questions: string) => (asked.push(questions), '{"0":["Phaser (Recommended)"]}') } };
+    const unmarked = await tools.ask_questions!.execute("1", { questions: [{ question: "Which engine?", options: [{ label: "Phaser" }, { label: "Canvas" }] }] }, undefined, undefined, ctx);
+    expect([unmarked.content[0]!.text, asked]).toEqual(['Not asked yet: end the label of exactly one option of each question with "(Recommended)", the one you would pick, then ask again. Missing on: Which engine?', []]);
+    const marked = await tools.ask_questions!.execute("2", { questions: [{ question: "Which engine?", options: [{ label: "Phaser (Recommended)" }, { label: "Canvas" }] }] }, undefined, undefined, ctx);
+    expect([marked.content[0]!.text, asked.length]).toEqual(['{"0":["Phaser (Recommended)"]}', 1]);
   });
 
   test("gets the person's MCP servers in its own folder's mcp.json, values as variables, and connects to them", async () => {

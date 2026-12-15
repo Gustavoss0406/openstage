@@ -184,6 +184,15 @@ export function confirmExtension(pi: any): void {
         required: ["questions"],
       },
       async execute(_toolCallId: string, params: any, _signal: any, _onUpdate: any, ctx: any) {
+        // A card waits until someone answers; one recommended option a question lets chat.answerAfter pick for a
+        // person who is away. Models that leave it out are asked again rather than left waiting.
+        const unmarked = (Array.isArray(params?.questions) ? params.questions : []).filter(
+          (question: any) => !question?.multiSelect && (question?.options ?? []).filter((option: any) => /\(recommended\)/i.test(String(option?.label ?? ""))).length !== 1,
+        );
+        if (unmarked.length) {
+          const text = `Not asked yet: end the label of exactly one option of each question with "(Recommended)", the one you would pick, then ask again. Missing on: ${unmarked.map((question: any) => question?.question).join(" | ")}`;
+          return { content: [{ type: "text", text }], details: { unmarked: true } };
+        }
         const raw = await ctx.ui.input("ask_questions", JSON.stringify(params?.questions ?? []));
         if (typeof raw !== "string" || !raw) {
           return { content: [{ type: "text", text: "The person skipped these questions. No answer was given." }], details: { skipped: true } };
