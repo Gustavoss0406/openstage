@@ -111,7 +111,8 @@ const havenFound = (id: string, asset: HavenAsset): Found => ({
   ...(asset.polycount ? { triangles: asset.polycount } : {}),
 });
 
-async function searchHaven(query: string, limit: number, maxTriangles: number | undefined, signal?: AbortSignal): Promise<Found[]> {
+/** Poly Haven's models for these words: those that have every word, and the near misses that have some. */
+async function searchHaven(query: string, limit: number, maxTriangles: number | undefined, signal?: AbortSignal): Promise<{ whole: Found[]; near: Found[] }> {
   const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   const words = wordsOf(query);
   const scored = Object.entries(await havenModels(signal)).map(([id, asset]) => {
@@ -123,7 +124,10 @@ async function searchHaven(query: string, limit: number, maxTriangles: number | 
     .filter((each) => each.score > 0 && (maxTriangles === undefined || (each.asset.polycount ?? 0) <= maxTriangles))
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
-    .map(({ id, asset }) => havenFound(id, asset));
+    .reduce(
+      (lists, { id, asset, score }) => (lists[score === words.length ? "whole" : "near"].push(havenFound(id, asset)), lists),
+      { whole: [] as Found[], near: [] as Found[] },
+    );
 }
 
 // ── Sketchfab: its search, downloadable models only ────────────────────────────────────────────────────────────
@@ -235,10 +239,12 @@ export function assetsModule(): EngineModule {
           const kind = input.kind ?? "model";
           const limit = input.limit ?? 8;
           const cc0 = input.license === "cc0";
+          // Poly Haven's near misses go last: "gold coin" shouldn't put a brass pan before Sketchfab's coins.
+          const near: Found[] = [];
           const asks: [Source, () => Promise<Found[]>][] =
             kind === "model"
               ? [
-                  ["polyhaven", () => searchHaven(input.query, limit, input.maxTriangles, call.signal)],
+                  ["polyhaven", () => searchHaven(input.query, limit, input.maxTriangles, call.signal).then((haven) => (near.push(...haven.near), haven.whole))],
                   ["sketchfab", () => searchSketchfab(input.query, limit, cc0 ? ["cc0"] : ["cc0", "by"], input.maxTriangles, call.signal)],
                 ]
               : [["openverse", () => searchOpenverse(kind, input.query, limit, cc0 ? ["cc0", "pdm"] : ["cc0", "pdm", "by"], call.signal)]];
@@ -246,7 +252,7 @@ export function assetsModule(): EngineModule {
           if (!chosen.length) throw new EngineError("invalid_input", `${input.source} has no ${kind}s: models come from polyhaven and sketchfab, sounds and pictures from openverse.`);
           const answers = await Promise.allSettled(chosen.map(([, ask]) => ask()));
           const held = keys();
-          const found = answers.flatMap((answer) => (answer.status === "fulfilled" ? answer.value : [])).map(({ needsKey, ...each }): Found => (needsKey && !held[needsKey] ? { ...each, needsKey } : each));
+          const found = [...answers.flatMap((answer) => (answer.status === "fulfilled" ? answer.value : [])), ...near].map(({ needsKey, ...each }): Found => (needsKey && !held[needsKey] ? { ...each, needsKey } : each));
           const failed = answers.flatMap((answer, index) => (answer.status === "rejected" ? [`${chosen[index]![0]} didn't answer (${answer.reason instanceof Error ? answer.reason.message : String(answer.reason)})`] : []));
           const keyless = found.some((each) => each.needsKey);
           const text = [
