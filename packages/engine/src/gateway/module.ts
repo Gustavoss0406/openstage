@@ -354,14 +354,14 @@ export class Gateway {
   #readingQuotas: { for: string; generation: number; promise: Promise<CloudQuota[]> } | undefined;
   #dashboardUrl: string | undefined;
 
-  constructor(options: { home: string; config: Config; account: AccountAccess; token: string; fetch?: typeof fetch; log?: (message: string) => void }) {
+  constructor(options: { home: string; config: Config; account: AccountAccess; token: string; fetch?: typeof fetch; log?: (message: string) => void; answerMs?: { streamed: number; whole: number } }) {
     this.#home = options.home;
     this.#config = options.config;
     this.#account = options.account;
     this.#fetch = options.fetch ?? netFetch;
     this.#token = Buffer.from(options.token);
     this.#secret = new Secret(options.home, "relay.json", "relay");
-    this.#router = new FreeRouter({ home: options.home, fetch: this.#fetch, ...(options.log ? { log: options.log } : {}) });
+    this.#router = new FreeRouter({ home: options.home, fetch: this.#fetch, ...(options.log ? { log: options.log } : {}), ...(options.answerMs ? { answerMs: options.answerMs } : {}) });
   }
 
   /** Tibum Engine, which answers `tibum-free` from the person's own free keys, signed in or not. */

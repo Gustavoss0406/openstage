@@ -699,12 +699,14 @@ describe("Tibum Engine: the free router behind the gateway", () => {
         const asked = String(init?.body);
         if (asked.includes("broken") && asked.includes("gpt-oss-120b")) return new Response("down", { status: 500 });
         if (asked.includes("malformed")) return new Response("bad request", { status: 400 });
+        // Takes the request and says nothing, as NVIDIA's free endpoints sometimes do for minutes.
+        if (asked.includes("hush") && asked.includes("gpt-oss-20b")) return new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal?.reason)));
         sent.push(JSON.parse(String(init?.body)));
         return new Response("data: hi\n\ndata: [DONE]\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
       }
       return new Response("unexpected", { status: 500 });
     }) as typeof fetch;
-    engine = await startEngine({ home, modules: [], fetch: fake });
+    engine = await startEngine({ home, modules: [], fetch: fake, answerMs: { streamed: 300, whole: 300 } });
     expect(piProvider(home, FREE_PROVIDER)).toBeUndefined();
     const none = await ask("/chat/completions", { body: { model: "tibum-free", messages: [] } });
     expect(none.status).toBe(503);
@@ -736,5 +738,8 @@ describe("Tibum Engine: the free router behind the gateway", () => {
     // A request a provider won't take rests nobody: the next request is answered there.
     expect((await ask("/chat/completions", { body: { model: "tibum-free", messages: [{ role: "user", content: "malformed" }] } })).status).toBe(503);
     expect((await ask("/chat/completions", { body: { model: "tibum-free-fast", messages: [] } })).headers.get("x-tibum-route")).toBe("groq/openai/gpt-oss-20b");
+    // A model that takes the request and stays silent is let go: the provider's next one answers.
+    const hushed = await ask("/chat/completions", { body: { model: "tibum-free-fast", stream: true, messages: [{ role: "user", content: "hush" }] } });
+    expect(hushed.headers.get("x-tibum-route")).toBe("groq/qwen/qwen3-32b");
   });
 });
