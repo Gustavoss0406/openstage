@@ -39,14 +39,15 @@ renderer.setClearColor(0x000000, 0);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.35;
+// Metal shows what it reflects: a bright room, or dark armour reads as a black shape on a game's background.
+scene.environmentIntensity = 1.1;
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 2.2));
-const sun = new THREE.DirectionalLight(0xffffff, 2);
-sun.position.set(2, 4, 3);
-scene.add(sun);
-const back = new THREE.DirectionalLight(0xffffff, 1.2);
-back.position.set(-2, 3, -4);
-scene.add(back);
+// Lit from where the camera is, as a sprite is seen: a key light from the front and above, a fill from the other
+// side, a rim from behind so the outline reads on any background. Placed once the camera is.
+const key = new THREE.DirectionalLight(0xffffff, 2.6);
+const fill = new THREE.DirectionalLight(0xffffff, 0.9);
+const rim = new THREE.DirectionalLight(0xffffff, 1.4);
+scene.add(key, fill, rim, key.target, fill.target, rim.target);
 const sheet = document.createElement("canvas");
 sheet.width = columns * plan.size;
 sheet.height = plan.rows.length * plan.size;
@@ -83,6 +84,14 @@ try {
   const radius = box.getSize(new THREE.Vector3()).length() / 2;
   camera.position.copy(centre).addScaledVector(eye, radius * 4);
   camera.lookAt(centre);
+  const side = new THREE.Vector3().crossVectors(eye, new THREE.Vector3(0, 1, 0)).normalize();
+  const light = (lamp, direction) => {
+    lamp.position.copy(centre).addScaledVector(direction.normalize(), radius * 4);
+    lamp.target.position.copy(centre);
+  };
+  light(key, eye.clone().addScaledVector(side, 0.5).add(new THREE.Vector3(0, 0.8, 0)));
+  light(fill, eye.clone().addScaledVector(side, -0.8).add(new THREE.Vector3(0, 0.2, 0)));
+  light(rim, eye.clone().negate().add(new THREE.Vector3(0, 0.6, 0)));
   camera.updateMatrixWorld(true);
   // The box's corners on the screen give the frame: square, with a little room, its feet on the same line.
   const view = new THREE.Matrix4().copy(camera.matrixWorldInverse);

@@ -161,7 +161,9 @@ a humanoid (`omg character rig`, `omg character prepare` for Tibum's clips),
 then `omg model sprites <file.glb> --clips idle --clips walk --clips jump`
 draws a sprite sheet from the side (`--pixel 64` for pixel art, `--tilt` for
 top-down) into `assets/sprites/`, with a .json of each clip's frames for
-Phaser's spritesheet loader. Look at the sheet before using it.
+Phaser's spritesheet loader. Look at the sheet before using it: pick a model
+whose colours read on the game's background (a black-armoured knight is a dark
+blot on a bright sky), and one whose look fits the game's style.
 
 ## Adapting a model
 
