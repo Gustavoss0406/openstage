@@ -33,8 +33,9 @@ closest to what the person asked, in the game's style, then `omg assets get
 <id>`: it lands in `.tibum/media/library/` as one .glb, standing on the
 ground (`--height` sets its size), credited with its author and license (a CC
 BY one also gets a line in the game's `CREDITS.md`).
-Sketchfab needs the person's own token (`omg assets key sketchfab`); ask them
-for it, or use Poly Haven. Then adapt it as below, rig a humanoid with `omg
+Sketchfab needs the person's own token (`omg assets key sketchfab`): the
+search says whether it is set. Ask for it only when it says it isn't, or use
+Poly Haven. Then adapt it as below, rig a humanoid with `omg
 character rig`, and put it in with `omg scene add`. Adapt it before adding it:
 `scene add` copies it into the game's `models/` once, so a model already in
 the scene is changed there (`omg model edit models/<name>.glb`).
