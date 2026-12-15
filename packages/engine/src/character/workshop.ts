@@ -1,96 +1,16 @@
-// Models an agent builds and changes by saying what it wants (docs/decisions.md, "Agents build and change models"):
-// a prop from named shapes, any model's card (its parts, materials and size), and changes by part name — paint,
-// finish, remove, rename, resize, turn. A built model keeps its parts in the .glb, so it can be read back and rebuilt.
-import { readFile } from "node:fs/promises";
-import path from "node:path";
+// Models an agent adapts (docs/decisions.md, "Agents adapt the models they find"): any model's card (its parts,
+// materials and size) and changes by part name, so a model found in a library is made the person's own: paint,
+// finish, remove, rename, resize, turn.
 import { Type } from "typebox";
 import { defineEntry } from "../core/entry.ts";
 import { EngineError } from "../core/errors.ts";
 import { writeAtomicAsync } from "../core/stored.ts";
-import { projectRoot } from "../project/paths.ts";
-import { relative } from "../scene/module.ts";
-import { compactGlb, type Glb, type Gltf, Matrix4, mergeGlb, Quaternion, readGlb, sceneBounds, Vector3, writeGlb } from "./glb.ts";
-import { colorOf, COLORS } from "./maker.ts";
-import { at, blob, box, Builder, ring, type Shape, tube } from "./shapes.ts";
+import { compactGlb, type Glb, type Gltf, Matrix4, Quaternion, sceneBounds, Vector3, writeGlb } from "./glb.ts";
 
-export const SHAPES = ["box", "rounded", "sphere", "cylinder", "cone", "capsule", "torus", "wedge"] as const;
 const FINISHES = { matte: { roughness: 0.9, metalness: 0 }, satin: { roughness: 0.55, metalness: 0 }, glossy: { roughness: 0.2, metalness: 0 }, metal: { roughness: 0.35, metalness: 0.65 } } as const;
 type Finish = keyof typeof FINISHES;
-
-export interface Part {
-  name?: string;
-  shape: (typeof SHAPES)[number];
-  /** Its full width, height and depth in metres (a torus: across, thickness, across). */
-  size: [number, number, number];
-  /** Where its centre is. */
-  at?: [number, number, number];
-  /** Degrees about X, then Y, then Z. */
-  turn?: [number, number, number];
-  color: string;
-  finish?: Finish;
-  /** How much it glows in its colour, 0–1. */
-  glow?: number;
-}
-
-const triple = (what: string) => Type.Array(Type.Number({ minimum: -1000, maximum: 1000 }), { minItems: 3, maxItems: 3, description: what });
-const PART = Type.Object({
-  name: Type.Optional(Type.String({ minLength: 1, maxLength: 60, description: "Its name, which games and omg model edit find it by" })),
-  shape: Type.Union(SHAPES.map((shape) => Type.Literal(shape)), { description: SHAPES.join(", ") }),
-  size: triple("Width, height, depth in metres"),
-  at: Type.Optional(triple("Its centre: x (left), y (up), z (front)")),
-  turn: Type.Optional(triple("Degrees about x, y, z")),
-  color: Type.String({ minLength: 1, maxLength: 20, description: "#rrggbb or a named colour" }),
-  finish: Type.Optional(Type.Union(Object.keys(FINISHES).map((finish) => Type.Literal(finish)), { description: Object.keys(FINISHES).join(", ") })),
-  glow: Type.Optional(Type.Number({ minimum: 0, maximum: 1, description: "How much it glows, 0–1" })),
-});
-
-function shapeOf(part: Part): Shape {
-  const [x, y, z] = part.size.map((value) => Math.max(value, 1e-4) / 2) as [number, number, number];
-  switch (part.shape) {
-    case "box":
-      return box(x, y, z);
-    case "wedge":
-      return box(x, y, z, 1);
-    case "rounded":
-      return blob(x, y, z, { round: 0.3 });
-    case "sphere":
-      return blob(x, y, z);
-    case "capsule":
-      return blob(x, y, z, { round: 0.55, roundSides: 1 });
-    case "cylinder":
-    case "cone": {
-      // Tubes stand on their base; parts are placed by their centre.
-      const made = tube(x, part.shape === "cone" ? 0 : x, 2 * y, { depth: z / x, segments: 24 });
-      return { ...made, positions: made.positions.map((value, index) => (index % 3 === 1 ? value - y : value)) };
-    }
-    case "torus": {
-      const thickness = Math.min(y * 2, x);
-      return ring(x - thickness / 2, thickness, { segments: 32, sides: 12 });
-    }
-  }
-}
-
-/** A model from parts: a node per part, named, on a common scene. */
-export function buildModel(parts: Part[]): Glb {
-  const glb: Glb = { json: { asset: { version: "2.0", generator: "Tibum" }, scene: 0, scenes: [{ nodes: [] }], nodes: [] }, bin: new Uint8Array(0) };
-  const names = new Set<string>();
-  parts.forEach((part, index) => {
-    const color = colorOf(part.color);
-    if (!color) throw new EngineError("invalid_input", `${part.name ?? `Part ${index + 1}`}'s colour is #rrggbb or one of ${Object.keys(COLORS).join(", ")}; not ${part.color}.`);
-    let name = part.name ?? `${part.shape} ${index + 1}`;
-    for (let n = 2; names.has(name); n++) name = `${part.name ?? part.shape} ${n}`;
-    names.add(name);
-    const finish = FINISHES[part.finish ?? "satin"];
-    const piece = new Builder();
-    piece.add(shapeOf(part), { name, color, ...finish, ...(part.glow ? { glow: part.glow } : {}) });
-    const one = piece.write(name);
-    const node = one.json.nodes![0]!;
-    const placed = at(part.at ?? [0, 0, 0], part.turn ?? [0, 0, 0]);
-    node.matrix = placed.toArray().map((value) => Math.round(value * 1e6) / 1e6);
-    glb.json.scenes![0]!.nodes!.push(...mergeGlb(glb, one, name));
-  });
-  return glb;
-}
+/** #rrggbb as sRGB 0–1. */
+const colorOf = (value: string) => (/^#[\da-f]{6}$/i.test(value) ? [1, 3, 5].map((at) => Number.parseInt(value.slice(at, at + 2), 16) / 255) : undefined);
 
 const hex = (color: number[]) =>
   `#${color
@@ -131,7 +51,6 @@ export function describeModel(glb: Glb) {
     clips: (json.animations ?? []).map((clip, index) => clip.name ?? `clip ${index + 1}`),
     skinned: Boolean(json.skins?.length),
     character: Boolean(json.asset.extras?.tibumCharacter),
-    built: Boolean(json.asset.extras?.tibumBuild),
     made: Boolean(json.asset.extras?.tibumRecipe),
   };
 }
@@ -177,44 +96,10 @@ export function workshopEntries({ open, lock }: { open: (cwd: string | undefined
   };
   return [
     defineEntry({
-      name: "model_build",
-      command: ["model", "build"],
-      summary: "Build a model from named shapes: a prop, a building, a vehicle, a weapon",
-      description: [
-        `Builds a .glb from parts, each a shape (${SHAPES.join(", ")}) with its size in metres, centre, turn, colour, finish (${Object.keys(FINISHES).join(", ")}) and glow. Y is up, the model's front is +Z; put its bottom at y 0 to stand it on the ground.`,
-        "Each part is a node named as given, so a game finds it (the lamp's \"bulb\") and omg model edit changes it. The parts stay in the .glb: omg model check reads them back, to build it again changed.",
-        "Writes .tibum/media/<name>.glb unless --to.",
-      ].join(" "),
-      risk: "write",
-      scope: "project",
-      positional: ["name"],
-      input: Type.Object({
-        name: Type.String({ minLength: 1, maxLength: 80, pattern: "^[\\w][\\w .-]*$", description: "Its name, which names the file" }),
-        parts: Type.Array(PART, { minItems: 1, maxItems: 400, description: "The parts, as JSON" }),
-        to: Type.Optional(Type.String({ minLength: 1, maxLength: 1000, description: "Write the .glb here" })),
-      }),
-      async run(input, context) {
-        const root = await projectRoot(context.cwd ?? process.cwd());
-        const out = input.to ? path.resolve(root, input.to) : path.join(root, ".tibum", "media", `${input.name}.glb`);
-        if (!/\.glb$/i.test(out)) throw new EngineError("invalid_input", `${input.to} isn't a .glb.`);
-        const shown = relative(root, out);
-        return lock(out, async () => {
-          const existing = await readFile(out).catch(() => undefined);
-          if (existing && !readGlb(existing, shown).json.asset.extras?.tibumBuild) throw new EngineError("invalid_input", `${shown} is there and wasn't built by omg model build: give another name or --to.`);
-          const parts = input.parts as unknown as Part[];
-          const glb = buildModel(parts);
-          glb.json.asset.extras = { tibumBuild: { parts } };
-          await writeAtomicAsync(out, writeGlb(glb));
-          const { text, data } = card(shown, glb);
-          return { text: `${text}\nLook: omg model look ${shown}; place it: omg scene add ${shown}.`, data, files: [out] };
-        });
-      },
-    }),
-    defineEntry({
       name: "model_check",
       command: ["model", "check"],
       summary: "Say what a model is made of: its size, parts, materials and clips",
-      description: "Reads any .glb's card: its size in metres and where its bottom is, each part (node) with its materials and triangles, each material's colour and finish, its clips, and, for one omg model build made, the parts it was built from.",
+      description: "Reads any .glb's card: its size in metres and where its bottom is, each part (node) with its materials and triangles, each material's colour and finish, and its clips.",
       risk: "read",
       scope: "project",
       positional: ["model"],
@@ -222,8 +107,7 @@ export function workshopEntries({ open, lock }: { open: (cwd: string | undefined
       async run(input, context) {
         const { name, glb } = await open(context.cwd, input.model);
         const { text, data } = card(name, glb);
-        const build = glb.json.asset.extras?.tibumBuild as { parts: Part[] } | undefined;
-        return { text: build ? `${text}\nBuilt from ${build.parts.length} parts: omg model build ${name.replace(/^\.tibum\/media\/|\.glb$/g, "")} --parts '${JSON.stringify(build.parts)}' builds it again.` : text, data: { ...data, ...(build ? { build } : {}) } };
+        return { text, data };
       },
     }),
     defineEntry({
@@ -254,7 +138,7 @@ export function workshopEntries({ open, lock }: { open: (cwd: string | undefined
         return lock(file, async () => {
           for (const [target, value] of pairs(input.paint, "paint")) {
             const color = colorOf(value);
-            if (!color) throw new EngineError("invalid_input", `${value} isn't a colour: #rrggbb or one of ${Object.keys(COLORS).join(", ")}.`);
+            if (!color) throw new EngineError("invalid_input", `${value} isn't a colour: give it as #rrggbb.`);
             for (const material of materialsFor(glb, target)) {
               const pbr = (material.pbrMetallicRoughness ??= {});
               pbr.baseColorFactor = [...color.map((channel) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)), pbr.baseColorFactor?.[3] ?? 1];
@@ -307,8 +191,6 @@ export function workshopEntries({ open, lock }: { open: (cwd: string | undefined
             if (input.turn) done.push(`turned ${input.turn}°`);
           }
           if (!done.length) throw new EngineError("invalid_input", "Say what to change: --paint, --finish, --remove, --rename, --height or --turn.");
-          // A built model's parts no longer say what it is.
-          if (json.asset.extras?.tibumBuild) json.asset.extras = { ...json.asset.extras, tibumBuild: undefined };
           await writeAtomicAsync(file, writeGlb(glb));
           const { text, data } = card(name, glb);
           return { text: `Changed ${name}: ${done.join(", ")}.\n${text}`, data: { ...data, changed: done }, files: [file] };

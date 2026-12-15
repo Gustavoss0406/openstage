@@ -703,59 +703,25 @@ file it wrote.
   a large install, the other a native build per platform, and three.js is
   already shipped with every game.
 
-## A character is a recipe
 
-Agents make and change characters the way people describe them, part by part,
-instead of generating a new model for every change.
+## Agents adapt the models they find
 
-- **Parts, not prompts.** `omg character make` builds a character from a
-  recipe of slots (body, face, hair, top, bottom, shoes, glasses, headwear,
-  earrings, neckwear, back). Each slot has a few named shapes and a colour.
-  The whole body is built from code shapes (superellipsoids, lofts, rings),
-  already skinned to `tibum-humanoid-22`, so it is free, instant and the same
-  on every machine. Presets are just recipes.
-- **The recipe stays in the model.** It is kept in the .glb's
-  `asset.extras.tibumRecipe`. `omg character edit` changes only the parts it
-  names and rebuilds: "give her a bun" never changes her jacket.
-- **Items hang on sockets.** `omg character attach` puts any .glb under a hand,
-  the head, the back or a foot as a child of that bone, so it moves with every
-  clip. A made character keeps its items in `tibumItems` and hangs them again
-  when it is rebuilt.
-- **Models from named shapes.** `omg model build` turns a JSON list of named
-  shapes into a .glb with a node per part. `omg model edit` paints,
-  refinishes, removes, renames, resizes or turns parts by those names on any
-  .glb, so a prop is changed as described ("make the blade gold"), not
-  generated again.
+Games get their models from libraries, then adapted, not from geometry
+written in code.
 
-## A world is a recipe and a seed
-
-`omg world make` builds a game's world from a biome and a few knobs (seed,
-size, density, hills, landmarks, path, water). The same recipe always makes
-the same world, so `omg world edit --set density=2` changes only what was
-asked.
-
-- **Laid out for play, not only for looks.**
-  - The player starts in a clearing.
-  - A path joins named landmarks.
-  - Props keep off the path, the clearing, water and each other.
-  - Trees thicken at the border, so the world ends without an invisible wall.
-- **One model and a card.** The world is one .glb (`world.glb`), put in the
-  scene as the object `World`, so the scene editor and the preview show it.
-  Beside it, `world.json` holds:
-  - the ground's height grid;
-  - what is solid (circles and boxes);
-  - the start and the landmarks;
-  - the sky.
-
-  `tibum-world.js` reads it and gives the game `heightAt`, `blocked`, `spawn`,
-  `landmark` and `dress`. The engine answers `omg world check --at` with the
-  same code. Collision stays on that grid and those shapes instead of a
-  physics engine: the shipped three.js has none, and a top-down or
-  third-person game needs no more.
-- **Things placed stay placed.** `omg world place` scatters copies of any
-  model where they can stand, chosen with the world's seed and their name. A
-  later `world edit` keeps each copy where it was and stands it on the new
-  ground.
-- **The template game walks it.** A three.js game made from the template
-  stands on the world's ground, collides with it and takes its sky. Without a
-  world it is the old arena.
+- **Why not code shapes.** A character creator and a world generator built
+  from code shapes were tried and removed. They gave one look, low-poly and
+  crude. A request for a realistic character or a mountain peak had nothing
+  to draw on.
+- **What Wanaka does.** Its agent has tools to find asset candidates and use
+  a catalog asset. Its asset search federates open libraries with a small
+  catalog of its own (about 500 items): Sketchfab, Fab, Poly Haven,
+  ambientCG, Polyfork, Openverse and Iconify. Each result carries its
+  license, author and source. Generating a model (Tripo) is the paid
+  fallback. Notes: `studio/research/09-wanaka-biblioteca-assets.md`.
+- **Adapting.** `omg model check` reads any model's parts and materials.
+  `omg model edit` paints, refinishes, removes, renames, resizes and turns it
+  by those names. Rig, prepare and animate make a found humanoid a character.
+- **Items hang on sockets.** `omg character attach` puts any .glb under a
+  hand, the head, the back or a foot as a child of that bone, so it moves with
+  every clip. The items stay listed in `tibumItems`, to move or take off.

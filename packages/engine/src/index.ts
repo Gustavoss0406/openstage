@@ -14,7 +14,6 @@ export { imageModule } from "./image/module.ts";
 export { characterModule } from "./character/module.ts";
 export { paramsModule } from "./params/module.ts";
 export { sceneModule } from "./scene/module.ts";
-export { worldModule } from "./world/module.ts";
 export { canvasModule, readCanvas } from "./canvas/module.ts";
 export { cutout, readPicture, writePicture, type Picture } from "./image/cutout.ts";
 export { findProject, projectModule, projectRoot } from "./project/module.ts";

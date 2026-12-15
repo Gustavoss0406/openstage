@@ -129,7 +129,7 @@ export function readAccessor({ json, bin }: Glb, index: number): Float32Array {
 }
 
 /** Appends numbers as a new accessor (with min and max, which glTF asks of animation times and positions). */
-export function addAccessor(glb: Glb, data: Float32Array | Uint16Array | Uint32Array, type: "SCALAR" | "VEC3" | "VEC4" | "MAT4"): number {
+export function addAccessor(glb: Glb, data: Float32Array | Uint16Array, type: "SCALAR" | "VEC3" | "VEC4" | "MAT4"): number {
   const size = SIZES[type]!;
   const start = glb.bin.byteLength + ((4 - (glb.bin.byteLength % 4)) % 4);
   const bin = new Uint8Array(start + data.byteLength);
@@ -146,7 +146,7 @@ export function addAccessor(glb: Glb, data: Float32Array | Uint16Array | Uint32A
     min[at % size] = Math.min(min[at % size]!, data[at]!);
     max[at % size] = Math.max(max[at % size]!, data[at]!);
   }
-  json.accessors.push({ bufferView: json.bufferViews.length - 1, componentType: data instanceof Uint16Array ? 5123 : data instanceof Uint32Array ? 5125 : 5126, count: data.length / size, type, ...(type === "MAT4" ? {} : { min, max }) });
+  json.accessors.push({ bufferView: json.bufferViews.length - 1, componentType: data instanceof Uint16Array ? 5123 : 5126, count: data.length / size, type, ...(type === "MAT4" ? {} : { min, max }) });
   return json.accessors.length - 1;
 }
 

@@ -551,7 +551,7 @@ export function characterModule(): EngineModule {
         name: "character_check",
         command: ["character", "check"],
         summary: "Say whether a model is a character Tibum can animate",
-        description: `Reads a .glb's skeleton: which of the ${PROFILE} profile's bones it has (from its VRM humanoid, or from bone names as Mixamo, VRoid, Unreal, Unity, Blender and Tripo spell them), how tall it is, how its arms rest, and its clips; for a character omg character make made, its recipe and items.`,
+        description: `Reads a .glb's skeleton: which of the ${PROFILE} profile's bones it has (from its VRM humanoid, or from bone names as Mixamo, VRoid, Unreal, Unity, Blender and Tripo spell them), how tall it is, how its arms rest, its clips, and the items omg character attach hung on it.`,
         risk: "read",
         scope: "project",
         positional: ["model"],
@@ -559,9 +559,8 @@ export function characterModule(): EngineModule {
         async run(input, context) {
           const { name, glb } = await open(context.cwd, input.model);
           const seen = inspect(glb);
-          // A character omg character make made carries its recipe and items: what the creator edits.
-          const { tibumRecipe: recipe, tibumItems: items } = glb.json.asset.extras ?? {};
-          return { text: describe(name, seen), data: { model: name, ...seen, ...(recipe ? { recipe, items: items ?? [] } : {}) } };
+          const items = glb.json.asset.extras?.tibumItems;
+          return { text: describe(name, seen), data: { model: name, ...seen, ...(items ? { items } : {}) } };
         },
       }),
       defineEntry({

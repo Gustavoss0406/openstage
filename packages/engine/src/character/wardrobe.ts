@@ -1,6 +1,5 @@
-// What an agent or a person changes on a character (docs/decisions.md, "A character is a recipe"): make one from
-// parts, change any part, and hang items (a sword, a hat, a lantern: any .glb) on its sockets. A made character keeps
-// its recipe and its items in the .glb, so changing a part makes it again with everything still on.
+// Items on a character (docs/decisions.md, "Items hang on sockets"): any .glb (a sword, a hat, a lantern) hung on a
+// prepared character's socket, moving with every clip. The items stay listed in the .glb, to move or take off.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Euler } from "three/src/math/Euler.js";
@@ -8,17 +7,15 @@ import { Type } from "typebox";
 import { defineEntry } from "../core/entry.ts";
 import { EngineError } from "../core/errors.ts";
 import { writeAtomicAsync } from "../core/stored.ts";
-import { projectRoot } from "../project/paths.ts";
 import { relative } from "../scene/module.ts";
 import { compactGlb, type Glb, Matrix4, mergeGlb, Quaternion, readGlb, sceneBounds, Vector3, worldOf, writeGlb } from "./glb.ts";
-import { changeRecipe, COLORS, DEFAULT_RECIPE, describeRecipe, makeCharacter, PRESETS, type Recipe, SLOTS, surprise } from "./maker.ts";
-import { giveOwnClips, inspect, prepare } from "./module.ts";
+import { inspect } from "./module.ts";
 
 /** Where items hang. */
 export const SOCKETS = ["head", "leftHand", "rightHand", "back", "leftFoot", "rightFoot"] as const;
 type Socket = (typeof SOCKETS)[number];
 
-/** An item on a character: kept in the .glb, so it can be moved, taken off, or put back on a remade character. */
+/** An item on a character: kept in the .glb, so it can be moved or taken off. */
 export interface Item {
   name: string;
   /** The item's .glb, relative to the project. */
@@ -30,9 +27,8 @@ export interface Item {
   size?: number;
 }
 
-const recipeOf = (glb: Glb) => glb.json.asset.extras?.tibumRecipe as Recipe | undefined;
 const itemsOf = (glb: Glb) => (glb.json.asset.extras?.tibumItems as Item[] | undefined) ?? [];
-const keep = (glb: Glb, key: "tibumRecipe" | "tibumItems", value: unknown) => (glb.json.asset.extras = { ...glb.json.asset.extras, [key]: value });
+const keep = (glb: Glb, key: "tibumItems", value: unknown) => (glb.json.asset.extras = { ...glb.json.asset.extras, [key]: value });
 
 /** Hangs `item` (an opened .glb) on `character`'s socket, placed by the socket and the item's own shape. */
 function hang(character: Glb, item: Glb, spec: Item): { size: number } {
@@ -73,133 +69,10 @@ function hang(character: Glb, item: Glb, spec: Item): { size: number } {
   return { size: Math.round(longest * scale * 100) / 100 };
 }
 
-/** A made character from `recipe`, prepared and with Tibum's clips, its items hung back on. */
-async function build(recipe: Recipe, name: string, root: string, items: Item[]): Promise<{ glb: Glb; lost: string[] }> {
-  const glb = makeCharacter(recipe);
-  prepare(glb, name, recipe["body.height"]);
-  giveOwnClips(glb, name, {});
-  keep(glb, "tibumRecipe", recipe);
-  const lost: string[] = [];
-  const kept: Item[] = [];
-  for (const item of items) {
-    const bytes = await readFile(path.resolve(root, item.file)).catch(() => undefined);
-    if (!bytes) {
-      lost.push(item.name);
-      continue;
-    }
-    hang(glb, readGlb(bytes, item.file), item);
-    kept.push(item);
-  }
-  if (kept.length) keep(glb, "tibumItems", kept);
-  return { glb, lost };
-}
-
 const triple = (what: string) => Type.Array(Type.Number(), { minItems: 3, maxItems: 3, description: what });
 
 export function wardrobeEntries({ open, lock }: { open: (cwd: string | undefined, given: string) => Promise<{ root: string; file: string; name: string; glb: Glb }>; lock: <T>(key: string, run: () => Promise<T>) => Promise<T> }) {
-  const listed = () =>
-    Object.entries(SLOTS)
-      .map(([name, slot]) => `${name}: ${"options" in slot ? slot.options.join(" | ") : "color" in slot ? "a colour" : `${slot.range[0]}–${slot.range[1]}`} (${slot.default}). ${slot.about}.`)
-      .join("\n");
-  const made = (name: string, recipe: Recipe, clips: string[], lost: string[]) =>
-    [
-      `${name}: a ${recipe["body.height"]} m character with ${describeRecipe(recipe)}.`,
-      `Clips: ${clips.join(", ")}.`,
-      ...(lost.length ? [`${lost.join(", ")} came off: ${lost.length === 1 ? "its file is" : "their files are"} gone.`] : []),
-      `Change any part: omg character edit ${name} --set hair.style=bun (omg character parts lists them); hang things on it: omg character attach ${name} <item.glb> --socket rightHand; look: omg model look ${name}.`,
-    ].join("\n");
-  const changesInput = {
-    preset: Type.Optional(Type.String({ minLength: 1, maxLength: 40, description: `Start from a preset: ${Object.keys(PRESETS).join(", ")}` })),
-    set: Type.Optional(Type.Array(Type.String({ minLength: 3, maxLength: 120 }), { maxItems: 40, description: "Parts to set, each part=value, like hair.color=red or top.style=hoodie" })),
-    surprise: Type.Optional(Type.Integer({ minimum: 0, maximum: 2 ** 31, description: "Start from a random character, the same for the same number" })),
-  };
-  const base = (input: { preset?: string; surprise?: number }, current: Partial<Recipe>): Partial<Recipe> => {
-    if (input.preset && input.surprise !== undefined) throw new EngineError("invalid_input", "Give --preset or --surprise, not both.");
-    if (input.preset) {
-      const preset = PRESETS[input.preset];
-      if (!preset) throw new EngineError("invalid_input", `There is no preset ${input.preset}; there are ${Object.keys(PRESETS).join(", ")}.`);
-      return { ...DEFAULT_RECIPE, ...preset };
-    }
-    return input.surprise !== undefined ? surprise(input.surprise) : current;
-  };
-
   return [
-    defineEntry({
-      name: "character_parts",
-      command: ["character", "parts"],
-      summary: "List the parts a made character has, their styles and colours, and the presets",
-      description: "Everything omg character make and omg character edit take: each part (body, face, hair, clothes, accessories) with its styles or a colour, its default, the named colours and the presets.",
-      risk: "read",
-      scope: "global",
-      input: Type.Object({}),
-      async run() {
-        return {
-          text: [listed(), `Colours: ${Object.keys(COLORS).join(", ")}, or #rrggbb.`, `Presets: ${Object.keys(PRESETS).join(", ")}.`, `Sockets for items: ${SOCKETS.join(", ")}.`].join("\n"),
-          data: { slots: SLOTS, colors: COLORS, presets: PRESETS, sockets: SOCKETS },
-        };
-      },
-    }),
-    defineEntry({
-      name: "character_make",
-      command: ["character", "make"],
-      summary: "Make a character from parts: body, face, hair, clothes, accessories",
-      description: [
-        "Makes a stylized character on Tibum's skeleton, with Tibum's clips, from a recipe: a preset or a random one to start from, then any parts set (omg character parts lists them).",
-        "It is ready for a game: prepared, 1.7 m unless body.height says, facing +Z. Its recipe stays in the .glb, so omg character edit changes it later.",
-        "Writes .tibum/media/<name>.glb unless --to.",
-      ].join(" "),
-      risk: "write",
-      scope: "project",
-      positional: ["name"],
-      input: Type.Object({
-        name: Type.String({ minLength: 1, maxLength: 80, pattern: "^[\\w][\\w .-]*$", description: "Its name, which names the file" }),
-        ...changesInput,
-        to: Type.Optional(Type.String({ minLength: 1, maxLength: 1000, description: "Write the .glb here" })),
-      }),
-      async run(input, context) {
-        const root = await projectRoot(context.cwd ?? process.cwd());
-        const out = input.to ? path.resolve(root, input.to) : path.join(root, ".tibum", "media", `${input.name}.glb`);
-        if (!/\.glb$/i.test(out)) throw new EngineError("invalid_input", `${input.to} isn't a .glb.`);
-        const shown = relative(root, out);
-        return lock(out, async () => {
-          const existing = await readFile(out).catch(() => undefined);
-          if (existing && !recipeOf(readGlb(existing, shown))) throw new EngineError("invalid_input", `${shown} is there and wasn't made by omg character make: give another name or --to.`);
-          const recipe = changeRecipe(base(input, {}), input.set ?? []);
-          const { glb } = await build(recipe, shown, root, []);
-          await writeAtomicAsync(out, writeGlb(glb));
-          const clips = (glb.json.animations ?? []).map((clip) => clip.name!);
-          return { text: made(shown, recipe, clips, []), data: { model: shown, recipe, clips }, files: [out] };
-        });
-      },
-    }),
-    defineEntry({
-      name: "character_edit",
-      command: ["character", "edit"],
-      summary: "Change parts of a made character: hair, face, clothes, colours, accessories",
-      description: "Changes the parts given (part=value, as omg character parts lists them) of a character omg character make made, or starts it again from a preset or a random one, and makes it anew with its items still on. Other characters change with omg model edit and omg character attach.",
-      risk: "write",
-      scope: "project",
-      positional: ["model"],
-      input: Type.Object({ model: Type.String({ minLength: 1, maxLength: 1000, description: "The character's .glb" }), ...changesInput }),
-      async run(input, context) {
-        const { root, file, name, glb } = await open(context.cwd, input.model);
-        return lock(file, async () => {
-          const before = recipeOf(glb);
-          if (!before) throw new EngineError("invalid_input", `${name} wasn't made by omg character make: change its colours with omg model edit and hang things on it with omg character attach.`);
-          if (!input.set?.length && !input.preset && input.surprise === undefined) throw new EngineError("invalid_input", "Say what to change: --set part=value, --preset or --surprise.");
-          const recipe = changeRecipe(base(input, before), input.set ?? []);
-          const { glb: next, lost } = await build(recipe, name, root, itemsOf(glb));
-          await writeAtomicAsync(file, writeGlb(next));
-          const changed = (Object.keys(recipe) as (keyof Recipe)[]).filter((part) => recipe[part] !== before[part]).map((part) => `${part} ${before[part]} → ${recipe[part]}`);
-          const clips = (next.json.animations ?? []).map((clip) => clip.name!);
-          return {
-            text: [changed.length ? `Changed ${changed.join(", ")}.` : "Nothing changed: those parts were already so.", made(name, recipe, clips, lost)].join("\n"),
-            data: { model: name, recipe, changed, lost },
-            files: [file],
-          };
-        });
-      },
-    }),
     defineEntry({
       name: "character_attach",
       command: ["character", "attach"],
@@ -240,20 +113,10 @@ export function wardrobeEntries({ open, lock }: { open: (cwd: string | undefined
         return lock(file, async () => {
           const items = itemsOf(glb);
           const replaced = items.some((each) => each.name === item.name);
-          const recipe = recipeOf(glb);
-          let target: Glb;
-          let size: number;
-          if (recipe) {
-            // A made character is made again, so a replaced item leaves nothing behind.
-            target = (await build(recipe, name, root, items.filter((each) => each.name !== item.name))).glb;
-            size = hang(target, readGlb(bytes, itemName), item).size;
-          } else {
-            target = glb;
-            if (replaced) unhang(target, item.name);
-            size = hang(target, readGlb(bytes, itemName), item).size;
-          }
-          keep(target, "tibumItems", [...itemsOf(target).filter((each) => each.name !== item.name), item]);
-          await writeAtomicAsync(file, writeGlb(target));
+          if (replaced) unhang(glb, item.name);
+          const { size } = hang(glb, readGlb(bytes, itemName), item);
+          keep(glb, "tibumItems", [...items.filter((each) => each.name !== item.name), item]);
+          await writeAtomicAsync(file, writeGlb(glb));
           return {
             text: `${item.name} (${itemName}, ${size} m) ${replaced ? "moved to" : "is on"} ${name}'s ${input.socket}. Move it with --offset and --turn; look: omg model look ${name}.`,
             data: { model: name, item, size },

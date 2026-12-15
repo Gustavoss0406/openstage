@@ -105,19 +105,12 @@ make the game easy to tune:
 
 Every humanoid shares one skeleton (`tibum-humanoid-22`), so any character
 plays any other's clips. Everything here is free and runs on this computer.
+Hang things on any prepared character with `omg character attach <hero.glb>
+<item.glb> --socket rightHand` (also `leftHand`, `head`, `back`, `leftFoot`,
+`rightFoot`; `--size`, `--offset`, `--turn`); `omg character detach` takes
+them off.
 
-The quickest character is made from parts, the way the person describes it:
-`omg character make <name> --preset knight --set hair.style=bun --set
-top.color=#3366cc` (`omg character parts` lists every part, its choices and
-the presets; `--surprise` picks at random). It comes rigged, 1.7 m tall
-(`--set body.height=…`) and with Tibum's clips. Change it the same way
-later, part by part, with `omg character edit <hero.glb> --set …`: what the
-person didn't ask to change stays. Hang things on any prepared character with
-`omg character attach <hero.glb> <item.glb> --socket rightHand` (also
-`leftHand`, `head`, `back`, `leftFoot`, `rightFoot`; `--size`, `--offset`,
-`--turn`); `omg character detach` takes them off.
-
-A character in a style of its own, from a picture:
+Making one from a picture:
 
 1. A reference picture: the whole character from the front in a strict
    T-pose (shoulders and hips level, arms straight out at shoulder height,
@@ -144,26 +137,13 @@ A character in a style of its own, from a picture:
 7. `omg scene add <hero.glb> --clip idle`; in code, play clips by name with an
    `AnimationMixer`, and attach things to the socket bones by name.
 
-## Models and worlds
+## Adapting a model
 
-- Props, buildings, vehicles and weapons in a simple shaded style: `omg model
-  build <name> --parts '<json>'`, each part a named shape (box, rounded,
-  sphere, cylinder, cone, capsule, torus, wedge) with its size in metres,
-  centre, turn, colour, finish and glow; y 0 is the ground, the front faces
-  +Z. Name the parts a game will look for. `omg model check <file.glb>`
-  reads any model's parts, materials and size; `omg model edit` paints,
-  refinishes, removes, renames, resizes and turns it by those names. Look at
-  the result with `omg model look`.
-- A game's world: `omg world make <biome>` (`omg world biomes` lists them and
-  their knobs) makes the land, a path through named landmarks, water and the
-  biome's props from a seed, and puts it in the scene. Change it with `omg
-  world edit --set density=2` (only what the person asked: the seed keeps the
-  rest); scatter collectibles, enemies or decorations with `omg world place
-  <model.glb> --count 10 --near path` (or `spawn`, `edge`, a landmark);
-  `omg world check` is its card. In the game, after `await
-  __tibumWorld.ready()`, use `__tibumWorld.heightAt(x, z)` to stand things on
-  the ground, `blocked(x, z, radius)` before moving, `spawn()` for the
-  start, `landmark(name)`, and `dress(scene, THREE)` for its sky and light.
+`omg model check <file.glb>` reads any model's parts, materials and size;
+`omg model edit` paints (`--paint part=#rrggbb`), refinishes, removes,
+renames, resizes (`--height`) and turns it by those names, so a model is made
+to fit the game instead of made again. Look at the result with `omg model
+look`.
 
 ## Online play, saves and leaderboards
 
