@@ -1,11 +1,11 @@
 ---
 name: tibum
-description: Make games with Tibum from the command line. Generates images, sprites, video, 3D models and audio with the person's own configured models, and keeps them in the game project. Use when asked to make a game or game assets, or when the working folder is a Tibum project (has tibum.json).
+description: Make games with OpenStage from the command line. Generates images, sprites, video, 3D models and audio with the person's own configured models, and keeps them in the game project. Use when asked to make a game or game assets, or when the working folder is an OpenStage project (has tibum.json).
 ---
 
-# Tibum
+# OpenStage
 
-`omg` is Tibum's command line. It starts its engine by itself; never start
+`omg` is OpenStage's command line. It starts its engine by itself; never start
 it in the background yourself.
 
 If you have `tibum` MCP tools (sandboxed agents such as Codex do), use
@@ -16,9 +16,11 @@ words joined with `_` (`omg gen image` is `gen_image`, `omg job wait` is
 ## Start
 
 1. `omg status` shows the engine and the folder you are in.
-2. A new game: `omg new <folder>` makes a small playable start (index.html,
-   game.js) to replace. An existing folder: run `omg init` in it once; it is
-   harmless when the folder is already a project.
+2. A new game is made from nothing, never from a sample: in an empty project,
+   write `index.html` and `game.js` yourself. `omg project library phaser`
+   (2D) or `omg project library three` (3D) puts that library in `vendor/`
+   and prints how the page loads it. A folder that isn't a project yet: run
+   `omg init` in it once; it is harmless when it already is one.
 3. `omg --help` lists the commands, a line a group (`omg <group>` lists the
    group's); `omg <command> --help` gives a
    command's arguments, defaults and risk. Read it before the first use of a
@@ -27,7 +29,9 @@ words joined with `_` (`omg gen image` is `gen_image`, `omg job wait` is
 ## Making a game: the cycle, every time
 
 A game is made in this order, and a step is not skipped because the code
-"looks right". Writing code is step 6 of 10.
+"looks right". Writing code is step 6 of 10, and the first version that runs
+is about the middle of the work, not its end: most of what makes a game good
+comes from the passes after it.
 
 1. **Understand the request.** What kind of game, which camera (2D side,
    top-down, 3D), what the player does, what wins and what loses. Decide
@@ -38,24 +42,37 @@ A game is made in this order, and a step is not skipped because the code
    three.js, plain canvas) before writing a line.
 3. **Scope and mechanics.** One level, done well, beats three half-made.
    List the mechanics (move, jump, attack, collect, enemies, goal) and the
-   rules of winning and losing.
+   rules of winning and losing. Write what finished means for this game as
+   the `Done when` list in `GAME_PLAN.md` (see When a game is finished),
+   before any code. Then look in the Skills market for what this game needs
+   to be good (its genre, style, feel): the find-skills Skill says how.
 4. **Visual direction.** Style, four to six colours, camera, and the
    interface (see Make it look good).
 5. **Assets.** Every thing the player will see and hear, each with the
    library search that gives it (see the libraries section). Get them,
-   look at them (`omg model look`, the sprite sheets), fix them (size,
-   facing, colour) before code uses them.
-6. **Implement**, ready for the person to change it after you in Tibum's
+   check every model with `omg vision model <file> --expect "<what it must
+   be>"` (drawn from all sides, measured, and held against that by eye) and
+   the sprite sheets, and fix them (size, facing, colour, or another model)
+   before code uses them.
+6. **Implement**, ready for the person to change it after you in OpenStage's
    editor (see Tuning and the scene): the values they would tune as
    parameters (`omg params setup`), and in a three.js game every model put in
    with `omg scene add` or named in code, so the scene editor can move it.
 7. **Run it:** `omg play`, bare, with steps that play.
-8. **Test what it does:** each mechanic from step 3, by steps and by the
-   game state it reports (see Checks by kind of game).
+8. **Test what it does, and look:** each mechanic from step 3, by steps and
+   by the game state it reports (see Checks by kind of game), with a `shot`
+   after each, then `omg vision inspect --expect "<what the screen should
+   show>"` (or open the screenshots, if you read pictures). Be exacting: in a
+   first-person game, the weapon is low at one side of the view, in the
+   hands, pointing ahead, never floating or cut off; characters stand on the
+   ground and move their legs as they move; things are at a scale fit for
+   each other; the interface fits the window; the frame rate holds.
 9. **Fix** every page error, every `Look:` line, every failed check, every
    thing the screenshots show wrong.
 10. **Run again and validate**, back to 7, until a run shows no errors and
-    the screenshots look like the plan. Then say what was verified.
+    the screenshots look like the plan. Then go through `Done when`: while a
+    line is open, take the next one and go back to the step it needs. Only
+    when none is open, say what was verified.
 
 ### GAME_PLAN.md
 
@@ -69,6 +86,7 @@ decided:
     ## Visual direction  style, colours, camera, interface
     ## Assets          each file, where it came from, its credit
     ## Architecture    files, scenes, main objects, the state the game reports
+    ## Done when       what finished means, a `- [ ]` line each
     ## Progress        each feature: implemented, partly, untested or verified
     ## Known bugs
     ## Next
@@ -91,20 +109,115 @@ apart and use them honestly:
 `Level:` line that isn't beatable, or a screenshot that shows a blank
 screen, a tiny player or plain shapes is not done, whatever the code says.
 
+### When a game is finished
+
+A request for a game is a request for the finished game, not for a demo, a
+base or a first version to comment on. `Done when` in `GAME_PLAN.md` holds
+every mechanic and every thing the request and `GAME_SPEC.md` (if there is
+one) ask for, and these, where the game has them:
+
+- [ ] It plays whole: title or start, play, win, lose, and play again without
+      reloading the page, each reached by a playtest.
+- [ ] There is a game in it: the challenge grows or changes from start to end,
+      the player has choices to make, and no stretch is empty or a copy of the
+      one before.
+- [ ] Every character, enemy, prop and place has its final model or picture,
+      and what moves is animated. No placeholder, no `TODO`, no button or menu
+      entry that does nothing.
+- [ ] Every action answers: movement, hits, pickups, winning and losing are
+      seen and heard; there is music or ambience, and a mute button.
+- [ ] The player always knows what to do: the goal and the controls are shown,
+      and the interface shows the state that matters.
+- [ ] It plays with the keyboard and by touch, fills the window, and holds its
+      frame rate.
+- [ ] `omg check` finds nothing, and a whole `omg play` run has no page error
+      and no `Look:` line.
+
+OpenStage reads this list after your turn and sends you back, up to six
+rounds, while a line is open. Keep the heading `## Done when` in English and
+each line a `- [ ]`, whatever language the rest is in.
+
+Tick a line (`- [x]`) only with its proof beside it: the playtest that did it,
+its screenshot or the state it reported. Never tick, delete or soften a line
+to be able to stop; drop one only when the person changes what they want.
+
+When every line is ticked, do **two polish passes** before you report. In
+each, play from start to end as someone who has never seen the game, look at
+every screenshot, write down the three weakest things (feel, look, difficulty,
+clarity, sound), fix them, and play again. A pass that finds nothing wasn't
+looking.
+
+**Don't stop to ask whether it is good enough.** "Is this OK?", "shall I go
+on?", "do you want me to add sound?" or a list of next steps, while a line is
+open, hands the person an unfinished game: the answer is yes, so do it, in this
+same turn. Stop before the end only when:
+
+- only the person can decide or give what is missing (a key, a payment, two
+  readings of the request that make different games): ask that one question,
+  after doing all the work that doesn't depend on it;
+- the same thing still fails after three really different attempts: finish
+  everything else, then say what fails and what you tried;
+  in both cases end its line with `Blocked: <why>`, and OpenStage stops asking;
+- the person told you to stop, or asked for only a prototype or one part.
+
+If you do stop there, open with "The game isn't finished" and the lines still
+open. Don't propose publishing or sharing an unfinished game; if the person
+asks to publish one, tell them first what is open, then do as they decide.
+
+A change to a game that exists (a colour, a bug, a new enemy) is finished when
+that change is, proved the same way, and what worked before still works: don't
+rebuild the game around it. Its `Done when` gets the change's lines.
+
 ## Models, sounds and pictures from open libraries
 
 Don't draw models in code. Find one: `omg assets search "<what>"` asks Poly
-Haven, Polyfork, Sketchfab and Fab for models; `--kind` asks for a `material`
-(PBR maps), an `environment` (an HDRI sky), a `sound`, `picture`, `font` or
-`icon`. Each comes with its author, license, size and a preview picture to look
-at; Polyfork's say their kit: keep a game to one kit, so its things match. Pick the one
-closest to what the person asked, in the game's style, then `omg assets get
-<id>`: it lands in `.tibum/media/library/` as one .glb, standing on the
-ground (`--height` sets its size), credited with its author and license (a CC
-BY one also gets a line in the game's `CREDITS.md`).
-Sketchfab needs the person's own token (`omg assets key sketchfab`): the
-search says whether it is set. Ask for it only when it says it isn't, or use
-Poly Haven. Then adapt it as below, rig a humanoid with `omg
+Haven (realistic, CC0), Polyfork (low-poly kits, rigged characters, sizes in
+metres), KayKit (CC0 low-poly packs: adventurers and skeletons rigged,
+dungeon, city, furniture, Halloween, medieval, restaurant, space), Poly Pizza
+(thousands of low-poly ones, Quaternius's among them, with the person's free
+key), Sketchfab and Fab for models; `--kind` asks for a `material` (PBR
+maps), an `environment` (an HDRI sky), a `sound`, `picture`, `font` or
+`icon`. Each comes with its author, license, size, whether it is rigged and a
+preview picture.
+
+`omg assets libraries` lists every library, what it is best for, its license
+and whether it is on here (Poly Pizza and Sketchfab need the person's key):
+look at it once at a game's start, so you know the whole choice before you
+choose its look.
+
+Choose; don't take the first match. Every game had the same knight when
+agents did:
+
+1. Search more than one way: the thing and its style (`"knight"`,
+   `"armored knight low poly"`), and the next page (`--page 2`). A search
+   asks every library of that kind at once; a result from each library on
+   the list is a candidate, and the best one may come from any of them, so
+   bring the best of several libraries to step 2 (with `--source <library>`
+   to see more of one). Results are
+   spread across kits, and what the person's other games took comes last,
+   marked: give this game its own look.
+2. Compare by eye: `omg assets look <id> <id> … --expect "<what the game
+   needs: the thing, its look, its colours>"` puts their previews side by
+   side and has the vision model rank them (what each shows, whether it
+   fits, its style, which way it faces). It ranks; you choose.
+3. Keep one visual style across the game: one kit, or kits that look alike.
+   `omg assets similar <id>` lists what goes with a Polyfork or KayKit model
+   (its kit, subject, palette, scale): the enemies and props for its hero.
+4. Bring it in: `omg assets get <id>`: it lands in `.tibum/media/library/` as
+one .glb, standing on the ground (`--height` sets its size), credited with
+its author and license (a CC BY one also gets a line in the game's
+`CREDITS.md`).
+5. Check it before using it: `omg vision model <file> --expect "..."` draws it
+   from all sides and measures it. In three.js a model's front faces +Z: one
+   that faces away or sideways gets `omg model edit <file> --turn 180` (or
+   90, -90); one lying down or the wrong size is fixed there too. Sizes from
+   Polyfork are real metres: keep things at a scale fit for each other.
+
+Sketchfab has the widest choice, and needs the person's own token
+(`omg assets key sketchfab`, which OpenStage's settings and first run ask
+for): when it is set, its models come first in a search; when the search
+says it isn't, use the others and don't ask again. Poly Pizza's key works
+the same way (`omg assets key polypizza`). Then adapt it as below, rig a humanoid with `omg
 character rig`, and put it in with `omg scene add`. Adapt it before adding it:
 `scene add` copies it into the game's `models/` once, so a model already in
 the scene is changed there (`omg model edit models/<name>.glb`).
@@ -116,7 +229,7 @@ that is right but heavy: `omg model edit <file.glb> --triangles 40000`, then
 look at it.
 
 A 2D game gets its sprites the same way: find a 3D model, prepare it if it is
-a humanoid (`omg character rig`, `omg character prepare` for Tibum's clips),
+a humanoid (`omg character rig`, `omg character prepare` for OpenStage's clips),
 then `omg model sprites <file.glb> --clips idle --clips walk --clips jump`
 draws a sprite sheet from the side (`--pixel 64` for pixel art, `--tilt` for
 top-down) into `assets/sprites/`, with a .json of each clip's frames for
@@ -312,6 +425,55 @@ number is everyone's at once, and `2: type {{1:#code}}` types what player
 every page saw the same room. Don't install Playwright or open browsers of
 your own for this.
 
+## Physics: nothing goes through walls or into the ground
+
+Most broken games come from collision: a player that walks through a wall,
+falls through the floor at a low frame rate, a model half sunk in the ground,
+an enemy stuck inside a rock. Build it so it can't happen, then prove it.
+
+- **Use the engine's collision, not your own maths.** Phaser: Arcade Physics,
+  with a collider (`this.physics.add.collider(player, walls)`) for every pair
+  that must not overlap, and static bodies (`staticGroup`, tilemap
+  `setCollision`) for what doesn't move. three.js: the player's box tested
+  against each solid's `Box3` before moving, or a physics library the
+  project already has. A moving thing with no collider goes through.
+- **Move, then resolve, one axis at a time.** Move along x, push out of
+  anything solid along x; then y (then z). Moving both at once and pushing out
+  along the wrong axis is how players stick to walls and slide into corners.
+- **A fixed step.** Simulate at a fixed 60 Hz (accumulate the frame's time,
+  step it in 1/60 s slices, at most 5 a frame), never with a raw frame delta:
+  a slow frame turns into a jump through a wall.
+- **Fast things.** Anything that moves more than half its size or half a
+  wall's thickness in a step needs smaller steps or a sweep: split the move
+  into steps no longer than that, or test the segment from where it was to
+  where it is. Bullets are a ray, not a box.
+- **Bodies match what is seen.** The collider is the size of the drawn sprite
+  or model (`body.setSize`, `Box3.setFromObject`), not the texture's frame or
+  a default.
+- **Standing on the ground.** A 3D model's origin is often its centre: place
+  it with its box's bottom on the floor (`y = floorTop - box.min.y` after
+  scaling), not its position. A body on the ground is snapped to its top and
+  its fall speed set to 0; it doesn't fall a little into it every frame.
+- **Spawn somewhere free.** Every start, respawn and dropped item lands where
+  nothing solid is.
+
+Then list the bodies, so every playtest checks them each frame:
+
+    window.__TIBUM_BODIES__ = () => [
+      { name: "player", box: [minX, minY, maxX, maxY], moving: true },
+      { name: "wall-3", box: [...] },                 // no moving: a solid
+    ];
+
+A box is `[minX, minY, maxX, maxY]`, or with z `[minX, minY, minZ, maxX, maxY,
+maxZ]`, in the game's own units. List the player, enemies, items that fall or
+are pushed, and projectiles as `moving`; walls, ground, platforms and props as
+solids. Phaser: a body's `left, top, right, bottom`. three.js:
+`new THREE.Box3().setFromObject(mesh)` gives `min` and `max`. Use the boxes the
+collision uses, not new ones. `omg play` then says `Physics:` and names what
+went how far into what, or through it between two frames, and when. Anything
+there is a bug to fix in the collision, not in the list. Play it moving fast
+into walls and falling from the highest point: `--step "hold right 2000"`.
+
 ## Checks by kind of game
 
 Each mechanic in `GAME_PLAN.md` gets a check: steps that do it, and the game
@@ -320,7 +482,7 @@ checks need; a check that only loads the game proves only that it loads.
 
 - **Platformer:** the player stands on the ground at the start (not
   falling, not sunk); runs both ways; jumps onto a platform; collides with
-  walls; collects a coin (score goes up); an enemy hurts and stomping it
+  walls (`Physics:` says nothing went into or through a solid); collects a coin (score goes up); an enemy hurts and stomping it
   removes it; falling into a pit costs a life; touching the goal wins.
   Describe the level in `__TIBUM_LEVEL__`: `Level:` must say beatable.
 - **3D action or adventure:** the player moves forward, back and sideways
@@ -376,7 +538,7 @@ A game must run smoothly on a phone, not just on this computer.
 
 ## Tuning and the scene
 
-People tune and arrange the game in Tibum's panels without asking you, so
+People tune and arrange the game in OpenStage's panels without asking you, so
 every game is made easy to tune; this is part of making it, not an extra:
 
 - Parameters: `omg params setup`, then define in `params.json` what a person
@@ -414,7 +576,7 @@ fits, make one from a picture:
    .gltf): `omg model import <file>` makes it a .glb and says what it found;
    follow what it says about missing textures and scale.
 3. `omg character rig <model.glb>`: fits the skeleton, weights the mesh,
-   faces it +Z, 1.7 m tall (`--height`), and gives it Tibum's clips (idle,
+   faces it +Z, 1.7 m tall (`--height`), and gives it OpenStage's clips (idle,
    walk, run, jump, wave, victory, attack, hurt, die; attack swings the
    right hand, so attach a weapon there). A rig from elsewhere (Mixamo, VRoid,
    Blender): `omg character prepare <file.glb>` instead.
@@ -441,7 +603,7 @@ look`.
 
 ## Online play, saves and leaderboards
 
-Never write a server or networking of your own for a game. Tibum's game
+Never write a server or networking of your own for a game. OpenStage's game
 SDK does it, on this computer while you preview and online once the game is
 shared, with the same code:
 
@@ -470,7 +632,7 @@ customize it.
 
 ## Long work, results and errors
 
-- Commands wait up to 45 seconds (just under two minutes in a Tibum
+- Commands wait up to 45 seconds (just under two minutes in an OpenStage
   chat). If work takes longer, `omg` exits 5 and prints a job id: run
   `omg job wait <id>` (repeat while it exits 5). Do not start the command
   again.
@@ -481,15 +643,40 @@ customize it.
   it or tell the person.
 - Add `--json` when you need to parse a result.
 
+## Use what OpenStage provides
+
+`omg check` reads the game's code and lists what the project has to use:
+its models (with their animation clips) and pictures. It says where the code
+stands in for what OpenStage provides, and how to do it instead:
+
+- three.js comes from the project's `vendor/` through the import map, never
+  a CDN: two copies can't share models.
+- Characters, enemies and props are models (`omg assets search`, `omg assets
+  get`), loaded with GLTFLoader and animated with their clips through
+  `THREE.AnimationMixer`; boxes and spheres stay for floors, walls and effects.
+- 2D art is pictures and sprites (`omg model sprites`), not rectangles and
+  circles drawn in code.
+- Rooms, saves and leaderboards are the SDK's (`omg multiplayer setup`, `omg
+  sdk setup`), never a WebSocket or WebRTC server of the game's own.
+- Assets live in the project, not on other sites.
+
+Run it before coding a feature and after changing the game; OpenStage's
+check after each turn runs it too and asks for a fix. A choice made on
+purpose (a blocky look the person asked for) goes in `GAME_PLAN.md` as
+`Deliberate: <rule> — why`, and that rule is left alone.
+
 ## Rules
 
 - Anything public (publishing, sharing) only previews without `--yes`. Show
   the person the preview and get their go-ahead before adding `--yes`.
-- Never print or ask for API keys; the person sets providers up in Tibum.
+- Never print or ask for API keys; the person sets providers up in OpenStage.
 - Follow the cycle (Making a game): plan, assets, code, play, fix, play
-  again. Keep `GAME_PLAN.md` up to date.
+  again, until no `Done when` line is open and both polish passes are made.
+  Keep `GAME_PLAN.md` up to date.
+- Never end a turn by asking whether an unfinished game is good enough:
+  finish it (see When a game is finished).
 - Every thing on screen comes from the open libraries, in 2D too; nothing
-  is left drawn as shapes in code.
+  is left drawn as shapes in code. `omg check` says where it still is.
 - Say a thing is done, working or tested only with evidence from `omg play`
   (its steps, screenshots, state); otherwise say implemented but untested,
   partly implemented, or not done.
