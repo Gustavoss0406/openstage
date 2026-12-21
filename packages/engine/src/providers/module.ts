@@ -1,6 +1,7 @@
-// Providers: the companies whose keys give Tibum its models. A language model's key goes to Pi (through its
+// Providers: the companies whose keys give OpenStage its models. A language model's key goes to Pi (through its
 // environment, never into its files); a media one's to the plugin that speaks that company's API, installed when the
 // key is first given. A company with both (OpenAI: Pi's chats and GPT Image) keeps one key for the two.
+import os from "node:os";
 import path from "node:path";
 import { Type } from "typebox";
 import { type CallContext, defineEntry } from "../core/entry.ts";
@@ -36,6 +37,7 @@ import {
   readProvidersState,
   saveProvidersState,
 } from "./custom.ts";
+import { LOCAL_RUNTIME_IDS, localRuntime, localRuntimes, startRuntime, unfitForAgents } from "./local.ts";
 
 export const PROVIDER_KINDS = ["language", "image", "video", "audio", "3d"] as const;
 export type ProviderKind = (typeof PROVIDER_KINDS)[number];
@@ -146,7 +148,7 @@ export function providerKeys(home: string): ProviderKeys {
   return keys;
 }
 
-/** Whether Pi has a key for some enabled language model: one given here, one in the engine's own environment, a custom provider, or Tibum's models for the account signed in. */
+/** Whether Pi has a key for some enabled language model: one given here, one in the engine's own environment, a custom provider, or OpenStage's models for the account signed in. */
 export function piHasKey(home: string): boolean {
   const keys = providerKeys(home).read();
   const disabled = readDisabledProviders(home);
@@ -191,7 +193,7 @@ interface Listed {
   extraModels?: BuiltInExtraModels;
   plugin?: string;
   pluginKey?: string;
-  /** Added by an installed plugin that makes media, not one of Tibum's: its name in the plugin's own words. */
+  /** Added by an installed plugin that makes media, not one of OpenStage's: its name in the plugin's own words. */
   displayName?: Words;
   custom?: { url: string; api: string; models: string[]; modelConfigs?: Record<string, CustomModelConfig> };
 }
@@ -225,7 +227,7 @@ function sameOrigin(a: string, b: string): boolean {
   }
 }
 
-/** Maps only built-in Pi providers that have an active Tibum-managed Base URL override. */
+/** Maps only built-in Pi providers that have an active OpenStage-managed Base URL override. */
 function piUrlMap(urls: Record<string, string>, disabled: Set<string>): Record<string, string> {
   const mapped: Record<string, string> = {};
   for (const provider of PROVIDERS) {
@@ -332,7 +334,7 @@ export function providersModule(): EngineModule {
       const installed = ((await catalog.get("plugin_list")?.run({}, context))?.data as { plugins?: InstalledPlugin[] } | undefined)?.plugins ?? [];
       // A provider's id is its address (`omg provider key <id>`, its page): a plugin named as another provider isn't one.
       const taken = new Set([...PROVIDERS.map((provider) => provider.id), ...PROVIDERS.flatMap((provider) => (provider.plugin ? [provider.plugin.name] : [])), ...state.custom.map((provider) => provider.id)]);
-      // Installed plugins that make media, besides Tibum's own: each is a provider of its own, its key the plugin's.
+      // Installed plugins that make media, besides OpenStage's own: each is a provider of its own, its key the plugin's.
       const added = installed.flatMap((plugin): Listed[] => {
         if (!plugin.provides?.length || taken.has(plugin.name)) return [];
         const secrets = Object.keys(plugin.keys);
@@ -412,13 +414,13 @@ export function providersModule(): EngineModule {
           const text = providers
             .map((provider) => `${provider.id.padEnd(width)}  ${!provider.enabled ? "disabled" : provider.set ? "set     " : "not set "}  ${provider.title}${provider.custom ? ` (added: ${provider.custom.url})` : provider.baseUrl ? ` (${provider.baseUrl})` : ""}: ${provider.kinds.join(", ")}`)
             .join("\n");
-          // Tibum's own models, paid from the account: no key, only signing in (gateway.ts keeps Pi's provider).
+          // OpenStage's own models, paid from the account: no key, only signing in (gateway.ts keeps Pi's provider).
           const models = piProvider(home, TIBUM_PROVIDER)?.models;
           const tibumEnabled = !state.disabled.includes(TIBUM_PROVIDER);
           const tibum = { signedIn: Boolean(account.user()), enabled: tibumEnabled, models: Array.isArray(models) ? models.map((model: { id: string }) => model.id) : [] };
           const own = tibum.signedIn
-            ? `Tibum's models from your account${tibumEnabled ? "" : " (disabled)"}: ${tibum.models.length ? tibum.models.join(", ") : "none yet"}`
-            : "Tibum's models: sign in to Tibum to use them (omg account login), no key needed";
+            ? `OpenStage's models from your account${tibumEnabled ? "" : " (disabled)"}: ${tibum.models.length ? tibum.models.join(", ") : "none yet"}`
+            : "OpenStage's models: sign in to OpenStage to use them (omg account login), no key needed";
           return { text: `${own}\n${text}`, data: { providers, hiddenModels: state.hiddenModels, keptIn: keys.keptIn, tibum } };
         },
       }),
@@ -525,6 +527,96 @@ export function providersModule(): EngineModule {
           images();
           const use = isImageApi(api) ? `omg gen image --model ${id}/${provider.models[0]}` : `chats with Pi offer ${id}/${provider.models[0]}`;
           return { text: `${same ? "Changed" : "Added"} ${provider.name} (${id}): ${provider.models.length} model${provider.models.length === 1 ? "" : "s"}, ${provider.models.slice(0, 5).join(", ")}${provider.models.length > 5 ? ", …" : ""}\nUse it: ${use}`, data: { id, models: provider.models } };
+        },
+      }),
+      defineEntry({
+        name: "local_models",
+        command: ["provider", "local", "list"],
+        agents: false,
+        summary: "List the model runtimes on this computer (Ollama, LM Studio, vLLM, llama.cpp) and their models",
+        description:
+          "Asks each runtime's own API on its usual local address (OLLAMA_HOST for Ollama; OMG_LMSTUDIO_URL, OMG_VLLM_URL and OMG_LLAMACPP_URL for the others) what it has and what each model can do. One that runs is used with `omg provider local use <runtime>`.",
+        risk: "read",
+        scope: "global",
+        input: Type.Object({}),
+        run: async (_input, context) => {
+          const runtimes = await localRuntimes(context.signal);
+          const custom = readProvidersState(home).custom;
+          const listed = runtimes.map((runtime) => {
+            const provider = custom.find((each) => sameOrigin(each.url, runtime.url));
+            return { ...runtime, ...(provider ? { provider: provider.id, used: provider.models } : {}) };
+          });
+          const memory = os.totalmem();
+          const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+          const text = listed
+            .map((runtime) => {
+              const state = runtime.running ? `running at ${runtime.url}` : runtime.installed ? `installed, not running${runtime.startable ? ` (omg provider local start ${runtime.id})` : ""}` : `not installed (${runtime.site})`;
+              const models = runtime.models.map((model) => {
+                const can = [model.vision ? "vision" : "", model.tools ? "tools" : "", model.contextWindow ? `${Math.round(model.contextWindow / 1024)}K context` : "", model.size ? gb(model.size) : ""].filter(Boolean).join(", ");
+                const unfit = unfitForAgents(model);
+                return `  ${model.id}${can ? `  ${can}` : ""}${unfit ? `  (${unfit.text})` : ""}${runtime.used?.includes(model.id) ? "  in use" : ""}`;
+              });
+              return [`${runtime.title}: ${state}${runtime.provider ? `, used as provider ${runtime.provider}` : ""}`, ...models].join("\n");
+            })
+            .join("\n");
+          return { text: `${text}\nThis computer's memory: ${gb(memory)}`, data: { runtimes: listed, memory } };
+        },
+      }),
+      defineEntry({
+        name: "local_model_start",
+        command: ["provider", "local", "start"],
+        agents: false,
+        localOnly: true,
+        summary: "Start a local model runtime's service with its own program",
+        description: "`ollama serve` for Ollama and `lms server start` for LM Studio; vLLM and llama.cpp start only with the model to serve, so they are started by hand.",
+        risk: "write",
+        scope: "global",
+        positional: ["runtime"],
+        input: Type.Object({ runtime: Type.Union(LOCAL_RUNTIME_IDS.map((id) => Type.Literal(id)), { description: "Which runtime" }) }),
+        run: async (input, context) => {
+          const runtime = await startRuntime(input.runtime, context.signal).catch((cause: Error) => {
+            throw new EngineError("failed", cause.message);
+          });
+          if (!runtime.running) throw new EngineError("failed", `${runtime.title} started but didn't answer at ${runtime.url}${runtime.problem ? ` (${runtime.problem})` : ""}.`);
+          publish("providers.changed", { provider: input.runtime });
+          return { text: `${runtime.title} is running at ${runtime.url} with ${runtime.models.length} model${runtime.models.length === 1 ? "" : "s"}`, data: { runtime } };
+        },
+      }),
+      defineEntry({
+        name: "local_model_use",
+        command: ["provider", "local", "use"],
+        agents: false,
+        localOnly: true,
+        summary: "Use a running local runtime's models in chats with Pi, as a provider that needs no key",
+        description:
+          "Adds (or brings up to date) a provider at the runtime's OpenAI-compatible address with its models. Without --models it takes the ones that can be a coding agent's: not embedding models, and not ones the runtime says take no tool calls.",
+        risk: "write",
+        scope: "global",
+        positional: ["runtime", "models"],
+        input: Type.Object({
+          runtime: Type.Union(LOCAL_RUNTIME_IDS.map((id) => Type.Literal(id)), { description: "Which runtime" }),
+          models: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { minItems: 1, description: "The model ids to use" })),
+        }),
+        run: async (input, context) => {
+          const runtime = await localRuntime(input.runtime, context.signal);
+          if (!runtime?.running) throw new EngineError("failed", `${runtime?.title ?? input.runtime} isn't running${runtime?.startable ? `: omg provider local start ${input.runtime}` : runtime?.installed ? "" : `: get it at ${runtime?.site}`}.`, runtime?.startable ? { next: `omg provider local start ${input.runtime}` } : {});
+          const known = new Map(runtime.models.map((model) => [model.id, model]));
+          const unknown = input.models?.filter((id) => !known.has(id)) ?? [];
+          if (unknown.length) throw new EngineError("invalid_input", `${runtime.title} doesn't have ${unknown.join(", ")}.`, { next: "omg provider local list" });
+          const chosen = input.models ? input.models.map((id) => known.get(id)!) : runtime.models.filter((model) => !unfitForAgents(model));
+          const skipped = input.models ? [] : runtime.models.flatMap((model) => {
+            const why = unfitForAgents(model);
+            return why ? [{ model: model.id, code: why.code, why: why.text }] : [];
+          });
+          if (!chosen.length)
+            throw new EngineError("failed", runtime.models.length ? `None of ${runtime.title}'s models can be a coding agent's (${skipped.map((each) => `${each.model}: ${each.why}`).join("; ")}).` : `${runtime.title} has no models yet: get one with ${runtime.title}, then try again.`);
+          const modelConfigs = Object.fromEntries(chosen.map((model) => [model.id, { ...(model.vision !== undefined ? { vision: model.vision } : {}), ...(model.contextWindow ? { contextWindow: model.contextWindow } : {}) }]).filter(([, config]) => Object.keys(config as object).length));
+          const added = await catalog.get("provider_add")!.run({ name: runtime.title, url: runtime.url, api: "openai-completions", models: chosen.map((model) => model.id), ...(Object.keys(modelConfigs).length ? { modelConfigs } : {}) }, context);
+          const id = (added.data as { id: string }).id;
+          return {
+            text: `${added.text}${skipped.length ? `\nLeft out: ${skipped.map((each) => `${each.model} (${each.why})`).join(", ")}` : ""}`,
+            data: { provider: id, models: chosen.map((model) => model.id), skipped },
+          };
         },
       }),
       defineEntry({
@@ -888,7 +980,7 @@ export function providersModule(): EngineModule {
             else disabled.add(TIBUM_PROVIDER);
             saveState({ ...state, disabled: [...disabled] });
             notify(TIBUM_PROVIDER);
-            return { text: `${input.enabled ? "Enabled" : "Disabled"} Tibum.`, data: { provider: TIBUM_PROVIDER, enabled: input.enabled } };
+            return { text: `${input.enabled ? "Enabled" : "Disabled"} OpenStage.`, data: { provider: TIBUM_PROVIDER, enabled: input.enabled } };
           }
           const found = (await listed(context)).find((each) => each.id === input.provider);
           if (!found) throw new EngineError("not_found", `No provider ${input.provider}.`, { next: "omg provider list" });
@@ -941,7 +1033,7 @@ export function providersModule(): EngineModule {
         run: async (input) => {
           const state = readProvidersState(home);
           const found = state.custom.find((provider) => provider.id === input.provider);
-          if (!found) throw new EngineError("not_found", PROVIDERS.some((provider) => provider.id === input.provider) ? `${input.provider} comes with Tibum; clear its key instead: omg provider key ${input.provider} ""` : `No provider ${input.provider} was added`, { next: "omg provider list" });
+          if (!found) throw new EngineError("not_found", PROVIDERS.some((provider) => provider.id === input.provider) ? `${input.provider} comes with OpenStage; clear its key instead: omg provider key ${input.provider} ""` : `No provider ${input.provider} was added`, { next: "omg provider list" });
           saveState(
             {
               ...state,

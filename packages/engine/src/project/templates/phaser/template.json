@@ -1,5 +1,5 @@
 {
   "title": "Phaser",
-  "description": {"en": "A 2D game with Phaser 4: scenes, sprites, arcade physics, tweens, sound and tilemaps.", "pt-BR": "Um jogo 2D com Phaser 4: cenas, sprites, física arcade, tweens, som e tilemaps.", "zh-CN": "用 Phaser 4 做的 2D 游戏：场景、精灵、街机物理、补间、声音和瓦片地图。"},
+  "description": {"en": "A 2D platformer with Phaser 4: sprite animation, arcade physics, platforms, coins and a camera that follows the hero.", "pt-BR": "Um jogo de plataforma 2D com Phaser 4: sprites animados, física arcade, plataformas, moedas e câmera que segue o herói.", "zh-CN": "用 Phaser 4 做的 2D 平台游戏：精灵动画、街机物理、平台、金币，以及跟随主角的相机。"},
   "vendor": { "vendor/phaser.js": "phaser/dist/phaser.esm.min.js" }
 }

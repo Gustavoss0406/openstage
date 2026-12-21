@@ -13,7 +13,8 @@ import { EngineError } from "../core/errors.ts";
 import { GitHubAccount } from "../github/account.ts";
 import { choose, folderStats, install, installedIds, isSkillModified, move, type Place, placeFolder, recordOf, recordsAt, remove, stageMarketSkill, stageSource } from "./install.ts";
 import { activeProjectPlugins, listSkills, readSkill as readSkillFile, type Skill } from "./library.ts";
-import { cachedMarket, type MarketIndex, marketUrl, readMarket } from "./market.ts";
+import { cachedMarket, type MarketIndex, marketUrl, readMarket, searchSkills } from "./market.ts";
+import { type ContextLevel, contextCatalog, describeContext, pinContext, readContext, writeContext } from "./context.ts";
 import { type Collection, COVER_MAX_BYTES, prepare, publish, REPOSITORY_NAME, slug } from "./publish.ts";
 
 /** The largest text file `skill_show` returns inline. */
@@ -71,7 +72,7 @@ const pictureType = (bytes: Buffer) => {
   return mime === "image/png" ? "png" : mime === "image/jpeg" ? "jpg" : mime === "image/webp" ? "webp" : undefined;
 };
 
-const SCOPE_WORDS: Record<Skill["scope"], string> = { builtin: "comes with Tibum", plugin: "comes with a plugin", global: "every project", project: "this project" };
+const SCOPE_WORDS: Record<Skill["scope"], string> = { builtin: "comes with OpenStage", plugin: "comes with a plugin", global: "every project", project: "this project" };
 
 export function skillsModule(): EngineModule {
   return ({ home, catalog, config, publish: emit }) => {
@@ -175,7 +176,7 @@ export function skillsModule(): EngineModule {
       defineEntry({
         name: "skill_list",
         command: ["skill", "list"],
-        summary: "List the Skills agents get here: Tibum's own, installed plugins', the ones for every project and this project's",
+        summary: "List the Skills agents get here: OpenStage's own, installed plugins', the ones for every project and this project's",
         description: "A project's own Skills are in .agents/skills; one of the same name hides the one for every project, which hides a plugin's, and the project's tibum.json can turn any but its own off. Outside a project, all but a project's own.",
         risk: "read",
         scope: "global",
@@ -195,7 +196,7 @@ export function skillsModule(): EngineModule {
           const text = skills.length
             ? skills
                 .map((skill) => {
-                  const where = (skill.plugin ? `comes with the plugin ${skill.plugin}` : SCOPE_WORDS[skill.scope]) + (skill.agents.length === 1 && skill.agents[0] === "claude" ? ", Claude Code only" : "");
+                  const where = (skill.plugin ? `comes with the plugin ${skill.plugin}` : skill.contextual ? "picked for this game (omg skill context)" : SCOPE_WORDS[skill.scope]) + (skill.agents.length === 1 && skill.agents[0] === "claude" ? ", Claude Code only" : "");
                   const off = skill.off === "turned-off" ? " (off here)" : skill.off === "unstarred" ? " (plugin not starred here)" : skill.off === "shadowed" ? " (this project's own of the name instead)" : "";
                   return `${skill.name}  ${where}${off}${skill.description ? `\n  ${skill.description}` : ""}`;
                 })
@@ -274,11 +275,16 @@ export function skillsModule(): EngineModule {
       defineEntry({
         name: "skill_market",
         command: ["skill", "market"],
-        summary: "List the Skills market's Skills and collections, which `omg skill add <publisher/name>` installs",
-        description: "Tibum's Skills market (skills.url; off turns it off): official Skills and the community's from GitHub, by category. The last one read serves for half an hour, and when the market can't be reached, saying so. Pictures are addresses on the market's own host.",
+        summary: "List or search the Skills market's Skills, which `omg skill add <publisher/name>` installs",
+        description: "OpenStage's Skills market (skills.url; off turns it off): Skills for making games (genres, art styles, game feel, engines, testing, publishing), by category. --query finds the ones that answer some words, best first (search in English: that is what they say); --category keeps one category's. The last one read serves for half an hour, and when the market can't be reached, saying so. Pictures are addresses on the market's own host.",
         risk: "read",
         scope: "global",
-        input: Type.Object({ refresh: Type.Optional(Type.Boolean({ description: "Read the market again now" })) }),
+        input: Type.Object({
+          refresh: Type.Optional(Type.Boolean({ description: "Read the market again now" })),
+          query: Type.Optional(Type.String({ minLength: 1, description: "Words the Skills should answer, in English, such as \"platformer jump feel\"" })),
+          category: Type.Optional(Type.String({ minLength: 1, description: "Only this category's, by id (genres, art-style, assets, engines, feel, levels, story, testing, publishing)" })),
+          limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 200, description: "At most this many (with --query, 10 unless said)" })),
+        }),
         run: async (input) => {
           const url = marketUrl(config.get("skills.url").value);
           if (!url) return { text: "The Skills market is turned off (skills.url is off).", data: { off: true } };
@@ -302,12 +308,76 @@ export function skillsModule(): EngineModule {
           };
           const index: MarketIndex = { ...read.index, collections: read.index.collections.map(pictures), skills: read.index.skills.map(pictures) };
           const installed = installedIds(home);
-          const lines = index.skills.map((skill) => `${skill.id}${installed.has(skill.id) ? " (installed)" : ""}  ${skill.description}`);
+          const searching = input.query !== undefined || input.category !== undefined;
+          const found = searchSkills(index.skills, input.query, input.category).slice(0, input.limit ?? (input.query ? 10 : undefined));
+          const lines = found.map((skill) => `${skill.id}${installed.has(skill.id) ? " (installed)" : ""}  [${skill.categories.join(", ")}]  ${skill.description}`);
           const note = read.saved ? [`The market can't be reached (${read.problem}); this is the one read last.`] : [];
+          const none = searching ? [`No Skill in the market answers ${[input.query ? `"${input.query}"` : "", input.category ? `in ${input.category}` : ""].filter(Boolean).join(" ")}. Fewer or other words (in English) may find one; \`omg skill market\` lists them all.`] : ["The market has no Skills."];
+          const next = found.length ? [`\nSee what one brings (installs nothing): omg skill add <publisher/name> --project; then add it with --yes.`] : [];
           return {
-            text: [...note, ...(lines.length ? lines : ["The market has no Skills."])].join("\n"),
-            data: { ...index, installed: [...installed].filter((id) => index.skills.some((skill) => skill.id === id)), ...(read.saved ? { saved: true, problem: read.problem } : {}) },
+            text: [...note, ...(lines.length ? lines : none), ...(searching ? next : [])].join("\n"),
+            data: { ...index, ...(searching ? { skills: found } : {}), installed: [...installed].filter((id) => index.skills.some((skill) => skill.id === id)), ...(read.saved ? { saved: true, problem: read.problem } : {}) },
           };
+        },
+      }),
+      defineEntry({
+        name: "skill_catalog",
+        command: ["skill", "catalog"],
+        summary: "List or search OpenStage's library of contextual Skills, which the Context Analyzer picks from for each game",
+        description: "Skills on one kind of game, mechanic, camera or system each (a first-person weapon in hands, parkour, survival needs, vehicles), with their category and what each needs. None is in a chat until the Context Analyzer picks it for the game (chat.skills; `omg skill context` shows the pick); `omg skill show <name>` reads any of them. --query finds the ones that answer some words, best first; --category keeps one category's.",
+        risk: "read",
+        scope: "global",
+        input: Type.Object({
+          query: Type.Optional(Type.String({ minLength: 1, description: "Words the Skills should answer, such as \"wall run climb\"" })),
+          category: Type.Optional(Type.String({ minLength: 1, description: "Only this category's" })),
+        }),
+        run: async (input) => {
+          const catalog = contextCatalog(home);
+          const found = searchSkills(
+            catalog.map((skill) => ({ ...skill, categories: [skill.category] })),
+            input.query,
+            input.category,
+          );
+          const lines = found.map((skill) => `${skill.name}  [${skill.category}]  ${skill.description}${skill.requires.length ? ` (needs ${skill.requires.join(", ")})` : ""}`);
+          const categories = [...new Set(catalog.map((skill) => skill.category))].sort();
+          return {
+            text: lines.length ? lines.join("\n") : input.query || input.category ? "No contextual Skill answers that. `omg skill catalog` lists them all." : "The library has no contextual Skills.",
+            data: { categories, skills: found.map(({ name, description, category, requires, conflicts, related, engines, size }) => ({ name, description, category, requires, conflicts, related, engines, size })) },
+          };
+        },
+      }),
+      defineEntry({
+        name: "skill_context",
+        command: ["skill", "context"],
+        summary: "Show the Skills OpenStage's Context Analyzer picked for this game",
+        description: "The game's pick (.tibum/context.json): each Skill's level (required and recommended ones go to the agent and to the visual inspection, optional ones are only named), why, and who picked it; needs no Skill covers yet; names the library lacks; how the pick changed. `omg skill pick` puts one in or takes one out.",
+        risk: "read",
+        scope: "project",
+        input: Type.Object({}),
+        run: async (_input, context) => describeContext(readContext(await contextRoot(context.cwd))),
+      }),
+      defineEntry({
+        name: "skill_pick",
+        command: ["skill", "pick"],
+        summary: "Put a contextual Skill in this game's pick, or take one out; the Context Analyzer leaves it so",
+        description: "--add puts a Skill of the library (`omg skill catalog`) in, required unless --level says; --remove takes one out, and the analyzer won't pick it again until it is added.",
+        risk: "write",
+        scope: "project",
+        input: Type.Object({
+          add: Type.Optional(Type.String({ minLength: 1, description: "A contextual Skill to put in, by name" })),
+          remove: Type.Optional(Type.String({ minLength: 1, description: "A Skill to take out, by name" })),
+          level: Type.Optional(Type.Union([Type.Literal("required"), Type.Literal("recommended"), Type.Literal("optional")], { description: "The level of --add" })),
+        }),
+        preview: async (input) => ({ text: [input.add ? `Put ${input.add} in this game's Skills (${input.level ?? "required"})` : "", input.remove ? `Take ${input.remove} out of this game's Skills` : ""].filter(Boolean).join("\n") || "Nothing to change: --add or --remove", data: input }),
+        run: async (input, context) => {
+          const root = await contextRoot(context.cwd);
+          if (!input.add && !input.remove) throw new EngineError("invalid_input", "Say --add <name> or --remove <name>", { next: "omg skill catalog" });
+          const catalog = contextCatalog(home);
+          if (input.add && !catalog.some((skill) => skill.name === input.add)) throw new EngineError("not_found", `No contextual Skill ${input.add}`, { next: `omg skill catalog --query ${input.add}` });
+          const pick = pinContext(readContext(root), catalog, { ...(input.add ? { add: input.add } : {}), ...(input.remove ? { remove: input.remove } : {}), ...(input.level ? { level: input.level as ContextLevel } : {}) }, new Date().toISOString());
+          await writeContext(root, pick);
+          notifyChanged(root);
+          return describeContext(pick);
         },
       }),
       defineEntry({
@@ -327,7 +397,9 @@ export function skillsModule(): EngineModule {
         run: async (input, context) => {
           const project = context.cwd ? await findProject(context.cwd) : undefined;
           const named = listSkills(home, project).filter((skill) => skill.name === input.name && (!input.scope || skill.scope === input.scope) && (!input.plugin || skill.plugin === input.plugin));
-          const skill = named.find((each) => each.on) ?? named[0];
+          // A contextual Skill not picked for this game is read from the library all the same.
+          const library = !named.length && (!input.scope || input.scope === "builtin") && !input.plugin ? contextCatalog(home).find((each) => each.name === input.name) : undefined;
+          const skill: Skill | undefined = named.find((each) => each.on) ?? named[0] ?? (library ? { name: library.name, description: library.description, scope: "builtin", folder: library.folder, on: false, agents: ["claude", "codex", "pi"], contextual: true } : undefined);
           if (!skill) throw new EngineError("not_found", `No Skill ${input.name}${input.scope ? ` (${input.scope})` : ""} here`, { next: "omg skill list" });
           const files = filesOf(skill.folder);
           const file = input.file ?? "SKILL.md";
@@ -527,3 +599,11 @@ export function skillsModule(): EngineModule {
     return { stop: async () => {} };
   };
 }
+
+/** The project a context command is about. */
+async function contextRoot(cwd: string | undefined): Promise<string> {
+  const root = cwd ? await findProject(cwd) : undefined;
+  if (!root) throw new EngineError("not_found", "Not in a project", { next: "omg skill catalog" });
+  return root;
+}
+

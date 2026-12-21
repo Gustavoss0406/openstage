@@ -1,5 +1,5 @@
-// Tibum's game parameters, version 1: the numbers, switches, choices and colours a game is tuned by, kept in
-// params.json beside this file, so the person tunes the game in Tibum's Parameters panel without touching its code.
+// OpenStage's game parameters, version 1: the numbers, switches, choices and colours a game is tuned by, kept in
+// params.json beside this file, so the person tunes the game in OpenStage's Parameters panel without touching its code.
 // Load it as a classic script before the game's scripts:
 //   <script src="tibum-params.js"></script>
 // and read the values once they are in:
@@ -53,7 +53,7 @@
       listeners.get(name).add(listener);
       return () => listeners.get(name).delete(listener);
     },
-    /** Changes values while the game runs: Tibum's panel does it for parameters marked live. */
+    /** Changes values while the game runs: OpenStage's panel does it for parameters marked live. */
     set: (changes) => {
       if (!changes || typeof changes !== "object") return;
       for (const [name, value] of Object.entries(changes)) {

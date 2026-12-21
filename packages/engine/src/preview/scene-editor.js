@@ -1,4 +1,4 @@
-// Tibum's scene editor, inside the game's page in the preview (docs/decisions.md, "The scene editor edits the running
+// OpenStage's scene editor, inside the game's page in the preview (docs/decisions.md, "The scene editor edits the running
 // game"). The bridge (bridge.ts) loads it when the page showing the game asks, and passes it the page's messages.
 // It pauses the game's frames and clock, draws the game's own scene with an orbit camera, picks what is clicked, and
 // draws the selection and the move, rotate and scale handles on a canvas of its own, with the engine's three.js, so
@@ -8,8 +8,8 @@ import * as THREE from "/__tibum/three/three.module.js";
 import { OrbitControls } from "/__tibum/three/addons/controls/OrbitControls.js";
 import { TransformControls } from "/__tibum/three/addons/controls/TransformControls.js";
 
-const ACCENT = 0x1fd6c4;
-const HOVER = 0xffc542;
+const ACCENT = 0x5b8cff;
+const HOVER = 0x23e6d9;
 /** How far a press may move and still be a click, in pixels. */
 const CLICK_SLOP = 4;
 /** How often, at most, the page hears where a dragged node is, in milliseconds. */
@@ -89,7 +89,7 @@ export function start(tell, runtime, words = {}) {
   // The overlay: a canvas of its own over the game's, for the handles and outlines, and to take the pointer.
   const overlay = document.createElement("canvas");
   overlay.setAttribute("data-tibum-editor", "");
-  overlay.style.cssText = "position:fixed;z-index:2147483646;touch-action:none;outline:2px solid rgba(31,214,196,.55);outline-offset:-2px;cursor:default";
+  overlay.style.cssText = "position:fixed;z-index:2147483646;touch-action:none;outline:2px solid rgba(91,140,255,.55);outline-offset:-2px;cursor:default";
   document.documentElement.append(overlay);
   const badge = document.createElement("div");
   badge.setAttribute("data-tibum-editor", "");

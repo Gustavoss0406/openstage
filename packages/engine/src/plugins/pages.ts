@@ -1,7 +1,7 @@
 // What plugin pages get besides calling entries (docs/plugins.md, Pages):
 // - their own files: GET /plugin-files/<secret>/<plugin>/<path> serves the plugin's folder, so a page's scripts,
 //   styles, pictures and wasm load by relative address. Its frame is sandboxed with no origin, so it can't send the
-//   session's cookie: the secret, new each time the engine starts, is what only Tibum's pages are told. Files whose
+//   session's cookie: the secret, new each time the engine starts, is what only OpenStage's pages are told. Files whose
 //   path has a part starting with "." are never served.
 // - a store: a few values kept for the plugin (`plugin_store`), in store.json in its own folder (`host.data`), which
 //   its entries read too.

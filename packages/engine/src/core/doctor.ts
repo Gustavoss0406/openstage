@@ -105,7 +105,7 @@ async function writeBundle(doctor: Doctor, report: string, file: string): Promis
     return `${key} = ${shown(key, value) ?? "(unset)"}${from === "env" ? "  (from the environment)" : from === "default" ? "  (default)" : ""}`;
   });
   const log = await tail(path.join(doctor.home, "run/engine.log"), LOG_BYTES);
-  const about = `Tibum ${doctor.version}, ${process.platform}-${process.arch}, Node ${process.versions.node}, ${new Date().toISOString()}`;
+  const about = `OpenStage ${doctor.version}, ${process.platform}-${process.arch}, Node ${process.versions.node}, ${new Date().toISOString()}`;
   const files: Record<string, string> = {
     "doctor.txt": redact(`${about}\n\n${report}\n`, known),
     "settings.txt": redact(`${settings.join("\n")}\n`, known),
@@ -144,7 +144,7 @@ export function doctorEntry(doctor: Doctor): Entry {
     name: "doctor",
     command: ["doctor"],
     agents: false,
-    summary: "Check that this computer has what Tibum needs, and say how to fix what doesn't",
+    summary: "Check that this computer has what OpenStage needs, and say how to fix what doesn't",
     description:
       "One line each: the engine, the agents (Claude Code, Codex), the browser playtests use, the programs installed plugins start, the local network phones use, sign-in and updates; what's missing says how to get it. --bundle <file.zip> also writes this report, the end of the engine's log and the settings into a zip to send with a problem report, with tokens and keys taken out (file paths stay). The settings page shows the same and downloads the same zip.",
     risk: "write",

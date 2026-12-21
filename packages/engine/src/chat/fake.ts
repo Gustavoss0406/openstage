@@ -7,28 +7,41 @@
 //   choose asks two questions with choices (an art style, one or your own; levels, several) and says the answers
 //   slow   writes a line every 20 ms, up to 500, until stopped
 //   ponder says nothing for 1.5 s, then "Let me think.", then nothing again until stopped
-//   draw a dot  makes .tibum/media/dot.png with a pretend Tibum entry that says where it saved it
+//   draw a dot  makes .tibum/media/dot.png with a pretend OpenStage entry that says where it saved it
 //   crash  quits mid-turn
 //   which model  says the model it is on
 //   what effort  says the effort it thinks at ("its own" when none was set)
-//   (Tibum's check asking for a fix)  puts fixed.html in place of index.html if there is one; else it says it fixed it and
+//   (OpenStage's check asking for a fix)  puts fixed.html in place of index.html if there is one; else it says it fixed it and
 //          ends with an error, as a turn does when no free model is up
+//   (OpenStage asking for a round)  puts plan-next.md in place of GAME_PLAN.md if there is one; else ticks the plan's
+//          first open line, unless that line says "stuck"
 //   write <file> <text>  writes the file in the project (once per message; \\n and \\0 in the text are a newline and a NUL); delete <file> removes it
 //   count  reports what the turn spent: 12,000 tokens in (10,000 from cache) and 340 out
 //   (Save as a Skill)  writes .agents/skills/level-tips/SKILL.md and says so
 //   exhausted  stops at a usage limit that resets in an hour, as Claude Code and Codex report one
 //   recall  says the messages its session has (their first lines), and whether it was told what was said before
 //   your instructions  says the instructions it was started with
+//   your brief  says OpenStage's project brief that came after the message ("none" without one)
+// Started with OpenStage's Context Analyzer's brief, it picks Skills by "pick <name> [level]", "drop <name>" and
+// "lacking <need>" in the request (no JSON when it says "garble").
+// Started with a `brief` (the prompt optimizer's session), it answers with a game spec instead: titled from the idea,
+// saying its model, its brief's first words, the project it was told about and how many pictures came; with a
+// questions block when the idea says "unclear"; with no spec at all when it says "no spec"; slowly (2 s) when it says
+// "slowly"; and, asked to rewrite it with the person's answers, the spec again with them.
 // Anything else: it replies "You said: <message>", how many pictures came with it and where the other files are. A resumed session says so
 // in its first reply. Its models: Fake Small (the default) and Fake Large, which thinks at low, medium or high; its `/` commands: /wave and /compact
 // (said back like any message). When a message includes "call it <name>" and tibum.json still carries the
 // "Untitled Project" placeholder title, it updates tibum.json's title in place (mirroring real agents).
-// Its sessions go back "through" a turn, as Claude Code's do.
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+// Its sessions go back "through" a turn, as Claude Code's do. /compact (or "summarize yourself" in a message) reports the
+// conversation summarized, as an agent's own compaction does.
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { UNTITLED_PROJECT } from "@omg/protocol";
 import { PROJECT_FILE } from "../project/paths.ts";
 import { type AgentDriver, withInstructions } from "./driver.ts";
+import { INSPECTOR_MARK } from "../vision/inspect.ts";
+import { CHOOSER_MARK } from "../vision/choose.ts";
+import { ANALYZER_MARK } from "./analyzer.ts";
 import { relativePath } from "../core/relative.ts";
 
 let sessions = 0;
@@ -44,6 +57,7 @@ export const fakeDriver: AgentDriver = {
   instructions: INSTRUCTIONS,
   forks: "through",
   plans: true,
+  sees: () => true,
   models: async () => [
     { id: "fake-small", title: "Fake Small", description: "Quick", default: true },
     { id: "fake-large", title: "Fake Large", description: "Careful", efforts: ["low", "medium", "high"], defaultEffort: "medium" },
@@ -75,12 +89,64 @@ export const fakeDriver: AgentDriver = {
     sink.session(session);
     const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-    async function run(text: string, images: string[], plan = false, files: string[] = []): Promise<void> {
+    async function run(whole: string, images: string[], plan = false, files: string[] = []): Promise<void> {
+      // Its words act on the message, not on OpenStage's project brief after it.
+      const text = whole.replace(/\n\n<project brief from OpenStage>[\s\S]*?<\/project brief from OpenStage>/g, "");
       const id = `t${++turn}`;
       stopped = false;
       const mark = `${session}#${history.length + 1}`;
       history.push({ mark, text });
       sink.mark?.(mark);
+      if (options.brief?.startsWith(CHOOSER_MARK)) {
+        // OpenStage's asset chooser, by words: the pictures whose name has a word of what the game needs fit.
+        const needs = (/What the game needs here:\n"""\n([\s\S]*?)\n"""/.exec(text)?.[1] ?? "").toLowerCase().split(/\W+/).filter((word) => word.length > 3);
+        const names = (/The pictures, in order[^:]*: (.*)\./.exec(text)?.[1] ?? "").split(/; (?=\d+\. )/).map((each) => each.replace(/^\d+\. /, "").toLowerCase());
+        const ranking = names.map((name, index) => ({ picture: index + 1, fits: needs.some((word) => name.includes(word)) ? "yes" : "no", sees: `a ${name.split(" (")[0]}`, why: "by its name", style: "low-poly", facing: "towards the viewer" })).sort((a, b) => Number(b.fits === "yes") - Number(a.fits === "yes"));
+        sink.text(id, JSON.stringify({ ranking, pick: ranking[0]?.fits === "yes" ? ranking[0].picture : 0, seen: images.length }));
+        return sink.ended({});
+      }
+      if (options.brief?.startsWith(ANALYZER_MARK)) {
+        // OpenStage's Context Analyzer, by words: the request now says "pick <name> [level]", "drop <name>" and
+        // "lacking <need>"; "garble" answers with no JSON.
+        const now = /The request now:\n"""\n([\s\S]*?)\n"""/.exec(text)?.[1] ?? "";
+        const all = (pattern: RegExp) => [...now.matchAll(pattern)];
+        const skills = all(/pick ([a-z0-9-]+)(?: (required|recommended|optional))?/g).map((each) => ({ name: each[1], level: each[2] ?? "required", why: `asked: ${each[0]}` }));
+        const drop = all(/drop ([a-z0-9-]+)/g).map((each) => ({ name: each[1], why: "no longer in the game" }));
+        const open = all(/lacking ([a-z ]+)/g).map((each) => each[1]!.trim());
+        sink.text(id, now.includes("garble") ? "I can't pick." : `Here:\n\`\`\`json\n${JSON.stringify({ needs: [], skills, drop, open })}\n\`\`\``);
+        return sink.ended({});
+      }
+      if (options.brief?.startsWith(INSPECTOR_MARK)) {
+        // OpenStage's visual inspector, by words rather than eyes: a request for a caramel dog that the game's state
+        // doesn't report is a black dog on screen; once it does, the earlier finding is fixed.
+        const caramelAsked = /caramel/i.test(text.split("What the runtime measured")[0]!);
+        const caramelShown = /"dog":"caramel"/.test(text);
+        const earlier = text.includes("- dog-colour:");
+        const finding = { id: "dog-colour", area: "identity", element: "the dog", problem: "it is black, and the person asked for a caramel dog", where: "frame 4, centre", severity: "high", evidence: "observed", seen: "a black dog fills the middle of frame 4", fix: "use a caramel dog model, or tint this one's coat caramel", confidence: 0.9 };
+        const wrong = caramelAsked && !caramelShown;
+        sink.text(id, JSON.stringify({ verdict: wrong ? "differs" : "matches", summary: `${images.length} frames seen.`, checked: caramelAsked ? ["the person's request"] : [], findings: wrong ? [finding, { ...finding, id: "grass-tint", element: "the grass", problem: "a little dull", severity: "low", seen: "frame 1" }] : [], resolved: earlier && !wrong ? ["dog-colour"] : [], unseen: [] }));
+        return sink.ended({});
+      }
+      if (options.brief) {
+        if (text.includes("slowly")) await pause(2000);
+        if (stopped) return sink.ended({ stopped: true });
+        const answered = /The person answered your questions:\n([\s\S]*?)\n\nWrite the final spec/.exec(text);
+        const idea = /"""\n([\s\S]*?)\n"""/.exec(text)?.[1] ?? "";
+        const project = /The project (is [^.]*|has no engine yet)/.exec(text)?.[1] ?? "unknown";
+        const spec = [
+          `# ${answered ? "Final" : "Draft"}: ${(/# (?:Draft|Final): (.+)/.exec(text)?.[1] ?? idea).split("\n")[0]}`,
+          "",
+          `A spec from a fake designer on ${model}, started with "${options.brief.slice(0, 40)}", for a project that ${project}, with ${images.length} pictures.`,
+          "",
+          "## Core loop",
+          "",
+          "Run, jump over the gaps, collect 20 scrolls before the 90-second timer runs out.",
+          ...(answered ? ["", "## Decisions", "", answered[1]!] : []),
+        ].join("\n");
+        if (idea.includes("no spec")) sink.text(id, "I'd rather not.");
+        else sink.text(id, idea.includes("unclear") && !answered ? `Here it is.\n\n${spec}\n\n\`\`\`questions\n${JSON.stringify([{ header: "Camera", question: "Which view?", options: [{ label: "Side view (Recommended)", description: "Like a classic platformer" }, { label: "Top-down" }] }])}\n\`\`\`` : spec);
+        return sink.ended({});
+      }
       if (resumed) {
         sink.text(`${id}-resumed`, `Resumed ${session}.`);
         resumed = false;
@@ -95,9 +161,9 @@ export const fakeDriver: AgentDriver = {
         sink.exited("The fake agent crashed.");
         return;
       }
-      // Tibum's check asked for a fix: it puts fixed.html in place of index.html when the project has one (a fix
+      // OpenStage's check asked for a fix: it puts fixed.html in place of index.html when the project has one (a fix
       // that works), and only says it fixed it otherwise (an agent that ignores what the check found).
-      if (text.startsWith("Tibum played the game after your turn")) {
+      if (text.startsWith("OpenStage played the game after your turn")) {
         const fixed = path.join(options.cwd, "fixed.html");
         let had = false;
         try {
@@ -107,6 +173,14 @@ export const fakeDriver: AgentDriver = {
         } catch {}
         sink.text(id, had ? "Fixed it." : "Fixed it, it works now.");
         return sink.ended(had ? {} : { error: "503: every free provider is unavailable right now" });
+      }
+      if (text.startsWith("OpenStage read GAME_PLAN.md after your turn")) {
+        const plan = path.join(options.cwd, "GAME_PLAN.md");
+        const next = path.join(options.cwd, "plan-next.md");
+        if (existsSync(next)) renameSync(next, plan);
+        else writeFileSync(plan, readFileSync(plan, "utf8").replace(/- \[ \](?! stuck)/, "- [x]"));
+        sink.text(id, "Is this good enough?");
+        return sink.ended({});
       }
       const named = /call it ([^\n.]+)/.exec(text);
       if (named) {
@@ -129,10 +203,10 @@ export const fakeDriver: AgentDriver = {
       if (text.includes("to-do")) sink.todos?.(`${id}-todos`, [{ text: "Draw the boss sprite", status: "done" }, { text: "Save it in assets", status: "running" }, { text: "Playtest the fight", status: "pending" }]);
       if (text.includes("draw a dot")) {
         const file = path.join(options.cwd, ".tibum", "media", "dot.png");
-        sink.tool(`${id}-picture`, "Used Tibum: gen_image", "running", undefined, { action: "mcp", server: "tibum", name: "gen_image" });
+        sink.tool(`${id}-picture`, "Used OpenStage: gen_image", "running", undefined, { action: "mcp", server: "tibum", name: "gen_image" });
         mkdirSync(path.dirname(file), { recursive: true });
         writeFileSync(file, Buffer.from(DOT, "base64"));
-        sink.tool(`${id}-picture`, "Used Tibum: gen_image", "done", `Made a picture: a dot\n${file}`, { action: "mcp", server: "tibum", name: "gen_image" });
+        sink.tool(`${id}-picture`, "Used OpenStage: gen_image", "done", `Made a picture: a dot\n${file}`, { action: "mcp", server: "tibum", name: "gen_image" });
       }
       if (text.includes("ask")) {
         const file = /[\w-]+\.txt/.exec(text)?.[0] ?? "notes.txt";
@@ -199,6 +273,10 @@ export const fakeDriver: AgentDriver = {
       }
       if (text.includes("what effort")) {
         sink.text(id, `Effort: ${effort ?? "its own"}`);
+        return sink.ended({});
+      }
+      if (text.includes("your brief")) {
+        sink.text(id, `Brief: ${/<project brief from OpenStage>\n([\s\S]*?)\n<\/project brief from OpenStage>/.exec(whole)?.[1] ?? "none"}`);
         return sink.ended({});
       }
       sink.text(id, "You said: ");

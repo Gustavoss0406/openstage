@@ -1,5 +1,5 @@
 // What `omg plugin new` writes, and the files a plugin is made of (what `check` measures and `publish` packs).
-// As Tibum's create-tibum-plugin: an entry, and a page and a Skill when asked for.
+// As OpenStage's create-tibum-plugin: an entry, and a page and a Skill when asked for.
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 
@@ -46,7 +46,7 @@ export default [
 `,
     "README.md": `# ${title}
 
-A Tibum plugin.
+An OpenStage plugin.
 
 - \`omg plugin check .\` checks it and runs its entries' examples.
 - \`omg plugin dev . --yes\` links this folder in; saving a file loads it again.
@@ -131,7 +131,7 @@ export async function pluginFiles(root: string): Promise<{ files: string[]; byte
 }
 
 /**
- * The Skill a plugin project's agent gets (`.agents/skills/tibum-plugin`): how a Tibum plugin is made, with the
+ * The Skill a plugin project's agent gets (`.agents/skills/tibum-plugin`): how an OpenStage plugin is made, with the
  * files `omg plugin new` writes as its example, so it says what this engine does. docs/plugins.md has it all.
  */
 export function pluginSkill(): string {
@@ -147,10 +147,10 @@ export function pluginSkill(): string {
   };
   return `---
 name: tibum-plugin
-description: Write, check, visually inspect, and publish a plugin for Tibum (omg-plugin.json, entries, pages, Skills). Use when working on the plugin in this project's plugin/ folder, or when asked to make a Tibum plugin.
+description: Write, check, visually inspect, and publish a plugin for OpenStage (omg-plugin.json, entries, pages, Skills). Use when working on the plugin in this project's plugin/ folder, or when asked to make an OpenStage plugin.
 ---
 
-# Making a Tibum plugin
+# Making an OpenStage plugin
 
 A plugin is a folder (in plugin projects, \`plugin/\` is already scaffolded on disk) with \`omg-plugin.json\` at its root.
 
@@ -172,7 +172,7 @@ Do not keep starter parts the plugin doesn't need—pick the shape that fits wha
   - Omit \`"skills"\` unless agents need multi-step workflow instructions.
 - **Where a page lives (\`pages[].place\`)**:
   - \`"project"\`: per-project workbench tab in a project's Dock (sprite/asset browser, storyboard, level, or dialogue editor acting on the open project).
-  - \`"sidebar"\`: global top-level page in Tibum's main sidebar, outside any single project (cloud GPU deployment, model/gateway manager, cross-project dashboard).
+  - \`"sidebar"\`: global top-level page in OpenStage's main sidebar, outside any single project (cloud GPU deployment, model/gateway manager, cross-project dashboard).
   - \`"settings"\`: a section in Settings; \`"home"\`: a card on Home.
 - **Headless CLI / agent tool (no UI needed)**: delete \`pages/\` and omit \`"pages"\`; ship \`"entries"\` (and \`"skills"\` when agents benefit from usage guidance).
 

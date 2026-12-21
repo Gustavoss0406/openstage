@@ -1,4 +1,4 @@
-// Tibum's own clips (docs/decisions.md, "Characters share one skeleton"): made here from a few curves per bone, for
+// OpenStage's own clips (docs/decisions.md, "Characters share one skeleton"): made here from a few curves per bone, for
 // the profile, so every character has them with no library to license and nothing to download. Each says what it
 // means to a game (whether it loops, how fast it travels, when its feet land) in the clip's extras.
 import { Quaternion, Vector3 } from "./glb.ts";
@@ -188,7 +188,7 @@ export const CLIPS: Record<string, Clip> = {
     },
   },
   // A right-handed swing: the arm draws back over the shoulder, cuts down in front and comes back, the body turning
-  // into it over a lunge. Tibum's clips have no weapon: one attached to the right hand follows it.
+  // into it over a lunge. OpenStage's clips have no weapon: one attached to the right hand follows it.
   attack: {
     seconds: 0.8,
     loop: false,
@@ -247,7 +247,7 @@ export const CLIPS: Record<string, Clip> = {
   },
 };
 
-/** A clip of Tibum's own as a motion for a character whose hips are `hipsHeight` metres up. */
+/** A clip of OpenStage's own as a motion for a character whose hips are `hipsHeight` metres up. */
 export function builtInMotion(name: string, hipsHeight: number): Motion {
   const clip = CLIPS[name]!;
   const frames = Math.round(clip.seconds * FPS) + 1;

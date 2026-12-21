@@ -1,4 +1,4 @@
-// The person's Tibum account, held by the engine (H7): signed in by a
+// The person's OpenStage account, held by the engine (H7): signed in by a
 // browser callback to this engine (PKCE) or by an emailed code, kept in the
 // system's keychain (else <home>/account.json, readable only by this user;
 // see secrets.ts) and refreshed before it expires. Tokens never leave there:
@@ -17,6 +17,8 @@ export const CALLBACK_PATH = "/auth/callback/";
 /** Refreshed when less than this is left, so a call never starts with a token about to lapse. */
 const REFRESH_BEFORE_S = 120;
 const BROWSER_WAIT_MS = 5 * 60_000;
+/** As long as the sign-in service keeps an emailed code (mailer_otp_exp). */
+const EMAIL_LINK_WAIT_MS = 15 * 60_000;
 const AUTH_TIMEOUT_MS = 20_000;
 const PROFILE_SYNC_TTL_MS = 6 * 60 * 60_000;
 const REFRESH_BACKOFF_BASE_MS = 2_000;
@@ -374,13 +376,49 @@ export class Account implements AccountAccess {
     return parsed as AuthSession;
   }
 
-  /** Emails a one-time code; the first sign-in makes the account. */
-  async sendCode(email: string, signal?: AbortSignal): Promise<void> {
+  /**
+   * Emails a one-time code; the first sign-in makes the account. The same email's link signs in too, when it is opened
+   * on this computer: it comes back to this engine (PKCE, as the browser sign-in) and is traded with a verifier only
+   * this engine knows, so a link opened anywhere else signs nobody in. Typing the code works either way.
+   */
+  async sendCode(email: string, signal?: AbortSignal, engineUrl?: string): Promise<void> {
+    const pkce = engineUrl ? this.#awaitLink() : undefined;
     try {
-      await this.#ask("/auth/v1/otp", { email, create_user: true }, signal);
+      const query = pkce ? `?${new URLSearchParams({ redirect_to: `${engineUrl}${CALLBACK_PATH}${pkce.id}` })}` : "";
+      await this.#ask(`/auth/v1/otp${query}`, { email, create_user: true, ...(pkce ? { code_challenge: pkce.challenge, code_challenge_method: "s256" } : {}) }, signal);
     } catch (cause) {
+      pkce?.drop();
       throw toEngineError(cause);
     }
+  }
+
+  /** A callback for an emailed link, kept as long as its code lasts; used once. */
+  #awaitLink(): { id: string; challenge: string; drop(): void } {
+    const verifier = randomBytes(32).toString("base64url");
+    const challenge = createHash("sha256").update(verifier).digest("base64url");
+    const id = randomBytes(24).toString("base64url");
+    const drop = () => {
+      clearTimeout(timer);
+      this.#callbacks.delete(id);
+    };
+    const timer = setTimeout(drop, EMAIL_LINK_WAIT_MS);
+    timer.unref?.();
+    this.#callbacks.set(id, async (answer) => {
+      drop();
+      const refused = answer.get("error_description") ?? answer.get("error");
+      if (refused) throw new EngineError("unauthorized", `The sign-in was refused: ${refused}`);
+      const code = answer.get("code");
+      if (!code) throw new EngineError("failed", "The link came back without a sign-in code.");
+      try {
+        const stored = this.#keep(await this.#ask("/auth/v1/token?grant_type=pkce", { auth_code: code, code_verifier: verifier }));
+        return (await this.syncProfile(undefined, { force: true })) ?? stored.user;
+      } catch (cause) {
+        throw cause instanceof AuthServiceError && (cause.status === 400 || cause.status === 401 || cause.status === 403)
+          ? new EngineError("unauthorized", `The sign-in was refused: ${cause.message}`)
+          : toEngineError(cause);
+      }
+    });
+    return { id, challenge, drop };
   }
 
   async verifyCode(email: string, code: string, signal?: AbortSignal): Promise<AccountUser> {
@@ -449,17 +487,17 @@ export class Account implements AccountAccess {
     let message: string;
     if (!handler) {
       status = 404;
-      message = "This sign-in link was used or has expired. Start again from Tibum.";
+      message = "This sign-in link was used or has expired. Start again from OpenStage.";
     } else {
       try {
         const user = await handler(url.searchParams);
-        message = `Signed in to Tibum as ${user.name ?? user.email ?? "you"}. You can close this tab.`;
+        message = `Signed in to OpenStage as ${user.name ?? user.email ?? "you"}. You can close this tab.`;
       } catch (cause) {
         status = cause instanceof EngineError && cause.code === "unavailable" ? 503 : 401;
-        message = `${cause instanceof Error ? cause.message : String(cause)} Start again from Tibum.`;
+        message = `${cause instanceof Error ? cause.message : String(cause)} Start again from OpenStage.`;
       }
     }
-    const page = `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light dark"><title>Tibum</title><body style="font:14px system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0"><p>${escapeHtml(message)}</p>`;
+    const page = `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light dark"><title>OpenStage</title><body style="font:14px system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0"><p>${escapeHtml(message)}</p>`;
     response.writeHead(status, {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",
@@ -472,7 +510,7 @@ export class Account implements AccountAccess {
   /** Called when the signed-in account or its profile changes (sign-in, sign-out, switch, rename, profile sync). */
   readonly onChange: ((change: AccountChange) => void)[] = [];
 
-  /** Changes the account's display name on Tibum's cloud (`PATCH /api/profile`) and updates the local session. */
+  /** Changes the account's display name on OpenStage's cloud (`PATCH /api/profile`) and updates the local session. */
   async rename(rawName: string, signal?: AbortSignal): Promise<AccountUser> {
     const displayName = normalizeAccountName(rawName);
     const problem = accountNameProblem(displayName);
@@ -481,7 +519,7 @@ export class Account implements AccountAccess {
     if (problem === "characters") throw new EngineError("invalid_input", "The display name contains unsupported characters.");
     if (problem === "reserved") throw new EngineError("invalid_input", "This display name is reserved.");
     const cloudUrl = this.#config.get("cloud.url").value?.replace(/\/+$/, "");
-    if (!cloudUrl) throw new EngineError("unavailable", "Tibum's cloud isn't set up on this engine.", { next: "omg config set cloud.url <url>", retryable: false });
+    if (!cloudUrl) throw new EngineError("unavailable", "OpenStage's cloud isn't set up on this engine.", { next: "omg config set cloud.url <url>", retryable: false });
     const initiatingId = this.user()?.id;
     const send = (token: string) =>
       this.#fetch(`${cloudUrl}/api/profile`, {
@@ -496,7 +534,7 @@ export class Account implements AccountAccess {
     } catch (cause) {
       if (cause instanceof EngineError) throw cause;
       if (signal?.aborted) throw new EngineError("cancelled", "Cancelled.");
-      throw new EngineError("unavailable", `Couldn't reach Tibum's cloud (${cause instanceof Error ? cause.message : String(cause)}).`, { retryable: true });
+      throw new EngineError("unavailable", `Couldn't reach OpenStage's cloud (${cause instanceof Error ? cause.message : String(cause)}).`, { retryable: true });
     }
     const ownerId = initiatingId ?? this.user()?.id;
     const body = (await response.json().catch(() => undefined)) as
@@ -506,7 +544,7 @@ export class Account implements AccountAccess {
       const err = typeof body?.error === "string" ? { code: body.error } : body?.error;
       const topMessage = typeof body?.message === "string" && body.message.trim() ? body.message.trim() : undefined;
       const msg = err?.message ?? topMessage ?? `The cloud answered ${response.status}${err?.code ? ` (${err.code})` : ""}.`;
-      if (response.status === 401) throw new EngineError("auth_required", `Tibum's cloud didn't take the sign-in: ${msg}`, { next: "omg account login" });
+      if (response.status === 401) throw new EngineError("auth_required", `OpenStage's cloud didn't take the sign-in: ${msg}`, { next: "omg account login" });
       if (response.status === 409) throw new EngineError("conflict", msg);
       if (response.status === 400 || response.status === 422) throw new EngineError("invalid_input", msg);
       if (response.status === 429 || response.status >= 500) throw new EngineError("unavailable", msg, { retryable: true });
@@ -610,7 +648,7 @@ export function accountEntries(account: Account, engineUrl: () => string, openBr
       name: "account_login",
       command: ["account", "login"],
       agents: false,
-      summary: "Sign in to Tibum",
+      summary: "Sign in to OpenStage",
       description:
         "`omg account login github` or `omg account login google` signs in in the browser on this computer. `omg account login you@example.com` emails a code; then `omg account login you@example.com --code <code>` signs in, from anywhere, including SSH. The engine keeps the sign-in; paired phones use it too.",
       risk: "write",
@@ -641,15 +679,15 @@ export function accountEntries(account: Account, engineUrl: () => string, openBr
           const user = await account.verifyCode(how, input.code.replace(/\s+/g, ""), context.signal);
           return { text: `Signed in as ${describe(user)}.`, data: { signedIn: true, user } };
         }
-        await account.sendCode(how, context.signal);
-        return { text: `Sent a sign-in code to ${how}. Then: omg account login ${how} --code <code>`, data: { sent: true, email: how } };
+        await account.sendCode(how, context.signal, engineUrl());
+        return { text: `Sent a sign-in code to ${how}: type it with omg account login ${how} --code <code>, or open the email's link on this computer.`, data: { sent: true, email: how } };
       },
     }),
     defineEntry({
       name: "account_logout",
       command: ["account", "logout"],
       agents: false,
-      summary: "Sign out of Tibum on this computer",
+      summary: "Sign out of OpenStage on this computer",
       risk: "write",
       scope: "global",
       input: Type.Object({}),
@@ -663,8 +701,8 @@ export function accountEntries(account: Account, engineUrl: () => string, openBr
       name: "account_rename",
       command: ["account", "rename"],
       agents: false,
-      summary: "Change your Tibum display name",
-      description: "Updates the display name shown across Tibum, your published games, and community comments (up to 24 characters).",
+      summary: "Change your OpenStage display name",
+      description: "Updates the display name shown across OpenStage, your published games, and community comments (up to 24 characters).",
       risk: "write",
       scope: "global",
       positional: ["name"],
@@ -683,7 +721,7 @@ export function accountEntries(account: Account, engineUrl: () => string, openBr
       risk: "read",
       scope: "global",
       input: Type.Object({
-        refresh: Type.Optional(Type.Boolean({ description: "Refresh display name and avatar from Tibum's cloud" })),
+        refresh: Type.Optional(Type.Boolean({ description: "Refresh display name and avatar from OpenStage's cloud" })),
       }),
       async run(input, context) {
         const user = input.refresh ? await account.syncProfile(context.signal, { force: true }) : account.user();

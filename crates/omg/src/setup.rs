@@ -1,6 +1,6 @@
 //! `omg setup [claude|codex|agy|opencode|pi]`: installs the `tibum` Skill for an agent,
 //! and for Codex also registers `omg mcp` (its sandbox can't reach the engine directly).
-//! Pi comes with Tibum and the engine gives it the Skill, so there is nothing to
+//! Pi comes with OpenStage and the engine gives it the Skill, so there is nothing to
 //! install for it. Without an agent named: Claude Code, Codex, Antigravity CLI, or
 //! OpenCode when installed, else Pi.
 
@@ -26,8 +26,8 @@ pub fn run(out: &Output, args: &[String]) -> Result<Exit, CliError> {
     let home = home_dir()?;
     let agent = agent.unwrap_or_else(|| ["claude", "codex", "antigravity", "opencode"].into_iter().find(|agent| agent_installed(agent, &home)).unwrap_or("pi"));
     if agent == "pi" {
-        out.data("Pi comes with Tibum and already has the tibum Skill: chats use it when no other agent CLI is here.");
-        out.note("It needs a key for a model provider: add one in Tibum's Settings.");
+        out.data("Pi comes with OpenStage and already has the tibum Skill: chats use it when no other agent CLI is here.");
+        out.note("It needs a key for a model provider: add one in OpenStage's Settings.");
         return Ok(Exit::Ok);
     }
     let base = if project { std::env::current_dir().map_err(|cause| CliError::new(Exit::Failed, cause.to_string()))? } else { home.clone() };

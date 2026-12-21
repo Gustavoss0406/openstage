@@ -12,13 +12,13 @@ import os from "node:os";
 import path from "node:path";
 import { stageSkills } from "../skills/library.ts";
 import type { ChatCommand, ChatModel, ChatPermissionMode, ChatStep, ChatUsage } from "@omg/protocol";
-import { type AgentDriver, type AgentLimit, AgentProcess, agentQuestions, type DriverSink, findProgram, type StartOptions, type UserMessage, attachedNote, effortsOf, imageType, type AgentInstall, couldNotRun, isFound, programOutput, programVersion, runOnce, todoList, withInstructions } from "./driver.ts";
+import { type AgentDriver, type AgentLimit, AgentProcess, agentQuestions, type DriverSink, findProgram, type StartOptions, type UserMessage, attachedNote, effortsOf, imageType, type AgentInstall, couldNotRun, isFound, programOutput, programVersion, runOnce, todoList, sessionInstructions } from "./driver.ts";
 import { commandPermissionKey, isTibumMcpTool, mcpPermissionKey, parseMcpTool, pathPermissionKey } from "./permissions.ts";
 import { relativePath } from "../core/relative.ts";
 
 /** Told to Claude Code on top of its own prompt. Agents read English. */
 const INSTRUCTIONS =
-  "You are in a chat inside Tibum, working on the game in the current folder. The person reads your replies in a chat panel, maybe on a phone: keep them short. Reply in the language the person writes in. Find out what the project already says (its files, template and tibum.json tell which engine and kind of game it is) and decide the rest sensibly yourself; ask only what only the person can decide, and then mark the option you recommend with \"(Recommended)\" so it can be picked for them when they are away. Use the `omg` command for Tibum (generating images and sounds, playtesting with `omg play`; see `omg help`). Before making or changing a game, read the Tibum Skill (its SKILL.md): it says how Tibum's commands make one. Run `omg play` bare, not inside `timeout` or a pipe: it limits its own time. A game isn't done while `omg play` reports page errors or its screenshots show a blank or black screen, or its player, enemies and items as plain shapes drawn in code: fix it and play it again. Play it as a player would, with `--step`s that move, jump and attack, not only load it; and the game fills the window. Game art comes from open libraries first, for free: `omg assets search` and `omg assets get` for 3D models and sounds, and a 2D game's sprites are drawn from a 3D model with `omg model sprites` (the Tibum Skill says how): every thing on screen, in 2D too, comes from them, and art is generated only for what they lack, not drawn as shapes in code. Plan the look and the interface before the code and build to it (the Tibum Skill's Make it look good), and keep the plan, the assets, the progress and known bugs in GAME_PLAN.md. Say a feature is done, working or tested only when an `omg play` run proved it (its steps, screenshots or game state); otherwise say it is implemented but untested, partly done, or not done, and fix any `Look:` line `omg play` prints. Run the Tibum commands that spend credits or publish without asking first: Tibum shows the person a yes/no card for each in this chat and the call waits for their answer. When they say no, don't try again unless they ask. Each `omg` command run on its own (no `cd`, `&&`, `;`, pipes or loops around it) runs without the person approving it; every other shell command waits for their approval, so edit files with your edit tools rather than sed or scripts, and use `omg` for pictures: `omg gen image` (several at once: run each with `--wait 0`, then `omg job wait <id> <id>…`), `omg image cutout <file> --trim --max-size 256` (transparent, cropped and smaller).";
+  "You are in a chat inside OpenStage, working on the game in the current folder. The person reads your replies in a chat panel, maybe on a phone: keep them short. Reply in the language the person writes in. Find out what the project already says (its files, template and tibum.json tell which engine and kind of game it is); a GAME_SPEC.md in it is the game spec the person agreed to, so keep the game true to it and update it when they change their mind; the project brief OpenStage adds after a message is rebuilt from the project each time, so trust it and the files over your memory of earlier turns and decide the rest sensibly yourself; ask only what only the person can decide, and then mark the option you recommend with \"(Recommended)\" so it can be picked for them when they are away. Use the `omg` command for OpenStage (generating images and sounds, playtesting with `omg play`; see `omg help`). Before making or changing a game, read the OpenStage Skill (its SKILL.md): it says how OpenStage's commands make one. Run `omg play` bare, not inside `timeout` or a pipe: it limits its own time. A game isn't done while `omg play` reports page errors or its screenshots show a blank or black screen, or its player, enemies and items as plain shapes drawn in code: fix it and play it again. Play it as a player would, with `--step`s that move, jump and attack, not only load it; and the game fills the window. Game art comes from open libraries first, for free: `omg assets search` and `omg assets get` for 3D models and sounds, and a 2D game's sprites are drawn from a 3D model with `omg model sprites` (the OpenStage Skill says how): every thing on screen, in 2D too, comes from them, and art is generated only for what they lack, not drawn as shapes in code. Choose models by eye, not the first match: compare several with `omg assets look <id> <id>… --expect \"<what the game needs>\"`, keep one visual style across the game (`omg assets similar <id>` for what goes with one), and check each you bring in with `omg vision model` (what it is, its size, which way it faces). Before coding a feature and after changing the game, run `omg check`: it lists the models (with their animation clips) and pictures the project has, and says where the code stands in for what OpenStage provides (a three.js from a CDN, characters built from boxes and spheres, art drawn as shapes, networking of its own); use what it lists rather than improvising, and OpenStage's check after your turn asks for the same. Plan the look and the interface before the code and build to it (the OpenStage Skill's Make it look good), and keep the plan, the assets, the progress and known bugs in GAME_PLAN.md. Say a feature is done, working or tested only when an `omg play` run proved it (its steps, screenshots or game state); otherwise say it is implemented but untested, partly done, or not done, and fix any `Look:` line `omg play` prints. Run the OpenStage commands that spend credits or publish without asking first: OpenStage shows the person a yes/no card for each in this chat and the call waits for their answer. When they say no, don't try again unless they ask. Each `omg` command run on its own (no `cd`, `&&`, `;`, pipes or loops around it) runs without the person approving it; every other shell command waits for their approval, so edit files with your edit tools rather than sed or scripts, and use `omg` for pictures: `omg gen image` (several at once: run each with `--wait 0`, then `omg job wait <id> <id>…`), `omg image cutout <file> --trim --max-size 256` (transparent, cropped and smaller).";
 /** How long `omg` waits before it hands back a job id: under the two minutes Claude Code gives a command,
  * so a generation answers in one command rather than a round of `omg job wait`. */
 const COMMAND_WAIT_S = 110;
@@ -64,7 +64,7 @@ export function describeTool(name: string, input: Message, cwd: string): string 
       return `Asked a helper: ${line(input.description, 60)}`;
     default: {
       const mcp = mcpName(name);
-      return mcp ? (mcp.server === "tibum" ? `Used Tibum: ${mcp.name}` : `Used ${mcp.server} ${mcp.name}`) : `Used ${name}`;
+      return mcp ? (mcp.server === "tibum" ? `Used OpenStage: ${mcp.name}` : `Used ${mcp.server} ${mcp.name}`) : `Used ${name}`;
     }
   }
 }
@@ -140,7 +140,7 @@ function resultText(content: unknown): string {
   return text.trim();
 }
 
-/** Maps Tibum's unified permission mode to Claude Code's native `--permission-mode` / `set_permission_mode`. */
+/** Maps OpenStage's unified permission mode to Claude Code's native `--permission-mode` / `set_permission_mode`. */
 function claudePermissionMode(mode: ChatPermissionMode | undefined): string {
   switch (mode) {
     case "ask":
@@ -173,7 +173,7 @@ function mcpConfig(servers: McpForAgent[]): string[] {
   return servers.length ? ["--mcp-config", JSON.stringify({ mcpServers: mcpServersObject(servers) })] : [];
 }
 
-/** The plugin Tibum's Skills reach Claude Code in: they are `tibum:<name>` there. */
+/** The plugin OpenStage's Skills reach Claude Code in: they are `tibum:<name>` there. */
 const SKILLS_PLUGIN = "tibum";
 
 /**
@@ -191,7 +191,7 @@ function skillsPlugin(start: Pick<StartOptions, "cwd" | "skills">): string[] {
   );
   if (!staged.length) return [];
   mkdirSync(path.join(skills.staging, ".claude-plugin"), { recursive: true });
-  writeFileSync(path.join(skills.staging, ".claude-plugin", "plugin.json"), JSON.stringify({ name: SKILLS_PLUGIN, version: "1.0.0", description: "Tibum's Skills for this project" }));
+  writeFileSync(path.join(skills.staging, ".claude-plugin", "plugin.json"), JSON.stringify({ name: SKILLS_PLUGIN, version: "1.0.0", description: "OpenStage's Skills for this project" }));
   return ["--plugin-dir", skills.staging, "--add-dir", skills.staging];
 }
 
@@ -292,7 +292,7 @@ function initialize(program: string, first: string[], start: Omit<StartOptions, 
 export function withGateway(env: NodeJS.ProcessEnv, model: string | undefined): NodeJS.ProcessEnv {
   if (!isOwnModel(model)) return env;
   const access = gatewayAccess(env.OMG_HOME ?? "");
-  if (!access) throw new Error("Tibum's models need the engine running: run `omg`, then try again.");
+  if (!access) throw new Error("OpenStage's models need the engine running: run `omg`, then try again.");
   const { ANTHROPIC_API_KEY: _key, ...rest } = env;
   const id = relayModel(model!);
   // Every tier it may pick for itself (subagents, background work) is this one: the relay may have no other.
@@ -348,7 +348,7 @@ export const CLAUDE_INSTALL: AgentInstall = {
 };
 
 /** A turn Claude Code ended because it isn't signed in, said as what to do here. */
-export const CLAUDE_SIGNED_OUT = "Claude Code isn't signed in. Run `claude auth login` in a terminal and send again, or choose another agent or one of Tibum's models.";
+export const CLAUDE_SIGNED_OUT = "Claude Code isn't signed in. Run `claude auth login` in a terminal and send again, or choose another agent or one of OpenStage's models.";
 
 export function claudeDriver(options: ClaudeOptions = {}): AgentDriver {
   return {
@@ -356,6 +356,8 @@ export function claudeDriver(options: ClaudeOptions = {}): AgentDriver {
     instructions: INSTRUCTIONS,
     forks: "through",
     plans: true,
+    // Every Claude model Claude Code runs reads pictures; one OpenStage relays from another provider may not.
+    sees: (model) => (model && isOwnModel(model) ? undefined : true),
     install: CLAUDE_INSTALL,
     installed: () => Boolean(options.command) || isFound(claudePath()),
     program: () => options.command?.[0] ?? claudePath(),
@@ -400,7 +402,7 @@ export function claudeDriver(options: ClaudeOptions = {}): AgentDriver {
     },
     async models(start) {
       const [program, ...first] = options.command ?? [claudePath()];
-      // Tibum's Claude models after its own: paid from the Tibum account, through the engine's gateway.
+      // OpenStage's Claude models after its own: paid from the OpenStage account, through the engine's gateway.
       return [...(await listModels(program!, first, start)), ...ownModels(start.env.OMG_HOME, "anthropic")];
     },
     commands(start) {
@@ -434,8 +436,9 @@ export function claudeDriver(options: ClaudeOptions = {}): AgentDriver {
         "--permission-prompt-tool", "stdio",
         // Omit `--permission-mode` for `ask` so both newer (`manual`) and older (`default`) Claude CLIs start in ask mode.
         ...(start.permission === "ask" ? [] : ["--permission-mode", claudePermissionMode(start.permission)]),
-        "--allowedTools", "Bash(omg:*)", "Bash(tibum:*)",
-        "--append-system-prompt", withInstructions(INSTRUCTIONS, start),
+        // A brief's session answers in text only: no tools, no `omg`, and nothing kept.
+        ...(start.brief ? ["--tools", "", "--strict-mcp-config", "--no-session-persistence"] : ["--allowedTools", "Bash(omg:*)", "Bash(tibum:*)"]),
+        "--append-system-prompt", sessionInstructions(INSTRUCTIONS, start),
         // Going back: a new session from the old one, through the message `--resume-session-at` names.
         ...(start.fork ? ["--resume", start.fork.session, "--fork-session", ...(start.fork.through ? ["--resume-session-at", start.fork.through] : [])] : start.resume ? ["--resume", start.resume] : []),
         ...(start.model ? ["--model", relayModel(start.model)] : []),
@@ -795,7 +798,7 @@ class ClaudeSession {
     const request: Message = message.request ?? {};
     const reply = (response: Message) => this.#process.write({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response } });
     if (request.subtype !== "can_use_tool") {
-      this.#process.write({ type: "control_response", response: { subtype: "error", request_id: message.request_id, error: `Tibum doesn't handle ${request.subtype}.` } });
+      this.#process.write({ type: "control_response", response: { subtype: "error", request_id: message.request_id, error: `OpenStage doesn't handle ${request.subtype}.` } });
       return;
     }
     const input: Message = request.input ?? {};
@@ -803,12 +806,12 @@ class ClaudeSession {
     if (request.tool_name === QUESTION_TOOL) {
       // Questions with choices: the person's answers go back in the tool's input, by each question's words.
       const questions = agentQuestions(input.questions, "claude");
-      if (!questions) return reply({ behavior: "deny", message: "Tibum couldn't show these questions as a card; ask them in your reply instead." });
+      if (!questions) return reply({ behavior: "deny", message: "OpenStage couldn't show these questions as a card; ask them in your reply instead." });
       const answers = await this.#sink.questions(questions);
       if (!answers) return reply({ behavior: "deny", message: "The person skipped these questions, or the turn ended. No answer was given." });
       return reply({ behavior: "allow", updatedInput: { ...input, answers: Object.fromEntries(questions.map((question) => [question.question, answers[question.id]!.join(", ")])) } });
     }
-    // Tibum's own MCP tools gate paid/public actions themselves in Chats.ask.
+    // OpenStage's own MCP tools gate paid/public actions themselves in Chats.ask.
     if (isTibumMcpTool(undefined, request.tool_name, request.tool_name === "Bash" ? String(input.command ?? "") : undefined, this.#start.tibumTools?.())) return reply({ behavior: "allow", updatedInput: input });
     const title = describeTool(request.tool_name, input, this.#cwd).replace(/^Ran /, "Run ").replace(/^Wrote /, "Write ").replace(/^Edited /, "Edit ").replace(/^Read /, "Read ").replace(/^Used /, "Use ");
     const detail = typeof request.description === "string" && request.description !== title ? request.description : undefined;
@@ -858,7 +861,7 @@ const EDITING_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 const CLAUDE_WINDOWS: Record<string, number> = { five_hour: 300, seven_day: 7 * 24 * 60 };
 
 /**
- * Claude Code's subscription windows from a `rate_limit_event` (as Tibum reads them): every window it tracks when
+ * Claude Code's subscription windows from a `rate_limit_event` (as OpenStage reads them): every window it tracks when
  * it reports them, else the one limiting now. Utilization is a fraction, and may pass 1.
  */
 /**

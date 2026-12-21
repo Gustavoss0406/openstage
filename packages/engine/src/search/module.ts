@@ -1,4 +1,4 @@
-// Web search, as Tibum's (web-search.ts): `omg search <question>` asks Exa or Parallel through their public MCP
+// Web search, as OpenStage's (web-search.ts): `omg search <question>` asks Exa or Parallel through their public MCP
 // endpoints (no key needed; a key gives more), or an MCP server the person names. "auto" picks one of the two for each
 // chat and asks the other when it fails. Pi has no search of its own and is told to use this; Claude Code and Codex
 // search with their own tools. Keys are secrets, kept like provider keys; OMG_SEARCH_EXA_URL and

@@ -56,7 +56,7 @@ async function inside(root: string, given: string, media = false): Promise<strin
   const topLower = top.toLowerCase();
   // Generated media may be copied (a trimmed video beside the one it came from), renamed, deleted and brought back.
   const inMedia = media && segments.length > 2 && topLower === ".tibum" && segments[1]!.toLowerCase() === "media";
-  if (OWN.has(topLower) && !inMedia) throw new EngineError("invalid_input", `${top} is kept by Tibum and Git; its files aren't changed from here.`);
+  if (OWN.has(topLower) && !inMedia) throw new EngineError("invalid_input", `${top} is kept by OpenStage and Git; its files aren't changed from here.`);
   if (relative.toLowerCase() === PROJECT_FILE) throw new EngineError("invalid_input", `${PROJECT_FILE} makes the folder a project; it isn't renamed or deleted from here.`);
   // The nearest folder that is there must really be in the project, and not, through a link, in what it keeps.
   let folder = path.dirname(full);
@@ -72,7 +72,7 @@ async function inside(root: string, given: string, media = false): Promise<strin
   const secondLower = second.toLowerCase();
   const isTibumDir = folder.toLowerCase() === path.join(root, ".tibum").toLowerCase() && real.toLowerCase() === ".tibum";
   if (OWN.has(realTopLower) && !(inMedia && (isTibumDir || (realTopLower === ".tibum" && secondLower === "media"))))
-    throw new EngineError("invalid_input", `${realTop} is kept by Tibum and Git; its files aren't changed from here.`);
+    throw new EngineError("invalid_input", `${realTop} is kept by OpenStage and Git; its files aren't changed from here.`);
   return full;
 }
 
@@ -108,7 +108,7 @@ async function emptyOld(root: string, now = Date.now()): Promise<void> {
   }
 }
 
-/** The editors `file open --with` knows, in Tibum's order, with what finds them. */
+/** The editors `file open --with` knows, in OpenStage's order, with what finds them. */
 const EDITORS = [
   { id: "code", name: "VS Code", mac: "Visual Studio Code", command: "code" },
   { id: "zed", name: "Zed", mac: "Zed", command: "zed" },
@@ -374,7 +374,7 @@ export function fileEntries(publish?: (type: EventType, data: unknown) => void):
         if (!input.path) {
           await refreshUserPath();
           const editors = installedEditors();
-          return { text: editors.length ? `Editors found: ${editors.map((editor) => `${editor.name} (--with ${editor.id})`).join(", ")}.` : "No editor Tibum knows was found; files open in their default app.", data: { root, editors } };
+          return { text: editors.length ? `Editors found: ${editors.map((editor) => `${editor.name} (--with ${editor.id})`).join(", ")}.` : "No editor OpenStage knows was found; files open in their default app.", data: { root, editors } };
         }
         // The project's own folder opens too, as `omg project reveal .`.
         const full = input.path.trim() === "." ? root : await inside(root, input.path);

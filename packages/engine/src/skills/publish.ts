@@ -1,4 +1,4 @@
-// Publishing the person's own Skills to the Skills market (`omg skill publish`), as Tibum's "Publish to
+// Publishing the person's own Skills to the Skills market (`omg skill publish`), as OpenStage's "Publish to
 // Discover": from their GitHub account (github/account.ts), one Skill as the public repository `<name>` with its
 // files at the top, or several as a collection in a repository they name, each in `skills/<name>/`, under a README
 // with the collection's title and paragraph and an optional cover. The repository gets the topic the market's index

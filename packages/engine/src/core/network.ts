@@ -248,7 +248,7 @@ export function networkEntries(): Entry[] {
     defineEntry({
       name: "network_check",
       command: ["network", "check"],
-      summary: "Check that Tibum reaches the internet, through the proxy when one is set",
+      summary: "Check that OpenStage reaches the internet, through the proxy when one is set",
       description: "Asks an address (api.openai.com unless given) for an answer, any answer, through the network.proxy setting and says how long it took; also says this computer's own proxy (its network settings) when the setting doesn't use it.",
       risk: "read",
       scope: "global",

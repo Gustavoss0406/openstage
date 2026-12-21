@@ -1,9 +1,9 @@
 // A project as a ZIP and back, for moving it to another computer or starting from someone's game: `omg export` packs
 // the folder, `omg new <folder> --from <zip or folder>` starts a project from one. What is only this computer's stays
 // out both ways: dependencies, version control, environment files (they usually hold keys), a game's rebuildable
-// build, and Next's own running state (jobs, playtests, the share link, history checkpoints). The rest of
+// build, and Next's own running state (jobs, playtests, the share link, the sync link, history checkpoints). The rest of
 // .tibum/ travels: the canvas and the generated media with what describes them, and the chats when asked for
-// (they may hold what was said in private); or only the game, without any of Tibum's files.
+// (they may hold what was said in private); or only the game, without any of OpenStage's files.
 //
 // Also reads what the old app exported: a ZIP of the folder, or its first format (tibum-project.json and the
 // files in workspace/).
@@ -21,7 +21,7 @@ import { unzip } from "../core/zip.ts";
 export const MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_FILES = 0xffff;
 const SKIP_ANYWHERE = new Set(["node_modules", ".git", ".DS_Store", "__MACOSX", "Thumbs.db"]);
-const SKIP_AT_ROOT = new Set([".tibum/jobs", ".tibum/playtest", ".tibum/checkpoints", ".tibum/trash", ".tibum/share.json", ".tibum/unnamed", ".tibum/local", ".tibum/build", ".tibum-install-pending", ".vite", ".godot", ".tmp"]);
+const SKIP_AT_ROOT = new Set([".tibum/jobs", ".tibum/playtest", ".tibum/checkpoints", ".tibum/trash", ".tibum/share.json", ".tibum/sync", ".tibum/unnamed", ".tibum/local", ".tibum/build", ".tibum-install-pending", ".vite", ".godot", ".tmp"]);
 /** Made again by the game's build script. */
 const BUILD_FOLDERS = new Set(["dist", "build", "out"]);
 const isEnvFile = (name: string) => name === ".env" || (name.startsWith(".env.") && !/\.(example|sample|template)$/.test(name));
@@ -49,7 +49,7 @@ export async function projectArchiveFiles(folder: string): Promise<{ files: Pack
   return { files, bytes: files.reduce((total, file) => total + file.bytes, 0) };
 }
 
-/** What an export leaves out besides what never moves: the chats unless asked for, or all of Tibum's files for the game alone. */
+/** What an export leaves out besides what never moves: the chats unless asked for, or all of OpenStage's files for the game alone. */
 export interface ExportChoice {
   chats?: boolean;
   gameOnly?: boolean;
@@ -59,7 +59,7 @@ export interface ExportChoice {
 export async function exportProject(root: string, out: string, choice: ExportChoice = {}): Promise<{ files: number; bytes: number }> {
   const relativeOut = path.relative(root, out).split(path.sep).join("/");
   const { files } = await projectArchiveFiles(root);
-  // Names compared as Windows and macOS see them: .Tibum/Chats is the same folder there.
+  // Names compared as Windows and macOS see them: .OpenStage/Chats is the same folder there.
   const left = (file: string, name = file.toLowerCase()) =>
     file === relativeOut || (choice.gameOnly ? name === PROJECT_FILE || name.startsWith(".tibum/") : !choice.chats && name.startsWith(".tibum/chats/"));
   const packed = files.filter((file) => !left(file.path));

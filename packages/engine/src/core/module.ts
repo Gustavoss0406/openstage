@@ -23,7 +23,7 @@ export interface Check {
 /** What a module gets from the engine it extends. */
 export interface ModuleContext {
   home: string;
-  /** The installed Tibum's version; undefined when the engine runs from source, which is newer than any release. */
+  /** The installed OpenStage's version; undefined when the engine runs from source, which is newer than any release. */
   release?: string;
   catalog: EntryCatalog;
   config: Config;

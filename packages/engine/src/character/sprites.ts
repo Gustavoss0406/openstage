@@ -1,7 +1,7 @@
 // A 3D model as 2D sprites (docs/decisions.md, "2D games draw their sprites from 3D models"): a sprite sheet, one row per
 // clip, each frame the model drawn from the side with an orthographic camera on a transparent background, all in one
 // frame so it never jumps or grows between frames. A 2D game gets every model the open libraries have, animated by
-// the clips Tibum gives a prepared character, instead of drawing its own.
+// the clips OpenStage gives a prepared character, instead of drawing its own.
 import { EngineError } from "../core/errors.ts";
 import { IMPORT_MAP, inThree } from "./three.ts";
 

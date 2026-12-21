@@ -1,6 +1,6 @@
 {
   "title": "Three.js",
-  "description": {"en": "A 3D game with three.js: a lit scene, a camera that follows the player, models and textures.", "pt-BR": "Um jogo 3D com three.js: cena iluminada, câmera que segue o jogador, modelos e texturas.", "zh-CN": "用 three.js 做的 3D 游戏：有光照的场景、跟随玩家的相机、模型和贴图。"},
+  "description": {"en": "A 3D game with three.js: an animated robot model (.glb) in a lit scene, coins to collect and a camera that follows it.", "pt-BR": "Um jogo 3D com three.js: um robô animado (modelo .glb) numa cena iluminada, moedas para coletar e câmera que o segue.", "zh-CN": "用 three.js 做的 3D 游戏：有光照的场景里一个带动画的机器人模型（.glb），可收集的金币，以及跟随它的相机。"},
   "vendor": {
     "vendor/three.module.js": "three/build/three.module.js",
     "vendor/three.core.js": "three/build/three.core.js",

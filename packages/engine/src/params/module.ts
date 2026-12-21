@@ -1,6 +1,6 @@
 // A game's parameters (docs/decisions.md, "Games are tuned by parameters"): params.json beside the game's page keeps
 // the values it is tuned by, with how each may change, and tibum-params.js, which the game loads before its scripts,
-// gives the game those values and, in Tibum's preview, the ones changed live. These entries are how the Parameters
+// gives the game those values and, in OpenStage's preview, the ones changed live. These entries are how the Parameters
 // panel and agents read and change them; the game and its agent define them by writing params.json.
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -150,7 +150,7 @@ export function paramsModule(): EngineModule {
       defineEntry({
         name: "params_setup",
         command: ["params", "setup"],
-        summary: "Let a game be tuned in Tibum's Parameters panel",
+        summary: "Let a game be tuned in OpenStage's Parameters panel",
         description: [
           `Copies ${PARAMS_RUNTIME} into the game (public/ for a game with a build script), loads it from index.html before the game's scripts, and makes an empty ${PARAMS_FILE} beside it (kept when there is one).`,
           `Then define the parameters in ${PARAMS_FILE}: {"version": 1, "params": {"speed": {"value": 4, "min": 1, "max": 10, "step": 0.5, "label": "Player speed", "description": "…", "group": "Player", "live": true}}}.`,
@@ -186,7 +186,7 @@ export function paramsModule(): EngineModule {
           const read = await readParams(root);
           const lines = Object.entries(read.params).map(([name, param]) => describe(name, param));
           const state = read.stored.unreadable
-            ? `${relative(root, read.file)} is from another version of Tibum or damaged, so it was left as it is.`
+            ? `${relative(root, read.file)} is from another version of OpenStage or damaged, so it was left as it is.`
             : !read.found
               ? "This game has no parameters yet: `omg params setup`."
               : !read.loaded

@@ -69,7 +69,7 @@ export interface ServerOptions {
   pageCalls?: PageCalls;
   /** Takes the browser back from signing in, at /auth/callback/<id>; this computer's listener only. */
   account?: Account;
-  /** Tibum's model relay for agents, at /gateway/v1/; this computer's listener only. */
+  /** OpenStage's model relay for agents, at /gateway/v1/; this computer's listener only. */
   gateway?: Gateway;
 }
 

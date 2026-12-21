@@ -1,5 +1,5 @@
 // A project's Git changes for the code panel, the CLI and agents (`omg file changes`, `omg file diff <file>`), as
-// Tibum's: what changed since the last commit (or, before one, everything), files Git doesn't know yet included.
+// OpenStage's: what changed since the last commit (or, before one, everything), files Git doesn't know yet included.
 // Only read: git runs without optional locks or the fsmonitor, so a person's own Git never finds the index locked,
 // and nothing is staged or committed for them. A project inside another repository isn't one: its parent's changes
 // aren't its own.

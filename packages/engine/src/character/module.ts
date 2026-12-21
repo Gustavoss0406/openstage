@@ -163,7 +163,7 @@ function profileOf(json: Gltf) {
 function needBones(json: Gltf, name: string) {
   const { bones, missing } = profileOf(json);
   if (!json.skins?.length) throw new EngineError("invalid_input", `${name} has no skeleton: omg character rig ${name} gives it one.`);
-  if (missing.length) throw new EngineError("invalid_input", `${name}'s skeleton isn't a humanoid one Tibum knows: no ${missing.join(", ")}. Name its bones as Mixamo, VRM or Unreal do.`);
+  if (missing.length) throw new EngineError("invalid_input", `${name}'s skeleton isn't a humanoid one OpenStage knows: no ${missing.join(", ")}. Name its bones as Mixamo, VRM or Unreal do.`);
   return bones as Record<Bone, number | undefined> & Record<(typeof REQUIRED)[number], number>;
 }
 
@@ -513,12 +513,12 @@ export function animate(glb: Glb, from: Glb, names: { model: string; from: strin
   });
 }
 
-/** Gives a prepared character Tibum's own clips, or those of them named. */
+/** Gives a prepared character OpenStage's own clips, or those of them named. */
 export function giveOwnClips(glb: Glb, name: string, options: { clips?: string[]; as?: string }) {
   if (!characterOf(glb.json)) throw new EngineError("invalid_input", `${name} isn't a prepared character: run \`omg character prepare ${name}\` first.`);
   const names = options.clips?.length ? options.clips.map((clip) => clipName(clip, 0)) : Object.keys(CLIPS);
   const unknown = names.filter((clip) => !CLIPS[clip]);
-  if (unknown.length) throw new EngineError("not_found", `Tibum has no clip ${unknown.join(", ")}; it has ${Object.keys(CLIPS).join(", ")}. Give --from for another character's.`);
+  if (unknown.length) throw new EngineError("not_found", `OpenStage has no clip ${unknown.join(", ")}; it has ${Object.keys(CLIPS).join(", ")}. Give --from for another character's.`);
   if (options.as && names.length > 1) throw new EngineError("invalid_input", "Name one clip at a time with --as.");
   const hips = hipsHeightOf(glb, name);
   return names.map((clip) => writeMotion(glb, name, { ...builtInMotion(clip, hips), ...(options.as ? { name: clipName(options.as, 0) } : {}) }));
@@ -539,19 +539,19 @@ export function characterModule(): EngineModule {
     };
     const describe = (name: string, seen: ReturnType<typeof inspect>) =>
       [
-        seen.ready ? `${name}: a ${PROFILE} character, ${seen.height} m tall, facing +Z, rest in ${restIn(seen.pose!)}.` : !seen.skinned ? `${name}: no skeleton; if it is a humanoid, omg character rig ${name} makes it a character.` : seen.missing.length ? `${name}: not a humanoid Tibum knows; no ${seen.missing.join(", ")}.` : `${name}: a humanoid skeleton, ${seen.height} tall in its own units, not prepared yet: omg character prepare ${name}.`,
+        seen.ready ? `${name}: a ${PROFILE} character, ${seen.height} m tall, facing +Z, rest in ${restIn(seen.pose!)}.` : !seen.skinned ? `${name}: no skeleton; if it is a humanoid, omg character rig ${name} makes it a character.` : seen.missing.length ? `${name}: not a humanoid OpenStage knows; no ${seen.missing.join(", ")}.` : `${name}: a humanoid skeleton, ${seen.height} tall in its own units, not prepared yet: omg character prepare ${name}.`,
         `Bones: ${Object.entries(seen.bones).map(([bone, node]) => (node === BONES[bone as Bone] ? bone : `${bone} (${node})`)).join(", ") || "none"}.`,
         ...(seen.sockets ? [`Sockets: ${Object.entries(seen.sockets).map(([socket, node]) => `${socket} ${node}`).join(", ")}.`, `Collides as a capsule ${seen.capsule!.radius} m round, ${seen.capsule!.height} m tall.`] : []),
         seen.clips.length
           ? `Clips: ${seen.clips.map((clip) => `${clip.name} (${[`${clip.seconds}s`, ...(clip.loop ? ["loops"] : clip.loop === false ? ["once"] : []), ...(clip.metresPerSecond ? [`moves it ${clip.metresPerSecond} m/s`] : [])].join(", ")})`).join(", ")}.`
-          : "No clips: omg character animate gives it Tibum's.",
+          : "No clips: omg character animate gives it OpenStage's.",
       ].join("\n");
 
     catalog.register(
       defineEntry({
         name: "character_check",
         command: ["character", "check"],
-        summary: "Say whether a model is a character Tibum can animate",
+        summary: "Say whether a model is a character OpenStage can animate",
         description: `Reads a .glb's skeleton: which of the ${PROFILE} profile's bones it has (from its VRM humanoid, or from bone names as Mixamo, VRoid, Unreal, Unity, Blender and Tripo spell them), how tall it is, how its arms rest, its clips, and the items omg character attach hung on it.`,
         risk: "read",
         scope: "project",
@@ -599,14 +599,14 @@ export function characterModule(): EngineModule {
       defineEntry({
         name: "character_animate",
         command: ["character", "animate"],
-        summary: "Give a character clips: Tibum's own, or another character's",
-        description: `Without --from, gives a prepared character Tibum's own clips (${Object.keys(CLIPS).join(", ")}), made for its build; each says in the model whether it loops and, for walk and run, how fast the game should move the character so its feet don't slide (omg character check shows it). With --from, retargets another prepared character's clips through each one's T-pose, so characters of different builds, rigs and rest poses share clips; the hips move as far as the target's legs make it. A clip of the same name is replaced.`,
+        summary: "Give a character clips: OpenStage's own, or another character's",
+        description: `Without --from, gives a prepared character OpenStage's own clips (${Object.keys(CLIPS).join(", ")}), made for its build; each says in the model whether it loops and, for walk and run, how fast the game should move the character so its feet don't slide (omg character check shows it). With --from, retargets another prepared character's clips through each one's T-pose, so characters of different builds, rigs and rest poses share clips; the hips move as far as the target's legs make it. A clip of the same name is replaced.`,
         risk: "write",
         scope: "project",
         positional: ["model"],
         input: Type.Object({
           model: Type.String({ minLength: 1, maxLength: 1000, description: "The character to animate (.glb), relative to the project or absolute" }),
-          from: Type.Optional(Type.String({ minLength: 1, maxLength: 1000, description: "The character whose clips to take (.glb); Tibum's own clips when left out" })),
+          from: Type.Optional(Type.String({ minLength: 1, maxLength: 1000, description: "The character whose clips to take (.glb); OpenStage's own clips when left out" })),
           clips: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 200 }), { maxItems: 100, description: "Only these clips (all by default)" })),
           as: Type.Optional(Type.String({ minLength: 1, maxLength: 200, description: "The name the one clip taken gets" })),
           inPlace: Type.Optional(Type.Boolean({ description: "Keep the hips over the origin, for clips the game moves itself" })),
@@ -701,7 +701,7 @@ export function characterModule(): EngineModule {
         command: ["model", "sprites"],
         summary: "Draw a 3D model as a 2D sprite sheet: a row of frames per clip, from the side",
         description: [
-          "For 2D games: draws a .glb's clips (a prepared character's walk, run, jump…; omg character prepare gives it Tibum's) as a sprite sheet PNG on a transparent background, one row per clip, from the side (--view right, so it faces right) with a flat camera, every frame in one frame so it never jumps or grows. --pixel 32 draws it at 32 pixels and scales it up sharp: pixel art. --tilt looks down from above, for top-down or isometric games.",
+          "For 2D games: draws a .glb's clips (a prepared character's walk, run, jump…; omg character prepare gives it OpenStage's) as a sprite sheet PNG on a transparent background, one row per clip, from the side (--view right, so it faces right) with a flat camera, every frame in one frame so it never jumps or grows. --pixel 32 draws it at 32 pixels and scales it up sharp: pixel art. --tilt looks down from above, for top-down or isometric games.",
           "Beside the PNG, a .json says the frame size, each clip's row, first and last frame and frames per second, which a game (Phaser's spritesheet loader) reads. Writes assets/sprites/<name>.png unless --to.",
         ].join(" "),
         risk: "write",
@@ -768,7 +768,7 @@ export function characterModule(): EngineModule {
           await writeAtomicAsync(json, `${JSON.stringify(facts, null, 2)}\n`);
           return {
             text: [
-              `${shown}: ${name} ${tilt === 90 && !input.tilt ? "from above" : `from the ${view}`}, ${rows.length === 1 && !chosen.length ? "at rest (it has no clips: omg character prepare gives a humanoid Tibum's)" : rows.map((row) => `${row.name} (${row.frames} frames)`).join(", ")}; ${size} × ${size} px frames${input.pixel ? `, pixel art from ${input.pixel} px` : ""}, ${sheet.width} × ${sheet.height} px in all.`,
+              `${shown}: ${name} ${tilt === 90 && !input.tilt ? "from above" : `from the ${view}`}, ${rows.length === 1 && !chosen.length ? "at rest (it has no clips: omg character prepare gives a humanoid OpenStage's)" : rows.map((row) => `${row.name} (${row.frames} frames)`).join(", ")}; ${size} × ${size} px frames${input.pixel ? `, pixel art from ${input.pixel} px` : ""}, ${sheet.width} × ${sheet.height} px in all.`,
               `${relative(root, json)} says each clip's frames: in Phaser, this.load.spritesheet(key, "${shown}", { frameWidth: ${size}, frameHeight: ${size} }), then an animation per clip from its start to end frame. Look at the sheet before using it.${thin}`,
             ].join("\n"),
             data: { model: name, sheet: shown, json: relative(root, json), ...facts },
@@ -779,9 +779,9 @@ export function characterModule(): EngineModule {
       defineEntry({
         name: "character_rig",
         command: ["character", "rig"],
-        summary: "Give a humanoid model a skeleton and Tibum's clips, on this computer",
+        summary: "Give a humanoid model a skeleton and OpenStage's clips, on this computer",
         description: [
-          `For a model with no skeleton, as a 3D generator makes one from a T-pose picture, or with one Tibum doesn't know (taken off with its clips): fits the ${PROFILE} skeleton to its body (legs, arms, neck), weights each vertex to the bones near it by bone heat, prepares it (facing +Z, --height metres, feet at the origin) and gives it Tibum's clips (${Object.keys(CLIPS).join(", ")}).`,
+          `For a model with no skeleton, as a 3D generator makes one from a T-pose picture, or with one OpenStage doesn't know (taken off with its clips): fits the ${PROFILE} skeleton to its body (legs, arms, neck), weights each vertex to the bones near it by bone heat, prepares it (facing +Z, --height metres, feet at the origin) and gives it OpenStage's clips (${Object.keys(CLIPS).join(", ")}).`,
           "It finds which way the model faces from its feet; give --facing when it guesses (it says so). Free and offline. Writes <name>-character.glb beside the model unless --to. Works best on one character standing in a T-pose or an A-pose, arms away from the body.",
         ].join(" "),
         risk: "write",
@@ -791,7 +791,7 @@ export function characterModule(): EngineModule {
           model: Type.String({ minLength: 1, maxLength: 1000, description: "The .glb with no skeleton, relative to the project or absolute" }),
           facing: Type.Optional(Type.Union([Type.Literal("+Z"), Type.Literal("-Z"), Type.Literal("+X"), Type.Literal("-X")], { description: "Which way the model faces as it is" })),
           height: Type.Optional(Type.Number({ minimum: 0.05, maximum: 100, description: `How tall, in metres (${DEFAULT_HEIGHT} by default)` })),
-          clips: Type.Optional(Type.Boolean({ description: "Give it Tibum's clips (yes by default)" })),
+          clips: Type.Optional(Type.Boolean({ description: "Give it OpenStage's clips (yes by default)" })),
           to: Type.Optional(Type.String({ minLength: 1, maxLength: 1000, description: "Write the character here" })),
         }),
         async run(input, context) {
@@ -800,8 +800,8 @@ export function characterModule(): EngineModule {
           if (!/\.glb$/i.test(out)) throw new EngineError("invalid_input", `${input.to} isn't a .glb.`);
           return lock(out, async () => {
             const skinned = Boolean(glb.json.skins?.length);
-            if (skinned && !profileOf(glb.json).missing.length) throw new EngineError("invalid_input", `${name} already has a humanoid skeleton Tibum knows: run \`omg character prepare ${name}\` instead.`);
-            // A skeleton Tibum can't map goes, and the model is rigged as if it had none.
+            if (skinned && !profileOf(glb.json).missing.length) throw new EngineError("invalid_input", `${name} already has a humanoid skeleton OpenStage knows: run \`omg character prepare ${name}\` instead.`);
+            // A skeleton OpenStage can't map goes, and the model is rigged as if it had none.
             if (skinned) unskin(glb);
             const rigged = autoRig(glb, name, input.facing ? { facing: input.facing } : {});
             const { info, bones } = prepare(glb, name, input.height);
@@ -810,9 +810,9 @@ export function characterModule(): EngineModule {
             const shown = relative(root, out);
             return {
               text: [
-                ...(skinned ? [`Its own skeleton isn't one Tibum knows, so it was taken off with its clips.`] : []),
+                ...(skinned ? [`Its own skeleton isn't one OpenStage knows, so it was taken off with its clips.`] : []),
                 `${shown}: ${bones} bones fitted and weighted over ${rigged.points} points, ${info.height} m tall, facing +Z (it faced ${rigged.facing}${rigged.guessed ? ", a guess: its feet don't say; give --facing if it looks backwards" : ""}).`,
-                clips.length ? `Clips: ${clips.join(", ")}.` : "No clips: omg character animate gives it Tibum's.",
+                clips.length ? `Clips: ${clips.join(", ")}.` : "No clips: omg character animate gives it OpenStage's.",
                 `Next: omg scene add ${shown}${clips.length ? " --clip idle" : ""}.`,
               ].join("\n"),
               data: { model: shown, bones, points: rigged.points, facing: rigged.facing, guessed: rigged.guessed, ...info, clips },

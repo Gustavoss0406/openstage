@@ -4,6 +4,7 @@ import path from "node:path";
 import { CATALOG_FILE, ENDPOINT_FILE, LOCK_FILE, PROTOCOL_VERSION, type Endpoint, type EntryDescriptor } from "@omg/protocol";
 import { McpClients, mcpClientEntries } from "./mcp/clients.ts";
 import { Account, accountEntries } from "./account/module.ts";
+import { Sync, syncEntries } from "./sync/module.ts";
 import { EntryCatalog } from "./core/catalog.ts";
 import { builtInDefaults, Config, configEntries, type ConfigDefaults } from "./core/config.ts";
 import { coreEntries, othersRunning } from "./core/status.ts";
@@ -171,6 +172,7 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
     catalog.register(pluginShotEntry(catalog, web, () => url));
     const account = new Account(home, config, options.fetch);
     catalog.register(...accountEntries(account, () => url, openBrowser));
+    catalog.register(...syncEntries(new Sync(home, config, account, options.fetch)));
     const mcpClients = new McpClients(home, config);
     catalog.register(...mcpClientEntries(mcpClients, home));
     let asker: AskInChat | undefined;
@@ -180,7 +182,7 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
     const pageCalls: PageCalls = (page, entry, input) => (pageRules ? pageRules(page, entry, input) : Promise.reject(new EngineError("invalid_input", "This engine has no plugin pages")));
     const shared = { catalog, jobs, events, home, onActivity: touch, settled, onCall, onMcpClient: (client: string) => mcpClients.called(client), webDirectory: webDirectory(), routes, files, askInChat, pageCalls };
     const gateway = new Gateway({ home, config, account, token, ...(options.fetch ? { fetch: options.fetch } : {}) });
-    // Pi's Tibum provider follows the account; its address follows this engine's.
+    // Pi's OpenStage provider follows the account; its address follows this engine's.
     // Chats with Pi that wait start again with them, and the pages that list models read them again.
     const syncPi = () =>
       gateway
@@ -190,9 +192,9 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
           providerKeys(home).changed(TIBUM_PROVIDER);
           events.publish("providers.changed", { provider: TIBUM_PROVIDER });
         })
-        .catch((cause: unknown) => log(`Tibum's models for Pi: ${cause instanceof Error ? cause.message : String(cause)}`));
-    // `omg gen`'s Tibum models follow the account too.
-    const syncMedia = () => syncTibumMedia(catalog, gateway).catch((cause: unknown) => log(`Tibum's media models: ${cause instanceof Error ? cause.message : String(cause)}`));
+        .catch((cause: unknown) => log(`OpenStage's models for Pi: ${cause instanceof Error ? cause.message : String(cause)}`));
+    // `omg gen`'s OpenStage models follow the account too.
+    const syncMedia = () => syncTibumMedia(catalog, gateway).catch((cause: unknown) => log(`OpenStage's media models: ${cause instanceof Error ? cause.message : String(cause)}`));
     const refreshModels = async () => {
       await Promise.all([syncPi(), syncMedia()]);
     };
@@ -316,7 +318,7 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
 
   async function shutdown(): Promise<void> {
     clearTimeout(idleTimer);
-    jobs.refuse("Tibum is stopping.");
+    jobs.refuse("OpenStage is stopping.");
     rmSync(path.join(home, ENDPOINT_FILE), { force: true });
     updates?.stop();
     try {
@@ -330,7 +332,7 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
       for (const job of jobs.list()) {
         if (job.status === "running") {
           try {
-            jobs.cancel(job.id, "Tibum stopped before this finished. Run it again once Tibum is running.");
+            jobs.cancel(job.id, "OpenStage stopped before this finished. Run it again once OpenStage is running.");
           } catch (cause) {
             log(`cancelling job ${job.id} failed: ${cause instanceof Error ? cause.message : String(cause)}`);
           }

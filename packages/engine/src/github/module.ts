@@ -21,7 +21,7 @@ export function githubModule(): EngineModule {
         agents: false,
         summary: "Sign in to GitHub, to publish your own Skills",
         description:
-          "Gives a code to enter on GitHub's page and waits until it is entered; Tibum asks for public repositories only. With --background it returns the code at once and the sign-in finishes in the background (omg github status). The sign-in stays on this computer.",
+          "Gives a code to enter on GitHub's page and waits until it is entered; OpenStage asks for public repositories only. With --background it returns the code at once and the sign-in finishes in the background (omg github status). The sign-in stays on this computer.",
         risk: "write",
         scope: "global",
         input: Type.Object({ background: Type.Optional(Type.Boolean({ description: "Return the code at once instead of waiting" })) }),

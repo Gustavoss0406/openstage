@@ -1,6 +1,7 @@
-// Tibum's cloud, the parts sharing uses: the publish v1 API that Tibum
+// OpenStage's cloud, the parts sharing uses: the publish v1 API that OpenStage
 // already calls (POST /v1/games, POST /v1/games/:id/deployments, …). Signed in
 // with the engine's account; nothing here changes the cloud.
+import type { BuiltWith } from "./built.ts";
 import { randomUUID } from "node:crypto";
 import { openAsBlob } from "node:fs";
 import { fetchWithTokenRetry, type AccountAccess } from "../account/module.ts";
@@ -18,9 +19,33 @@ export interface CloudGame {
   name?: string;
   /** The bare game. */
   playUrl: string;
-  /** The page to send people to; older clouds leave it out. */
+  /** The page to send people to: the game's own address while it is online; older clouds leave it out. */
   pageUrl?: string;
+  /** Whether its own address (https://<name>.openstage.space) serves it; clouds without addresses leave it out. */
+  siteOnline?: boolean;
   currentDeploymentId: string | null;
+  /** Whether others may remix it, and under which license; clouds without remixes leave both out. */
+  remixPolicy?: RemixPolicy;
+  license?: License;
+  remixedFrom?: Ancestor;
+  lineage?: Ancestor[];
+}
+
+export type RemixPolicy = "off" | "remix";
+/** The licenses a game can be shared under; the files of others (assets from libraries) keep their own. */
+export const LICENSES = ["all-rights-reserved", "CC-BY-4.0", "CC-BY-SA-4.0", "CC-BY-NC-4.0", "CC0-1.0", "MIT"] as const;
+export type License = (typeof LICENSES)[number];
+
+/** A game a remix came from, as it was when remixed; `available` false once it is gone from the community. */
+export interface Ancestor {
+  gameId: string;
+  deploymentId: string;
+  title: string;
+  authorId: string;
+  authorName: string;
+  license: License;
+  remixedAt: string;
+  available?: boolean;
 }
 
 export interface CloudDeployment {
@@ -51,7 +76,7 @@ export interface CloudComment {
   author: { id: string; displayName: string; avatarUrl?: string };
 }
 
-/** A game listed in Tibum's community, as `GET /v1/community/games` gives it (the cloud's PublishCommunityGame). */
+/** A game listed in OpenStage's community, as `GET /v1/community/games` gives it (the cloud's PublishCommunityGame). */
 export interface CommunityGame {
   id: string;
   title: string;
@@ -65,6 +90,28 @@ export interface CommunityGame {
   author: { id: string; displayName: string; avatarUrl?: string };
   /** `liked`: whether the account signed in likes it, when one is. */
   stats?: { viewCount: number; likeCount: number; liked?: boolean; commentCount?: number };
+  remixPolicy?: RemixPolicy;
+  license?: License;
+  /** Its creator lets others remix it, and its version carries the project's files. */
+  remixable?: boolean;
+  /** Listed remixes of it, and people who started one. */
+  remixCount?: number;
+  remixStarts?: number;
+  remixedFrom?: Ancestor;
+  lineage?: Ancestor[];
+  /** What its creator said changed in this version. */
+  versionNotes?: string;
+  /** The agents and models this version was made with, as the publisher's chats recorded them. */
+  builtWith?: BuiltWith[];
+}
+
+/** A remix just started: the version's project files, behind a short-lived link. */
+export interface RemixStart {
+  game: CommunityGame;
+  deploymentId: string;
+  sourceUrl: string;
+  sourceSha256: string;
+  sourceBytes: number;
 }
 
 const UPLOAD_TIMEOUT_MS = 10 * 60_000;
@@ -83,7 +130,7 @@ export class Cloud {
   /** The cloud's address; throws when there is none. */
   url(): string {
     const url = this.#config.get("cloud.url").value?.replace(/\/+$/, "");
-    if (!url) throw new EngineError("unavailable", "Tibum's cloud isn't set up on this engine.", { next: "omg config set cloud.url <url>", retryable: false });
+    if (!url) throw new EngineError("unavailable", "OpenStage's cloud isn't set up on this engine.", { next: "omg config set cloud.url <url>", retryable: false });
     return url;
   }
 
@@ -116,6 +163,16 @@ export class Cloud {
     return this.#request(`/v1/community/games/${encodeURIComponent(id)}?metrics=true`, { signal, anonymous: true });
   }
 
+  /** A listed game's listed remixes, newest first. */
+  async remixes(id: string, signal?: AbortSignal): Promise<CommunityGame[]> {
+    return (await this.#request<{ games: CommunityGame[] }>(`/v1/community/games/${encodeURIComponent(id)}/remixes?metrics=true`, { signal, anonymous: true })).games;
+  }
+
+  /** Starts remixing a game: refused unless its creator allows it, else a link to its current version's files. */
+  remix(id: string, signal?: AbortSignal): Promise<RemixStart> {
+    return this.#request(`/v1/community/games/${encodeURIComponent(id)}/remix`, { method: "POST", json: {}, signal });
+  }
+
   /** Likes a listed game, or takes the like back, as the account signed in; its counts after. */
   like(id: string, liked: boolean, signal?: AbortSignal): Promise<{ viewCount: number; likeCount: number; liked?: boolean }> {
     return this.#request(`/v1/community/games/${encodeURIComponent(id)}/like`, { method: "PUT", json: { liked }, signal });
@@ -124,9 +181,9 @@ export class Cloud {
   /** Throws unless both the cloud and a sign-in are there, before anything is built. */
   ready(): { url: string; user: NonNullable<ReturnType<AccountAccess["user"]>> } {
     const url = this.#config.get("cloud.url").value?.replace(/\/+$/, "");
-    if (!url) throw new EngineError("unavailable", "Sharing isn't set up on this engine: it needs Tibum's cloud address.", { next: "omg config set cloud.url <url>", retryable: false });
+    if (!url) throw new EngineError("unavailable", "Sharing isn't set up on this engine: it needs OpenStage's cloud address.", { next: "omg config set cloud.url <url>", retryable: false });
     const user = this.#account.user();
-    if (!user) throw new EngineError("auth_required", "Sharing needs you signed in to Tibum.", { next: "omg account login" });
+    if (!user) throw new EngineError("auth_required", "Sharing needs you signed in to OpenStage.", { next: "omg account login" });
     return { url, user };
   }
 
@@ -146,12 +203,13 @@ export class Cloud {
     return { author: profile?.author ?? { id: this.ready().user.id, displayName: "" }, games: profile?.games ?? [], totalLikes: profile?.totalLikes ?? 0 };
   }
 
-  createGame(title: string, description: string, signal?: AbortSignal): Promise<CloudGame> {
-    return this.#request("/v1/games", { method: "POST", json: { title, description }, idempotencyKey: `game-${randomUUID()}`, signal });
+  /** `remixedFrom`: the game and version this one was remixed from; the cloud checks it may be and records its lineage. */
+  createGame(title: string, description: string, signal?: AbortSignal, remixedFrom?: { gameId: string; deploymentId: string }): Promise<CloudGame> {
+    return this.#request("/v1/games", { method: "POST", json: { title, description, ...(remixedFrom ? { remixedFrom } : {}) }, idempotencyKey: `game-${randomUUID()}`, signal });
   }
 
-  /** Both together: the cloud takes a description left out as none. */
-  updateGame(id: string, about: { title: string; description: string }, signal?: AbortSignal): Promise<CloudGame> {
+  /** Title and description together: the cloud takes a description left out as none. Remix policy and license only when given. */
+  updateGame(id: string, about: { title: string; description: string; remixPolicy?: RemixPolicy; license?: License }, signal?: AbortSignal): Promise<CloudGame> {
     return this.#request(`/v1/games/${encodeURIComponent(id)}`, { method: "PUT", json: about, signal });
   }
 
@@ -165,21 +223,35 @@ export class Cloud {
     return this.#request(`/v1/game-names/${encodeURIComponent(name)}?${new URLSearchParams({ gameId })}`, { signal });
   }
 
-  /** Uploads a zip as the game's new version; the same zip again is answered with the same deployment. */
-  deploy(gameId: string, zip: { file: string; bytes: number; sha256: string }, signal?: AbortSignal): Promise<{ game: CloudGame; deployment: CloudDeployment }> {
-    const metadata = JSON.stringify({ artifactSha256: zip.sha256, artifactBytes: zip.bytes });
+  /**
+   * Uploads a zip as the game's new version; the same zip again is answered with the same deployment. `source`: the
+   * project's files, kept apart from the build for remixes. `notes`: what changed in it.
+   */
+  deploy(
+    gameId: string,
+    zip: { file: string; bytes: number; sha256: string },
+    signal?: AbortSignal,
+    extra: { source?: { file: string; bytes: number; sha256: string }; notes?: string; builtWith?: BuiltWith[] } = {},
+  ): Promise<{ game: CloudGame; deployment: CloudDeployment }> {
+    const metadata = JSON.stringify({ artifactSha256: zip.sha256, artifactBytes: zip.bytes, ...(extra.source ? { sourceSha256: extra.source.sha256, sourceBytes: extra.source.bytes } : {}), ...(extra.notes ? { notes: extra.notes } : {}), ...(extra.builtWith?.length ? { builtWith: extra.builtWith } : {}) });
     return this.#request<{ game: CloudGame; deployment: CloudDeployment }>(`/v1/games/${encodeURIComponent(gameId)}/deployments`, {
       method: "POST",
       body: async () => {
         const form = new FormData();
         form.set("metadata", metadata);
         form.set("artifact", await openAsBlob(zip.file, { type: "application/zip" }), "game.zip");
+        if (extra.source) form.set("source", await openAsBlob(extra.source.file, { type: "application/zip" }), "source.zip");
         return form;
       },
-      idempotencyKey: `deploy-${gameId}-${zip.sha256}`,
+      idempotencyKey: `deploy-${gameId}-${zip.sha256}${extra.source ? `-${extra.source.sha256}` : ""}`,
       signal,
       timeoutMs: UPLOAD_TIMEOUT_MS,
     });
+  }
+
+  /** Puts the game's own address on the web or takes it off; the game stays published either way. */
+  setSite(id: string, online: boolean, signal?: AbortSignal): Promise<CloudGame> {
+    return this.#request(`/v1/games/${encodeURIComponent(id)}/site`, { method: "PUT", json: { online }, signal });
   }
 
   async setListing(id: string, status: "listed" | "unlisted", signal?: AbortSignal): Promise<void> {
@@ -238,7 +310,7 @@ export class Cloud {
     } catch (cause) {
       if (cause instanceof EngineError) throw cause;
       if (options.signal?.aborted) throw new EngineError("cancelled", "Cancelled.");
-      throw new EngineError("unavailable", `Couldn't reach Tibum's cloud (${cause instanceof Error ? cause.message : String(cause)}).`, { retryable: true });
+      throw new EngineError("unavailable", `Couldn't reach OpenStage's cloud (${cause instanceof Error ? cause.message : String(cause)}).`, { retryable: true });
     }
     if (response.status === 204) return undefined as T;
     const body = (await response.json().catch(() => undefined)) as { error?: { code?: string; message?: string } | string } | undefined;
@@ -260,7 +332,7 @@ export class CloudError extends Error {
   }
 
   toEngineError(): EngineError {
-    if (this.status === 401) return new EngineError("auth_required", `Tibum's cloud didn't take the sign-in: ${this.message}`, { next: "omg account login" });
+    if (this.status === 401) return new EngineError("auth_required", `OpenStage's cloud didn't take the sign-in: ${this.message}`, { next: "omg account login" });
     if (this.status === 413) return new EngineError("invalid_input", `The game is too large to share: ${this.message}`);
     if (this.status === 429 || this.status >= 500) return new EngineError("unavailable", this.message, { retryable: true });
     if (this.status === 400) return new EngineError("invalid_input", this.message);

@@ -1,4 +1,4 @@
-// MCP servers the person adds for their agents (Settings › MCP connections, `omg mcp-server`), as Tibum's MCP
+// MCP servers the person adds for their agents (Settings › MCP connections, `omg mcp-server`), as OpenStage's MCP
 // connections: each is a command to run (with arguments and environment variables) or an address (with request
 // headers), on or off. Every chat's agent gets the ones that are on, for its own process only: Claude Code through
 // `--mcp-config`, Codex through `-c mcp_servers.*`, Pi through the mcp.json of its folder, which is the engine's
@@ -240,7 +240,7 @@ export function mcpModule(): EngineModule {
           disabled: Type.Boolean({ default: false, description: "Add it turned off" }),
         }),
         async run(input) {
-          if (sameName(input.name, "tibum")) throw new EngineError("invalid_input", "tibum is Tibum's own MCP server; give another name.");
+          if (sameName(input.name, "tibum")) throw new EngineError("invalid_input", "tibum is OpenStage's own MCP server; give another name.");
           const servers = store.list();
           const taken = servers.find((server) => sameName(server.name, input.name));
           if (taken) throw new EngineError("conflict", `There is already an MCP connection called ${taken.name}.`, { next: `omg mcp-server update ${taken.name}` });

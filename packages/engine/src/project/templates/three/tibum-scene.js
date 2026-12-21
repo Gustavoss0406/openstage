@@ -1,4 +1,4 @@
-// Tibum's scene runtime, version 1. It applies the placements made in Tibum's scene editor, kept in scene.json beside
+// OpenStage's scene runtime, version 1. It applies the placements made in OpenStage's scene editor, kept in scene.json beside
 // this file, to the game's three.js scene: before the first frame that shows a node, after the game set it up, so the
 // game's code and the placements never overwrite each other. It also loads the models put in the scene without code
 // (scene.json's objects) with the game's own three.js, found through the page's import map, and plays their clips.
@@ -283,7 +283,7 @@
 
   const api = {
     version: VERSION,
-    /** True while Tibum's editor shows the scene: the camera it renders with isn't the game's. */
+    /** True while OpenStage's editor shows the scene: the camera it renders with isn't the game's. */
     editing: false,
     scenes: () => [...scenes],
     current: () => current,
@@ -307,7 +307,7 @@
       const entry = node && objectOf.get(node);
       return entry ? { model: entry.model, clip: entry.clip || "", clips: entry.animations.map((clip) => clip.name) } : undefined;
     },
-    /** The clock objects' clips play by: the game's, unless Tibum's editor shows its clips while the game stands still. */
+    /** The clock objects' clips play by: the game's, unless OpenStage's editor shows its clips while the game stands still. */
     now: () => performance.now(),
     /** Loads a model: { scene, animations, three }. A game that bundles three.js sets its own, with its GLTFLoader. */
     loadModel,

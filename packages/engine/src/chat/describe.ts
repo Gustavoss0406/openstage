@@ -48,7 +48,7 @@ export function describeItem(item: ChatItem, agent: string, titleOf: (name: stri
   switch (item.kind) {
     case "user":
       // Numbered, as `omg chat edit` and `branch` take it.
-      return `${item.check ? "Tibum" : "You"} [${item.id}]: ${item.text}${item.images?.length ? ` [${item.images.length === 1 ? "a picture" : `${item.images.length} pictures`}: ${item.images.join(", ")}]` : ""}${item.files?.length ? ` [${item.files.length === 1 ? "a file" : `${item.files.length} files`}: ${item.files.join(", ")}]` : ""}${item.canvas ? ` [board "${item.canvas.name}"${item.canvas.selected ? `, ${item.canvas.selected} selected` : ""}]` : ""}${item.elements?.length ? ` [picked in the game: ${item.elements.join(", ")}]` : ""}${item.document ? ` [document "${item.document}"]` : ""}${item.skill ? (item.style ? " [save the style as a Skill]" : " [save as a Skill]") : ""}${item.plan ? " [plan mode]" : ""}`;
+      return `${item.check ? "OpenStage" : "You"} [${item.id}]: ${item.text}${item.images?.length ? ` [${item.images.length === 1 ? "a picture" : `${item.images.length} pictures`}: ${item.images.join(", ")}]` : ""}${item.files?.length ? ` [${item.files.length === 1 ? "a file" : `${item.files.length} files`}: ${item.files.join(", ")}]` : ""}${item.canvas ? ` [board "${item.canvas.name}"${item.canvas.selected ? `, ${item.canvas.selected} selected` : ""}]` : ""}${item.elements?.length ? ` [picked in the game: ${item.elements.join(", ")}]` : ""}${item.document ? ` [document "${item.document}"]` : ""}${item.skill ? (item.style ? " [save the style as a Skill]" : " [save as a Skill]") : ""}${item.plan ? " [plan mode]" : ""}`;
     case "agent":
       return `${agent}: ${item.text}`;
     case "tool":
@@ -65,6 +65,17 @@ export function describeItem(item: ChatItem, agent: string, titleOf: (name: stri
         .join("\n");
     case "plan":
       return `${agent}'s plan:\n${item.text.split("\n").map((line) => `  | ${line}`).join("\n")}`;
+    case "spec":
+      if (item.status === "running") return "  ✎ OpenStage's prompt optimizer is writing the game spec";
+      if (item.status === "failed") return `  ✎ No game spec: ${item.error ?? "it failed"}`;
+      return `  ✎ Game spec (${item.file ?? "the agent's reference"}):\n${(item.text ?? "").split("\n").map((line) => `  | ${line}`).join("\n")}`;
+    case "skills": {
+      if (item.status === "running") return "  ✦ OpenStage's Context Analyzer is picking the Skills this game needs";
+      if (item.status === "failed") return `  ✦ No Skills picked: ${item.error ?? "it failed"}`;
+      const changed = [...(item.added ?? []).map((name) => `+${name}`), ...(item.removed ?? []).map((name) => `-${name}`)];
+      const picked = (item.skills ?? []).map((skill) => `    ${skill.name} (${skill.level}): ${skill.why}`);
+      return [`  ✦ Skills for this game${changed.length ? ` (${changed.join(" ")})` : ", unchanged"}:`, ...(picked.length ? picked : ["    none"]), ...(item.open?.length ? [`    no Skill yet for: ${item.open.join("; ")}`] : []), ...(item.market?.length ? [`    in the Skills market: ${item.market.map((hint) => `${hint.id} (${hint.need})`).join(", ")}`] : []), ...(item.missing?.length ? [`    not in the library: ${item.missing.join(", ")}`] : [])].join("\n");
+    }
     case "todos":
       if (!item.todos.length) return "  To do: cleared";
       return `  To do (${item.todos.filter((todo) => todo.status === "done").length}/${item.todos.length} done):\n${item.todos.map((todo) => `    [${todo.status === "done" ? "x" : todo.status === "running" ? ">" : " "}] ${todo.text}`).join("\n")}`;
@@ -72,9 +83,9 @@ export function describeItem(item: ChatItem, agent: string, titleOf: (name: stri
       return `  — ${item.text}`;
     case "check": {
       const verdict = item.status === "passed" ? "passed" : item.status === "failed" ? `${item.problems.length} ${item.problems.length === 1 ? "problem" : "problems"}` : "nothing blocks it, but not all could be checked";
-      const which = item.attempt ? `after fix ${item.attempt}` : "after the turn";
-      const end = item.final && item.status !== "passed" ? "; Tibum asks for no more fixes" : "";
-      return [`  ✓ Tibum's check of the game ${which}: ${verdict}${end}${item.playtest ? ` (${item.playtest})` : ""}`, ...item.problems.map((problem) => `    - [${problem.kind}] ${problem.text}`), ...item.unverified.map((line) => `    ? ${line}`)].join("\n");
+      const which = item.attempt ? `after fix ${item.attempt}` : item.round ? `after round ${item.round} of finishing it` : "after the turn";
+      const end = item.final && item.status !== "passed" ? "; OpenStage asks for no more fixes" : item.final && item.open ? "; OpenStage asks for no more rounds" : "";
+      return [`  ✓ OpenStage's check of the game ${which}: ${verdict}${item.open ? `, not finished (${item.open.length} open)` : ""}${end}${item.playtest ? ` (${item.playtest})` : ""}`, ...item.problems.map((problem) => `    - [${problem.kind}] ${problem.text}`), ...(item.open ?? []).map((line) => `    - [open] ${line}`), ...item.unverified.map((line) => `    ? ${line}`), ...(item.vision ? [`    👁 ${item.vision.by} looked: ${item.vision.verdict}${item.vision.summary ? `. ${item.vision.summary}` : ""}${item.vision.resolved.length ? ` Fixed since: ${item.vision.resolved.join(", ")}.` : ""}`, ...item.vision.notes.map((line) => `      · ${line}`)] : []), ...(item.unseen ? [`    👁 No visual inspection: ${item.unseen}`] : [])].join("\n");
     }
     case "changes": {
       const shown = item.files

@@ -1,4 +1,5 @@
 // The chat entries: what `omg chat …`, the web UI and agents call. The chats themselves are in chats.ts.
+import { checkCompliance } from "../project/compliance.ts";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
@@ -31,18 +32,30 @@ import { listSkills } from "../skills/library.ts";
 import { TITLE_LENGTH, foldedItems, oneLine, localTime, describeLater, speakers, describeItem, describeUsage, chatUsage, describeLimit, describeClear } from "./describe.ts";
 import { permissionOf } from "./permissions.ts";
 import { DAY_MS, type ChatOptions, type Outgoing, Chat, Chats } from "./chats.ts";
-import { CHECK_SIZE, CHECK_STEPS, MAX_FIXES, type PlayedReport, fixMessage, judge, needsFix, touchesGame } from "./check.ts";
+import { projectSteps } from "./continuity.ts";
+import { contextCriteria, describeContext } from "../skills/context.ts";
+import { OPTIMIZER_BRIEF, projectEngine, readSpec, refineRequest, SPEC_FILE, type SpecAnswer, specRequest } from "./spec.ts";
+import { CHECK_FRAMES, CHECK_SIZE, CHECK_STEPS, MAX_FIXES, MAX_ROUNDS, NO_LIST, PLAN_FILE, type PlayedReport, fixMessage, judge, needsFix, needsRound, openLines, roundMessage, touchesGame } from "./check.ts";
+import { askChooser, askSeer, inspectCheck, inspectModel, projectIntent, seerFor, telemetryOf, type VisionSettings } from "./vision.ts";
+import { asProblem, blocks, describeInspection, inspectionRequest, type VisualFinding } from "../vision/inspect.ts";
+import { localSeers } from "../vision/seer.ts";
+import { OwnVision, PERFORMANCES, type Performance } from "../vision/own.ts";
+import { localRuntimes } from "../providers/local.ts";
+import { type Found, foundModel, previewBytes } from "../assets/module.ts";
+import { decodePicture, encodePng, type Picture } from "../image/cutout.ts";
+import { fitPicture, tilePictures } from "../image/crop.ts";
+import { choiceRequest } from "../vision/choose.ts";
 
 /** What agents take per picture (Claude's limit), and how many a message may carry. */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGES = 4;
 /** How long `ai_answer` waits for the agent. */
 const ANSWER_MS = 3 * 60_000;
-/** Other files with a message, as Tibum's attachments: each up to 500 MB, a thousand and 1 GB at a time. */
+/** Other files with a message, as OpenStage's attachments: each up to 500 MB, a thousand and 1 GB at a time. */
 const MAX_FILES = 1000;
 const MAX_FILE_BYTES = 500 * 1024 ** 2;
 const MAX_FILES_BYTES = 1024 ** 3;
-/** Nodes named one by one in the agent's note; the rest are counted, as Tibum's app does. */
+/** Nodes named one by one in the agent's note; the rest are counted, as OpenStage's app does. */
 const NAMED_NODES = 25;
 
 /**
@@ -97,7 +110,7 @@ async function documentContext(root: string, docPath: string): Promise<{ context
 }
 const MAX_DOCUMENT_CONTEXT = 100_000;
 
-/** An element picked in the game preview, as the preview's bridge describes it (Tibum's preview pick). */
+/** An element picked in the game preview, as the preview's bridge describes it (OpenStage's preview pick). */
 const PickedElement = Type.Object({
   tag: Type.String({ pattern: "^[a-z][a-z0-9-]{0,40}$" }),
   text: Type.Optional(Type.String({ maxLength: 120, description: "Its label: aria-label, alt, title or text" })),
@@ -108,10 +121,10 @@ const PickedElement = Type.Object({
 const MAX_ELEMENTS = 6;
 
 /**
- * What the agent is told when the person asks for a chat to be saved as a Skill (Tibum's skill request). The agent
+ * What the agent is told when the person asks for a chat to be saved as a Skill (OpenStage's skill request). The agent
  * writes it in the project; the Skills page or `omg skill move` makes it every project's.
  */
-/** With SAVE_SKILL when the Skill is the style of the selected canvas pictures, as Tibum's "Save as style Skill". */
+/** With SAVE_SKILL when the Skill is the style of the selected canvas pictures, as OpenStage's "Save as style Skill". */
 const SAVE_STYLE = `\n\n(This Skill is the art style of the pictures selected on the canvas, so agents can make new pictures in the same style: read the picture files (\`omg canvas read --nodes\` gives their paths) and describe the style exactly: the palette as hex values, line and outline, shading and lighting, proportions, texture, perspective, detail or pixel density, and what to avoid. Copy the pictures into the Skill's folder as style references and tell agents to pass them as reference pictures when generating. Add the prompts and models that made them if .tibum/assets.json records them.)`;
 const SAVE_SKILL = `\n\n(Save what this chat worked out as a Skill (in a new chat, the Skill its message describes), so an agent can do it the same way next time: a folder .agents/skills/<name>/ in the project, where <name> is lowercase letters, digits and hyphens, at most 64. It holds SKILL.md, starting with front matter: name: <name>, and description: one or two sentences, under 300 characters, on what it does and when to use it (agents read every Skill's description on every turn, the rest only when they use it); then the steps, rules and values that made it work, in plain Markdown, written for an agent. Put files it needs (palettes, reference pictures, scripts) beside SKILL.md in that folder and refer to them by relative path. No keys, secrets or absolute paths. If a Skill there is about the same thing, update it instead. When done, say the Skill's name.)`;
 
@@ -308,9 +321,22 @@ export function chatModule(options: ChatOptions): EngineModule {
       if (!later.list(chat.project, chat.meta.id).some((item) => item.afterLimit && !item.missed)) later.add(chat.project, chat.meta.id, CONTINUE, at, true);
     };
     chats.onClearLimit = (chat) => later.dropAfterLimit(chat.project, chat.meta.id);
-    // Tibum's check of the game after a turn that changed it (check.ts): per chat, the fixes asked for since the
-    // person's last message and each check's problems, so a fix is told what the one before didn't clear.
-    const fixing = new Map<string, { fixes: number; earlier: ChatCheckProblem[][] }>();
+    // OpenStage's check of the game after a turn that changed it (check.ts): per chat, the fixes asked for since the
+    // person's last message and each check's problems, so a fix is told what the one before didn't clear; and, when the
+    // work is on the game's plan (`planned`), the rounds asked for to finish it and what was open at the last.
+    const fixing = new Map<string, { fixes: number; earlier: ChatCheckProblem[][]; seen?: VisualFinding[]; models?: string[]; planned?: boolean; rounds?: number; open?: string[] }>();
+    // OpenStage's own vision model: installed by itself on the first start (and updated when its catalog changes), in
+    // the background, so every game is looked at whatever agent builds it.
+    const own = new OwnVision(context.home, context.config, { log: (line) => context.log(line) });
+    const ownStart = setTimeout(() => own.autoInstall(), 3_000);
+    ownStart.unref();
+    context.config.onChange((key) => {
+      if (key === "vision.performance" || key === "vision.model") own.autoInstall();
+    });
+    const visionSettings = (): VisionSettings => {
+      const model = context.config.get("vision.model").value;
+      return { own, ...(model ? { model } : {}) };
+    };
     chats.onTurnEnd = (chat, message, result) => {
       if (!message.check) fixing.delete(chat.meta.id);
       if (context.config.get("chat.check").value === "off" || !existsSync(path.join(chat.project, "index.html"))) return;
@@ -321,31 +347,80 @@ export function chatModule(options: ChatOptions): EngineModule {
       const play = context.catalog.get("play");
       if (!play) return;
       const asked = fixing.get(chat.meta.id) ?? { fixes: 0, earlier: [] };
-      context.job("play", { cwd: chat.project, subject: "Tibum's check of the game" }, async (signal) => {
+      // The person stopped the turn: one OpenStage asked for isn't followed by another.
+      const stopped = result.items.some((item) => item.kind === "note" && item.about === "stopped");
+      context.job("play", { cwd: chat.project, subject: "OpenStage's check of the game" }, async (signal) => {
         const played = await play.run(
           { step: CHECK_STEPS, path: "/", ...CHECK_SIZE, settle: 3000, engine: "chromium", record: false, players: 1 },
           { cwd: chat.project, signal, progress: () => {}, home: context.home, chat: chat.meta.id },
         );
         const report = played.data as PlayedReport;
-        const verdict = judge(report);
+        // Read from the files, so a check never fails for it: a project it can't read is judged by the playtest alone.
+        const compliance = await checkCompliance(chat.project).catch(() => undefined);
+        const verdict = judge(report, compliance);
+        // Then by eye, against what the person asked for: sure findings join the problems a fix is asked for.
+        const settings = visionSettings();
+        const looked = await inspectCheck({ chats, settings, criteria: contextCriteria(context.home, chat.project), project: chat.project, chat: { id: chat.meta.id, agent: chat.meta.agent, ...(chat.meta.model ? { model: chat.meta.model } : {}) }, report, labels: report.screenshots.length === CHECK_FRAMES.length ? CHECK_FRAMES : [], earlier: asked.seen ?? [], verdict, signal, log: (line) => context.log(`chat ${chat.meta.id}: ${line}`) });
+        // Every model the turn brought in or changed, and those a fix was asked for, each looked at on its own.
+        const models = [...new Set([...changed.filter((file) => /\.glb$/i.test(file) && existsSync(path.join(chat.project, file))), ...(asked.models ?? [])])].slice(0, 6);
+        const look = context.catalog.get("model_look");
+        const flawed: string[] = [];
+        if (models.length && look) {
+          const choice = await seerFor(chats, settings, chat.meta.agent, chat.meta.model ?? undefined, signal);
+          if (choice.seer)
+            for (const model of models) {
+              const seen = await inspectModel({ chats, choice, look, project: chat.project, model, chat: chat.meta.id, call: { cwd: chat.project, signal, progress: () => {}, home: context.home, chat: chat.meta.id } }).catch((cause: unknown) => {
+                context.log(`chat ${chat.meta.id}: model ${model} not inspected: ${cause instanceof Error ? cause.message : String(cause)}`);
+                return undefined;
+              });
+              if (!seen?.report) continue;
+              const sure = seen.report.findings.filter(blocks).map((finding) => ({ ...finding, id: `${model}:${finding.id}`, element: `${model}: ${finding.element}` }));
+              if (sure.length) {
+                flawed.push(model);
+                verdict.problems.push(...sure.map(asProblem));
+                verdict.status = "failed";
+              }
+              looked?.vision?.notes.push(`${model}: ${seen.report.verdict}${seen.report.summary ? `. ${seen.report.summary}` : ""} (${seen.picture})`);
+            }
+        }
         const shot = report.screenshots.at(-1);
         const screenshot = shot ? path.relative(chat.project, path.resolve(chat.project, shot)) : undefined;
-        const last = !needsFix(verdict) || asked.fixes >= MAX_FIXES;
-        chats.addCheck(chat, { kind: "check", status: verdict.status, attempt: asked.fixes, problems: verdict.problems, unverified: verdict.unverified, ...(screenshot ? { playtest: path.dirname(screenshot), screenshot } : {}), ...(last ? { final: true as const } : {}) });
+        // Whether the game is finished, by the plan's own list: only when this work is on the plan, so a small change to
+        // a game with lines long open isn't taken for a request to finish it. A new game made to a spec has to have one.
+        const listed = openLines(await readFile(path.join(chat.project, PLAN_FILE), "utf8").catch(() => undefined));
+        const unlisted = !listed && existsSync(path.join(chat.project, SPEC_FILE)) && (await projectSteps(chat.project)).length <= 1;
+        const planned = asked.planned || unlisted || changed.includes(PLAN_FILE);
+        const open = !planned ? [] : unlisted ? [NO_LIST] : (listed ?? []);
+        const rounds = asked.rounds ?? 0;
+        const halted = stopped && !!message.check;
+        const another = !halted && needsFix(verdict) && asked.fixes < MAX_FIXES;
+        const further = !stopped && !result.error && !needsFix(verdict) && needsRound(open, rounds, asked.open);
+        const last = !another && !further;
+        chats.addCheck(chat, { kind: "check", status: verdict.status, attempt: asked.fixes, problems: verdict.problems, unverified: verdict.unverified, ...(rounds ? { round: rounds } : {}), ...(open.length ? { open } : {}), ...(screenshot ? { playtest: path.dirname(screenshot), screenshot } : {}), ...(last ? { final: true as const } : {}), ...(looked?.vision ? { vision: looked.vision } : {}), ...(looked?.unseen ? { unseen: looked.unseen } : {}) });
         if (last) {
           fixing.delete(chat.meta.id);
-          return { text: `Tibum's check: ${verdict.status}.` };
+          return { text: `OpenStage's check: ${verdict.status}.` };
         }
         // The person spoke while the game was played: their message goes, and no fix is asked for over it.
-        if (!chats.idle(chat)) return { text: `Tibum's check: ${verdict.status}; the person's message came first.` };
-        const fix = { fixes: asked.fixes + 1, earlier: [...asked.earlier, verdict.problems] };
+        if (!chats.idle(chat)) return { text: `OpenStage's check: ${verdict.status}; the person's message came first.` };
+        if (further) {
+          const round = rounds + 1;
+          // What a round builds gets fixes of its own.
+          fixing.set(chat.meta.id, { fixes: 0, earlier: [], planned, rounds: round, open });
+          context.job("chat_send", { cwd: chat.project, subject: `OpenStage asks for round ${round} of ${MAX_ROUNDS} to finish the game` }, async (sending) => {
+            await chats.send(chat, { text: roundMessage(open, round), check: true }, () => {}, sending);
+            return { text: `Sent round ${round} of ${MAX_ROUNDS}.` };
+          });
+          return { text: `OpenStage's check: ${verdict.status}, ${open.length} still open; asked for round ${round} of ${MAX_ROUNDS}.` };
+        }
+        const fix = { ...asked, planned, fixes: asked.fixes + 1, earlier: [...asked.earlier, verdict.problems], seen: looked?.findings ?? [], models: flawed };
         fixing.set(chat.meta.id, fix);
-        const text = fixMessage(verdict, fix.fixes, asked.earlier, screenshot);
-        context.job("chat_send", { cwd: chat.project, subject: `Tibum asks for fix ${fix.fixes} of ${MAX_FIXES}` }, async (sending) => {
+        const text = fixMessage(verdict, fix.fixes, asked.earlier, screenshot, compliance);
+        context.job("chat_send", { cwd: chat.project, subject: `OpenStage asks for fix ${fix.fixes} of ${MAX_FIXES}` }, async (sending) => {
           await chats.send(chat, { text, check: true }, () => {}, sending);
           return { text: `Sent fix ${fix.fixes} of ${MAX_FIXES}.` };
         });
-        return { text: `Tibum's check: ${verdict.status}; asked for fix ${fix.fixes} of ${MAX_FIXES}.` };
+        return { text: `OpenStage's check: ${verdict.status}; asked for fix ${fix.fixes} of ${MAX_FIXES}.` };
       });
     };
     // Whether Claude Code and Codex are signed in, known before the first chat picks its agent.
@@ -356,7 +431,7 @@ export function chatModule(options: ChatOptions): EngineModule {
       const agents = await Promise.all(Object.entries(chats.drivers).map(async ([id, driver]) => ({ id, driver, here: driver.installed?.() ?? true, signedIn: (await chats.auth(id))?.signedIn })));
       const here = agents.filter((agent) => agent.here).map((agent) => agent.driver.title);
       const missing = agents.filter((agent) => !agent.here);
-      // Signed out ones run only Tibum's models; said with how to sign in.
+      // Signed out ones run only OpenStage's models; said with how to sign in.
       const out = agents.filter((agent) => agent.here && agent.signedIn === false);
       const signIn = out.map((agent) => ({ label: agent.driver.title, command: agent.driver.install?.signIn ?? agent.id }));
       if (!here.length)
@@ -365,11 +440,11 @@ export function chatModule(options: ChatOptions): EngineModule {
       const keyless = agents.filter((agent) => agent.here && agent.driver.providerKeys);
       const noKey = keyless.length > 0 && !piHasKey(context.home);
       if (keyless.length === here.length && noKey)
-        return [{ name: "Agents", status: "fail", detail: `only ${here.join(", ")} is here, and it has no language model yet, so chats can't start`, fix: "Sign in to Tibum to use its models, or add a key in Settings → Providers.", commands: [{ command: "omg account login" }, { command: "omg provider key <provider> <key>" }], code: "agents.noKey", values: { found: here.join(", ") } }];
+        return [{ name: "Agents", status: "fail", detail: `only ${here.join(", ")} is here, and it has no language model yet, so chats can't start`, fix: "Sign in to OpenStage to use its models, or add a key in Settings → Providers.", commands: [{ command: "omg account login" }, { command: "omg provider key <provider> <key>" }], code: "agents.noKey", values: { found: here.join(", ") } }];
       // Every one either signed out or (Pi) without a key: no chat starts with the agent's own models.
       if (out.length && out.length + keyless.length === here.length && (noKey || !keyless.length)) {
         const names = out.map((agent) => agent.driver.title).join(", ");
-        return [{ name: "Agents", status: "fail", detail: `${names} ${out.length > 1 ? "aren't" : "isn't"} signed in${keyless.length ? `, and ${keyless.map((agent) => agent.driver.title).join(", ")} has no language model yet` : ""}, so chats can't start`, fix: `Sign in to ${names} in a terminal, or sign in to Tibum to use its models.`, commands: [...signIn, { command: "omg account login" }], code: "agents.signedOut", values: { found: here.join(", "), signedOut: names } }];
+        return [{ name: "Agents", status: "fail", detail: `${names} ${out.length > 1 ? "aren't" : "isn't"} signed in${keyless.length ? `, and ${keyless.map((agent) => agent.driver.title).join(", ")} has no language model yet` : ""}, so chats can't start`, fix: `Sign in to ${names} in a terminal, or sign in to OpenStage to use its models.`, commands: [...signIn, { command: "omg account login" }], code: "agents.signedOut", values: { found: here.join(", "), signedOut: names } }];
       }
       if (out.length) {
         const names = out.map((agent) => agent.driver.title).join(", ");
@@ -386,7 +461,7 @@ export function chatModule(options: ChatOptions): EngineModule {
         const user = context.account.user();
         if (user && !readDisabledProviders(context.home).has(TIBUM_PROVIDER) && piProviderHasModels(context.home, TIBUM_PROVIDER)) {
           const account = user.email || user.name;
-          return { signedIn: true, ...(account ? { account } : {}), detail: "Tibum" };
+          return { signedIn: true, ...(account ? { account } : {}), detail: "OpenStage" };
         }
         return piHasKey(context.home) ? { signedIn: true, detail: "API key" } : { signedIn: false };
       }
@@ -394,7 +469,7 @@ export function chatModule(options: ChatOptions): EngineModule {
     };
     /**
      * What an installed agent still needs before its own models answer: signing in to its program (Claude Code,
-     * Codex), or a key for a language model (Pi). Tibum's models need neither.
+     * Codex), or a key for a language model (Pi). OpenStage's models need neither.
      */
     const needsOf = async (name: string, auth?: AgentAuth): Promise<"signIn" | "key" | undefined> => {
       if (!chats.installed(name)) return undefined;
@@ -529,7 +604,7 @@ export function chatModule(options: ChatOptions): EngineModule {
         agents: false,
         localOnly: true,
         summary: "Connect an agent to the person's own account: its sign-in page opens in the browser",
-        description: "For agents that sign in through the Agent Client Protocol (OpenCode, Kilo, Gemini CLI, GitHub Copilot and others): the agent opens its own sign-in page (OAuth), the person signs in there, and the agent keeps the tokens; Tibum never sees them. Waits until the person finishes, up to --timeout seconds. An agent that signs in only in a terminal says its command.",
+        description: "For agents that sign in through the Agent Client Protocol (OpenCode, Kilo, Gemini CLI, GitHub Copilot and others): the agent opens its own sign-in page (OAuth), the person signs in there, and the agent keeps the tokens; OpenStage never sees them. Waits until the person finishes, up to --timeout seconds. An agent that signs in only in a terminal says its command.",
         risk: "write",
         scope: "global",
         positional: ["agent"],
@@ -549,8 +624,8 @@ export function chatModule(options: ChatOptions): EngineModule {
         command: ["chat", "program"],
         agents: false,
         localOnly: true,
-        summary: "Say where an agent's program is, when Tibum doesn't find it; without a path, look for it again",
-        description: "For Claude Code, Codex and the agents plugins add (not Pi, which comes with Tibum). An OMG_<AGENT> variable the engine started with wins.",
+        summary: "Say where an agent's program is, when OpenStage doesn't find it; without a path, look for it again",
+        description: "For Claude Code, Codex and the agents plugins add (not Pi, which comes with OpenStage). An OMG_<AGENT> variable the engine started with wins.",
         risk: "write",
         scope: "global",
         positional: ["agent", "path"],
@@ -576,6 +651,328 @@ export function chatModule(options: ChatOptions): EngineModule {
         async run(input, call) {
           const answer = await chats.answerOnce(input.prompt, { ...(input.agent ? { agent: input.agent } : {}), signal: AbortSignal.any([call.signal, AbortSignal.timeout(ANSWER_MS)]) });
           return { text: answer.text, data: { agent: answer.agent, answer: answer.text } };
+        },
+      }),
+      defineEntry({
+        name: "vision_status",
+        command: ["vision", "status"],
+        summary: "Say how OpenStage Visual Intelligence looks at games here: its own vision model, and who looks for a chat",
+        description:
+          "OpenStage Visual Intelligence checks every game by eye against what the person asked for, after an agent's turn (as part of OpenStage's check) and on demand (omg vision inspect), whatever agent builds it. It looks with OpenStage's own vision model, which OpenStage installs by itself (llama.cpp and a Qwen3-VL model sized for this computer), checks, runs and updates; until that is ready, or on a computer too small for it, with a vision model running in another runtime here, else the chat's agent when its model is known to read pictures. This says whether OpenStage's own model is ready (or how far its install is, or why it can't run here), this computer's memory and GPU, the other vision models found, who would look for a chat on --agent and --model, and the settings vision.performance and vision.model.",
+        risk: "read",
+        scope: "global",
+        input: Type.Object({ agent: agentInput, model: modelInput }),
+        async run(input, call) {
+          const settings = visionSettings();
+          const [mine, runtimes] = await Promise.all([own.status(call.signal), localRuntimes(call.signal).catch(() => [])]);
+          const local = localSeers(runtimes);
+          const agent = input.agent ?? chats.defaultAgent;
+          const choice = await seerFor(chats, settings, agent, input.model, call.signal);
+          const sees = agent ? chats.drivers[agent]?.sees?.(input.model) : undefined;
+          const machine = `${mine.hardware.memoryGB} GB of memory, ${mine.hardware.gpu === "none" ? "no GPU build" : mine.hardware.gpu} on ${mine.hardware.platform} ${mine.hardware.arch}`;
+          const progress = mine.progress ? `${mine.progress.step}${mine.progress.total ? `: ${Math.floor(((mine.progress.done ?? 0) / mine.progress.total) * 100)}% of ${(mine.progress.total / 1024 ** 3).toFixed(1)} GB` : ""}` : "";
+          const ownLine =
+            mine.status === "ready"
+              ? `OpenStage's vision model: ${mine.state!.tier}, ready on the ${mine.state!.accel.toUpperCase()} (checked ${mine.state!.checkedAt.slice(0, 10)} in ${mine.state!.seconds} s)${mine.outdated ? `; an update to ${mine.plan.tier?.id ?? "a newer one"} installs by itself` : ""}.`
+              : mine.status === "installing"
+                ? `OpenStage's vision model: installing ${mine.plan.tier?.title ?? ""}${progress ? ` (${progress})` : ""}.`
+                : mine.status === "failed"
+                  ? `OpenStage's vision model: the install failed: ${mine.error} omg vision setup tries again.`
+                  : mine.status === "unsupported"
+                    ? `OpenStage's vision model can't run here: ${mine.plan.why}`
+                    : mine.status === "off"
+                      ? "OpenStage's vision model is off here (OMG_VISION_SOURCE=off)."
+                      : `OpenStage's vision model: not installed yet; ${mine.plan.tier?.title ?? "one"} installs by itself (omg vision setup does it now).`;
+          const lines = [
+            "Visual inspection is always on.",
+            ownLine,
+            `This computer: ${machine}. Performance: ${context.config.get("vision.performance").value ?? "balanced"}.`,
+            local.length ? `Other vision models on this computer: ${local.map((each) => each.id).join(", ")}.` : "",
+            agent ? `${titleOf(agent)}${input.model ? ` on ${input.model}` : ""}: ${sees === true ? "reads pictures" : sees === false ? "doesn't read pictures" : "whether it reads pictures isn't known"}.` : "",
+            choice.seer ? `Looks: ${choice.seer.title}. ${choice.why}` : `Nobody can look yet: ${choice.why}`,
+            choice.suggest ?? "",
+          ].filter(Boolean);
+          return {
+            text: lines.join("\n"),
+            data: {
+              own: { status: mine.status, ...(mine.state ? { tier: mine.state.tier, accel: mine.state.accel, checkedAt: mine.state.checkedAt, seconds: mine.state.seconds } : {}), ...(mine.progress ? { progress: mine.progress } : {}), ...(mine.error ? { error: mine.error } : {}), planned: mine.plan.tier?.id ?? null, why: mine.plan.why, outdated: mine.outdated },
+              hardware: mine.hardware,
+              performance: (context.config.get("vision.performance").value as Performance | undefined) ?? "balanced",
+              performances: PERFORMANCES,
+              tiers: (await own.catalog(call.signal).catch(() => undefined))?.tiers.map((tier) => ({ id: tier.id, title: tier.title, memoryGB: tier.memoryGB, needsGpu: tier.needsGpu, bytes: tier.model.bytes + tier.mmproj.bytes })) ?? [],
+              model: settings.model ?? null,
+              local: local.map((each) => ({ id: each.id, runtime: each.runtime.title, model: each.model.id, ...(each.model.size ? { size: each.model.size } : {}) })),
+              agent: agent ? { name: agent, sees: sees ?? null } : null,
+              seer: choice.seer ? { ...choice.seer, ...("key" in choice.seer ? { key: undefined } : {}) } : null,
+              why: choice.why,
+              suggest: choice.suggest ?? null,
+            },
+          };
+        },
+      }),
+      defineEntry({
+        name: "vision_setup",
+        command: ["vision", "setup"],
+        agents: false,
+        summary: "Install, repair or update OpenStage's own vision model now, and check that it sees",
+        description:
+          "What OpenStage does by itself on its first start: picks the vision model for this computer's memory and GPU (or --tier), downloads llama.cpp's release build and the model (checked by SHA-256, resumed if stopped), runs it, and counts it ready only once it names what is in two test pictures; on a GPU that fails that, on the CPU. Joins an install already under way. Several GB on first run; nothing after.",
+        risk: "write",
+        scope: "global",
+        input: Type.Object({ tier: Type.Optional(Type.String({ minLength: 1, maxLength: 100, description: "One of OpenStage's vision models (omg vision status lists them); left out, the one sized for this computer" })) }),
+        async run(input, call) {
+          const state = await own.install(input.tier ? { tier: input.tier } : {}, call.signal, (progress) =>
+            call.progress(`${progress.step}${progress.total ? ` (${Math.floor(((progress.done ?? 0) / progress.total) * 100)}%)` : ""}`),
+          );
+          return { text: `OpenStage's vision model ${state.tier} is ready on the ${state.accel.toUpperCase()}: it named both test pictures in ${state.seconds} s.`, data: { tier: state.tier, accel: state.accel, seconds: state.seconds, checkedAt: state.checkedAt } };
+        },
+      }),
+      defineEntry({
+        name: "vision_benchmark",
+        command: ["vision", "benchmark"],
+        agents: false,
+        summary: "Time OpenStage's vision model on this computer, to compare models and computers",
+        description: "Runs the installed vision model on the two test pictures --runs times and says how long each took, its speed in tokens a second, and whether it named them; kept in <home>/vision/benchmarks.json with this computer's memory, GPU and model, so the models OpenStage picks can be tuned from measurements.",
+        risk: "read",
+        scope: "global",
+        input: Type.Object({ runs: Type.Integer({ minimum: 1, maximum: 10, default: 3, description: "How many times to run both pictures" }) }),
+        async run(input, call) {
+          call.progress("Timing the vision model");
+          const result = await own.benchmark(input.runs, call.signal);
+          const seconds = result.runs.map((run) => run.seconds);
+          const right = result.runs.filter((run) => run.right).length;
+          const average = seconds.reduce((sum, each) => sum + each, 0) / seconds.length;
+          return {
+            text: `${result.tier} on the ${result.accel.toUpperCase()}, ${result.hardware.memoryGB} GB ${result.hardware.platform} ${result.hardware.arch}: ${average.toFixed(1)} s a picture on average (${Math.min(...seconds).toFixed(1)}–${Math.max(...seconds).toFixed(1)} s), ${right} of ${result.runs.length} named right.`,
+            data: result,
+          };
+        },
+      }),
+      defineEntry({
+        name: "vision_model",
+        command: ["vision", "model"],
+        summary: "Check a 3D model by eye before it goes in the game: drawn from all sides, measured, held against what it must be",
+        description:
+          "Draws a .glb from its front, front-left, left and back and in its clips (as omg model look does), measures it (size in metres, whether it stands on the ground, where its centre is, triangles, materials and colours, clips), and has a model that sees (omg vision status) hold the picture against --expect and the game's request: the wrong thing, wrong colours, lying down or facing away, the wrong size, missing textures, clips that don't read as their names. Run it on every model you bring in, before placing it; without anything to look, it still gives the measures and the picture to open.",
+        risk: "write",
+        ai: true,
+        scope: "project",
+        positional: ["model"],
+        input: Type.Object({
+          model: Type.String({ minLength: 1, maxLength: 1000, description: "The .glb, relative to the project" }),
+          expect: Type.Optional(Type.String({ minLength: 1, maxLength: 2_000, description: "What it must be: the thing, its colours, its pose (such as \"a caramel dog standing on four legs\")" })),
+          chat: chatInput,
+        }),
+        async run(input, call) {
+          const root = await project(call.cwd);
+          if (!/\.glb$/i.test(input.model)) throw new EngineError("invalid_input", `${input.model} isn't a .glb.`);
+          if (!existsSync(path.resolve(root, input.model))) throw new EngineError("not_found", `There is no ${input.model}.`);
+          const look = context.catalog.get("model_look");
+          if (!look) throw new EngineError("unavailable", "Drawing models isn't here.");
+          const found = chats.find(root, input.chat);
+          const choice = await seerFor(chats, visionSettings(), found?.meta.agent ?? chats.defaultAgent, found?.meta.model ?? undefined, call.signal);
+          call.progress(choice.seer ? `${choice.seer.title} looks at ${input.model}` : `Drawing ${input.model}`);
+          const name = path.relative(root, path.resolve(root, input.model));
+          const seen = await inspectModel({ chats, choice, look, project: root, model: name, ...(input.expect ? { expect: input.expect } : {}), ...(found ? { chat: found.meta.id } : {}), call: { ...call, cwd: root } });
+          const measures = `Measures:\n${seen.facts.map((line) => `- ${line}`).join("\n")}`;
+          const picture = `The picture: ${seen.picture}.`;
+          if (!seen.report) return { text: [`Nobody looked: ${seen.unseen}`, measures, `${picture} Open it to look yourself.`].join("\n"), data: { model: name, picture: seen.picture, facts: seen.facts, unseen: seen.unseen } };
+          return { text: [describeInspection(seen.report, seen.by!), measures, picture].join("\n"), data: { model: name, picture: seen.picture, facts: seen.facts, by: seen.by, ...seen.report } };
+        },
+      }),
+      defineEntry({
+        name: "assets_look",
+        command: ["assets", "look"],
+        summary: "Compare found models by eye: their previews side by side, ranked by a model that sees against what the game needs",
+        description:
+          "Takes 2 to 12 model ids from omg assets search or similar, puts their previews side by side in one picture (.tibum/looks/, in the order given) and has a model that sees (omg vision status) rank them against --expect and the game's request: what each shows, whether it fits, its style, which way it faces. It ranks; you choose, keeping one visual style across the game, then omg assets get the one and check it with omg vision model. A model without a preview (KayKit's) is left out: get it and look at it with omg vision model.",
+        risk: "write",
+        ai: true,
+        scope: "project",
+        positional: ["ids"],
+        input: Type.Object({
+          ids: Type.Array(Type.String({ minLength: 3, maxLength: 300 }), { minItems: 2, maxItems: 12, description: "Model ids omg assets search gave, best guesses first" }),
+          expect: Type.String({ minLength: 1, maxLength: 2_000, description: "What the game needs here: the thing, its look, its colours (such as \"the hero: a low-poly knight in blue armour\")" }),
+          chat: chatInput,
+        }),
+        async run(input, call) {
+          const root = await project(call.cwd);
+          const ids = [...new Set(input.ids)];
+          call.progress(`Fetching ${ids.length} previews`);
+          const shown: { found: Found; picture: Picture }[] = [];
+          const left: string[] = [];
+          for (const id of ids) {
+            try {
+              const found = await foundModel(context.home, id, call.signal);
+              if (!found.preview) {
+                left.push(`${id} (no preview)`);
+                continue;
+              }
+              shown.push({ found, picture: fitPicture(decodePicture(Buffer.from(await previewBytes(found.preview)), id), 256) });
+            } catch (cause) {
+              left.push(`${id} (${cause instanceof Error ? cause.message : String(cause)})`);
+            }
+          }
+          if (shown.length < 2) throw new EngineError("invalid_input", `Fewer than two of these have a preview to compare: ${left.join("; ")}.`);
+          const stem = input.expect.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "models";
+          const sheet = path.join(root, ".tibum", "looks", `choose-${stem}.png`);
+          await mkdir(path.dirname(sheet), { recursive: true });
+          await writeFile(sheet, encodePng(tilePictures(shown.map((each) => each.picture), 4)));
+          const cells = await Promise.all(
+            shown.map(async (each, index) => {
+              const file = path.join(root, ".tibum", "looks", `choose-${stem}-${index + 1}.png`);
+              await writeFile(file, encodePng(each.picture));
+              return file;
+            }),
+          );
+          const picture = path.relative(root, sheet);
+          const listed = shown.map(({ found }, index) => `${index + 1}. ${found.id}  ${found.name} (${found.license}${found.triangles ? `, ${found.triangles.toLocaleString("en")} triangles` : ""}${found.set ? `, kit ${found.set}` : ""})`);
+          const skipped = left.length ? [`Not compared: ${left.join("; ")}.`] : [];
+          try {
+            const found = chats.find(root, input.chat);
+            const choice = await seerFor(chats, visionSettings(), found?.meta.agent ?? chats.defaultAgent, found?.meta.model ?? undefined, call.signal);
+            if (!choice.seer)
+              return { text: [`Nobody looked: ${choice.why}${choice.suggest ? ` ${choice.suggest}` : ""}`, ...listed, ...skipped, `The picture: ${picture}, left to right, top to bottom in this order. Open it and choose by eye.`].join("\n"), data: { picture, found: shown.map((each) => each.found), unseen: choice.why } };
+            call.progress(`${choice.seer.title} compares ${shown.length} models`);
+            const intent = (await projectIntent(root, found?.meta.id)).intent;
+            const report = await askChooser(chats, choice.seer, choiceRequest({ expect: input.expect, ...(intent ? { intent } : {}), pictures: shown.map(({ found }) => `${found.name} (${found.source})`) }), cells, call.signal);
+            if (!report) throw new EngineError("failed", `${choice.seer.title} looked but gave no ranking OpenStage could read. The picture: ${picture}; open it and choose by eye.`);
+            const idOf = (number: number) => shown[number - 1]!.found.id;
+            const ranked = report.ranking.map((each, index) => `${index + 1}. ${idOf(each.picture)}  ${each.fits === "yes" ? "fits" : each.fits === "partly" ? "partly fits" : "doesn't fit"}: ${each.sees}${each.why ? `; ${each.why}` : ""}${each.style ? ` (${each.style}${each.facing ? `, faces ${each.facing}` : ""})` : ""}`);
+            const pick = report.pick ? idOf(report.pick) : undefined;
+            return {
+              text: [
+                `${choice.seer.title} ranked ${shown.length} for "${input.expect}" (its view; you choose):`,
+                ...ranked,
+                ...skipped,
+                pick ? `Its pick: ${pick}. Bring it in: omg assets get ${pick}, then omg vision model <its file> --expect "${input.expect}".` : "None fits: search with other words (omg assets search), or --page 2.",
+                `The picture: ${picture}.`,
+              ].join("\n"),
+              data: { by: choice.seer.title, picture, ranking: report.ranking.map((each) => ({ ...each, id: idOf(each.picture) })), ...(pick ? { pick } : {}) },
+            };
+          } finally {
+            await Promise.all(cells.map((file) => rm(file, { force: true })));
+          }
+        },
+      }),
+      defineEntry({
+        name: "vision_inspect",
+        command: ["vision", "inspect"],
+        summary: "Look at the game by eye, against what the person asked for, and say what differs and how to fix it",
+        description:
+          "Plays the game as OpenStage's check does (or takes --screenshot files), and has a model that sees (omg vision status) hold the frames against the project's first request, its GAME_SPEC.md, the chat's latest request and --expect: what is on screen that isn't what was asked (a black dog for a caramel one), 3D models, animations, interface and rendering, with what shows each finding, where, how sure, and how to fix it. For agents that can't see pictures, this is how to see the game; for those that can, a second opinion.",
+        risk: "write",
+        ai: true,
+        scope: "project",
+        input: Type.Object({
+          expect: Type.Optional(Type.String({ minLength: 1, maxLength: 4_000, description: "What should be on screen, beyond the project's request and spec (such as \"the dog is caramel and runs with its legs moving\")" })),
+          screenshots: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { maxItems: 6, description: "Pictures to inspect instead of playing the game (PNG)" })),
+          chat: chatInput,
+        }),
+        async run(input, call) {
+          const root = await project(call.cwd);
+          const found = chats.find(root, input.chat);
+          const agent = found?.meta.agent ?? chats.defaultAgent;
+          const choice = await seerFor(chats, visionSettings(), agent, found?.meta.model ?? undefined, call.signal);
+          if (!choice.seer) throw new EngineError("unavailable", `Nothing can look at the game: ${choice.why}${choice.suggest ? ` ${choice.suggest}` : ""}`, { next: "omg vision status" });
+          let frames: string[];
+          let labels: string[];
+          let telemetry: string[] = [];
+          if (input.screenshots?.length) {
+            frames = input.screenshots.map((file) => path.resolve(call.cwd ?? root, file));
+            labels = frames.map((file) => path.basename(file));
+          } else {
+            const play = context.catalog.get("play");
+            if (!play) throw new EngineError("unavailable", "The playtest isn't here to take frames.");
+            call.progress("Playing the game to take frames");
+            const played = (await play.run({ step: CHECK_STEPS, path: "/", ...CHECK_SIZE, settle: 3000, engine: "chromium", record: false, players: 1 }, { ...call, cwd: root })).data as PlayedReport;
+            frames = played.screenshots.map((file) => path.resolve(root, file));
+            labels = played.screenshots.length === CHECK_FRAMES.length ? CHECK_FRAMES : frames.map((_, index) => `frame ${index + 1}`);
+            telemetry = telemetryOf(played);
+          }
+          call.progress(`${choice.seer.title} looks at the game`);
+          const intent = await projectIntent(root, found?.meta.id);
+          const report = await askSeer(chats, choice.seer, inspectionRequest({ ...intent, criteria: contextCriteria(context.home, root), ...(input.expect ? { expect: input.expect } : {}), frames: labels, telemetry, earlier: [] }), frames, call.signal);
+          if (!report) throw new EngineError("failed", `${choice.seer.title} looked but gave no report OpenStage could read.`);
+          return { text: describeInspection(report, choice.seer.title), data: { by: choice.seer.title, frames: frames.map((file) => path.relative(root, file)), ...report } };
+        },
+      }),
+      defineEntry({
+        name: "skill_analyze",
+        command: ["skill", "analyze"],
+        agents: false,
+        summary: "Have OpenStage's Context Analyzer pick the Skills this game needs now, without a chat turn",
+        description:
+          "What a chat does before each turn, on its own: the Context Analyzer reads the game (the requests in its chats, GAME_SPEC.md, the project) and the request (or the game as it is), picks the contextual Skills it needs and merges them with the pick before, as `omg skill context` then shows. Needs no Skill covers are looked up in the Skills market. It runs in a session of its own of the chat's agent (or the default one, or --agent) on its model (or --model), and uses the person's subscription or credits as a turn does.",
+        risk: "write",
+        ai: true,
+        scope: "project",
+        positional: ["request"],
+        input: Type.Object({
+          request: Type.Optional(Type.String({ minLength: 1, maxLength: 20_000, description: "What is asked now, in the person's words; without it, the game as it is" })),
+          agent: agentInput,
+          model: modelInput,
+          chat: chatInput,
+        }),
+        async run(input, call) {
+          const root = await project(call.cwd);
+          const found = chats.find(root, input.chat);
+          const agent = input.agent ?? found?.meta.agent ?? chats.defaultAgent;
+          if (!agent) throw new EngineError("unavailable", "No agent can be used here yet.", { next: "omg chat agents" });
+          const model = input.model ?? (input.agent ? undefined : (found?.meta.model ?? undefined));
+          call.progress(`${titleOf(agent)} picks the Skills this game needs`);
+          const { context, added, removed } = await chats.analyzeGame({
+            project: root,
+            request: input.request ?? "Pick the Skills this game needs as it is now: nothing new is asked.",
+            agent,
+            ...(model ? { model } : {}),
+            signal: AbortSignal.any([call.signal, AbortSignal.timeout(ANSWER_MS)]),
+          });
+          const described = describeContext(context);
+          const changed = [...added.map((name) => `+${name}`), ...removed.map((name) => `-${name}`)];
+          return { text: `${changed.length ? `Changed: ${changed.join(" ")}` : "Unchanged."}\n${described.text}`, data: { ...context, added, removed } };
+        },
+      }),
+      defineEntry({
+        name: "game_spec",
+        command: ["spec"],
+        agents: false,
+        summary: "Work a game idea into a game spec, as the prompt optimizer does before a game's first turn",
+        description: `OpenStage's prompt optimizer on its own: the idea, however short, becomes a game spec (Markdown) that keeps what the person said and decides what they left open, in proportion to the idea. It runs in a session of its own of the agent new chats use (or --agent) on its model (or --model), with no tools and no project, and uses the person's subscription or credits as a chat turn does. Questions it would ask first come back with the spec, which assumes their recommended answers; pass answers back with --answers to have it rewritten. \`omg chat send --optimize\` does all of this inside a chat, asks the questions there and writes ${SPEC_FILE}.`,
+        risk: "read",
+        ai: true,
+        scope: "global",
+        positional: ["idea"],
+        input: Type.Object({
+          idea: Type.String({ minLength: 1, maxLength: 20_000, description: "The game idea, in the person's words" }),
+          agent: agentInput,
+          model: modelInput,
+          images: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { maxItems: MAX_IMAGES, description: "Pictures that go with the idea (files)" })),
+          engine: Type.Optional(Type.String({ minLength: 1, maxLength: 200, description: "What the game is made with, if decided (such as \"a 2D web game with Phaser\"); a project's own files say it when run in one" })),
+          answers: Type.Optional(Type.Record(Type.String(), Type.Array(Type.String({ minLength: 1 })), { description: "Answers to the questions an earlier run asked, by question id: the spec is then rewritten to them" })),
+        }),
+        async run(input, call) {
+          const agent = input.agent ?? chats.defaultAgent;
+          if (!agent) throw new EngineError("unavailable", "No agent can be used here yet.", { next: "omg chat agents" });
+          const images = (input.images ?? []).map((image) => path.resolve(call.cwd ?? process.cwd(), image));
+          const engine = input.engine ?? (call.cwd ? projectEngine(call.cwd) : undefined);
+          let draft: SpecAnswer | undefined;
+          const answer = await chats.consult({
+            agent,
+            ...(input.model ? { model: input.model } : {}),
+            brief: OPTIMIZER_BRIEF,
+            images,
+            signal: AbortSignal.any([call.signal, AbortSignal.timeout(ANSWER_MS)]),
+            messages: [specRequest(input.idea, { pictures: images.length, ...(engine ? { engine } : {}) }), async (first) => {
+              draft = readSpec(first);
+              return draft?.questions.length && input.answers ? refineRequest(draft.spec, draft.questions, input.answers) : undefined;
+            }],
+          });
+          const final = readSpec(answer) ?? draft;
+          if (!final) throw new EngineError("failed", `${titleOf(agent)} gave no spec.`);
+          const questions = input.answers ? [] : final.questions;
+          const asked = questions.map((question) => `- ${question.id}: ${question.question} (${question.options.map((option) => option.label).join(" / ")})`);
+          return { text: asked.length ? `${final.spec}\n\nQuestions (the spec assumes the recommended answers; answer with --answers):\n${asked.join("\n")}` : final.spec, data: { agent, spec: final.spec, questions } };
         },
       }),
       defineEntry({
@@ -713,6 +1110,11 @@ export function chatModule(options: ChatOptions): EngineModule {
           style: Type.Optional(Type.Boolean({ description: "With --skill and --nodes: the Skill keeps the art style of the selected pictures" })),
           document: Type.Optional(Type.String({ minLength: 1, maxLength: 500, description: "A project document file (such as docs/design.md) to send a copy of with the message" })),
           plan: Type.Optional(Type.Boolean({ description: "Plan mode (Claude Code and Codex): the agent reads and plans, changes nothing, and proposes a plan; send again without it to have the plan carried out" })),
+          optimize: Type.Optional(
+            Type.Boolean({
+              description: `Work the message, a game idea however short, into a game spec first (OpenStage's prompt optimizer): a session of its own of the chat's agent and model, which may ask a few questions with choices (answered as the agent's are), writes ${SPEC_FILE} and gives it to the agent as its main reference. The game's first message is the one to optimize; the agent gets the message alone when it fails`,
+            }),
+          ),
           mode: Type.Optional(Type.Union([Type.Literal("ask"), Type.Literal("accept-edits"), Type.Literal("auto"), Type.Literal("bypass")], { description: "Permission mode for this chat: ask, accept-edits, auto, or bypass" })),
           effort: Type.Optional(Type.String({ pattern: "^[a-z]{1,20}$", description: "How hard the model thinks: one of its levels (see `omg chat models`), or `default` for the agent's own; kept for the chat's later messages until the model changes" })),
           speed: Type.Optional(Type.String({ pattern: "^[a-zA-Z0-9_-]{1,32}$", description: "Speed tier for the model: one of its `speeds` (see `omg chat models`, e.g. `priority`, `ultrafast`, `fast`), `standard` for normal speed, or `default` for the agent's own; kept until the model changes" })),
@@ -748,7 +1150,7 @@ export function chatModule(options: ChatOptions): EngineModule {
             const mentioned = control ? "" : mentionContext(input.text, call.home, root, catalog.document().entries, chat.meta.panel);
             const design = control ? "" : await designContext(chat);
             const context = design + mentioned + (sent?.context ?? "") + (canvas?.context ?? "") + (picked?.context ?? "") + (input.skill ? SAVE_SKILL + (input.style ? SAVE_STYLE : "") : "");
-            const outgoing: Outgoing = { text: input.text, ...(switching ? { agent: switching } : {}), images, ...(files.length ? { files } : {}), ...(input.model ? { model: input.model } : {}), ...(input.effort ? { effort: input.effort } : {}), ...(input.speed ? { speed: input.speed } : {}), ...(context ? { context } : {}), ...(canvas ? { canvas: canvas.canvas } : {}), ...(picked ? { elements: picked.elements } : {}), ...(input.skill ? { skill: true } : {}), ...(input.style ? { style: true } : {}), ...(sent ? { document: sent.title } : {}), ...(input.plan ? { plan: true } : {}) };
+            const outgoing: Outgoing = { text: input.text, ...(switching ? { agent: switching } : {}), images, ...(files.length ? { files } : {}), ...(input.model ? { model: input.model } : {}), ...(input.effort ? { effort: input.effort } : {}), ...(input.speed ? { speed: input.speed } : {}), ...(context ? { context } : {}), ...(canvas ? { canvas: canvas.canvas } : {}), ...(picked ? { elements: picked.elements } : {}), ...(input.skill ? { skill: true } : {}), ...(input.style ? { style: true } : {}), ...(sent ? { document: sent.title } : {}), ...(input.plan ? { plan: true } : {}), ...(input.optimize ? { optimize: true } : {}) };
             return outgoing;
           };
           const turn = await chats.prepareAndSend(chat, prepare, (message) => call.progress(message), call.signal);
@@ -929,7 +1331,7 @@ export function chatModule(options: ChatOptions): EngineModule {
         command: ["chat", "auto"],
         agents: false,
         summary: "Turn auto on or off: the chat answers its agent's questions and spending yes by itself; publishing still asks",
-        description: "In auto, what the agent asks to do (run a command, change files) and the Tibum tools it runs that spend go ahead without a question; open questions are answered yes when it turns on. Sharing and publishing still ask. New chats start as the chat.auto setting says.",
+        description: "In auto, what the agent asks to do (run a command, change files) and the OpenStage tools it runs that spend go ahead without a question; open questions are answered yes when it turns on. Sharing and publishing still ask. New chats start as the chat.auto setting says.",
         risk: "write",
         scope: "project",
         positional: ["state"],
@@ -998,7 +1400,7 @@ export function chatModule(options: ChatOptions): EngineModule {
         name: "chat_instructions",
         command: ["chat", "instructions"],
         agents: false,
-        summary: "Show what Tibum tells a chat's agent: its instructions, yours, and the Skills and MCP servers it gets",
+        summary: "Show what OpenStage tells a chat's agent: its instructions, yours, and the Skills and MCP servers it gets",
         description: "The agent's own system prompt isn't included: Claude Code, Codex and Pi keep it themselves. Your instructions for every agent are the chat.instructions setting.",
         risk: "read",
         scope: "project",
@@ -1008,7 +1410,7 @@ export function chatModule(options: ChatOptions): EngineModule {
           const chat = await named(call.cwd, input.chat);
           const shown = chats.instructions(chat);
           const text = [
-            `Tibum's instructions for ${shown.agent}:\n${shown.instructions ?? "(none)"}`,
+            `OpenStage's instructions for ${shown.agent}:\n${shown.instructions ?? "(none)"}`,
             `Yours (chat.instructions):\n${shown.own ?? "(none)"}`,
             `Skills: ${shown.skills.join(", ") || "none"}`,
             `MCP servers: ${shown.mcp.join(", ") || "none"}`,
@@ -1197,9 +1599,14 @@ export function chatModule(options: ChatOptions): EngineModule {
       }),
     );
     return {
-      closing: () => chats.closing(),
-      stop: () => {
+      closing: () => {
+        clearTimeout(ownStart);
+        return chats.closing();
+      },
+      stop: async () => {
         later.stop();
+        // Its llama-server goes with the engine.
+        await own.close();
         return chats.close();
       },
     };

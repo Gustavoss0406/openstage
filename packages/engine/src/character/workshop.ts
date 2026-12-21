@@ -117,7 +117,7 @@ export const trianglesOf = (glb: Glb) => describeModel(glb).parts.reduce((sum, p
 export async function simplify(glb: Glb, target: number): Promise<{ from: number; to: number; kept: string[] }> {
   const { json } = glb;
   const packed = (json.extensionsRequired as string[] | undefined)?.find((name) => /draco|meshopt|quantization/i.test(name));
-  if (packed) throw new EngineError("invalid_input", `The model's meshes are packed (${packed}); Tibum can't reduce them.`);
+  if (packed) throw new EngineError("invalid_input", `The model's meshes are packed (${packed}); OpenStage can't reduce them.`);
   const from = trianglesOf(glb);
   if (from <= target) return { from, to: from, kept: [] };
   await MeshoptSimplifier.ready;

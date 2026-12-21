@@ -1,6 +1,6 @@
-// What a shared game is made of, by Tibum's rules: a static game shares its
+// What a shared game is made of, by OpenStage's rules: a static game shares its
 // folder; a game with package.json shares what its build script puts in
-// dist/, build/ or out/. Never tools, history or Tibum's own files. Packed
+// dist/, build/ or out/. Never tools, history or OpenStage's own files. Packed
 // as a zip, as the cloud's deployments take it.
 import { spawnProgram } from "../core/process.ts";
 import { createHash } from "node:crypto";
@@ -10,6 +10,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { crc32, deflateRaw } from "node:zlib";
 import { EngineError } from "../core/errors.ts";
+import { MEDIA_FOLDER } from "../project/contents.ts";
 import { chosenDesign, PROJECT_FILE } from "../project/paths.ts";
 
 const deflateRawAsync = promisify(deflateRaw);
@@ -89,7 +90,23 @@ export async function gameContents(root: string, web?: { folder: string; command
   }
   if (!existsSync(path.join(root, "index.html"))) throw new EngineError("invalid_input", "This game has no index.html, so there is nothing to share yet.");
   const design = await chosenDesign(root);
-  return { source: "files", folder: root, ...(await sized(root, true, design)) };
+  const own = await filesIn(root, "", true, design);
+  const files = [...own, ...(await usedMedia(root, own))].sort((a, b) => a.path.localeCompare(b.path));
+  return { source: "files", folder: root, files, bytes: files.reduce((total, file) => total + file.bytes, 0) };
+}
+
+/** Text a game's code is in, where it names the media it loads. */
+const CODE = new Set([".html", ".htm", ".js", ".mjs", ".css", ".json"]);
+
+/**
+ * The files in .tibum/media/ (models from the libraries, generated pictures, sounds) that the game's code names: the
+ * game loads them from there, so a shared game needs them; the rest (drafts, what the game doesn't use) stays home.
+ */
+async function usedMedia(root: string, own: PackFile[]): Promise<PackFile[]> {
+  if (!existsSync(path.join(root, MEDIA_FOLDER))) return [];
+  const code = (await Promise.all(own.filter((file) => CODE.has(path.extname(file.path).toLowerCase())).map((file) => readFile(path.join(root, file.path), "utf8").catch(() => "")))).join("\n");
+  const media = await filesIn(root, MEDIA_FOLDER, false);
+  return media.filter((file) => code.includes(path.basename(file.path)));
 }
 
 async function sized(folder: string, projectRoot: boolean, design?: string): Promise<{ files: PackFile[]; bytes: number }> {

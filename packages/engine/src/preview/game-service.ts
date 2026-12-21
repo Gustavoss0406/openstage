@@ -1,4 +1,4 @@
-// The game service on this computer (packages/game-server, Tibum's own): rooms, test accounts, saves and
+// The game service on this computer (packages/game-server, OpenStage's own): rooms, test accounts, saves and
 // leaderboards for games before they're shared. It starts the first time a preview or playtest of a game with the
 // SDK asks for its manifest.json, listens on 127.0.0.1 only, keeps everything in memory, and stops with the engine.
 //

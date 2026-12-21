@@ -213,7 +213,7 @@ export function mergeGlb(target: Glb, source: Glb, name: string): number[] {
   const into = target.json;
   const from = source.json;
   const required = (from.extensionsRequired as string[] | undefined) ?? [];
-  if (required.length) throw new EngineError("invalid_input", `${name} needs ${required.join(", ")}, which Tibum can't merge: import it again (omg model import) to make a plain .glb.`);
+  if (required.length) throw new EngineError("invalid_input", `${name} needs ${required.join(", ")}, which OpenStage can't merge: import it again (omg model import) to make a plain .glb.`);
   if ((from.images as Json[] | undefined)?.some((image) => typeof image.uri === "string" && !String(image.uri).startsWith("data:")))
     throw new EngineError("invalid_input", `${name} keeps its pictures in files beside it: omg model import ${name} puts them inside.`);
   const base = {
@@ -428,7 +428,7 @@ export function compactGlb(glb: Glb): void {
 
 /**
  * Turns materials in glTF's old specular-glossiness form (`KHR_materials_pbrSpecularGlossiness`, still in many
- * Sketchfab models) into the standard metal-roughness one, which three.js and Tibum's renderer draw: the diffuse
+ * Sketchfab models) into the standard metal-roughness one, which three.js and OpenStage's renderer draw: the diffuse
  * colour and picture become the base ones, the surface plain (not metal), as rough as it isn't glossy. Without it such a
  * model is drawn white. Returns how many materials changed.
  */

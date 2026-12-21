@@ -1,6 +1,6 @@
 // Example games to start from (`omg examples`, `omg new --example`): finished games from tibumhq/tibum-examples,
-// the ones Tibum offers. The catalog and covers ship with the engine; each game's files are downloaded when
-// someone starts from it, from where Tibum publishes them (the examples.url setting): a manifest for the pinned
+// the ones OpenStage offers. The catalog and covers ship with the engine; each game's files are downloaded when
+// someone starts from it, from where OpenStage publishes them (the examples.url setting): a manifest for the pinned
 // commit gives each archive's SHA-256 and size, and the archive is named by its SHA-256. Downloads are checked,
 // unpacked into <home>/examples/<commit>/, and kept for the next project.
 //
@@ -49,6 +49,33 @@ export const coverOf = (id: string): string | undefined => (exampleCatalog().exa
 
 const pending = new Map<string, Promise<string>>();
 
+/** Each source's last answer and when it came: asked again after a few minutes. */
+const answered = new Map<string, { at: number; answers: Promise<boolean> }>();
+const ANSWER_MS = 5 * 60_000;
+
+/** Whether `base` serves this version's examples: its manifest for the pinned commit answers. */
+export function examplesSourceAnswers(base: string, fetcher: typeof fetch = netFetch): Promise<boolean> {
+  const last = answered.get(base);
+  if (last && Date.now() - last.at < ANSWER_MS) return last.answers;
+  const { commit } = exampleCatalog().source;
+  const answers = fetcher(new URL(`${commit}/manifest.json`, base.endsWith("/") ? base : `${base}/`), { redirect: "error", signal: AbortSignal.timeout(4000) }).then(
+    async (response) => {
+      await response.body?.cancel().catch(() => {});
+      return response.ok;
+    },
+    () => false,
+  );
+  answered.set(base, { at: Date.now(), answers });
+  return answers;
+}
+
+/** Whether the example's files (and a Vite game's built game) were downloaded before, so it starts without the source. */
+export async function exampleDownloaded(home: string, example: Example): Promise<boolean> {
+  const folder = path.join(home, "examples", exampleCatalog().source.commit, example.id);
+  const has = (kind: string) => stat(path.join(folder, kind)).then((found) => found.isDirectory(), () => false);
+  return (await has("files")) && (!example.build || (await has("play")));
+}
+
 /** The example's files (or its built game), downloaded once into the engine's home and reused after. */
 export function exampleFolder(home: string, base: string, id: string, kind: "files" | "play", progress: (message: string) => void, fetcher: typeof fetch = netFetch): Promise<string> {
   const { commit } = exampleCatalog().source;
@@ -82,7 +109,7 @@ async function fetchExample(destination: string, base: string, commit: string, k
   const manifest = JSON.parse((await get(new URL("manifest.json", folder), MAX_MANIFEST_BYTES)).toString("utf8")) as { version?: number; commit?: string; archives?: Record<string, { sha256?: string; bytes?: number }> };
   const record = manifest.archives?.[key];
   if (manifest.version !== 1 || manifest.commit !== commit || !record || !/^[0-9a-f]{64}$/.test(record.sha256 ?? "") || !Number.isSafeInteger(record.bytes) || record.bytes! <= 0 || record.bytes! > MAX_ARCHIVE_BYTES)
-    throw new EngineError("failed", `The examples download has no valid ${key} for this version of Tibum.`);
+    throw new EngineError("failed", `The examples download has no valid ${key} for this version of OpenStage.`);
   progress(`Downloading ${key.split("/")[0]} (${(record.bytes! / 1_048_576).toFixed(1)} MB)`);
   const archive = await get(new URL(`${record.sha256}.zip`, folder), record.bytes!);
   if (archive.length !== record.bytes || createHash("sha256").update(archive).digest("hex") !== record.sha256) throw new EngineError("failed", `The download of ${key} doesn't match its SHA-256; nothing was kept.`);

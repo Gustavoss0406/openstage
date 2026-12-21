@@ -55,3 +55,45 @@ export async function writePictures(files: { file: string; picture: Picture }[])
   }
 }
 
+
+/** `picture` scaled to fit a `size`×`size` square, whole and centred, on a grey that shows light and dark things alike. */
+export function fitPicture(picture: Picture, size: number): Picture {
+  const scale = Math.min(size / picture.width, size / picture.height);
+  const width = Math.max(1, Math.round(picture.width * scale));
+  const height = Math.max(1, Math.round(picture.height * scale));
+  const left = Math.floor((size - width) / 2);
+  const top = Math.floor((size - height) / 2);
+  const data = new Uint8Array(size * size * 4).fill(128);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      // Box-averaged, so a large preview shrinks without sparkle.
+      const x0 = Math.floor(x / scale);
+      const y0 = Math.floor(y / scale);
+      const x1 = Math.max(x0 + 1, Math.min(picture.width, Math.floor((x + 1) / scale)));
+      const y1 = Math.max(y0 + 1, Math.min(picture.height, Math.floor((y + 1) / scale)));
+      const sum = [0, 0, 0, 0];
+      for (let sy = y0; sy < y1; sy++)
+        for (let sx = x0; sx < x1; sx++) for (let channel = 0; channel < 4; channel++) sum[channel]! += picture.data[(sy * picture.width + sx) * 4 + channel]!;
+      const count = (x1 - x0) * (y1 - y0);
+      const alpha = sum[3]! / count / 255;
+      const at = ((top + y) * size + left + x) * 4;
+      // Transparent previews go over the grey.
+      for (let channel = 0; channel < 3; channel++) data[at + channel] = Math.round((sum[channel]! / count) * alpha + 128 * (1 - alpha));
+      data[at + 3] = 255;
+    }
+  return { width: size, height: size, data };
+}
+
+/** Square pictures of one size side by side, `columns` to a row, left to right, then top to bottom. */
+export function tilePictures(pictures: Picture[], columns: number): Picture {
+  const size = pictures[0]!.width;
+  const rows = Math.ceil(pictures.length / columns);
+  const width = size * Math.min(columns, pictures.length);
+  const data = new Uint8Array(width * size * rows * 4).fill(255);
+  pictures.forEach((picture, index) => {
+    const left = (index % columns) * size;
+    const top = Math.floor(index / columns) * size;
+    for (let y = 0; y < size; y++) data.set(picture.data.subarray(y * size * 4, (y + 1) * size * 4), ((top + y) * width + left) * 4);
+  });
+  return { width, height: size * rows, data };
+}

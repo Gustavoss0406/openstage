@@ -22,7 +22,7 @@ const ARCHIVE_TIMEOUT_MS = 120_000;
 const PLUGIN_ID = /^[A-Za-z0-9-]{1,39}\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
 /**
- * The market's keys (public, Ed25519): the Tibum plugin market's own, which signs the index
+ * The market's keys (public, Ed25519): the OpenStage plugin market's own, which signs the index
  * tibumhq/tibum-plugins builds (docs/plugins.md, Plugin index). `OMG_PLUGINS_KEYS`
  * (`{"<id>": "<base64 SPKI>"}`) replaces them, for tests.
  */
@@ -54,7 +54,7 @@ export interface IndexedPlugin {
   uses?: string[];
   programs?: string[];
   code?: boolean;
-  /** The oldest Tibum it runs on, from its manifest. */
+  /** The oldest OpenStage it runs on, from its manifest. */
   minAppVersion?: string;
 }
 
@@ -88,7 +88,7 @@ export interface PluginIndex {
 
 export const PLUGINS_INDEX = "https://plugins.tibum.app/plugins/v3/index.json";
 
-/** The index's address (`plugins.url`, Tibum's by default); undefined when it is `off`. */
+/** The index's address (`plugins.url`, OpenStage's by default); undefined when it is `off`. */
 export function indexUrl(setting: string | undefined): string | undefined {
   const url = setting ?? PLUGINS_INDEX;
   return url === "off" ? undefined : url;
@@ -125,13 +125,13 @@ const https = (value: unknown) => {
   }
 };
 
-/** The GitHub owner that publishes a publisher's plugins: Tibum's own (`tibum/…`) come from tibumhq. */
+/** The GitHub owner that publishes a publisher's plugins: OpenStage's own (`tibum/…`) come from tibumhq. */
 const publisherOwner = (publisher: string) => (publisher.toLowerCase() === "tibum" ? "tibumhq" : publisher.toLowerCase());
 
-/** The newest signed version of each plugin this Tibum (`release`, as in tooNew) runs, with what can't be trusted left out. */
+/** The newest signed version of each plugin this OpenStage (`release`, as in tooNew) runs, with what can't be trusted left out. */
 function trusted(raw: unknown, appRelease: string | undefined): PluginIndex {
   const index = raw as { schemaVersion?: number; versions?: IndexedVersion[]; repositories?: Record<string, { stars?: number }>; featured?: unknown };
-  if (!index || index.schemaVersion !== 3 || !Array.isArray(index.versions)) throw new Error("the plugin index isn't one Tibum reads");
+  if (!index || index.schemaVersion !== 3 || !Array.isArray(index.versions)) throw new Error("the plugin index isn't one OpenStage reads");
   const newest = new Map<string, MarketPlugin>();
   for (const version of index.versions) {
     const { plugin, release } = version ?? {};
@@ -159,7 +159,7 @@ function trusted(raw: unknown, appRelease: string | undefined): PluginIndex {
 
 interface Kept {
   url: string;
-  /** The Tibum it was read for: another one reads it again, as it lists what that one runs. */
+  /** The OpenStage it was read for: another one reads it again, as it lists what that one runs. */
   release?: string;
   at: number;
   from: string;
@@ -168,7 +168,7 @@ interface Kept {
 
 const keptFile = (home: string) => path.join(home, "plugins-index.json");
 
-/** The index as last read, without the network; undefined when none was read from `url` for this Tibum. */
+/** The index as last read, without the network; undefined when none was read from `url` for this OpenStage. */
 export function keptIndex(home: string, url: string, release: string | undefined): { index: PluginIndex; from: string } | undefined {
   try {
     const kept = JSON.parse(readFileSync(keptFile(home), "utf8")) as Kept;
@@ -179,14 +179,14 @@ export function keptIndex(home: string, url: string, release: string | undefined
 }
 
 /**
- * The index for this Tibum (`release`, as in tooNew): the kept one while it is fresh, else read again; when that
+ * The index for this OpenStage (`release`, as in tooNew): the kept one while it is fresh, else read again; when that
  * fails, the kept one with `saved` set (`refresh` reads again regardless).
  */
 export async function readIndex(home: string, url: string, release: string | undefined, refresh = false): Promise<{ index: PluginIndex; from: string; saved?: boolean; problem?: string }> {
   let kept: Kept | undefined;
   try {
     kept = JSON.parse(readFileSync(keptFile(home), "utf8")) as Kept;
-    // Another Tibum's index lists what that one runs: read again, and offline there is none to fall back on.
+    // Another OpenStage's index lists what that one runs: read again, and offline there is none to fall back on.
     if (kept.url !== url || kept.release !== release) kept = undefined;
   } catch {
     kept = undefined;
@@ -233,7 +233,7 @@ async function withIcons(index: PluginIndex, from: string, kept: PluginIndex | u
   );
 }
 
-/** Time zones of mainland China, where the mirror comes first, as Tibum's `auto` does. */
+/** Time zones of mainland China, where the mirror comes first, as OpenStage's `auto` does. */
 const CHINA = new Set(["Asia/Shanghai", "Asia/Urumqi", "Asia/Chongqing", "Asia/Chungking", "Asia/Harbin", "Asia/Kashgar", "PRC"]);
 
 /** Where to download from first: `plugins.download` is auto (by time zone), mirror or github. */

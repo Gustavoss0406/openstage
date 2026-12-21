@@ -119,7 +119,7 @@ export async function readScene(root: string) {
 export const relative = (root: string, file: string) => path.relative(root, file).split(path.sep).join("/");
 
 /**
- * Copies one of Tibum's game runtimes (a classic script) into the game where its index.html loads files from, and
+ * Copies one of OpenStage's game runtimes (a classic script) into the game where its index.html loads files from, and
  * loads it from there before the game's first script; running it again updates the copy. Returns where it went.
  */
 export async function installRuntime(root: string, source: string): Promise<{ folder: string; runtime: string }> {
@@ -203,7 +203,7 @@ export function sceneModule(): EngineModule {
       defineEntry({
         name: "scene_setup",
         command: ["scene", "setup"],
-        summary: "Let a three.js game be edited in Tibum's scene editor",
+        summary: "Let a three.js game be edited in OpenStage's scene editor",
         description: `Copies ${RUNTIME} into the game (public/ for a game with a build script), makes an empty ${SCENE_FILE} beside it, and loads the runtime from index.html before the game's modules. The runtime puts each node where scene.json says before the first frame that shows it. Running it again updates the runtime and keeps scene.json.`,
         risk: "write",
         scope: "project",
@@ -249,7 +249,7 @@ export function sceneModule(): EngineModule {
               .filter(Boolean)
               .join("  "),
           );
-          const state = scene.stored.unreadable ? `${relative(root, scene.file)} is from another version of Tibum or damaged, so it was left as it is.` : !scene.loaded ? `The game doesn't load ${RUNTIME}: run \`omg scene setup\` to edit its scene.` : undefined;
+          const state = scene.stored.unreadable ? `${relative(root, scene.file)} is from another version of OpenStage or damaged, so it was left as it is.` : !scene.loaded ? `The game doesn't load ${RUNTIME}: run \`omg scene setup\` to edit its scene.` : undefined;
           return {
             text: [...(added.length ? ["Objects:", ...added.map((line) => `  ${line}`), ...(list.length ? ["Placements:"] : [])] : []), list.length ? list.join("\n") : "No placements yet.", ...(state ? [state] : [])].join("\n"),
             data: { file: relative(root, scene.file), loaded: scene.loaded, hasRuntime: scene.hasRuntime, ...(scene.stored.unreadable ? { unreadable: true } : {}), nodes, objects },

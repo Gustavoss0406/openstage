@@ -75,6 +75,11 @@ export interface UserMessage {
   speed?: string;
   /** Permission mode for this turn and later ones; absent keeps the session's current mode. */
   permission?: ChatPermissionMode;
+  /**
+   * OpenStage's whole project brief comes with this message (`continuity.ts`): a driver whose instructions went with a
+   * session's first message rather than as its system prompt says them again, as the agent may have summarized them away.
+   */
+  reinstruct?: boolean;
 }
 
 /** A model's effort levels as an agent listed them (`ChatModel.efforts`): only when there is a choice. */
@@ -116,16 +121,16 @@ export interface StartOptions {
   fork?: { session: string; through?: string; before?: string };
   /** Added to the agent's environment. */
   env: Record<string, string>;
-  /** Claude Code only: report Tibum as the client for this chat. */
+  /** Claude Code only: report OpenStage as the client for this chat. */
   identifyAsTibum?: boolean;
   /** The model to start with, by the agent's id; its default when absent. */
   model?: string;
   /** Starting permission mode mapped onto the agent's native permission/sandbox system. */
   permission?: ChatPermissionMode;
-  /** Returns the current set of Tibum MCP tool names (catalog entries exposed to agents), so drivers bypass agent prompts for them. */
+  /** Returns the current set of OpenStage MCP tool names (catalog entries exposed to agents), so drivers bypass agent prompts for them. */
   tibumTools?: () => ReadonlySet<string>;
   /**
-   * The Skill folders the agent gets here (skills/library.ts `sessionSkills`): Tibum's own, the ones for every
+   * The Skill folders the agent gets here (skills/library.ts `sessionSkills`): OpenStage's own, the ones for every
    * project and the project's `.agents/skills`. A driver passes them as its agent takes Skills, copying what it must
    * into `staging`, a folder of its own made again each start.
    */
@@ -135,13 +140,24 @@ export interface StartOptions {
    * agent for this process only, the values through the environment, never its argument list.
    */
   mcp?: McpForAgent[];
-  /** The person's own instructions for every agent (`chat.instructions`), added after Tibum's (`withInstructions`). */
+  /** The person's own instructions for every agent (`chat.instructions`), added after OpenStage's (`withInstructions`). */
   instructions?: string;
-  /** Installed plugins with agent-usable commands, added to Tibum's instructions (`withInstructions`). */
+  /** Installed plugins with agent-usable commands, added to OpenStage's instructions (`withInstructions`). */
   plugins?: string;
+  /**
+   * A session that isn't a game chat (`Chats.consult`, such as the prompt optimizer): its whole instructions, in place
+   * of OpenStage's, with no OpenStage MCP server or `omg` allowance and, where the agent can, no tools at all. It
+   * only answers in text.
+   */
+  brief?: string;
 }
 
-/** Tibum's instructions (with installed plugins, if any) and the person's own after them, as the agent gets them. */
+/** The instructions a session starts with: its `brief`, else OpenStage's `base` with what `withInstructions` adds. */
+export function sessionInstructions(base: string, start: Pick<StartOptions, "instructions" | "plugins" | "brief">): string {
+  return start.brief ?? withInstructions(base, start);
+}
+
+/** OpenStage's instructions (with installed plugins, if any) and the person's own after them, as the agent gets them. */
 export function withInstructions(base: string, start: Pick<StartOptions, "instructions" | "plugins">): string {
   const engine = start.plugins?.trim() ? `${base}\n\n${start.plugins.trim()}` : base;
   return start.instructions?.trim() ? `${engine}\n\nThe person's own instructions for you:\n${start.instructions.trim()}` : engine;
@@ -164,6 +180,12 @@ export interface AgentDriver {
   steers?: boolean;
   /** It has a plan mode: a message with `plan` makes a turn that only plans, reported with the sink's `plan`. */
   plans?: boolean;
+  /**
+   * Whether its `model` (its default when absent) takes pictures and reads them: true only when that is known for the
+   * model as this agent runs it, false when known not to, undefined when nobody can say (a model behind a relay).
+   * OpenStage's visual inspection (`vision/`) never counts on an undefined one.
+   */
+  sees?(model?: string): boolean | undefined;
   /**
    * How it goes back in a conversation (`StartOptions.fork`), with the marks its sessions report: "through" a turn
    * (its mark is where the turn ended: Claude Code, Codex) or to "before" one (its mark is the person's message: Pi).
@@ -195,7 +217,7 @@ export interface AgentDriver {
   version?(): Promise<string | undefined>;
   /**
    * Whether its program is signed in (and which account/method, when reported), as the program itself says (no model
-   * request; its credential files are never read); undefined when it can't tell. Signed out, it still runs Tibum's
+   * request; its credential files are never read); undefined when it can't tell. Signed out, it still runs OpenStage's
    * models through the engine's gateway.
    */
   auth?(): Promise<AgentAuth | undefined>;
@@ -470,7 +492,7 @@ export class AgentProcess {
   }
 }
 
-/** An agent's to-do list as Tibum keeps it: each entry's text under `key`, its status as Claude Code, Codex and ACP say it. */
+/** An agent's to-do list as OpenStage keeps it: each entry's text under `key`, its status as Claude Code, Codex and ACP say it. */
 export function todoList(entries: unknown, key: string): ChatTodo[] {
   if (!Array.isArray(entries)) return [];
   return entries.flatMap((entry: Message): ChatTodo[] =>

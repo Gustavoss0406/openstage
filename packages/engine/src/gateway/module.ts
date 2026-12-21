@@ -1,4 +1,4 @@
-// The gateway to Tibum's model relay: agents on this computer send their
+// The gateway to OpenStage's model relay: agents on this computer send their
 // model requests to <engine>/gateway/v1/..., in any of the relay's formats (OpenAI's Chat Completions and Responses,
 // Anthropic's Messages), and the engine sends them on to the relay with the account's relay key, streaming the answer
 // back as it comes. The relay key is traded for the account's sign-in at the cloud (`POST /api/credential`), kept as a
@@ -201,14 +201,14 @@ export function ownModels(home: string | undefined, family: "anthropic" | "opena
   if (!home || readDisabledProviders(home).has(TIBUM_PROVIDER)) return [];
   return readSyncedModels(home)
     .filter((model) => (family === "anthropic" ? supportsAnthropic(model) : supportsOpenAIResponses(model)))
-    .map((model) => ({ id: `${OWN_MODEL_PREFIX}${model.id}`, title: model.id, description: "Tibum" }));
+    .map((model) => ({ id: `${OWN_MODEL_PREFIX}${model.id}`, title: model.id, description: "OpenStage" }));
 }
 
 /** The relay's address must be https, but for one on this computer (tests). */
 function relayBase(value: unknown): string {
-  if (typeof value !== "string" || !value.trim()) throw new EngineError("failed", "Tibum's cloud answered without a relay address.");
+  if (typeof value !== "string" || !value.trim()) throw new EngineError("failed", "OpenStage's cloud answered without a relay address.");
   const url = new URL(value.trim());
-  if (url.protocol !== "https:" && url.hostname !== "127.0.0.1" && url.hostname !== "localhost") throw new EngineError("failed", "Tibum's cloud gave a relay address that isn't https.");
+  if (url.protocol !== "https:" && url.hostname !== "127.0.0.1" && url.hostname !== "localhost") throw new EngineError("failed", "OpenStage's cloud gave a relay address that isn't https.");
   return url.href.replace(/\/+$/, "");
 }
 
@@ -227,17 +227,17 @@ function safeDashboardUrl(value: unknown): string | undefined {
 
 /** Validates a Stripe Checkout or Billing Portal URL returned by Cloud. */
 function stripePaymentUrl(value: unknown): string {
-  if (typeof value !== "string" || !value.trim()) throw new EngineError("failed", "Tibum's cloud answered without a billing link.");
+  if (typeof value !== "string" || !value.trim()) throw new EngineError("failed", "OpenStage's cloud answered without a billing link.");
   let url: URL;
   try {
     url = new URL(value.trim());
   } catch {
-    throw new EngineError("failed", "Tibum's cloud returned an invalid billing link.");
+    throw new EngineError("failed", "OpenStage's cloud returned an invalid billing link.");
   }
   const loopback = url.protocol === "http:" && (url.hostname === "127.0.0.1" || url.hostname === "localhost");
   const stripe = url.protocol === "https:" && (url.hostname === "checkout.stripe.com" || url.hostname === "billing.stripe.com");
   if ((!stripe && !loopback) || url.username || url.password) {
-    throw new EngineError("failed", "Tibum's cloud returned an untrusted billing link.");
+    throw new EngineError("failed", "OpenStage's cloud returned an untrusted billing link.");
   }
   return url.href;
 }
@@ -269,7 +269,7 @@ export function retryAfterHint(retryAfter: string | null | undefined): string {
 
 function rateLimitError(response: Response, body: { error?: { message?: string } | string; message?: string } | undefined, subject = "requests"): EngineError {
   const msg = cloudErrorMessage(body);
-  return new EngineError("unavailable", `Tibum's cloud is rate-limiting ${subject}${msg ? ` (${msg})` : ""}.${retryAfterHint(response.headers.get("retry-after"))}`, { retryable: true });
+  return new EngineError("unavailable", `OpenStage's cloud is rate-limiting ${subject}${msg ? ` (${msg})` : ""}.${retryAfterHint(response.headers.get("retry-after"))}`, { retryable: true });
 }
 
 function fetchFailure(cause: unknown, signal: AbortSignal | undefined, target: string): EngineError {
@@ -290,24 +290,24 @@ export function relayError(status: number, body: unknown, accountUrl = DEFAULT_A
   if (status === 402 || status === 403) {
     if (code === "subscription_required" || /active subscription is required|no active subscription/i.test(message)) {
       const plansUrl = `${accountUrl}/plans`;
-      return new EngineError("failed", `A Tibum subscription is required to use Tibum's models. View plans at ${plansUrl}.`, { next: plansUrl, retryable: false });
+      return new EngineError("failed", `An OpenStage subscription is required to use OpenStage's models. View plans at ${plansUrl}.`, { next: plansUrl, retryable: false });
     }
     if (code === "subscription_model_unavailable" || /is not included in your subscription/i.test(message)) {
       const plansUrl = `${accountUrl}/plans`;
-      const detail = message ? `${message.replace(/\.$/, "")}.` : "This model is not included in your current Tibum subscription.";
+      const detail = message ? `${message.replace(/\.$/, "")}.` : "This model is not included in your current OpenStage subscription.";
       return new EngineError("failed", `${detail} View plans at ${plansUrl}.`, { next: plansUrl, retryable: false });
     }
     if (status === 402 || code === "insufficient_user_quota" || /quota/i.test(`${type} ${code} ${message}`)) {
       const billingUrl = `${accountUrl}/billing`;
-      return new EngineError("failed", `Your Tibum subscription quota has run out. Manage your plan at ${billingUrl}.`, { next: billingUrl, retryable: false });
+      return new EngineError("failed", `Your OpenStage subscription quota has run out. Manage your plan at ${billingUrl}.`, { next: billingUrl, retryable: false });
     }
   }
   if (status === 429) {
     const detail = message ? ` (${message})` : "";
-    return new EngineError("unavailable", `Tibum's model relay is rate-limiting requests${detail}.${retryAfterHint(retryAfter)}`, { retryable: true });
+    return new EngineError("unavailable", `OpenStage's model relay is rate-limiting requests${detail}.${retryAfterHint(retryAfter)}`, { retryable: true });
   }
-  if (status === 401) return new EngineError("auth_required", "Tibum's model relay didn't take the account's key.", { next: "omg account login" });
-  return new EngineError(status >= 500 ? "unavailable" : "failed", `Tibum's model relay refused it (${status}${message ? `: ${message}` : ""}).`);
+  if (status === 401) return new EngineError("auth_required", "OpenStage's model relay didn't take the account's key.", { next: "omg account login" });
+  return new EngineError(status >= 500 ? "unavailable" : "failed", `OpenStage's model relay refused it (${status}${message ? `: ${message}` : ""}).`);
 }
 
 /** An error as both OpenAI's and Anthropic's clients read one. */
@@ -407,14 +407,14 @@ export class Gateway {
 
   #cloud(): string {
     const url = this.#config.get("cloud.url").value?.replace(/\/+$/, "");
-    if (!url) throw new EngineError("unavailable", "Tibum's cloud isn't set up on this engine.", { next: "omg config set cloud.url <url>", retryable: false });
+    if (!url) throw new EngineError("unavailable", "OpenStage's cloud isn't set up on this engine.", { next: "omg config set cloud.url <url>", retryable: false });
     return url;
   }
 
   #signedIn(): { cloud: string; user: string } {
     const cloud = this.#cloud();
     const user = this.#account.user();
-    if (!user) throw new EngineError("auth_required", "Using Tibum's models needs you signed in to Tibum.", { next: "omg account login" });
+    if (!user) throw new EngineError("auth_required", "Using OpenStage's models needs you signed in to OpenStage.", { next: "omg account login" });
     return { cloud, user: user.id };
   }
 
@@ -473,17 +473,17 @@ export class Gateway {
       response = await fetchWithTokenRetry(this.#account, send);
     } catch (cause) {
       if (cause instanceof EngineError) throw cause;
-      throw new EngineError("unavailable", `Couldn't reach Tibum's cloud (${cause instanceof Error ? cause.message : String(cause)}).`, { retryable: true });
+      throw new EngineError("unavailable", `Couldn't reach OpenStage's cloud (${cause instanceof Error ? cause.message : String(cause)}).`, { retryable: true });
     }
     const body = (await response.json().catch(() => undefined)) as { data?: { base_url?: unknown; api_key?: unknown; dashboard_url?: unknown }; error?: { message?: string } | string; message?: string } | undefined;
-    if (response.status === 401) throw new EngineError("auth_required", "Tibum's cloud didn't take the sign-in.", { next: "omg account login" });
+    if (response.status === 401) throw new EngineError("auth_required", "OpenStage's cloud didn't take the sign-in.", { next: "omg account login" });
     if (response.status === 429) throw rateLimitError(response, body);
     if (!response.ok) {
       const msg = cloudErrorMessage(body);
-      throw new EngineError("unavailable", `Tibum's cloud couldn't give a key for its models (${response.status}${msg ? `: ${msg}` : ""}).`, { retryable: true });
+      throw new EngineError("unavailable", `OpenStage's cloud couldn't give a key for its models (${response.status}${msg ? `: ${msg}` : ""}).`, { retryable: true });
     }
     const apiKey = body?.data?.api_key;
-    if (typeof apiKey !== "string" || !apiKey.trim()) throw new EngineError("failed", "Tibum's cloud answered without a key.");
+    if (typeof apiKey !== "string" || !apiKey.trim()) throw new EngineError("failed", "OpenStage's cloud answered without a key.");
     // Avoid writing back a stale relay key if the user signed out or switched accounts mid-flight.
     if (!this.#isCurrent(cloud, user, generation))
       throw new EngineError("auth_required", "Your sign-in has ended. Sign in again.", { next: "omg account login" });
@@ -496,7 +496,7 @@ export class Gateway {
     return credential;
   }
 
-  /** Whether there is an account to use Tibum's models with. */
+  /** Whether there is an account to use OpenStage's models with. */
   signedIn(): boolean {
     return Boolean(this.#account.user() && this.#config.get("cloud.url").value);
   }
@@ -518,28 +518,28 @@ export class Gateway {
       }
       return response;
     } catch (cause) {
-      throw fetchFailure(cause, signal, "Tibum's model relay");
+      throw fetchFailure(cause, signal, "OpenStage's model relay");
     }
   }
 
-  /** An unauthenticated request to Tibum's cloud (`<cloud><rest>`), e.g., public plan catalog. */
+  /** An unauthenticated request to OpenStage's cloud (`<cloud><rest>`), e.g., public plan catalog. */
   async cloudPublic(rest: string, init: RequestInit = {}, signal?: AbortSignal): Promise<Response> {
     const cloud = this.#cloud();
     try {
       return await this.#fetch(`${cloud}${rest}`, { ...init, ...(signal ? { signal } : {}) });
     } catch (cause) {
-      throw fetchFailure(cause, signal, "Tibum's cloud");
+      throw fetchFailure(cause, signal, "OpenStage's cloud");
     }
   }
 
-  /** A request to Tibum's cloud (`<cloud><rest>`) as the account signed in, retrying once with a refreshed token on 401. */
+  /** A request to OpenStage's cloud (`<cloud><rest>`) as the account signed in, retrying once with a refreshed token on 401. */
   async cloud(rest: string, init: RequestInit = {}, signal?: AbortSignal): Promise<Response> {
     const { cloud } = this.#signedIn();
     const send = (token: string) => this.#fetch(`${cloud}${rest}`, { ...init, headers: { ...(init.headers as Record<string, string>), authorization: `Bearer ${token}` }, ...(signal ? { signal } : {}) });
     try {
       return await fetchWithTokenRetry(this.#account, send, { signal });
     } catch (cause) {
-      throw fetchFailure(cause, signal, "Tibum's cloud");
+      throw fetchFailure(cause, signal, "OpenStage's cloud");
     }
   }
 
@@ -561,12 +561,12 @@ export class Gateway {
   async #fetchSubscription(cloud: string, user: string, generation: number): Promise<AccountSubscription> {
     const response = await this.cloud("/api/billing/subscription", {}, AbortSignal.timeout(CREDENTIAL_TIMEOUT_MS));
     const body = (await response.json().catch(() => undefined)) as { data?: AccountSubscription; error?: { message?: string } | string; message?: string } | undefined;
-    if (response.status === 401) throw new EngineError("auth_required", "Tibum's cloud didn't take the sign-in.", { next: "omg account login" });
-    if (response.status === 404) throw new EngineError("not_found", "This Tibum cloud does not expose subscription status.");
+    if (response.status === 401) throw new EngineError("auth_required", "OpenStage's cloud didn't take the sign-in.", { next: "omg account login" });
+    if (response.status === 404) throw new EngineError("not_found", "This OpenStage cloud does not expose subscription status.");
     if (response.status === 429) throw rateLimitError(response, body);
     if (!response.ok || !body?.data) {
       const msg = cloudErrorMessage(body);
-      throw new EngineError("unavailable", `Tibum's cloud couldn't read subscription status (${response.status}${msg ? `: ${msg}` : ""}).`, { retryable: true });
+      throw new EngineError("unavailable", `OpenStage's cloud couldn't read subscription status (${response.status}${msg ? `: ${msg}` : ""}).`, { retryable: true });
     }
     if (this.#isCurrent(cloud, user, generation)) this.rememberDashboardUrl(body.data.dashboard_url);
     return body.data;
@@ -593,16 +593,16 @@ export class Gateway {
   async #fetchQuotas(cloud: string, user: string, generation: number): Promise<CloudQuota[]> {
     const response = await this.cloud("/v1/me/quotas", {}, AbortSignal.timeout(QUOTAS_TIMEOUT_MS));
     const body = (await response.json().catch(() => undefined)) as { quotas?: unknown; error?: { message?: string } | string; message?: string } | undefined;
-    if (response.status === 401) throw new EngineError("auth_required", "Tibum's cloud didn't take the sign-in.", { next: "omg account login" });
+    if (response.status === 401) throw new EngineError("auth_required", "OpenStage's cloud didn't take the sign-in.", { next: "omg account login" });
     if (response.status === 402) {
       const billingUrl = `${this.accountUrl()}/billing`;
       const msg = cloudErrorMessage(body);
-      throw new EngineError("failed", msg ? `${msg.replace(/\.$/, "")}. Manage your plan at ${billingUrl}.` : `Your Tibum quota is unavailable. Manage your plan at ${billingUrl}.`, { next: billingUrl, retryable: false });
+      throw new EngineError("failed", msg ? `${msg.replace(/\.$/, "")}. Manage your plan at ${billingUrl}.` : `Your OpenStage quota is unavailable. Manage your plan at ${billingUrl}.`, { next: billingUrl, retryable: false });
     }
     if (response.status === 429) throw rateLimitError(response, body, "quota requests");
     if (!response.ok || !Array.isArray(body?.quotas)) {
       const msg = cloudErrorMessage(body);
-      throw new EngineError(response.status >= 500 ? "unavailable" : "failed", `Tibum's cloud couldn't read quotas (${response.status}${msg ? `: ${msg}` : ""}).`, { retryable: response.status >= 500 });
+      throw new EngineError(response.status >= 500 ? "unavailable" : "failed", `OpenStage's cloud couldn't read quotas (${response.status}${msg ? `: ${msg}` : ""}).`, { retryable: response.status >= 500 });
     }
     const quotas = body.quotas.filter((item): item is CloudQuota => Boolean(item && typeof item === "object"));
     if (this.#isCurrent(cloud, user, generation)) {
@@ -621,11 +621,11 @@ export class Gateway {
   async plans(signal?: AbortSignal): Promise<AccountPlan[]> {
     const response = await this.cloudPublic("/api/billing/plans", {}, signal);
     const body = (await response.json().catch(() => undefined)) as { data?: AccountPlan[]; error?: { message?: string } | string; message?: string } | undefined;
-    if (response.status === 404) throw new EngineError("not_found", "This Tibum cloud does not expose subscription plans.");
+    if (response.status === 404) throw new EngineError("not_found", "This OpenStage cloud does not expose subscription plans.");
     if (response.status === 429) throw rateLimitError(response, body);
     if (!response.ok || !Array.isArray(body?.data)) {
       const msg = cloudErrorMessage(body);
-      throw new EngineError("unavailable", `Tibum's cloud couldn't list plans (${response.status}${msg ? `: ${msg}` : ""}).`, { retryable: true });
+      throw new EngineError("unavailable", `OpenStage's cloud couldn't list plans (${response.status}${msg ? `: ${msg}` : ""}).`, { retryable: true });
     }
     return body.data;
   }
@@ -634,11 +634,11 @@ export class Gateway {
     const response = await this.cloud(pathname, init, signal);
     const body = (await response.json().catch(() => undefined)) as { data?: { url?: unknown }; error?: { message?: string } | string; message?: string } | undefined;
     const msg = cloudErrorMessage(body);
-    if (response.status === 401) throw new EngineError("auth_required", "Tibum's cloud didn't take the sign-in.", { next: "omg account login" });
+    if (response.status === 401) throw new EngineError("auth_required", "OpenStage's cloud didn't take the sign-in.", { next: "omg account login" });
     if (response.status === 400) throw new EngineError("invalid_input", msg ?? copy.badRequest);
     if (response.status === 429) throw rateLimitError(response, body);
     if (response.status === 503) throw new EngineError("unavailable", msg ?? copy.unavailable, { retryable: true });
-    if (!response.ok) throw new EngineError("unavailable", `Tibum's cloud couldn't ${copy.fallback} (${response.status}${msg ? `: ${msg}` : ""}).`, { retryable: true });
+    if (!response.ok) throw new EngineError("unavailable", `OpenStage's cloud couldn't ${copy.fallback} (${response.status}${msg ? `: ${msg}` : ""}).`, { retryable: true });
     return stripePaymentUrl(body?.data?.url);
   }
 
@@ -700,7 +700,7 @@ export class Gateway {
 
   /** Sends `<GATEWAY_PATH>/v1/<rest>` on to `<relay>/<rest>` with the relay's key, and its answer back. */
   async handle(request: IncomingMessage, response: ServerResponse, url: URL): Promise<void> {
-    if (!this.allows(request)) return sendError(response, 401, "authentication_error", "Use the Tibum engine's token as the API key.");
+    if (!this.allows(request)) return sendError(response, 401, "authentication_error", "Use the OpenStage engine's token as the API key.");
     const rest = gatewayRest(url.pathname);
     if (!rest) return sendError(response, 404, "not_found_error", `No route ${url.pathname}; the gateway is at ${GATEWAY_PATH}/v1/.`);
     const body = await readBody(request).catch(() => undefined);
@@ -728,12 +728,12 @@ export class Gateway {
     } catch (cause) {
       if (aborted.signal.aborted) return;
       if (cause instanceof EngineError) return sendError(response, cause.code === "auth_required" ? 401 : 503, cause.code === "auth_required" ? "authentication_error" : "api_error", cause.message + (cause.code === "auth_required" ? " Run `omg account login`." : ""));
-      return sendError(response, 502, "api_error", `Couldn't reach Tibum's model relay (${cause instanceof Error ? cause.message : String(cause)}).`);
+      return sendError(response, 502, "api_error", `Couldn't reach OpenStage's model relay (${cause instanceof Error ? cause.message : String(cause)}).`);
     }
     // Post-retry 401: even a freshly traded relay key was refused.
     if (upstream.status === 401) {
       await upstream.body?.cancel().catch(() => {});
-      return sendError(response, 401, "authentication_error", "Tibum's model relay didn't take the account's key. Run `omg account login`.");
+      return sendError(response, 401, "authentication_error", "OpenStage's model relay didn't take the account's key. Run `omg account login`.");
     }
     // Subscription required, model not in plan, or monthly quota exhausted: surface an actionable message to every agent.
     if (upstream.status === 402 || upstream.status === 403) {
@@ -808,7 +808,7 @@ export class Gateway {
     setPiProvider(
       home,
       TIBUM_PROVIDER,
-      synced?.length ? { name: "Tibum", baseUrl: `${engineUrl}${GATEWAY_PATH}/v1`, api: "openai-completions", apiKey: `$${GATEWAY_KEY_VARIABLE}`, models: synced.map((model) => ({ id: model.id })) } : undefined,
+      synced?.length ? { name: "OpenStage", baseUrl: `${engineUrl}${GATEWAY_PATH}/v1`, api: "openai-completions", apiKey: `$${GATEWAY_KEY_VARIABLE}`, models: synced.map((model) => ({ id: model.id })) } : undefined,
     );
     return changed(hadForgotten);
   }
@@ -839,7 +839,7 @@ export class Gateway {
   async #list(credential: Credential, generation: number): Promise<RelayModel[]> {
     const read = async (held: Credential) =>
       this.#fetch(`${held.baseUrl}/models`, { headers: { authorization: `Bearer ${held.apiKey}` }, signal: AbortSignal.timeout(CREDENTIAL_TIMEOUT_MS) }).catch((cause: unknown) => {
-        throw new EngineError("unavailable", `Couldn't reach Tibum's model relay (${cause instanceof Error ? cause.message : String(cause)}).`, { retryable: true });
+        throw new EngineError("unavailable", `Couldn't reach OpenStage's model relay (${cause instanceof Error ? cause.message : String(cause)}).`, { retryable: true });
       });
     let held = credential;
     let response = await read(held);
@@ -852,8 +852,8 @@ export class Gateway {
     if (response.status === 401 || response.status === 402 || response.status === 403 || response.status === 429) {
       throw relayError(response.status, body, this.accountUrl(), response.headers.get("retry-after"));
     }
-    if (!response.ok) throw new EngineError("unavailable", `Tibum's model relay answered ${response.status} for its models.`, { retryable: true });
-    if (!Array.isArray(body?.data)) throw new EngineError("failed", "Tibum's model relay answered without a model list.");
+    if (!response.ok) throw new EngineError("unavailable", `OpenStage's model relay answered ${response.status} for its models.`, { retryable: true });
+    if (!Array.isArray(body?.data)) throw new EngineError("failed", "OpenStage's model relay answered without a model list.");
     const seen = new Set<string>();
     const models = body.data.flatMap((item: { id?: unknown; owned_by?: unknown; supported_endpoint_types?: unknown }): RelayModel[] => {
       if (typeof item?.id !== "string" || !item.id.trim() || seen.has(item.id)) return [];
@@ -923,7 +923,7 @@ function subscriptionFingerprint(userId: string | undefined, sub: AccountSubscri
 
 export interface GatewayEntryOptions {
   openBrowser: (url: string) => boolean;
-  /** Re-syncs Pi and Tibum media entries after a subscription change or explicit refresh. */
+  /** Re-syncs Pi and OpenStage media entries after a subscription change or explicit refresh. */
   refreshModels: () => Promise<void>;
 }
 
@@ -959,12 +959,12 @@ export function gatewayEntries(gateway: Gateway, engineUrl: () => string, option
     defineEntry({
       name: "account_subscription",
       command: ["account", "subscription"],
-      summary: "Show your Tibum subscription plan and included monthly quota",
-      description: "Shows your active Tibum subscription plan, renewal date, and monthly included usage. Pass --refresh after subscribing or changing plans to immediately refresh available Tibum models.",
+      summary: "Show your OpenStage subscription plan and included monthly quota",
+      description: "Shows your active OpenStage subscription plan, renewal date, and monthly included usage. Pass --refresh after subscribing or changing plans to immediately refresh available OpenStage models.",
       risk: "read",
       scope: "global",
       input: Type.Object({
-        refresh: Type.Optional(Type.Boolean({ description: "Refresh available Tibum models from the relay too" })),
+        refresh: Type.Optional(Type.Boolean({ description: "Refresh available OpenStage models from the relay too" })),
       }),
       async run(input, context) {
         const subscription = await gateway.subscription(context.signal);
@@ -985,8 +985,8 @@ export function gatewayEntries(gateway: Gateway, engineUrl: () => string, option
       name: "account_plans",
       command: ["account", "plans"],
       agents: false,
-      summary: "List available Tibum subscription plans",
-      description: "Shows the monthly Tibum subscription plans, included usage quotas, and included models with their multipliers.",
+      summary: "List available OpenStage subscription plans",
+      description: "Shows the monthly OpenStage subscription plans, included usage quotas, and included models with their multipliers.",
       risk: "read",
       scope: "global",
       input: Type.Object({}),
@@ -1015,7 +1015,7 @@ export function gatewayEntries(gateway: Gateway, engineUrl: () => string, option
       name: "account_checkout",
       command: ["account", "checkout"],
       agents: false,
-      summary: "Start Stripe Checkout for a Tibum subscription plan",
+      summary: "Start Stripe Checkout for an OpenStage subscription plan",
       description: "Creates a Stripe Checkout link for the chosen plan (see `omg account plans`) and opens it in your browser.",
       risk: "write",
       scope: "global",
@@ -1037,7 +1037,7 @@ export function gatewayEntries(gateway: Gateway, engineUrl: () => string, option
       name: "account_billing",
       command: ["account", "billing"],
       agents: false,
-      summary: "Open Stripe billing management for your Tibum subscription",
+      summary: "Open Stripe billing management for your OpenStage subscription",
       description: "Creates a Stripe Customer Portal link to manage your payment method, invoices, or cancellation, and opens it in your browser.",
       risk: "write",
       scope: "global",
@@ -1056,13 +1056,13 @@ export function gatewayEntries(gateway: Gateway, engineUrl: () => string, option
     defineEntry({
       name: "account_usage",
       command: ["account", "usage"],
-      summary: "Show your Tibum subscription quota and last 30 days of usage",
-      description: "Your Tibum subscription quota, what Tibum's models used in the last 30 days, recent requests (20 a page), and daily free 3D quotas.",
+      summary: "Show your OpenStage subscription quota and last 30 days of usage",
+      description: "Your OpenStage subscription quota, what OpenStage's models used in the last 30 days, recent requests (20 a page), and daily free 3D quotas.",
       risk: "read",
       scope: "global",
       input: Type.Object({
         page: Type.Optional(Type.Integer({ minimum: 1, maximum: 10_000, description: "Which page of requests" })),
-        refresh: Type.Optional(Type.Boolean({ description: "Refresh available Tibum models from the relay too" })),
+        refresh: Type.Optional(Type.Boolean({ description: "Refresh available OpenStage models from the relay too" })),
       }),
       async run(input, context) {
         const page = input.page ?? 1;
@@ -1088,11 +1088,11 @@ export function gatewayEntries(gateway: Gateway, engineUrl: () => string, option
               message?: string;
             }
           | undefined;
-        if (response.status === 401) throw new EngineError("auth_required", "Tibum's cloud didn't take the sign-in.", { next: "omg account login" });
+        if (response.status === 401) throw new EngineError("auth_required", "OpenStage's cloud didn't take the sign-in.", { next: "omg account login" });
         if (response.status === 429) throw rateLimitError(response, body, "usage requests");
         if (!response.ok || !body?.data?.summary) {
           const msg = cloudErrorMessage(body);
-          throw new EngineError("unavailable", `Tibum's cloud couldn't say the usage (${response.status}${msg ? `: ${msg}` : ""}).`);
+          throw new EngineError("unavailable", `OpenStage's cloud couldn't say the usage (${response.status}${msg ? `: ${msg}` : ""}).`);
         }
         await maybeSyncFor(subscription, Boolean(input.refresh));
         const { summary, pagination = { page, total: 0, total_pages: 1 } } = body.data;
@@ -1140,8 +1140,8 @@ export function gatewayEntries(gateway: Gateway, engineUrl: () => string, option
       name: "gateway_status",
       command: ["gateway"],
       agents: false,
-      summary: "Whether this engine's gateway to Tibum's models works, and which models it has",
-      description: `Agents on this computer reach Tibum's models, included in your Tibum subscription, at <engine>${GATEWAY_PATH}/v1 with the engine's token as the API key; the engine adds the account's key. Needs you signed in to Tibum.`,
+      summary: "Whether this engine's gateway to OpenStage's models works, and which models it has",
+      description: `Agents on this computer reach OpenStage's models, included in your OpenStage subscription, at <engine>${GATEWAY_PATH}/v1 with the engine's token as the API key; the engine adds the account's key. Needs you signed in to OpenStage.`,
       risk: "read",
       scope: "global",
       input: Type.Object({
@@ -1155,7 +1155,7 @@ export function gatewayEntries(gateway: Gateway, engineUrl: () => string, option
         const address = `${engineUrl()}${GATEWAY_PATH}/v1`;
         const models = await gateway.models(context.signal);
         return {
-          text: [`Tibum's models at ${address}:`, ...(models.length ? models.map((model) => `  ${model.id}`) : ["  (none for this account)"])].join("\n"),
+          text: [`OpenStage's models at ${address}:`, ...(models.length ? models.map((model) => `  ${model.id}`) : ["  (none for this account)"])].join("\n"),
           // `chat`: the ones an agent can talk to (`omg claude` and `omg codex` pick from them).
           data: {
             url: address,

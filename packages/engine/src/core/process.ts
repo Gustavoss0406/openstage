@@ -251,27 +251,30 @@ export function tarFailure(result: { error?: Error; status: number | null; signa
 }
 
 /**
- * Safely extracts a `.tar.gz` archive into `out`: validates entry types (files and directories only; no symlinks,
- * hardlinks, or special files), rejects absolute or `..` paths, enforces entry and unpacked-size limits, and verifies
- * that every extracted path resolves inside `out`.
+ * Safely extracts a `.tar.gz` archive (or, with `zip`, a .zip: tar reads both) into `out`: validates entry types
+ * (files and directories only; no hardlinks or special files, and symlinks only with `siblingLinks`, each to a file
+ * beside it, as shared libraries' version names are), rejects absolute or `..` paths, enforces entry and unpacked-size
+ * limits, and verifies that every extracted path resolves inside `out`.
  */
 export async function extractTarGz(
   archive: string,
   out: string,
-  options: { label?: string; maxEntries?: number; maxBytes?: number } = {},
+  options: { label?: string; maxEntries?: number; maxBytes?: number; zip?: boolean; siblingLinks?: boolean } = {},
 ): Promise<void> {
   const label = options.label ?? "The archive";
   const maxEntries = options.maxEntries ?? 10_000;
   const maxBytes = options.maxBytes ?? 250 * 1024 * 1024;
   const archiveArg = tarPath(out, archive);
-  const listed = spawnSync(TAR, ["-tvzf", archiveArg], { cwd: out, encoding: "utf8", windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
+  const gz = options.zip ? "" : "z";
+  const listed = spawnSync(TAR, [`-tv${gz}f`, archiveArg], { cwd: out, encoding: "utf8", windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
   if (listed.status !== 0) throw new EngineError("invalid_input", `${label} didn't unpack: ${tarFailure(listed)}`);
   const lines = listed.stdout.split(/\r?\n/).filter((line) => line.trim().length > 0);
   if (lines.length > maxEntries) throw new EngineError("invalid_input", `${label} has more than ${maxEntries} entries`);
   for (const line of lines) {
-    if (!/^[-d]/.test(line)) throw new EngineError("invalid_input", `${label} contains a link or special file, which isn't allowed`);
+    const sibling = options.siblingLinks && line.startsWith("l") && /\s->\s[^\\/]+$/.test(line) && !/\s->\s\.\.?$/.test(line);
+    if (!/^[-d]/.test(line) && !sibling) throw new EngineError("invalid_input", `${label} contains a link or special file, which isn't allowed`);
   }
-  const names = spawnSync(TAR, ["-tzf", archiveArg], { cwd: out, encoding: "utf8", windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
+  const names = spawnSync(TAR, [`-t${gz}f`, archiveArg], { cwd: out, encoding: "utf8", windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
   if (names.status !== 0) throw new EngineError("invalid_input", `${label} didn't unpack: ${tarFailure(names)}`);
   const nameLines = names.stdout.split(/\r?\n/).filter((line) => line.length > 0);
   if (nameLines.length !== lines.length) throw new EngineError("invalid_input", `${label} contains an unsafe path`);
@@ -280,7 +283,7 @@ export async function extractTarGz(
     if (clean.startsWith("/") || /^[A-Za-z]:/.test(clean) || clean.split(/[\\/]/).includes(".."))
       throw new EngineError("invalid_input", `${label} contains an unsafe path (${raw})`);
   }
-  const result = spawnSync(TAR, ["-xzf", archiveArg], { cwd: out, encoding: "utf8", windowsHide: true });
+  const result = spawnSync(TAR, [`-x${gz}f`, archiveArg], { cwd: out, encoding: "utf8", windowsHide: true });
   if (result.status !== 0) throw new EngineError("invalid_input", `${label} didn't unpack: ${tarFailure(result)}`);
   const realOut = await realpath(out);
   const realPrefix = `${realOut}${path.sep}`;
@@ -290,10 +293,17 @@ export async function extractTarGz(
     for (const item of await readdir(dir, { withFileTypes: true })) {
       const full = path.join(dir, item.name);
       const info = await lstat(full);
-      if (info.isSymbolicLink() || (!info.isFile() && !info.isDirectory()))
+      const link = info.isSymbolicLink();
+      if ((link && !options.siblingLinks) || (!link && !info.isFile() && !info.isDirectory()))
         throw new EngineError("invalid_input", `${label} contains a symlink or special file, which isn't allowed`);
-      const resolved = await realpath(full);
-      if (!resolved.startsWith(realPrefix)) throw new EngineError("invalid_input", `${label} escapes its extraction folder`);
+      const resolved = await realpath(full).catch(() => undefined);
+      if (!resolved?.startsWith(realPrefix)) throw new EngineError("invalid_input", `${label} escapes its extraction folder`);
+      if (link) {
+        if (path.dirname(resolved) !== (await realpath(path.dirname(full))) || !(await lstat(resolved)).isFile())
+          throw new EngineError("invalid_input", `${label} has a link to something other than a file beside it`);
+        totalEntries++;
+        continue;
+      }
       totalEntries++;
       if (totalEntries > maxEntries) throw new EngineError("invalid_input", `${label} has more than ${maxEntries} entries`);
       if (info.isDirectory()) await walk(full);

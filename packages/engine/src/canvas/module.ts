@@ -60,7 +60,7 @@ async function readJson(file: string): Promise<unknown> {
 /** More of a document than a board shows. */
 const MAX_DOCUMENT = 200_000;
 
-/** Reads a project's canvas as Tibum wrote it; what can't be read goes into `issues`. */
+/** Reads a project's canvas as OpenStage wrote it; what can't be read goes into `issues`. */
 export async function readCanvas(root: string, boardId?: string): Promise<CanvasBoardData> {
   const issues: string[] = [];
   const data: CanvasBoardData = { boards: [], assets: {}, runs: {}, versions: {}, documents: {}, tables: {}, files: {}, issues };
@@ -73,7 +73,7 @@ export async function readCanvas(root: string, boardId?: string): Promise<Canvas
     issues.push(`.tibum/canvas/index.json can't be read (${index instanceof Error ? index.message : "not a canvas index"}).`);
     return data;
   }
-  if (typeof index.version === "number" && index.version > 1) issues.push(`.tibum/canvas/index.json is version ${index.version}, from a newer Tibum; some of it may be missing here.`);
+  if (typeof index.version === "number" && index.version > 1) issues.push(`.tibum/canvas/index.json is version ${index.version}, from a newer OpenStage; some of it may be missing here.`);
   data.boards = index.boards.filter((board): board is Json => isObject(board) && typeof board.id === "string").map((board) => ({ id: board.id as string, name: typeof board.name === "string" ? board.name : "Untitled" }));
   const chosen = boardId ? data.boards.find((board) => board.id === boardId) : data.boards[0];
   if (!chosen) {
@@ -86,7 +86,7 @@ export async function readCanvas(root: string, boardId?: string): Promise<Canvas
   if (board === undefined) data.board = { ...chosen, nodes: [], edges: [] };
   else if (board instanceof Error || !isObject(board) || !Array.isArray(board.nodes)) issues.push(`${file} can't be read (${board instanceof Error ? board.message : "not a board"}).`);
   else {
-    if (typeof board.version === "number" && board.version > 2) issues.push(`${file} is version ${board.version}, from a newer Tibum; some of it may be missing here.`);
+    if (typeof board.version === "number" && board.version > 2) issues.push(`${file} is version ${board.version}, from a newer OpenStage; some of it may be missing here.`);
     const nodes = board.nodes.filter((node): node is Json => isObject(node) && typeof node.id === "string" && typeof node.type === "string");
     data.board = {
       ...chosen,
@@ -354,7 +354,7 @@ class CanvasWatch {
     let watcher: FSWatcher;
     try {
       // The whole project, filtered: the canvas folder may not exist yet, and `.tibum/jobs` lives elsewhere.
-      // Tibum writes `<file>.<uuid>.tmp` and renames it, which reports the file itself.
+      // OpenStage writes `<file>.<uuid>.tmp` and renames it, which reports the file itself.
       const edited = editedSince(root);
       watcher = watch(root, { recursive: true }, (event, name) => name && CANVAS_FILES.test(name) && !name.endsWith(".tmp") && edited(event, name) && this.#changed(root, name));
     } catch (cause) {

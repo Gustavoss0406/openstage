@@ -72,7 +72,7 @@ async function writeAtomic(file: string, text: string): Promise<void> {
 }
 const writeJson = (file: string, value: unknown) => writeAtomic(file, `${JSON.stringify(value, null, 2)}\n`);
 
-/** Where a project's canvas is: Tibum's, beside its other files in .tibum, apart from the game's. */
+/** Where a project's canvas is: OpenStage's, beside its other files in .tibum, apart from the game's. */
 export const CANVAS_FOLDER = path.join(".tibum", "canvas");
 
 const indexFile = (root: string) => path.join(root, CANVAS_FOLDER, "index.json");
@@ -103,13 +103,13 @@ export async function ensureIndex(root: string): Promise<CanvasIndex> {
 
 const emptyBoard = (id: string): Board => ({ id, version: 2, viewport: { width: 1280, height: 720 }, nodes: [], edges: [] });
 
-/** The most boards a canvas holds, as Tibum's. */
+/** The most boards a canvas holds, as OpenStage's. */
 export const MAX_BOARDS = 100;
 
 export type BoardChange = { add: string } | { board: string; rename: string } | { board: string; move: "up" | "down" } | { board: string; remove: true };
 
 /**
- * Adds, renames, moves or removes a board as Tibum's app does: an empty name is "Untitled", there are at most
+ * Adds, renames, moves or removes a board as OpenStage's app does: an empty name is "Untitled", there are at most
  * MAX_BOARDS and always one, and a removed board's documents, tables and files stay. Call inside the canvas lock.
  * Returns the board changed (or added) and the index after.
  */
@@ -153,7 +153,7 @@ export async function readBoard(root: string, id: string): Promise<Board> {
   const value = (await readJson(boardFile(root, id))) as Board | undefined;
   if (value === undefined) return { id, version: 2, viewport: { width: 1280, height: 720 }, nodes: [], edges: [] };
   if (typeof value !== "object" || !Array.isArray(value.nodes)) throw new EngineError("conflict", `.tibum/canvas/boards/${id}.json isn't a board.`);
-  if (value.version !== 2) throw new EngineError("conflict", `.tibum/canvas/boards/${id}.json is from another version of Tibum, so it was left as it is.`);
+  if (value.version !== 2) throw new EngineError("conflict", `.tibum/canvas/boards/${id}.json is from another version of OpenStage, so it was left as it is.`);
   return { ...value, edges: Array.isArray(value.edges) ? value.edges : [] };
 }
 
@@ -194,7 +194,7 @@ export async function readAssets(root: string): Promise<Record<string, Asset>> {
   const value = (await readJson(assetsFile(root))) as { version?: number; assets?: Record<string, Asset> } | undefined;
   if (value === undefined) return {};
   if (value.version === 2 && typeof value.assets === "object" && value.assets) return value.assets;
-  throw new EngineError("conflict", ".tibum/assets.json is from another version of Tibum or damaged, so it was left as it is.");
+  throw new EngineError("conflict", ".tibum/assets.json is from another version of OpenStage or damaged, so it was left as it is.");
 }
 
 /** Records a project file (project-relative) and returns its id; a file already recorded keeps its id, name, and non-generic provenance. */

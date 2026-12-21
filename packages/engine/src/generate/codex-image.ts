@@ -146,7 +146,7 @@ async function generate(command: string[], prompt: string, images: string[], sig
   });
   done.catch(() => {});
   try {
-    await Promise.race([server.request("initialize", { clientInfo: { name: "tibum", title: "Tibum", version: "0.1.0" }, capabilities: { experimentalApi: true } }), done]);
+    await Promise.race([server.request("initialize", { clientInfo: { name: "tibum", title: "OpenStage", version: "0.1.0" }, capabilities: { experimentalApi: true } }), done]);
     server.notify("initialized");
     const read = (await Promise.race([server.request("config/read", { cwd: folder }), done])) as Message;
     const started = await Promise.race([

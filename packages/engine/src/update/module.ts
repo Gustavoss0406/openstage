@@ -24,7 +24,7 @@ import { readStored, writeStored } from "../core/stored.ts";
 import { verifyMinisignFile } from "./minisign.ts";
 import type { UpdateChangedEvent } from "@omg/protocol";
 
-/** Where packages come from without update.url: Tibum's mirror, then the latest GitHub release if it can't be reached. */
+/** Where packages come from without update.url: OpenStage's mirror, then the latest GitHub release if it can't be reached. */
 export const DEFAULT_DOWNLOADS = ["https://updates.tibum.app/desktop/omg/latest", "https://github.com/tibumhq/tibum/releases/latest/download"];
 const EXE = process.platform === "win32" ? ".exe" : "";
 const UPDATE_PREFIX = ".omg-update-";
@@ -735,7 +735,7 @@ export function updateEntries(options: {
     agents: false,
     localOnly: true,
     summary: "Update omg to the newest version",
-    description: `Downloads the newest package for this computer from where install.sh does (the update.url setting; Tibum's mirror, else the latest GitHub release, by default), checks its SHA-256 and puts it in place of this one once nothing else is running (it waits for chats and generations to finish); the engine then starts again with it. --download only downloads it, to put in place later. --check only says whether there is one. Your games and settings stay as they are.`,
+    description: `Downloads the newest package for this computer from where install.sh does (the update.url setting; OpenStage's mirror, else the latest GitHub release, by default), checks its SHA-256 and puts it in place of this one once nothing else is running (it waits for chats and generations to finish); the engine then starts again with it. --download only downloads it, to put in place later. --check only says whether there is one. Your games and settings stay as they are.`,
     risk: "write",
     scope: "global",
     input: Type.Object({
@@ -764,7 +764,7 @@ export function updateEntries(options: {
         return { text, data: { current, latest, available: later, installed: Boolean(root), ...(staged ? { downloaded: staged.version } : {}) } };
       }
       if (!root) throw new EngineError("invalid_input", `omg ${latest} is available, but this engine runs from the source repository; update that with git, or install the package with install.sh.`);
-      if (installing) throw new EngineError("conflict", "Tibum is already being updated.");
+      if (installing) throw new EngineError("conflict", "OpenStage is already being updated.");
       installing = true;
       try {
         await stopAutoDownload();
@@ -798,7 +798,7 @@ export function updateEntries(options: {
           await new Promise((resolve) => setTimeout(resolve, 1000));
           context.signal.throwIfAborted();
         }
-        options.hold(`Tibum is updating to ${latest} and starts again in a moment.`);
+        options.hold(`OpenStage is updating to ${latest} and starts again in a moment.`);
         context.progress(`Installing omg ${latest}`);
         let version: string;
         const managedBySetup = bySetup(root);

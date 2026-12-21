@@ -124,18 +124,40 @@ export async function libraryFile(spec: string): Promise<string | undefined> {
   return (await packageFile(spec)) ?? (await vendoredCopy(spec));
 }
 
+/**
+ * The library files of `template` as project path → file here. All are found before anything is copied, so a missing
+ * one leaves nothing half made. A packaged engine has no node_modules: its own templates carry the libraries, which a
+ * plugin's template can share.
+ */
+async function librariesOf(template: Template): Promise<[string, string][]> {
+  const libraries: [string, string][] = [];
+  for (const [target, spec] of Object.entries(template.vendor)) {
+    const carried = path.join(template.folder, target);
+    const source = (await exists(carried)) ? carried : await libraryFile(spec);
+    if (!source) throw new EngineError("unavailable", `The ${template.name} template needs ${spec}, which this installation doesn't have.`);
+    libraries.push([target, source]);
+  }
+  return libraries;
+}
+
+/** Copies only the template's library files into the project at `root`, none of its game; gives their paths there. */
+export async function copyLibrary(template: Template, root: string): Promise<string[]> {
+  const libraries = await librariesOf(template);
+  for (const [target, source] of libraries) {
+    await mkdir(path.dirname(path.join(root, target)), { recursive: true });
+    await copyFile(source, path.join(root, target));
+  }
+  return libraries.map(([target]) => target);
+}
+
 /** Copies the template into `root` (which exists and is empty), libraries included. */
 export async function copyTemplate(template: Template, root: string): Promise<void> {
+  const libraries = await librariesOf(template);
   // Links are left out: one in a plugin's template could point anywhere on this computer.
   await cp(template.folder, root, { recursive: true, filter: async (source) => source !== path.join(template.folder, "template.json") && !(await lstat(source)).isSymbolicLink() });
-  for (const [target, spec] of Object.entries(template.vendor)) {
-    const destination = path.join(root, target);
-    if (await exists(destination)) continue;
-    // A packaged engine has no node_modules: its own templates carry the libraries, which a plugin's template can share.
-    const source = await libraryFile(spec);
-    if (!source) throw new EngineError("unavailable", `The ${template.name} template needs ${spec}, which this installation doesn't have.`);
-    await mkdir(path.dirname(destination), { recursive: true });
-    await copyFile(source, destination);
+  for (const [target, source] of libraries) {
+    await mkdir(path.dirname(path.join(root, target)), { recursive: true });
+    await copyFile(source, path.join(root, target));
   }
   const gitignore = path.join(root, ".gitignore");
   if (!(await exists(gitignore))) await writeFile(gitignore, DEFAULT_GITIGNORE);

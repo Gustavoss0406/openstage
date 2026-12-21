@@ -1,5 +1,5 @@
 // The script the preview puts in each page of the game the project has (not a plugin's build, nor a playtest), for the
-// web UI showing it: as Tibum's preview bridge (preview-proxy.ts), the next click picks an element for the chat
+// web UI showing it: as OpenStage's preview bridge (preview-proxy.ts), the next click picks an element for the chat
 // when asked, instead of reaching the game, and goes to the page that asked by postMessage. The game's uncaught
 // errors go there too. And it records the game
 // while the person plays, when asked: the largest canvas and the game's Web Audio, a

@@ -1,7 +1,7 @@
-// `omg multiplayer setup`: Tibum's multiplayer rooms in a game, as the Tibum app's multiplayer_setup did. It
+// `omg multiplayer setup`: OpenStage's multiplayer rooms in a game, as the OpenStage app's multiplayer_setup did. It
 // adds the SDK (as `omg sdk setup`) with its room client, and writes the game's local deployment into manifest.json
 // as `multiplayer`: which rules, how many seats, how players join. The preview registers it with the game service on
-// this computer and points it there (preview/game-service.ts); sharing registers it with Tibum's.
+// this computer and points it there (preview/game-service.ts); sharing registers it with OpenStage's.
 //
 // Unlike the app, nothing else is written: the app kept a second copy in multiplayer.json because publishing
 // rewrote manifest.json; Next only changes the uploaded copy. And the port in the file needn't be right: the preview
@@ -21,7 +21,7 @@ import { gameSdkSetup, packageFile, places } from "./sdk.ts";
 
 const BUILT_IN = ["gomoku", "stones", "arena", "roam"] as const;
 type Rules = (typeof BUILT_IN)[number] | "custom" | "owner";
-/** Generated games stay small until larger rooms have rules and load tests, as in Tibum. */
+/** Generated games stay small until larger rooms have rules and load tests, as in OpenStage. */
 const MIN_CLIENTS = 2;
 const MAX_CLIENTS = 8;
 const DEFAULT_CLIENTS = 4;
@@ -102,7 +102,7 @@ export async function localDeployment(root: string, rules: Rules, options: { pla
     adapterId: lockstep ? LOCKSTEP_ADAPTER_ID : rules === "owner" ? OWNER_ADAPTER_ID : rules === "custom" ? HOST_ADAPTER_ID : rules,
     ...(tickMs === undefined ? {} : { tickMs }),
   };
-  if (!isMultiplayerManifestConfig(config, { allowLocalhost: true })) throw new EngineError("failed", "The deployment came out invalid; this is a bug in Tibum.");
+  if (!isMultiplayerManifestConfig(config, { allowLocalhost: true })) throw new EngineError("failed", "The deployment came out invalid; this is a bug in OpenStage.");
   return { config, ...(rulesFile ? { rulesFile } : {}) };
 }
 
@@ -110,7 +110,7 @@ export const multiplayerSetup = defineEntry({
   name: "multiplayer_setup",
   command: ["multiplayer", "setup"],
   summary: "Make the game multiplayer: online rooms with built-in rules, the game's own, or none",
-  description: `Adds the game SDK (as \`omg sdk setup\`) with its room client, and writes the game's room settings into manifest.json ("multiplayer"). The preview and playtests run the rooms on this computer; \`omg share publish\` registers them with Tibum's game service. Rules: ${Object.entries(RULES_HELP)
+  description: `Adds the game SDK (as \`omg sdk setup\`) with its room client, and writes the game's room settings into manifest.json ("multiplayer"). The preview and playtests run the rooms on this computer; \`omg share publish\` registers them with OpenStage's game service. Rules: ${Object.entries(RULES_HELP)
     .map(([name, help]) => `${name} (${help})`)
     .join("; ")}. Run it again after changing server/rules.ts between turn-based and realtime, or for another room size.`,
   risk: "write",

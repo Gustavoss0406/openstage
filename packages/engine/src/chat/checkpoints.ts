@@ -4,7 +4,7 @@
 // their record (.tibum/assets.json) and the pictures sent in chats (.tibum/chats/<id>/files), and again after it; contents are kept once each, by their SHA-256, in
 // .tibum/checkpoints/objects/ (large ones as clones, where the disk can make them), and a turn's two lists in
 // .tibum/checkpoints/<id>.json. Undoing puts back what the turn changed, but only files still as the turn left
-// them: one edited since is a conflict, and the person chooses to keep it or overwrite it. Tibum keeps a git-like
+// them: one edited since is a conflict, and the person chooses to keep it or overwrite it. OpenStage keeps a git-like
 // store of about 4,000 lines for this; this is the part people use.
 import { createHash, randomBytes } from "node:crypto";
 import { execFile } from "node:child_process";

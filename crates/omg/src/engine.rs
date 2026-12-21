@@ -73,7 +73,7 @@ fn connect_with(home: &Path, start: bool, timeout: Duration, mut start_engine: i
     // In a chat the engine that runs it is up: not reaching it means the agent's sandbox blocks it, and an engine
     // started in there would be a stray one.
     if env::var_os("OMG_CHAT").is_some_and(|chat| !chat.is_empty()) {
-        return Err(CliError::new(Exit::Unavailable, "Tibum can't be reached from this sandbox.").next("the tibum MCP tools in this chat"));
+        return Err(CliError::new(Exit::Unavailable, "OpenStage can't be reached from this sandbox.").next("the tibum MCP tools in this chat"));
     }
     let mut child = Some(start_engine()?);
     let mut respawns = 0u32;

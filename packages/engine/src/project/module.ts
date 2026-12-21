@@ -1,6 +1,7 @@
 // Projects: a folder with tibum.json. `omg init` marks one, `omg new` makes
 // a small playable start. The engine owns both; the old app learns of a
 // project when a bridged command first needs it.
+import { checkCompliance, complianceText } from "./compliance.ts";
 import { createReadStream, existsSync } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
@@ -19,7 +20,7 @@ import { fileEntries, insideProjectFile } from "./edit.ts";
 import { gitEntries } from "./git.ts";
 import { UPLOADS } from "../core/server.ts";
 import { DAY_MS, exportProject, forgetUploads, startFrom } from "./archive.ts";
-import { copyExample, coverOf, DEFAULT_EXAMPLES_URL, exampleCatalog, settleExample } from "./examples.ts";
+import { copyExample, exampleDownloaded, examplesSourceAnswers, coverOf, DEFAULT_EXAMPLES_URL, exampleCatalog, settleExample } from "./examples.ts";
 import { changeSettings, chosenCover, chosenDesign, chosenIcon, chosenSymbol, chosenTitle, COVER_IMAGE, findProject, MAX_PROJECT_TITLE, normalizeProjectTitle, PROJECT_FILE, PROJECT_FILE_TEXT, projectFileText, projectRoot } from "./paths.ts";
 import { PLUGIN_NAME, wordsIn } from "../plugins/manifest.ts";
 import { knownPluginNames } from "../chat/agents.ts";
@@ -28,7 +29,7 @@ import { PROJECT_SKILLS } from "../skills/library.ts";
 import { ProjectRegistry } from "./registry.ts";
 import { ensureWebBuild } from "./web.ts";
 import { buildGame, gameContents, writeZip } from "../share/pack.ts";
-import { allTemplates, copyTemplate, DEFAULT_GITIGNORE, DEFAULT_TEMPLATE } from "./templates.ts";
+import { allTemplates, builtInTemplates, copyLibrary, copyTemplate, DEFAULT_GITIGNORE, DEFAULT_TEMPLATE } from "./templates.ts";
 import { openProgram } from "../core/process.ts";
 
 export { changeSettings, findProject, PROJECT_FILE, PROJECT_FILE_TEXT, projectRoot, projectSetting } from "./paths.ts";
@@ -38,21 +39,33 @@ export { changeSettings, findProject, PROJECT_FILE, PROJECT_FILE_TEXT, projectRo
  * here: the project doesn't remember it, and the project page follows what is in the folder. Notes for agents go
  * in AGENTS.md.
  */
-export const STARTS: Record<string, { summary: string; template?: string; notes?: string; plugin?: true }> = {
-  web: { summary: "a small playable web game to replace", template: DEFAULT_TEMPLATE },
+export const STARTS: Record<string, { summary: string; notes?: string; plugin?: true }> = {
+  web: {
+    summary: "a web game, empty until it is made",
+    notes: "This is a web game, and the folder starts empty on purpose: there is no sample game to change. Make the one the person asks for from nothing, with index.html at the root. Pick what suits it: `omg project library phaser` (2D) or `omg project library three` (3D) puts that library in vendor/ and prints how index.html loads it; a small 2D game can use the browser's canvas alone. Don't start from `omg new` or a template's game.",
+  },
   general: {
     summary: "a game whose engine isn't chosen yet",
-    notes: "This game's engine isn't chosen yet. Before building it, suggest an engine or framework that suits what the person wants, and say why; a web game plays in Tibum's preview and shares as a link, so it is the easiest. Start once they agree.",
+    notes: "This game's engine isn't chosen yet. Before building it, suggest an engine or framework that suits what the person wants, and say why; a web game plays in OpenStage's preview and shares as a link, so it is the easiest. Start once they agree.",
   },
   assets: {
     summary: "assets made on the canvas, without a game",
     notes: "This project is for assets, not a game: images, sprites, video, audio and 3D models, made with `omg gen` and kept on the canvas (`omg canvas`). Don't make a game here unless the person asks for one.",
   },
   plugin: {
-    summary: "a Tibum plugin to make, in plugin/",
+    summary: "an OpenStage plugin to make, in plugin/",
     notes:
-      "This project makes a Tibum plugin in plugin/. Reshape the starter files to fit what the person asks for: omit \"entries\" (and delete plugin/entries.mjs) for a pure frontend panel, mark UI-only backend helpers `agents: false` so they don't clutter agents' tools, omit \"pages\" (and delete plugin/pages/) for a CLI/Skill-only plugin, and choose the right page `place` (\"project\" for a per-project Dock tab, \"sidebar\" for a global cross-project workspace, \"settings\" or \"home\"). Name it for what it does, author a clean `plugin/assets/icon.svg` (`viewBox=\"0 0 24 24\"` on a rounded filled tile, referenced as `\"icon\": \"assets/icon.svg\"`), and follow the tibum-plugin Skill: `omg plugin check plugin` after each change, `omg plugin dev plugin --yes` once if not yet linked (every save loads it again; open pages live in the Dock), `omg plugin shot <name>` whenever it has a page so you inspect both the light and dark PNGs and fix any visual or console issues, and `omg plugin publish plugin` only when the person asks. Keep the plugin's files inside plugin/.",
+      "This project makes an OpenStage plugin in plugin/. Reshape the starter files to fit what the person asks for: omit \"entries\" (and delete plugin/entries.mjs) for a pure frontend panel, mark UI-only backend helpers `agents: false` so they don't clutter agents' tools, omit \"pages\" (and delete plugin/pages/) for a CLI/Skill-only plugin, and choose the right page `place` (\"project\" for a per-project Dock tab, \"sidebar\" for a global cross-project workspace, \"settings\" or \"home\"). Name it for what it does, author a clean `plugin/assets/icon.svg` (`viewBox=\"0 0 24 24\"` on a rounded filled tile, referenced as `\"icon\": \"assets/icon.svg\"`), and follow the tibum-plugin Skill: `omg plugin check plugin` after each change, `omg plugin dev plugin --yes` once if not yet linked (every save loads it again; open pages live in the Dock), `omg plugin shot <name>` whenever it has a page so you inspect both the light and dark PNGs and fix any visual or console issues, and `omg plugin publish plugin` only when the person asks. Keep the plugin's files inside plugin/.",
     plugin: true,
+  },
+};
+
+/** How a page loads each library `omg project library` gives. */
+const LIBRARY_IMPORTS: Record<string, { head: string; use: string }> = {
+  phaser: { head: '<script type="importmap">{ "imports": { "phaser": "./vendor/phaser.js" } }</script>', use: 'import Phaser from "phaser";' },
+  three: {
+    head: '<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }</script>',
+    use: 'import * as THREE from "three"; import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";',
   },
 };
 
@@ -209,7 +222,7 @@ export function projectModule(): EngineModule {
       defineEntry({
         name: "project_init",
         command: ["init"],
-        summary: "Make this folder a Tibum project",
+        summary: "Make this folder an OpenStage project",
         description: `Writes ${PROJECT_FILE} here, so project commands such as \`omg gen image\` and \`omg play\` work in this folder and the ones inside it. Nothing changes when this folder or one above it is already a project.`,
         risk: "write",
         scope: "global",
@@ -233,7 +246,7 @@ export function projectModule(): EngineModule {
         name: "project_new",
         command: ["new"],
         summary: "Make a new web game project to start from",
-        description: `Makes the folder with a small playable web game from a template (index.html, game.js, ${PROJECT_FILE}): a player moved with the arrow keys, WASD or by holding a finger on the screen, a score, and the window.__TIBUM_PLAYTEST__ hook \`omg play\` reads. Replace it with the real game. Templates: canvas (Canvas 2D, no library; the default), phaser (Phaser 4) and three (three.js), with the library copied into vendor/ so no network or build step is needed; plugins add theirs as <plugin>/<template>. \`omg templates\` lists them all. --from <zip or folder> starts from a game instead: an \`omg export\` ZIP, the old app's, any zipped game folder (one folder at the top is taken as the game) or a folder, copied without node_modules, .git, .env files or the running state of the computer it came from. --kind general or assets makes a project with no game yet, and notes for agents in AGENTS.md. The folder must not exist yet, or be empty.`,
+        description: `Makes the folder with a small playable web game from a template (index.html, game.js, ${PROJECT_FILE}): a player moved with the arrow keys, WASD or by holding a finger on the screen, a score, and the window.__TIBUM_PLAYTEST__ hook \`omg play\` reads. Replace it with the real game. Templates: canvas (Canvas 2D, no library; the default), phaser (Phaser 4) and three (three.js), with the library copied into vendor/ so no network or build step is needed; plugins add theirs as <plugin>/<template>. \`omg templates\` lists them all. --from <zip or folder> starts from a game instead: an \`omg export\` ZIP, the old app's, any zipped game folder (one folder at the top is taken as the game) or a folder, copied without node_modules, .git, .env files or the running state of the computer it came from. --kind web, general or assets makes a project with no game yet, and notes for agents in AGENTS.md. The folder must not exist yet, or be empty.`,
         risk: "write",
         scope: "global",
         positional: ["folder"],
@@ -242,7 +255,7 @@ export function projectModule(): EngineModule {
           template: Type.Optional(Type.String({ minLength: 1, description: `What to start from; \`omg templates\` lists them. Default ${DEFAULT_TEMPLATE}` })),
           example: Type.Optional(Type.String({ minLength: 1, description: "Start from a finished example game instead (`omg examples` lists them); downloaded the first time" })),
           from: Type.Optional(Type.String({ minLength: 1, description: "Start from a game's .zip or folder instead, such as one `omg export` made" })),
-          kind: Type.Optional(Type.Union(Object.keys(STARTS).map((name) => Type.Literal(name)), { description: `What kind of project: ${Object.entries(STARTS).map(([name, start]) => `${name} (${start.summary})`).join(", ")}. Default web` })),
+          kind: Type.Optional(Type.Union(Object.keys(STARTS).map((name) => Type.Literal(name)), { description: `What kind of project: ${Object.entries(STARTS).map(([name, start]) => `${name} (${start.summary})`).join(", ")}. By default, a template` })),
           autoName: Type.Boolean({ default: false, description: `Pick the next free numbered folder (my-game-2) and seed ${PROJECT_FILE} with the default "${UNTITLED_PROJECT}" title` }),
         }),
         async run(input, context) {
@@ -325,7 +338,7 @@ export function projectModule(): EngineModule {
             await remember(await realpath(root), true);
             return { text: `Made ${shown} from the example ${example.name}: ${files.join(", ")}.\n${next}`, data: { root: await realpath(root), example: example.id, files } };
           }
-          if (start && !start.template) {
+          if (start) {
             await mkdir(root, { recursive: true });
             await writeFile(path.join(root, PROJECT_FILE), start.plugin ? projectFileText({ plugin: PLUGIN_FOLDER }) : projectFileText(input.autoName ? { title: UNTITLED_PROJECT } : {}));
             await writeFile(path.join(root, ".gitignore"), DEFAULT_GITIGNORE);
@@ -356,7 +369,13 @@ export function projectModule(): EngineModule {
             }
             return { text: `Made ${shown}, ${start.summary}: ${files.join(", ")}.`, data: { root: realRoot, kind: input.kind, files } };
           }
-          await copyTemplate(template!, root);
+          try {
+            await copyTemplate(template!, root);
+          } catch (cause) {
+            // Only what this made: the folder was empty or not there.
+            for (const entry of await readdir(root).catch(() => [] as string[])) if (entry !== ".DS_Store") await rm(path.join(root, entry), { recursive: true, force: true });
+            throw cause;
+          }
           // Named after its folder: the title is what a shared game is called.
           const page = path.join(root, "index.html");
           const escaped = path.basename(root).replace(/[&<>]/g, (char) => `&#${char.charCodeAt(0)};`);
@@ -377,7 +396,7 @@ export function projectModule(): EngineModule {
         name: "project_export",
         command: ["export"],
         summary: "Pack this project into a ZIP, to move it or give it to someone",
-        description: `Writes the project's files into a new .zip (not replacing one): the game, ${PROJECT_FILE}, the canvas and the generated media, without the chats (--chats adds them, for another computer of the person's own), node_modules, .git, .env files, a build the game's build script makes again, or what only this computer needs (running jobs, playtests, the share link, checkpoints). --game-only leaves out all of Tibum's files (.tibum/ and ${PROJECT_FILE}). \`omg new <folder> --from <zip>\` starts a project from it, here or on another computer.`,
+        description: `Writes the project's files into a new .zip (not replacing one): the game, ${PROJECT_FILE}, the canvas and the generated media, without the chats (--chats adds them, for another computer of the person's own), node_modules, .git, .env files, a build the game's build script makes again, or what only this computer needs (running jobs, playtests, the share link, checkpoints). --game-only leaves out all of OpenStage's files (.tibum/ and ${PROJECT_FILE}). \`omg new <folder> --from <zip>\` starts a project from it, here or on another computer.`,
         risk: "write",
         scope: "project",
         positional: ["file"],
@@ -414,15 +433,44 @@ export function projectModule(): EngineModule {
         name: "project_examples",
         command: ["examples"],
         summary: "List the example games `omg new --example` can start from",
-        description: `Finished games from ${exampleCatalog().source.repository}: each one's name (for \`omg new <folder> --example <name>\`), title and what it is. Their files are downloaded the first time one is used and checked against their SHA-256.`,
+        description: `Finished games from ${exampleCatalog().source.repository}: each one's name (for \`omg new <folder> --example <name>\`), title, what it is, and whether it can start here (\`available\`: downloaded before, or its source, the examples.url setting, answers). Their files are downloaded the first time one is used and checked against their SHA-256.`,
         risk: "read",
         scope: "global",
         input: Type.Object({}),
         async run() {
-          const examples = exampleCatalog().examples;
-          if (!examples.length) return { text: "This engine came without examples.", data: { examples } };
+          const catalogued = exampleCatalog().examples;
+          if (!catalogued.length) return { text: "This engine came without examples.", data: { examples: catalogued } };
+          // Only what can start is offered: a source that doesn't answer leaves the ones downloaded before.
+          const base = config.get("examples.url").value ?? DEFAULT_EXAMPLES_URL;
+          const answers = await examplesSourceAnswers(base);
+          const examples = await Promise.all(catalogued.map(async (example) => ({ ...example, available: answers || (await exampleDownloaded(home, example)) })));
           const width = Math.max(...examples.map((example) => example.id.length));
-          return { text: examples.map((example) => `${example.id.padEnd(width)}  ${example.name}  ${example.description}`).join("\n"), data: { examples } };
+          const lines = examples.map((example) => `${example.id.padEnd(width)}  ${example.name}  ${example.available ? "" : "(can't be downloaded now)  "}${example.description}`);
+          if (!answers) lines.push(`\nThe examples' source, ${base}, doesn't answer, so only ones downloaded before can start (${examples.filter((example) => example.available).length} of ${examples.length}). Check the connection, or set another source: omg config set examples.url <url>.`);
+          return { text: lines.join("\n"), data: { examples, source: base, answers } };
+        },
+      }),
+    );
+    catalog.register(
+      defineEntry({
+        name: "project_library",
+        command: ["project", "library"],
+        summary: "Put a game library (phaser or three) in this project's vendor/",
+        description: "Copies Phaser 4 (2D) or three.js with its loaders and controls (3D) into vendor/, from this computer, and says how index.html loads it. Only the library: no game comes with it. Files already there are replaced by the same library's.",
+        risk: "write",
+        scope: "project",
+        positional: ["library"],
+        input: Type.Object({ library: Type.Union(Object.keys(LIBRARY_IMPORTS).map((name) => Type.Literal(name)), { description: "phaser (2D) or three (3D)" }) }),
+        async run(input, context) {
+          const root = await projectRoot(context.cwd ?? process.cwd());
+          const template = (await builtInTemplates()).find((candidate) => candidate.name === input.library);
+          if (!template) throw new EngineError("unavailable", `This installation came without ${input.library}.`);
+          const files = await copyLibrary(template, root);
+          const imports = LIBRARY_IMPORTS[input.library]!;
+          return {
+            text: `Put ${input.library} in vendor/: ${files.join(", ")}.\nIn index.html, before the game's module:\n${imports.head}\nIn game.js: ${imports.use}`,
+            data: { root, library: input.library, files },
+          };
         },
       }),
     );
@@ -474,6 +522,21 @@ export function projectModule(): EngineModule {
       }),
     );
     catalog.register(
+      defineEntry({
+        name: "project_check",
+        command: ["check"],
+        summary: "Check that the game's code uses what OpenStage provides, and list what the project has to use",
+        description:
+          "Read from the files, with no model: a second three.js from a CDN, models in the project no code loads, characters and props built from primitive shapes with no model loaded, 2D art drawn as shapes with no picture loaded, networking of the game's own instead of the SDK, and art loaded from other sites. Each finding says the OpenStage way and its command. Then the project's models (with their animation clips) and pictures. A choice made on purpose is written in GAME_PLAN.md as `Deliberate: <rule> — why`. OpenStage's check after each chat turn that changes the game runs it too. Exits 0 either way.",
+        risk: "read",
+        scope: "project",
+        input: Type.Object({}),
+        async run(_input, context) {
+          const root = await projectRoot(context.cwd ?? process.cwd());
+          const report = await checkCompliance(root);
+          return { text: complianceText(report), data: report };
+        },
+      }),
       defineEntry({
         name: "project_title",
         command: ["project", "title"],
@@ -739,7 +802,7 @@ export function projectModule(): EngineModule {
           const file = path.resolve(root, input.file);
           if (file !== root && !file.startsWith(`${root}${path.sep}`)) throw new EngineError("invalid_input", `${input.file} isn't in the project.`);
           if (!existsSync(file)) throw new EngineError("not_found", `There is no ${input.file} in the project.`);
-          // "." is the project itself: its folder opens, as Tibum's project menu's Open folder.
+          // "." is the project itself: its folder opens, as OpenStage's project menu's Open folder.
           const [command, ...args] =
             file === root
               ? [process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open", root]

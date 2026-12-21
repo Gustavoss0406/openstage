@@ -38,7 +38,7 @@ function surfaceOf(glb: Glb, name: string) {
   const seenMeshes = new Set<number>();
   json.nodes?.forEach((node, index) => {
     if (node.mesh === undefined) return;
-    if (seenMeshes.has(node.mesh)) throw new EngineError("invalid_input", `${name} uses one mesh in two places; Tibum rigs a model whose meshes are each used once.`);
+    if (seenMeshes.has(node.mesh)) throw new EngineError("invalid_input", `${name} uses one mesh in two places; OpenStage rigs a model whose meshes are each used once.`);
     seenMeshes.add(node.mesh);
     for (const primitive of json.meshes?.[node.mesh]?.primitives ?? []) {
       if ((primitive.mode ?? 4) !== 4 || primitive.attributes.POSITION === undefined) continue;
@@ -197,7 +197,7 @@ function fit(xyz: Float64Array, name: string) {
   const isArm = (x: number, y: number, side: 1 | -1) => y > level(0.4) && (x - cx) * side > torsoHalf + 0.01 * height;
   const arm = (side: 1 | -1) => {
     const points = all.filter((point) => isArm(X(point), Y(point), side));
-    if (points.length < 20) throw new EngineError("invalid_input", `${name} has no arms Tibum can find: rig a humanoid standing in a T-pose or an A-pose, arms away from its body.`);
+    if (points.length < 20) throw new EngineError("invalid_input", `${name} has no arms OpenStage can find: rig a humanoid standing in a T-pose or an A-pose, arms away from its body.`);
     for (const point of points) region[point] = side > 0 ? "leftArm" : "rightArm";
     const middle = centre(points);
     // The long axis: the direction the points spread most along (power iteration on their covariance).
@@ -441,7 +441,7 @@ function weigh(xyz: Float64Array, edges: Map<number, Map<number, number>>, joint
 }
 
 /**
- * Takes a skeleton Tibum doesn't know off a model: each skinned mesh keeps its bind pose, the shape it was weighted
+ * Takes a skeleton OpenStage doesn't know off a model: each skinned mesh keeps its bind pose, the shape it was weighted
  * in (glTF's skinned vertices are already where that pose puts them in the world), and the skins and the clips that
  * moved them go. Libraries' models often come rigged with bones named by no convention, which `prepare` can't map
  * and `autoRig` fits anew.

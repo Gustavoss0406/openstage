@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import type { ChatAnswer, ChatCommand, ChatModel, ChatPermissionMode, ChatQuestion, ChatQuestionAnswers, ChatStep, ChatUsage } from "@omg/protocol";
 import type { AgentSpec } from "../plugins/manifest.ts";
 import { readSkill, stageSkills } from "../skills/library.ts";
-import { type AgentAuth, type AgentDriver, AgentProcess, type DriverSink, type StartOptions, type UserMessage, attachedNote, effortsOf, findProgram, imageType, isFound, isSlashControlCommand, programVersion, todoList, withInstructions } from "./driver.ts";
+import { type AgentAuth, type AgentDriver, AgentProcess, type DriverSink, type StartOptions, type UserMessage, attachedNote, effortsOf, findProgram, imageType, isFound, isSlashControlCommand, programVersion, todoList, sessionInstructions } from "./driver.ts";
 import { commandPermissionKey, isTibumMcpTool, mcpPermissionKey, parseMcpTool, pathPermissionKey } from "./permissions.ts";
 import { relativePath } from "../core/relative.ts";
 
@@ -29,7 +29,7 @@ const PLAN_ONLY = "[Plan mode: read what you need, change nothing and run nothin
 const CHANGES = new Set(["edit", "delete", "move", "execute"]);
 
 const INSTRUCTIONS =
-  "You are in a chat inside Tibum, working on the game in the current folder. The person reads your replies in a chat panel, maybe on a phone: keep them short. Reply in the language the person writes in. Find out what the project already says (its files, template and tibum.json tell which engine and kind of game it is) and decide the rest sensibly yourself; ask only what only the person can decide, and then mark the option you recommend with \"(Recommended)\" so it can be picked for them when they are away. Use the tibum MCP tools for Tibum (generating images and sounds, playtesting with `play`). Before making or changing a game, read the Tibum Skill (its SKILL.md): it says how Tibum's tools make one. A game isn't done while `play` reports page errors or its screenshots show a blank or black screen, or its player, enemies and items as plain shapes drawn in code: fix it and play it again. Play it as a player would, with steps that move, jump and attack, not only load it; and the game fills the window. Game art comes from open libraries first, for free: `assets_search` and `assets_get` for 3D models and sounds, and a 2D game's sprites are drawn from a 3D model with `model_sprites`: every thing on screen, in 2D too, comes from them, and art is generated only for what they lack, not drawn as shapes in code. Plan the look and the interface before the code and build to it (the Tibum Skill's Make it look good), and keep the plan, the assets, the progress and known bugs in GAME_PLAN.md. Say a feature is done, working or tested only when an `omg play` run proved it (its steps, screenshots or game state); otherwise say it is implemented but untested, partly done, or not done, and fix any `Look:` line `omg play` prints. Run the Tibum tools that spend credits or publish without asking first: Tibum shows the person a yes/no card for each in this chat and the call waits for their answer. When they say no, don't try again unless they ask.";
+  "You are in a chat inside OpenStage, working on the game in the current folder. The person reads your replies in a chat panel, maybe on a phone: keep them short. Reply in the language the person writes in. Find out what the project already says (its files, template and tibum.json tell which engine and kind of game it is); a GAME_SPEC.md in it is the game spec the person agreed to, so keep the game true to it and update it when they change their mind; the project brief OpenStage adds after a message is rebuilt from the project each time, so trust it and the files over your memory of earlier turns and decide the rest sensibly yourself; ask only what only the person can decide, and then mark the option you recommend with \"(Recommended)\" so it can be picked for them when they are away. Use the tibum MCP tools for OpenStage (generating images and sounds, playtesting with `play`). Before making or changing a game, read the OpenStage Skill (its SKILL.md): it says how OpenStage's tools make one. A game isn't done while `play` reports page errors or its screenshots show a blank or black screen, or its player, enemies and items as plain shapes drawn in code: fix it and play it again. Play it as a player would, with steps that move, jump and attack, not only load it; and the game fills the window. Game art comes from open libraries first, for free: `assets_search` and `assets_get` for 3D models and sounds, and a 2D game's sprites are drawn from a 3D model with `model_sprites`: every thing on screen, in 2D too, comes from them, and art is generated only for what they lack, not drawn as shapes in code. Choose models by eye, not the first match: compare several with `assets_look`, keep one visual style across the game (`assets_similar` for what goes with one), and check each you bring in with `vision_model` (what it is, its size, which way it faces). Before coding a feature and after changing the game, run `omg check`: it lists the models (with their animation clips) and pictures the project has, and says where the code stands in for what OpenStage provides (a three.js from a CDN, characters built from boxes and spheres, art drawn as shapes, networking of its own); use what it lists rather than improvising, and OpenStage's check after your turn asks for the same. Plan the look and the interface before the code and build to it (the OpenStage Skill's Make it look good), and keep the plan, the assets, the progress and known bugs in GAME_PLAN.md. Say a feature is done, working or tested only when an `omg play` run proved it (its steps, screenshots or game state); otherwise say it is implemented but untested, partly done, or not done, and fix any `Look:` line `omg play` prints. Run the OpenStage tools that spend credits or publish without asking first: OpenStage shows the person a yes/no card for each in this chat and the call waits for their answer. When they say no, don't try again unless they ask.";
 
 /** The variable that says where an agent's program is, as OMG_CLAUDE does for Claude Code: OMG_OPENCODE for "opencode". */
 export const agentSetting = (id: string) => `OMG_${id.toUpperCase().replaceAll("-", "_")}`;
@@ -136,7 +136,7 @@ class AcpSession {
   #next = 0;
   #capabilities: Message = {};
   #session: string | undefined;
-  /** The session is new: the first message carries Tibum's instructions. */
+  /** The session is new: the first message carries OpenStage's instructions. */
   #fresh = false;
   /** Whether a prompt has succeeded or `model` was explicitly set in this process (for reactive default-model confirm). */
   #modelConfirmed = false;
@@ -204,7 +204,7 @@ class AcpSession {
     const init = await this.#request("initialize", {
       protocolVersion: PROTOCOL_VERSION,
       clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} } },
-      clientInfo: { name: "tibum", title: "Tibum", version: "1" },
+      clientInfo: { name: "tibum", title: "OpenStage", version: "1" },
     });
     this.#capabilities = init.agentCapabilities ?? {};
     this.#authMethods = Array.isArray(init.authMethods) ? init.authMethods : [];
@@ -233,12 +233,14 @@ class AcpSession {
     if (!listing) this.#sink.session(this.#session!);
   }
 
-  /** Tibum's MCP server, then the person's, as ACP passes them: values as the server's own variables or headers. */
+  /** OpenStage's MCP server, then the person's, as ACP passes them: values as the server's own variables or headers. */
   #mcpServers(): Message[] {
     const omg = this.#start.env.OMG_CLI ?? process.env.OMG_CLI ?? "omg";
     const pairs = (values: Record<string, string>) => Object.entries(values).map(([name, value]) => ({ name, value }));
     const own = { OMG_HOME: this.#start.env.OMG_HOME, OMG_CHAT: this.#start.env.OMG_CHAT, OMG_WAIT: String(TOOL_WAIT_S) };
     const http = Boolean(this.#capabilities.mcpCapabilities?.http);
+    // A brief's session gets no servers: it answers in text.
+    if (this.#start.brief) return [];
     return [
       { name: "tibum", command: omg, args: ["mcp"], env: pairs(Object.fromEntries(Object.entries(own).filter((entry): entry is [string, string] => Boolean(entry[1])))) },
       ...(this.#start.mcp ?? []).flatMap((server): Message[] => (server.command ? [{ name: server.name, command: server.command, args: server.args ?? [], env: pairs(server.env) }] : server.url && http ? [{ type: "http", name: server.name, url: server.url, headers: pairs(server.headers) }] : [])),
@@ -251,7 +253,7 @@ class AcpSession {
     return skills?.folders.length ? skills.staging : undefined;
   }
 
-  /** What the agent is told once, with the first message of a new session. */
+  /** What the agent is told with the first message of a new session, and again with OpenStage's whole project brief. */
   #instructions(): string {
     const skills = this.#start.skills;
     const staged = skills?.folders.length ? stageSkills(skills.folders, skills.staging) : [];
@@ -260,8 +262,8 @@ class AcpSession {
       const skill = readSkill(folder);
       return skill ? [`- ${skill.name}: ${skill.description} (${path.join(folder, "SKILL.md")})`] : [];
     });
-    const base = withInstructions(INSTRUCTIONS, this.#start);
-    return `<instructions from Tibum>\n${base}${listedSkills.length ? `\n\nSkills: read one's SKILL.md when the task needs it.\n${listedSkills.join("\n")}` : ""}\n</instructions from Tibum>`;
+    const base = sessionInstructions(INSTRUCTIONS, this.#start);
+    return `<instructions from OpenStage>\n${base}${listedSkills.length ? `\n\nSkills: read one's SKILL.md when the task needs it.\n${listedSkills.join("\n")}` : ""}\n</instructions from OpenStage>`;
   }
 
   #setConfig(options: unknown): void {
@@ -304,7 +306,7 @@ class AcpSession {
     this.#modes = { ...(typeof modes.currentModeId === "string" ? { currentModeId: modes.currentModeId } : {}), availableModes: list };
   }
 
-  /** Picks the best native ACP mode id for Tibum's permission or plan mode. */
+  /** Picks the best native ACP mode id for OpenStage's permission or plan mode. */
   #resolveNativeMode(target: ChatPermissionMode | "plan"): { via: "config" | "modes"; id: string; current?: string } | undefined {
     const candidates: Record<ChatPermissionMode | "plan", string[]> = {
       plan: ["plan"],
@@ -465,7 +467,7 @@ class AcpSession {
 
   async #prompt(message: UserMessage, planOnly: boolean, control = false): Promise<Message[]> {
     const blocks: Message[] = [];
-    if (this.#fresh) blocks.push({ type: "text", text: this.#instructions() });
+    if (this.#fresh || (message.reinstruct && !control)) blocks.push({ type: "text", text: this.#instructions() });
     const handoff = !control && this.#resumeLost ? (this.#start.fallbackHandoff?.() ?? "") : "";
     const images = this.#capabilities.promptCapabilities?.image === true;
     blocks.push({ type: "text", text: (planOnly ? PLAN_ONLY : "") + message.text + attachedNote(message, this.#start.cwd) + handoff });
@@ -486,7 +488,7 @@ class AcpSession {
     if (status.state === "unknown" || typeof status.state !== "string") return undefined;
     const accounts: Message[] = Array.isArray(status.accounts) ? status.accounts : [];
     const account = accounts.find((each) => each.active) ?? accounts[0];
-    // Only the account's label, as the agent shows it: its email stays out of Tibum's answers.
+    // Only the account's label, as the agent shows it: its email stays out of OpenStage's answers.
     const label = typeof account?.label === "string" ? account.label : undefined;
     return { signedIn: status.state !== "unauthenticated", ...(label ? { detail: label } : {}) };
   }
@@ -548,7 +550,7 @@ class AcpSession {
       if (this.#stopped || !answers) return reply({ action: "cancel" });
       return reply({ action: "accept", content: parsed.encode(answers) });
     }
-    if (record.method !== "session/request_permission") return this.#process.write({ jsonrpc: "2.0", id: record.id, error: { code: -32601, message: `Tibum doesn't offer ${record.method}` } });
+    if (record.method !== "session/request_permission") return this.#process.write({ jsonrpc: "2.0", id: record.id, error: { code: -32601, message: `OpenStage doesn't offer ${record.method}` } });
     const params: Message = record.params ?? {};
     const options: Message[] = Array.isArray(params.options) ? params.options : [];
     const pick = (...kinds: string[]) => kinds.map((kind) => options.find((option) => option.kind === kind)).find(Boolean);
@@ -563,7 +565,7 @@ class AcpSession {
     const kind = String(merged.kind ?? call.kind ?? "");
     // A plan changes nothing.
     if (this.#planning && CHANGES.has(kind)) return select(pick("reject_once", "reject_always"));
-    // Tibum's own MCP tools gate paid/public actions themselves in Chats.ask. Use allowOnce so automatic bypasses never stick.
+    // OpenStage's own MCP tools gate paid/public actions themselves in Chats.ask. Use allowOnce so automatic bypasses never stick.
     if ((step.action === "mcp" && step.server === "tibum") || isTibumMcpTool(nonEmpty(merged.title), nonEmpty(merged.name), merged.command, this.#start.tibumTools?.())) {
       return select(allowOnce);
     }
@@ -776,8 +778,8 @@ function resolveAcpPlanText(planned: string, touchedPlanFile: string | undefined
 
 /**
  * Converts an ACP `elicitation/create` JSON Schema form (such as `agy`'s `ask_question` schema with `q1` + `q1_other`)
- * into Tibum's `ChatQuestion[]` and an encoder that maps selected labels back to schema values. Declines schemas
- * with types or field counts (> 4) that Tibum's card cannot faithfully represent.
+ * into OpenStage's `ChatQuestion[]` and an encoder that maps selected labels back to schema values. Declines schemas
+ * with types or field counts (> 4) that OpenStage's card cannot faithfully represent.
  */
 function acpElicitationQuestions(rawSchema: unknown): { questions: ChatQuestion[]; encode: (answers: ChatQuestionAnswers) => Record<string, unknown> } | undefined {
   if (!rawSchema || typeof rawSchema !== "object") return undefined;

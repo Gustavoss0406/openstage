@@ -374,8 +374,23 @@ export interface ChatStep {
 export type ChatCheckStatus = "passed" | "failed" | "unverified";
 /** One thing that stops the game being done, and its kind, which says what a fix needs. */
 export interface ChatCheckProblem {
-  kind: "runtime" | "asset" | "visual" | "gameplay" | "unplayable";
+  kind: "runtime" | "asset" | "visual" | "gameplay" | "unplayable" | "compliance";
   text: string;
+  /** The same for the same problem from one check to the next when its text may differ (a visual inspection's finding). */
+  key?: string;
+}
+
+/** OpenStage's visual inspection in a check (`vision/`): who looked, what it concluded, and what it couldn't. */
+export interface ChatCheckVision {
+  /** The model that looked: a local one ("qwen3-vl:4b in Ollama") or the chat's agent. */
+  by: string;
+  verdict: "matches" | "differs" | "broken" | "unsure";
+  summary: string;
+  /** Findings in all, and those not sure or serious enough to ask a fix for (listed for the person, not the agent). */
+  findings: number;
+  notes: string[];
+  /** Earlier findings it saw fixed. */
+  resolved: string[];
 }
 
 export type ChatItem = { id: string; at: string } & (
@@ -388,7 +403,7 @@ export type ChatItem = { id: string; at: string } & (
    * in plan mode: the agent plans and changes nothing (`chat_send --plan`). `steered`: sent into the turn running
    * (`chat_send_now`), which carries on.
    */
-  /** `check`: sent by Tibum after its check of the game found problems, asking the agent to fix them (see `check`). */
+  /** `check`: sent by OpenStage after its check of the game found problems, asking the agent to fix them (see `check`). */
   | { kind: "user"; text: string; images?: string[]; files?: string[]; canvas?: { name: string; selected: number }; elements?: string[]; skill?: true; style?: true; document?: string; plan?: true; steered?: true; check?: true }
   | { kind: "agent"; text: string }
   /**
@@ -407,6 +422,31 @@ export type ChatItem = { id: string; at: string } & (
   | { kind: "questions"; questions: ChatQuestion[]; answers?: ChatQuestionAnswers; skipped?: true; answerAt?: string; auto?: true }
   /** The plan the agent proposed in plan mode (Markdown), for the person to read and then have it carried out. */
   | { kind: "plan"; text: string }
+  /**
+   * The game spec OpenStage's prompt optimizer made of the person's idea before the agent got it (`chat_send
+   * --optimize`), in its own session of the chat's agent and model: `running` while it writes, then `done` with the
+   * spec (Markdown, also saved as `file` in the project), which the agent got as its main reference; `failed` with
+   * `error` when there is none, and the agent got the person's words alone.
+   */
+  | { kind: "spec"; status: "running" | "done" | "failed"; text?: string; file?: string; error?: string }
+  /**
+   * The Skills OpenStage's Context Analyzer picked for the game before the turn (the chat.skills setting), in its own
+   * session of the chat's agent and model: `running` while it picks, then `done` with the game's pick (`skills`, each
+   * with its level and why), what this turn `added` and `removed`, needs no Skill covers (`open`) and names it gave
+   * that the library doesn't have (`missing`); `failed` with `error`, and the pick before stays.
+   */
+  | {
+      kind: "skills";
+      status: "running" | "done" | "failed";
+      skills?: { name: string; level: "required" | "recommended" | "optional"; why: string }[];
+      added?: string[];
+      removed?: string[];
+      open?: string[];
+      /** Skills of the market OpenStage found for open needs, for the builder to add if they fit. */
+      market?: { need: string; id: string }[];
+      missing?: string[];
+      error?: string;
+    }
   /** The agent's to-do list for the turn, as it last updated it (one item a turn). */
   | { kind: "todos"; todos: ChatTodo[] }
   /** A Skill a turn asked to save one wrote in the project's .agents/skills, after it; `updated`: it was there before. */
@@ -419,13 +459,13 @@ export type ChatItem = { id: string; at: string } & (
    */
   | { kind: "note"; text: string; about?: "stopped" | "error" | "limit" | "signedOut" | "retrying"; resets?: string }
   /**
-   * Tibum's own check of the game after a turn that changed it (the chat.check setting): it played the game and judged
+   * OpenStage's own check of the game after a turn that changed it (the chat.check setting): it played the game and judged
    * what it saw, not the agent. `passed`: nothing blocks it and what it does could be checked; `failed`: `problems`
    * block it; `unverified`: nothing blocks it, but `unverified` lists what couldn't be checked. `attempt`: 0 for the
-   * check after the person's message, then 1 to 3 after each fix Tibum asked for; `final`: no more fixes will be
+   * check after the person's message, then 1 to 3 after each fix OpenStage asked for; `final`: no more fixes will be
    * asked (it passed, or the third fix didn't). `playtest`: the playtest's folder, with its report and screenshots.
    */
-  | { kind: "check"; status: ChatCheckStatus; attempt: number; problems: ChatCheckProblem[]; unverified: string[]; playtest?: string; screenshot?: string; final?: true }
+  | { kind: "check"; status: ChatCheckStatus; attempt: number; problems: ChatCheckProblem[]; unverified: string[]; /** The round of finishing the game it came after. */ round?: number; /** What the plan's `Done when` still has open. */ open?: string[]; playtest?: string; screenshot?: string; final?: true; vision?: ChatCheckVision; /** Why nothing looked at the frames, and what would let OpenStage see. */ unseen?: string }
   /**
    * The project files a turn changed, after it (at most 200 listed; `count` is all). `chat_undo` with this item's id
    * puts them back and sets `undone`; `chat_redo` puts the turn's versions again. `kept`: files edited since that the
@@ -539,8 +579,8 @@ export interface ChatDeltaEvent {
 }
 
 /**
- * A project's canvas as `canvas_board` reads it from Tibum's canvas files. Nodes and
- * edges are as the board file has them; the node kinds and their data are Tibum's, so they stay loosely typed.
+ * A project's canvas as `canvas_board` reads it from OpenStage's canvas files. Nodes and
+ * edges are as the board file has them; the node kinds and their data are OpenStage's, so they stay loosely typed.
  */
 export interface CanvasBoardData {
   boards: { id: string; name: string }[];
@@ -564,7 +604,7 @@ export interface CanvasBoardData {
   issues: string[];
 }
 export type CanvasCell = string | number | boolean | null;
-/** A table as the Tibum app keeps it: columns and rows with ids, each row's cells by column id. */
+/** A table as the OpenStage app keeps it: columns and rows with ids, each row's cells by column id. */
 export interface CanvasTable {
   version: 1;
   id: string;
@@ -681,7 +721,7 @@ export interface BrowserChangedEvent {
 }
 
 /**
- * A project's default icon library, as Tibum's: a project without a picture of its own shows one of these on one
+ * A project's default icon library, as OpenStage's: a project without a picture of its own shows one of these on one
  * of `PROJECT_TONES` backgrounds, its choice (`"symbol"` in tibum.json, `omg project icon --symbol`) or one picked
  * from its name. Keep the order: projects that haven't chosen keep theirs.
  */
@@ -696,7 +736,7 @@ export const PROJECT_TONES = 4;
 /** Default placeholder display title seeded into tibum.json on auto-named new projects. */
 export const UNTITLED_PROJECT = "Untitled Project";
 
-/** The symbol and tone a project shows: what it chose, else one picked from its name (FNV-1a, as Tibum's from its id). */
+/** The symbol and tone a project shows: what it chose, else one picked from its name (FNV-1a, as OpenStage's from its id). */
 export function projectSymbol(name: string, chosen?: { icon?: string; tone?: number }): { icon: ProjectSymbol; tone: number } {
   let hash = 2166136261;
   for (const character of name) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619) >>> 0;

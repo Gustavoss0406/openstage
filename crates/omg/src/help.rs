@@ -18,7 +18,7 @@ const BUILTINS: &str = "Built in:
   job wait|get|cancel <id>...  Wait for, show or cancel jobs (one shared wait)
   serve                  Run the engine in this terminal
   setup [claude|codex|agy|opencode|pi]  Teach an agent to use omg (installs a Skill; Codex also gets MCP)
-  claude|codex [--model <id>] [args]  Run the agent here on Tibum's models, paid from your account
+  claude|codex [--model <id>] [args]  Run the agent here on OpenStage's models, paid from your account
   mcp [--all]            Serve the commands agents use as MCP tools over stdio (for Codex); --all: every one
   completion zsh|bash|fish
   help [command]";
@@ -38,7 +38,7 @@ pub fn builtin(name: &str) -> Option<&'static str> {
 }
 
 pub fn overview(catalog: Option<&Catalog>) -> String {
-    let mut text = String::from("omg: Tibum\n\nUsage: omg <command> [arguments] [flags]\n\n");
+    let mut text = String::from("omg: OpenStage\n\nUsage: omg <command> [arguments] [flags]\n\n");
     match catalog {
         Some(catalog) => {
             // One line a word: a command with its summary, or a group with its commands (`omg <word>` lists them).

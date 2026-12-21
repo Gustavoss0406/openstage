@@ -59,7 +59,7 @@ export const chosenCover = (root: string, settings?: Record<string, unknown>) =>
 /** The picture tibum.json names as the project's icon (`"icon": "art/logo.png"`), as `chosenCover` reads the cover. */
 export const chosenIcon = (root: string, settings?: Record<string, unknown>) => chosenPicture(root, "icon", settings);
 
-/** Whether a normalized POSIX project-relative path points at Tibum/Git metadata (`.tibum`, `.git`, `tibum.json`). */
+/** Whether a normalized POSIX project-relative path points at OpenStage/Git metadata (`.tibum`, `.git`, `tibum.json`). */
 export function isReservedProjectPath(relative: string): boolean {
   const lower = relative.toLowerCase();
   const top = lower.split("/")[0]!;

@@ -41,11 +41,11 @@ export const CONFIG_KEYS = {
     check: (value: string) => (["ask", "accept-edits", "auto", "bypass"].includes(value) ? undefined : "chat.permission is ask, accept-edits, auto or bypass"),
   },
   "chat.auto": {
-    description: "on: new chats start in auto, answering their agents' questions and Tibum's spending yes by themselves (publishing still asks); off (the default): they ask",
+    description: "on: new chats start in auto, answering their agents' questions and OpenStage's spending yes by themselves (publishing still asks); off (the default): they ask",
     check: (value: string) => (["on", "off"].includes(value) ? undefined : "chat.auto is on or off"),
   },
   "chat.claude.identifyAsTibum": {
-    description: "on (the default): Claude Code chats report Tibum as their client; off: Claude Code uses its default",
+    description: "on (the default): Claude Code chats report OpenStage as their client; off: Claude Code uses its default",
     check: (value: string) => (["on", "off"].includes(value) ? undefined : "chat.claude.identifyAsTibum is on or off"),
   },
   "chat.hidden": {
@@ -56,20 +56,33 @@ export const CONFIG_KEYS = {
     description: "Seconds (60, 180 or 300) after which an agent's questions take their recommended answers when no one has answered; unset waits",
     check: (value: string) => (["60", "180", "300"].includes(value) ? undefined : "chat.answerAfter is 60, 180 or 300"),
   },
+  "chat.skills": {
+    description: "on (the default): before each turn in a project, OpenStage's Context Analyzer (a session of the chat's agent and model) picks from its library the Skills this game needs for what is asked (a first-person weapon in hands, parkour, survival needs), gives them to the agent and to the visual inspection, and keeps the pick in .tibum/context.json; off: no pick, and the agent has OpenStage's Skills alone",
+    env: "OMG_CHAT_SKILLS",
+    check: (value: string) => (["on", "off"].includes(value) ? undefined : "chat.skills is on or off"),
+  },
   "chat.check": {
-    description: "on (the default): after an agent's turn that changed a web game, Tibum plays it, says what blocks it, and asks the agent to fix that, up to 3 times; off: it doesn't",
+    description: "on (the default): after an agent's turn that changed a web game, OpenStage plays it, says what blocks it, and asks the agent to fix that, up to 3 times, and to finish what the plan's `Done when` list has open, up to 6 rounds; off: it doesn't",
     check: (value: string) => (["on", "off"].includes(value) ? undefined : "chat.check is on or off"),
+  },
+  "vision.performance": {
+    description: "How much OpenStage's own vision model may use: balanced (the default) the model sized for this computer; light a smaller, faster one; quality a larger one when the computer can run it. Visual inspection itself is always on",
+    check: (value: string) => (["light", "balanced", "quality"].includes(value) ? undefined : "vision.performance is light, balanced or quality"),
+  },
+  "vision.model": {
+    description: "The vision model to look with: one of OpenStage's own (qwen3-vl-2b, qwen3-vl-4b, qwen3-vl-8b; installed by itself), or another runtime's as `omg vision status` lists it (<runtime>/<model>, e.g. ollama/qwen3-vl:4b); unset: OpenStage's own, sized for this computer",
+    check: (value: string) => (/^[a-z0-9-]+(\/\S{1,200})?$/.test(value) ? undefined : "vision.model is one of OpenStage's models (such as qwen3-vl-4b) or <runtime>/<model>, as omg vision status lists them"),
   },
   "chat.autoContinue": {
     description: "on: a turn that ends at the agent's usage limit continues by itself once the limit resets (as `omg chat later limit`); off (the default): it waits",
     check: (value: string) => (["on", "off"].includes(value) ? undefined : "chat.autoContinue is on or off"),
   },
   "chat.instructions": {
-    description: "Your own instructions for every chat's agent, added after Tibum's (at most 4,000 characters); agents get changes when they next start",
+    description: "Your own instructions for every chat's agent, added after OpenStage's (at most 4,000 characters); agents get changes when they next start",
     check: (value: string) => (value.length > 4000 ? "chat.instructions is at most 4,000 characters" : undefined),
   },
   "cloud.url": {
-    description: "Tibum's cloud (publish API) address, where `omg share publish` uploads",
+    description: "OpenStage's cloud (publish API) address, where `omg share publish` uploads",
     env: "OMG_CLOUD_URL",
     builtIn: true,
     localOnly: true,
@@ -87,7 +100,7 @@ export const CONFIG_KEYS = {
     localOnly: true,
   },
   "games.url": {
-    description: "The game service shared games keep cloud saves and leaderboards on (the game SDK's `cloud`); https://tibum.gg/ when cloud.url is Tibum's own",
+    description: "The game service shared games keep cloud saves and leaderboards on (the game SDK's `cloud`); https://tibum.gg/ when cloud.url is OpenStage's own",
     env: "OMG_GAMES_URL",
     builtIn: true,
     localOnly: true,
@@ -104,7 +117,7 @@ export const CONFIG_KEYS = {
     localOnly: true,
   },
   "update.auto": {
-    description: "on: download new versions in the background and install them when Tibum exits; off (the default): wait until you ask",
+    description: "on: download new versions in the background and install them when OpenStage exits; off (the default): wait until you ask",
     check: (value: string) => (["on", "off"].includes(value) ? undefined : "update.auto is on or off"),
     localOnly: true,
   },
@@ -140,7 +153,7 @@ export const CONFIG_KEYS = {
     localOnly: true,
   },
   "mcp.server": {
-    description: "on (the default) lets outside agents use Tibum through `omg mcp`; off refuses their calls (a chat's own agents aren't affected)",
+    description: "on (the default) lets outside agents use OpenStage through `omg mcp`; off refuses their calls (a chat's own agents aren't affected)",
     check: (value: string) => (["on", "off"].includes(value) ? undefined : "mcp.server is on or off"),
     localOnly: true,
   },

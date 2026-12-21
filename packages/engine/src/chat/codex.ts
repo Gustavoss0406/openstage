@@ -1,7 +1,7 @@
 // Drives Codex for a chat (H9): one `codex app-server` per chat, JSON-RPC a line at a time on stdin and stdout.
 // The chat is a Codex thread in the project with the `workspace-write` sandbox and `on-request` approvals: its
 // command and file approvals become questions in the chat. Codex's sandbox can't reach the engine on 127.0.0.1,
-// so it uses Tibum through `omg mcp`, registered for this process with the chat's OMG_HOME and OMG_CHAT, so
+// so it uses OpenStage through `omg mcp`, registered for this process with the chat's OMG_HOME and OMG_CHAT, so
 // spending and publishing ask in the chat as they do for Claude Code. The person's own Codex settings apply.
 import { spawnProgram, type Message } from "../core/process.ts";
 import type { McpForAgent } from "../mcp/module.ts";
@@ -13,11 +13,11 @@ import os from "node:os";
 import path from "node:path";
 import { PROJECT_SKILLS, stageSkills } from "../skills/library.ts";
 import type { ChatCommand, ChatModel, ChatModelSpeed, ChatPermissionMode, ChatStep, ChatUsage } from "@omg/protocol";
-import { type AgentDriver, type AgentLimit, AgentProcess, agentQuestions, type DriverSink, findProgram, type StartOptions, type UserMessage, attachedNote, effortsOf, type AgentInstall, couldNotRun, isFound, programOutput, programVersion, runOnce, todoList, withInstructions } from "./driver.ts";
+import { type AgentDriver, type AgentLimit, AgentProcess, agentQuestions, type DriverSink, findProgram, type StartOptions, type UserMessage, attachedNote, effortsOf, type AgentInstall, couldNotRun, isFound, programOutput, programVersion, runOnce, todoList, sessionInstructions } from "./driver.ts";
 import { commandPermissionKey, pathPermissionKey } from "./permissions.ts";
 import { relativePath } from "../core/relative.ts";
 
-/** Maps Tibum's unified permission mode to Codex's native approvalPolicy + sandbox mode / per-turn sandboxPolicy. */
+/** Maps OpenStage's unified permission mode to Codex's native approvalPolicy + sandbox mode / per-turn sandboxPolicy. */
 function codexPermission(mode: ChatPermissionMode | undefined): { approvalPolicy: "untrusted" | "on-request" | "never"; sandbox: "workspace-write" | "danger-full-access"; sandboxPolicy: { type: "workspaceWrite" } | { type: "dangerFullAccess" } } {
   switch (mode) {
     case "ask":
@@ -33,7 +33,7 @@ function codexPermission(mode: ChatPermissionMode | undefined): { approvalPolicy
 
 /** Told to Codex on top of its own instructions. Agents read English. */
 const INSTRUCTIONS =
-  "You are in a chat inside Tibum, working on the game in the current folder. The person reads your replies in a chat panel, maybe on a phone: keep them short. Reply in the language the person writes in. Find out what the project already says (its files, template and tibum.json tell which engine and kind of game it is) and decide the rest sensibly yourself; ask only what only the person can decide, and then mark the option you recommend with \"(Recommended)\" so it can be picked for them when they are away. Use the tibum MCP tools for Tibum (generating images and sounds, playtesting with `play`); the `omg` command can't reach Tibum from your sandbox. Make images with its `gen_image` (it can use Codex Image), not with your imagegen skill: there is no need to read that skill. Before making or changing a game, read the Tibum Skill (its SKILL.md): it says how Tibum's tools make one. A game isn't done while `play` reports page errors or its screenshots show a blank or black screen, or its player, enemies and items as plain shapes drawn in code: fix it and play it again. Play it as a player would, with steps that move, jump and attack, not only load it; and the game fills the window. Game art comes from open libraries first, for free: `assets_search` and `assets_get` for 3D models and sounds, and a 2D game's sprites are drawn from a 3D model with `model_sprites`: every thing on screen, in 2D too, comes from them, and art is generated only for what they lack, not drawn as shapes in code. Plan the look and the interface before the code and build to it (the Tibum Skill's Make it look good), and keep the plan, the assets, the progress and known bugs in GAME_PLAN.md. Say a feature is done, working or tested only when an `omg play` run proved it (its steps, screenshots or game state); otherwise say it is implemented but untested, partly done, or not done, and fix any `Look:` line `omg play` prints. Run the Tibum tools that spend credits or publish without asking first: Tibum shows the person a yes/no card for each in this chat and the call waits for their answer. When they say no, don't try again unless they ask.";
+  "You are in a chat inside OpenStage, working on the game in the current folder. The person reads your replies in a chat panel, maybe on a phone: keep them short. Reply in the language the person writes in. Find out what the project already says (its files, template and tibum.json tell which engine and kind of game it is); a GAME_SPEC.md in it is the game spec the person agreed to, so keep the game true to it and update it when they change their mind; the project brief OpenStage adds after a message is rebuilt from the project each time, so trust it and the files over your memory of earlier turns and decide the rest sensibly yourself; ask only what only the person can decide, and then mark the option you recommend with \"(Recommended)\" so it can be picked for them when they are away. Use the tibum MCP tools for OpenStage (generating images and sounds, playtesting with `play`); the `omg` command can't reach OpenStage from your sandbox. Make images with its `gen_image` (it can use Codex Image), not with your imagegen skill: there is no need to read that skill. Before making or changing a game, read the OpenStage Skill (its SKILL.md): it says how OpenStage's tools make one. A game isn't done while `play` reports page errors or its screenshots show a blank or black screen, or its player, enemies and items as plain shapes drawn in code: fix it and play it again. Play it as a player would, with steps that move, jump and attack, not only load it; and the game fills the window. Game art comes from open libraries first, for free: `assets_search` and `assets_get` for 3D models and sounds, and a 2D game's sprites are drawn from a 3D model with `model_sprites`: every thing on screen, in 2D too, comes from them, and art is generated only for what they lack, not drawn as shapes in code. Choose models by eye, not the first match: compare several with `assets_look`, keep one visual style across the game (`assets_similar` for what goes with one), and check each you bring in with `vision_model` (what it is, its size, which way it faces). Before coding a feature and after changing the game, run `omg check`: it lists the models (with their animation clips) and pictures the project has, and says where the code stands in for what OpenStage provides (a three.js from a CDN, characters built from boxes and spheres, art drawn as shapes, networking of its own); use what it lists rather than improvising, and OpenStage's check after your turn asks for the same. Plan the look and the interface before the code and build to it (the OpenStage Skill's Make it look good), and keep the plan, the assets, the progress and known bugs in GAME_PLAN.md. Say a feature is done, working or tested only when an `omg play` run proved it (its steps, screenshots or game state); otherwise say it is implemented but untested, partly done, or not done, and fix any `Look:` line `omg play` prints. Run the OpenStage tools that spend credits or publish without asking first: OpenStage shows the person a yes/no card for each in this chat and the call waits for their answer. When they say no, don't try again unless they ask.";
 
 export interface CodexOptions {
   /** The program and its first arguments; by default `codex` found as `codexPath()` does. */
@@ -44,7 +44,7 @@ export interface CodexOptions {
 export const codexPath = (env: NodeJS.ProcessEnv = process.env) => findProgram("codex", env.OMG_CODEX, [], env);
 
 /**
- * How long one Tibum tool call may take in a chat. A generation answers in that one call instead of a job id the
+ * How long one OpenStage tool call may take in a chat. A generation answers in that one call instead of a job id the
  * agent asks about again: every ask is another model request carrying the whole context. It covers waiting for the
  * person's yes too.
  */
@@ -58,9 +58,9 @@ const TOOL_WAIT_S = 540;
 export function gatewaySettings(start: Pick<StartOptions, "env" | "model">): { args: string[]; env: Record<string, string> } {
   if (!isOwnModel(start.model)) return { args: [], env: {} };
   const access = gatewayAccess(start.env.OMG_HOME ?? "");
-  if (!access) throw new Error("Tibum's models need the engine running: run `omg`, then try again.");
+  if (!access) throw new Error("OpenStage's models need the engine running: run `omg`, then try again.");
   return {
-    args: ["-c", `model_providers.tibum={ name = "Tibum", base_url = ${JSON.stringify(`${access.url}/v1`)}, env_key = "${GATEWAY_KEY_VARIABLE}", wire_api = "responses" }`, "-c", 'model_provider="tibum"'],
+    args: ["-c", `model_providers.tibum={ name = "OpenStage", base_url = ${JSON.stringify(`${access.url}/v1`)}, env_key = "${GATEWAY_KEY_VARIABLE}", wire_api = "responses" }`, "-c", 'model_provider="tibum"'],
     env: { [GATEWAY_KEY_VARIABLE]: access.token },
   };
 }
@@ -85,7 +85,7 @@ function mcpSettings(start: StartOptions): string[] {
  * The person's MCP servers for this process, as `-c mcp_servers.<name>.*` (config.toml is untouched), and the
  * environment that carries their values: a command's variables under their own names, passed on by `env_vars`; an
  * address's headers from OMG_MCP_* variables (`env_http_headers`). The person added them for their agents, so their
- * tools run without Codex asking (it would ask in a way Tibum can't answer yet).
+ * tools run without Codex asking (it would ask in a way OpenStage can't answer yet).
  */
 export function codexMcp(servers: McpForAgent[]): { args: string[]; env: Record<string, string> } {
   const env: Record<string, string> = {};
@@ -393,6 +393,8 @@ export function codexDriver(options: CodexOptions = {}): AgentDriver {
     instructions: INSTRUCTIONS,
     forks: "through",
     plans: true,
+    // The GPT models Codex runs on an account read pictures; one OpenStage relays from another provider may not.
+    sees: (model) => (model && isOwnModel(model) ? undefined : true),
     steers: true,
     install: CODEX_INSTALL,
     installed: () => Boolean(options.command) || isFound(codexPath()),
@@ -417,7 +419,7 @@ export function codexDriver(options: CodexOptions = {}): AgentDriver {
     },
     async models(start) {
       const [program, ...first] = options.command ?? [codexPath()];
-      // Tibum's OpenAI models after its own: paid from the Tibum account, through the engine's gateway.
+      // OpenStage's OpenAI models after its own: paid from the OpenStage account, through the engine's gateway.
       return [...(await listModels(program!, first, start)), ...ownModels(start.env.OMG_HOME, "openai")];
     },
     commands(start) {
@@ -445,7 +447,7 @@ export function codexDriver(options: CodexOptions = {}): AgentDriver {
       const mcp = codexMcp(start.mcp ?? []);
       const child = spawnProgram(
         program!,
-        [...first, "app-server", "-c", "features.default_mode_request_user_input=true", ...mcpSettings(start), ...mcp.args, ...gateway.args],
+        [...first, "app-server", "-c", "features.default_mode_request_user_input=true", ...(start.brief ? [] : mcpSettings(start)), ...mcp.args, ...gateway.args],
         { cwd: start.cwd, env: { ...process.env, ...start.env, ...mcp.env, ...gateway.env }, stdio: ["pipe", "pipe", "pipe"] },
       );
       return new CodexSession(child, program!, start, sink);
@@ -514,9 +516,9 @@ class CodexSession {
 
   /** Starts Codex's side: the handshake, then the chat's thread, resumed when it has one. */
   async #handshake(): Promise<void> {
-    await this.#request("initialize", { clientInfo: { name: "tibum", title: "Tibum", version: "0.1.0" }, capabilities: { experimentalApi: true } });
+    await this.#request("initialize", { clientInfo: { name: "tibum", title: "OpenStage", version: "0.1.0" }, capabilities: { experimentalApi: true } });
     this.#notify("initialized");
-    // Tibum's Skills and the ones for every project, copied to a folder Codex is told to look in too; a project's
+    // OpenStage's Skills and the ones for every project, copied to a folder Codex is told to look in too; a project's
     // .agents/skills it reads itself. A Codex without `skills/extraRoots/set` goes on without them.
     const skills = this.#skills;
     if (skills) {
@@ -528,7 +530,8 @@ class CodexSession {
   async #open(start: StartOptions): Promise<string> {
     await this.#handshake();
     const { approvalPolicy, sandbox } = codexPermission(this.#permission);
-    const settings = { cwd: start.cwd, approvalPolicy, sandbox, developerInstructions: withInstructions(INSTRUCTIONS, start), ...(start.model ? { model: relayModel(start.model) } : {}) };
+    // A brief's session reads, and only in its own folder: it answers in text.
+    const settings = { cwd: start.cwd, approvalPolicy, sandbox: start.brief ? "read-only" : sandbox, developerInstructions: sessionInstructions(INSTRUCTIONS, start), ...(start.model ? { model: relayModel(start.model) } : {}) };
     let thread: Message | undefined;
     // Going back: a new thread with the old one's turns through the one named; if the source thread is gone, start fresh with handoff.
     if (start.fork) {
@@ -773,7 +776,7 @@ class CodexSession {
         return this.#sink.tool(item.id, `Edited ${files.length ? files.join(", ") : "files"}`, status(item.status), undefined, files.length ? { action: "edit", target: files.join(", ") } : { action: "edit" });
       }
       case "mcpToolCall":
-        return this.#sink.tool(item.id, item.server === "tibum" ? `Used Tibum: ${item.tool}` : `Used ${item.server} ${item.tool}`, status(item.status), mcpResult(item) || undefined, { action: "mcp", server: String(item.server), name: String(item.tool) });
+        return this.#sink.tool(item.id, item.server === "tibum" ? `Used OpenStage: ${item.tool}` : `Used ${item.server} ${item.tool}`, status(item.status), mcpResult(item) || undefined, { action: "mcp", server: String(item.server), name: String(item.tool) });
       case "webSearch":
         return this.#sink.tool(item.id, `Searched the web${item.query ? ` for ${command(item.query)}` : ""}`, completed ? "done" : "running", undefined, item.query ? { action: "web_search", target: String(item.query).slice(0, 300) } : { action: "web_search" });
     }
@@ -805,12 +808,12 @@ class CodexSession {
       }
       default:
         // Sign-in forms and broader permissions need their own cards; until then Codex hears no.
-        this.#process.write({ id: message.id, error: { code: -32601, message: `Tibum doesn't handle ${message.method} yet.` } });
+        this.#process.write({ id: message.id, error: { code: -32601, message: `OpenStage doesn't handle ${message.method} yet.` } });
     }
   }
 }
 
-/** The account's usage windows from `account/rateLimits/updated` (as Tibum reads them): each bucket's primary and secondary. */
+/** The account's usage windows from `account/rateLimits/updated` (as OpenStage reads them): each bucket's primary and secondary. */
 export function codexLimits(value: Message): AgentLimit[] {
   const buckets: Message = value?.rateLimitsByLimitId && typeof value.rateLimitsByLimitId === "object" ? value.rateLimitsByLimitId : { codex: value?.rateLimits };
   const limits: AgentLimit[] = [];

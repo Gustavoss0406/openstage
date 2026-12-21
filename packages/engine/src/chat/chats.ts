@@ -6,7 +6,7 @@ import { isOwnModel } from "../gateway/module.ts";
 import { TIBUM_PROVIDER, readDisabledProviders, readHiddenModels } from "../providers/custom.ts";
 import { randomBytes } from "node:crypto";
 import { readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { ChatAnswer, ChatChangedEvent, ChatQuestion, ChatQuestionAnswers, ChatCommand, ChatItem, ChatItemEvent, ChatModel, ChatPermissionMode, ChatQueued, ChatQueueEvent, ChatStatus, ChatStatusEvent, ChatStep, ChatSummary, ChatDeltaEvent, ChatFinishedEvent, ProjectChangedEvent } from "@omg/protocol";
@@ -21,6 +21,12 @@ import { activeProjectPlugins, PROJECT_SKILLS, readSkill, sessionSkills } from "
 import { stagingFolder } from "../skills/module.ts";
 import { applyCheckpoint, checkpointDiff, clearHistory, diff, forgetProjectHashes, saveCheckpoint, snapshot, type Snapshot } from "./checkpoints.ts";
 import { type AgentDriver, type AgentLimit, type DriverSession, isSlashControlCommand } from "./driver.ts";
+import { ANALYZER_BRIEF, analyzerRequest, readAnalysis } from "./analyzer.ts";
+import { projectSteps, wholeBrief } from "./continuity.ts";
+import { contextCatalog, PERSON_REQUEST, type MarketHint, marketHints, mergeAnalysis, type ProjectContext, readContext, writeContext } from "../skills/context.ts";
+import { cachedMarket, marketUrl, readMarket } from "../skills/market.ts";
+import { readOrigin } from "../share/remix.ts";
+import { OPTIMIZER_BRIEF, projectEngine, readSpec, refineRequest, SPEC_FILE, type SpecAnswer, specContext, specRequest } from "./spec.ts";
 import { LIMIT_MARGIN_MS } from "./later.ts";
 import { appendItem, appendMeta, appendTurn, chatExists, createChat, deleteChat, handoffOf, listChats, readChat, type AgentStay, type ChatMeta, type TurnPoint } from "./store.ts";
 import { addProjectPermission, clearProjectPermissions, permissionOf, readProjectPermissions } from "./permissions.ts";
@@ -41,6 +47,8 @@ function removeStaging(dir: string): void {
 const IDLE_MS = 10 * 60_000;
 /** How long `stop()` waits for cooperative cancellation before forcing the hung agent process closed. */
 const STOP_FORCE_MS = 5_000;
+/** How long a turn waits for the Skills market's index, when none is saved, to look up open needs. */
+const MARKET_MS = 4_000;
 export const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long an agent's list of models is kept before asking it again. */
 const MODELS_TTL_MS = 10 * 60_000;
@@ -93,8 +101,13 @@ export interface Outgoing {
   document?: string;
   /** A turn in plan mode: the agent plans and changes nothing. */
   plan?: boolean;
-  /** Sent by Tibum after its check of the game, asking for fixes (the user item says so). */
+  /** Sent by OpenStage after its check of the game, asking for fixes (the user item says so). */
   check?: boolean;
+  /**
+   * First worked into a game spec by OpenStage's prompt optimizer (`spec.ts`), in its own session of the chat's agent
+   * and model; the agent gets the person's words with the spec as its main reference.
+   */
+  optimize?: boolean;
 }
 
 interface Waiting extends ChatQueued {
@@ -126,6 +139,8 @@ interface Turn {
   stopTimer?: NodeJS.Timeout;
   /** The chat's file couldn't be written during it, and a note has said so. */
   unsaved?: boolean;
+  /** The prompt optimizer at work before the agent has the message: stopping the turn stops it. */
+  optimizing?: AbortController;
   progress(message: string): void;
   done(error?: string): void;
   /** What its `send` resolves with, once what it changed is noted too. */
@@ -179,6 +194,10 @@ export class Chat {
   closing = false;
   /** The main design document as the agent was last told of it (id, title and text's hash); "" for none. */
   designTold?: string;
+  /**
+   * What this chat's agent session was last given OpenStage's whole project brief with (`continuity.ts`); undefined
+   * when its session can't be relied on to have it: a new or lost one, or after it summarized its conversation.
+   */
   /** Monotonic next numeric item id so torn-JSONL gaps never collide with existing ids. */
   #nextId: number;
 
@@ -287,7 +306,7 @@ export class Chats {
 
   /** A provider key changed: agents that read them list their models again, and their processes start over (now, or after the turn). */
   #keysChanged(id: string): void {
-    // Tibum's models are in every agent's list.
+    // OpenStage's models are in every agent's list.
     const drivers = this.#drivers;
     for (const [agent, driver] of Object.entries(drivers)) if (driver.providerKeys || id === TIBUM_PROVIDER) this.#models.delete(agent);
     this.#restartAgents((agent) => drivers[agent]?.providerKeys === true);
@@ -341,7 +360,7 @@ export class Chats {
   /** Signs the agent in with its own flow (its sign-in page opens in the browser); what it says after is kept. */
   async signIn(agent: string, wait: number): Promise<import("./driver.ts").AgentAuth> {
     const driver = this.#drivers[agent];
-    if (!driver?.signIn) throw new EngineError("invalid_input", `${driver?.title ?? agent} doesn't sign in from Tibum${driver?.install?.signIn ? `: run \`${driver.install.signIn}\` in a terminal` : ""}.`);
+    if (!driver?.signIn) throw new EngineError("invalid_input", `${driver?.title ?? agent} doesn't sign in from OpenStage${driver?.install?.signIn ? `: run \`${driver.install.signIn}\` in a terminal` : ""}.`);
     if (!this.installed(agent)) throw new EngineError("invalid_input", `${driver.title} isn't installed${driver.install ? `: ${driver.install.command}` : ""}.`);
     const value = await driver.signIn(wait);
     this.#auth.set(agent, { at: Date.now(), value });
@@ -361,7 +380,7 @@ export class Chats {
     const hidden = this.hidden;
     const chosen = this.#context.config.get("chat.agent").value;
     if (chosen && this.agents.includes(chosen) && this.installed(chosen) && !hidden.has(chosen)) return chosen;
-    // Pi, listed first, is always here but answers only with a model's key or Tibum's sign-in: an agent the person
+    // Pi, listed first, is always here but answers only with a model's key or OpenStage's sign-in: an agent the person
     // installed comes before it. Hidden ones only when no other is installed.
     const pick = (agents: string[]) => agents.find((agent) => this.installed(agent) && !this.signedOut(agent)) ?? agents.find((agent) => this.installed(agent));
     const shown = this.agents.filter((agent) => !hidden.has(agent));
@@ -381,12 +400,12 @@ export class Chats {
   /** A turn ended, also with an error (what it changed stays): the module checks the game when the turn changed it (chat.check). */
   onTurnEnd?: (chat: Chat, message: Outgoing, result: TurnResult) => void;
 
-  /** Adds Tibum's check of the game (see check.ts) to the chat. */
+  /** Adds OpenStage's check of the game (see check.ts) to the chat. */
   addCheck(chat: Chat, check: Omit<ChatItem & { kind: "check" }, "id" | "at">): ChatItem {
     return this.#add(chat, check);
   }
 
-  /** Whether the chat is free for Tibum to send it a message now: no turn running, settling or queued. */
+  /** Whether the chat is free for OpenStage to send it a message now: no turn running, settling or queued. */
   idle(chat: Chat): boolean {
     return !chat.turn && !chat.settling && !chat.handoff && !chat.queue.length && !chat.preparing;
   }
@@ -417,6 +436,73 @@ export class Chats {
     return { agent: agent!, text: text.trim() };
   }
 
+  /**
+   * One answer from `agent` on `model` in a session that isn't a game chat: `brief` is its whole instructions (in place
+   * of OpenStage's), it has no project, no OpenStage tools and, where the agent can, no tools at all, every request
+   * for a yes is answered no, and nothing of it is kept. Each message after the first goes into the same session, so
+   * `messages` can follow up on the answer before. Resolves with the answer to the last; throws when the agent fails,
+   * can't be used here, or `signal` aborts it.
+   */
+  async consult(options: { agent: string; model?: string; effort?: string; brief: string; messages: (string | ((previous: string) => Promise<string | undefined>))[]; images?: string[]; signal: AbortSignal }): Promise<string> {
+    const driver = this.#driver(options.agent);
+    if (!this.installed(options.agent)) throw this.#notInstalled(options.agent);
+    // The same folder each time, as for `answerOnce` (Claude Code keeps a folder of its own for each one it runs in);
+    // a request's pictures go in a folder of their own inside it.
+    const cwd = path.join(this.#context.home, "consulting");
+    const own = path.join(cwd, randomBytes(6).toString("hex"));
+    await mkdir(own, { recursive: true });
+    const images: string[] = [];
+    for (const [index, image] of (options.images ?? []).entries()) {
+      const copy = path.join(own, `picture-${index + 1}${path.extname(image)}`);
+      await copyFile(image, copy);
+      images.push(copy);
+    }
+    let reply = "";
+    let ended: ((outcome: { error?: string }) => void) | undefined;
+    const session = driver.start(
+      {
+        cwd,
+        ...(options.model ? { model: options.model } : {}),
+        permission: "ask",
+        env: { OMG_HOME: this.#context.home, ...agentPath() },
+        ...(options.agent === "claude" ? { identifyAsTibum: this.identifyClaudeAsTibum } : {}),
+        brief: options.brief,
+      },
+      {
+        session: () => {},
+        text: (_item, delta) => (reply += delta),
+        tool: () => {},
+        confirm: () => Promise.resolve("no"),
+        questions: () => Promise.resolve(undefined),
+        ended: (outcome) => ended?.(outcome.stopped ? { error: "Stopped." } : outcome),
+        exited: (error) => ended?.({ error: error ?? `${driver.title} stopped.` }),
+      },
+    );
+    const abort = () => session.stop();
+    options.signal.addEventListener("abort", abort, { once: true });
+    try {
+      let answer = "";
+      for (const [index, message] of options.messages.entries()) {
+        const text = typeof message === "string" ? message : await message(answer);
+        if (text === undefined) break;
+        if (options.signal.aborted) throw new EngineError("failed", "Stopped.");
+        reply = "";
+        const outcome = await new Promise<{ error?: string }>((resolve) => {
+          ended = resolve;
+          session.send({ text, images: index === 0 ? images : [], ...(options.model ? { model: options.model } : {}), ...(options.effort ? { effort: options.effort } : {}), permission: "ask" });
+        });
+        if (options.signal.aborted) throw new EngineError("failed", "Stopped.");
+        if (outcome.error) throw new EngineError("unavailable", outcome.error);
+        answer = reply.trim();
+      }
+      return answer;
+    } finally {
+      options.signal.removeEventListener("abort", abort);
+      await session.close().catch(() => {});
+      await rm(own, { recursive: true, force: true });
+    }
+  }
+
   /** The project's chats, newest first: the ones in use, or with `archived` the archived ones; a plugin page's (`panel`) only for it. */
   list(project: string, archived = false, panel?: string): ChatSummary[] {
     const stored = listChats(project).map((chat) => this.#chats.get(key(project, chat.meta.id))?.summary() ?? summaryOf(project, chat.meta, chat.updatedAt));
@@ -438,7 +524,7 @@ export class Chats {
     }
     if (!chatExists(project, id)) throw new EngineError("not_found", `No chat ${id} in ${project}`, { next: "omg chat list" });
     const stored = readChat(project, id);
-    if (!stored) throw new EngineError("failed", `Chat ${id} was saved by a newer Tibum, or is damaged; it is left as it is.`);
+    if (!stored) throw new EngineError("failed", `Chat ${id} was saved by a newer OpenStage, or is damaged; it is left as it is.`);
     const chat = new Chat(project, stored.meta, stored.items, stored.updatedAt, stored.turns);
     const idKey = key(project, id);
     this.#chats.set(idKey, chat);
@@ -528,7 +614,7 @@ export class Chats {
     this.#changed(chat, true);
   }
 
-  /** What Tibum tells the chat's agent, with the person's own instructions, and what else it gets (Skills, MCP servers). */
+  /** What OpenStage tells the chat's agent, with the person's own instructions, and what else it gets (Skills, MCP servers). */
   instructions(chat: Chat): { agent: string; instructions?: string; own?: string; skills: string[]; mcp: string[] } {
     const own = this.#ownInstructions();
     const plugins = this.#pluginInstructions(chat.project);
@@ -758,7 +844,7 @@ export class Chats {
     if (signal.aborted) throw new EngineError("failed", "Cancelled before it was sent.");
     const switched = message.agent && message.agent !== chat.meta.agent ? await this.#switchAgent(chat, message.agent) : undefined;
     if (message.model && message.model !== chat.meta.model) {
-      // From the person's own sign-in to Tibum's models or back: the agent starts again, set up for the other.
+      // From the person's own sign-in to OpenStage's models or back: the agent starts again, set up for the other.
       if (chat.agent && !chat.turn && !this.#drivers[chat.meta.agent]?.providerKeys && isOwnModel(message.model) !== isOwnModel(chat.meta.model ?? undefined)) this.#letGo(chat);
       chat.meta.model = message.model;
       appendMeta(chat.project, chat.meta.id, { model: message.model });
@@ -852,6 +938,39 @@ export class Chats {
     }
     const stop = () => this.stop(chat);
     signal.addEventListener("abort", stop, { once: true });
+    // The prompt optimizer first: what the agent gets is the person's words with the spec, or their words alone.
+    let context = message.context ?? "";
+    let specGiven = false;
+    if (message.optimize && !control && !message.plan && !message.check && !message.skill) {
+      const spec = await this.#optimize(chat, message);
+      if (spec) context = specContext(spec) + context;
+      specGiven = Boolean(spec);
+      if (chat.turn?.stopWanted || signal.aborted) {
+        signal.removeEventListener("abort", stop);
+        // The agent never got it: what it was to be told comes with the next message instead.
+        if (handoff) {
+          chat.meta.handoff = handoff;
+          appendMeta(chat.project, chat.meta.id, { handoff });
+        }
+        return this.#endUnsent(chat, finished);
+      }
+    }
+    // OpenStage's Context Analyzer: the Skills this game needs for what is asked now.
+    let fresh: string[] = [];
+    if (!control && !/^\/\S/.test(text.trim()) && !message.plan && !message.check && !message.skill && !chat.meta.panel && this.#context.config.get("chat.skills").value !== "off") {
+      fresh = await this.#analyze(chat, message);
+      if (chat.turn?.stopWanted || signal.aborted) {
+        signal.removeEventListener("abort", stop);
+        if (handoff) {
+          chat.meta.handoff = handoff;
+          appendMeta(chat.project, chat.meta.id, { handoff });
+        }
+        return this.#endUnsent(chat, finished);
+      }
+    }
+    // What holds across turns and chats, so the agent doesn't depend on its memory of the conversation. Not after a
+    // / command: what follows one is its arguments.
+    const brief = control || /^\/\S/.test(text.trim()) ? undefined : await this.#brief(chat, { specGiven, fresh }).catch((cause: unknown) => void this.#context.log(`chat ${chat.meta.id}: no project brief: ${cause instanceof Error ? cause.message : String(cause)}`));
     // What the project was before, so the turn's changes can be undone; a failure here doesn't hold up the chat.
     // A clearing of the file history running now goes first: it may remove contents the snapshot would keep.
     await this.#clearing.get(chat.project);
@@ -859,7 +978,8 @@ export class Chats {
     const skillsBefore = message.skill ? projectSkillFiles(chat.project) : undefined;
     // If the agent was already detached (e.g. stop forced close during snapshot), don't send to the dead session.
     if (chat.agent === agent) {
-      agent.session.send({ text: text + (message.context ?? "") + handoff, images, ...(files.length ? { files } : {}), ...(chat.meta.model ? { model: chat.meta.model } : {}), ...(chat.meta.effort ? { effort: chat.meta.effort } : {}), ...(chat.meta.speed ? { speed: chat.meta.speed } : {}), permission: permissionOf(chat.meta), ...(message.plan ? { plan: true } : {}) });
+      // The brief goes last, after any handoff: it is what the agent reads as standing, whatever came before.
+      agent.session.send({ text: text + context + handoff + (brief ?? ""), images, ...(files.length ? { files } : {}), ...(chat.meta.model ? { model: chat.meta.model } : {}), ...(chat.meta.effort ? { effort: chat.meta.effort } : {}), ...(chat.meta.speed ? { speed: chat.meta.speed } : {}), permission: permissionOf(chat.meta), ...(message.plan ? { plan: true } : {}), ...(brief ? { reinstruct: true } : {}) });
       // Stopped while the files were noted: the agent had nothing to stop then, so it is stopped now it has the message.
       if (signal.aborted || chat.turn?.stopWanted) this.stop(chat);
     }
@@ -876,6 +996,171 @@ export class Chats {
     const changes = await settling;
     if (chat.settling === settling) chat.settling = undefined;
     return changes ? { ...result, items: [...result.items, changes] } : result;
+  }
+
+  /**
+   * Works the person's message into a game spec with the prompt optimizer, shown as a `spec` item as it goes: it may
+   * ask the person a few questions first (a `questions` item, answered as an agent's are), and it writes the spec to
+   * the project. Resolves with the spec, or undefined when there is none (the item says why) or the turn was stopped.
+   */
+  async #optimize(chat: Chat, message: Outgoing): Promise<string | undefined> {
+    const turn = chat.turn;
+    if (!turn) return undefined;
+    const item = this.#add(chat, { kind: "spec", status: "running" });
+    turn.progress("Working the idea into a game spec");
+    // A remix's spec is someone else's game, continued: changed, not replaced.
+    const existing = await readFile(path.join(chat.project, SPEC_FILE), "utf8").catch(() => "");
+    const origin = await readOrigin(chat.project);
+    const current = origin ? { ...(existing.trim() ? { current: existing } : {}), remixOf: `"${origin.title}" by ${origin.author.name || "its creator"}` } : {};
+    const controller = new AbortController();
+    turn.optimizing = controller;
+    let draft: SpecAnswer | undefined;
+    try {
+      const answer = await this.consult({
+        agent: chat.meta.agent,
+        ...(chat.meta.model ? { model: chat.meta.model } : {}),
+        ...(chat.meta.effort ? { effort: chat.meta.effort } : {}),
+        brief: OPTIMIZER_BRIEF,
+        images: message.images ?? [],
+        signal: controller.signal,
+        messages: [
+          specRequest(message.text, { pictures: message.images?.length ?? 0, engine: projectEngine(chat.project), ...current }),
+          // Its questions, asked as an agent's are; answered as the spec assumed, the draft is the spec.
+          async (first) => {
+            draft = readSpec(first);
+            if (!draft?.questions.length || controller.signal.aborted) return undefined;
+            const answers = await this.askQuestions(chat, draft.questions);
+            const assumed = recommended(draft.questions);
+            if (!answers || (assumed && draft.questions.every((question) => answers[question.id]?.length === 1 && answers[question.id]![0] === assumed[question.id]![0]))) return undefined;
+            turn.progress("Working the answers into the game spec");
+            return refineRequest(draft.spec, draft.questions, answers);
+          },
+        ],
+      });
+      const final = readSpec(answer) ?? draft;
+      if (!final) throw new EngineError("failed", "The answer had no spec in it.");
+      if (controller.signal.aborted) throw new EngineError("failed", "Stopped.");
+      await writeFile(path.join(chat.project, SPEC_FILE), `${final.spec}\n`);
+      this.#change(chat, item.id, () => ({ id: item.id, at: item.at, kind: "spec", status: "done", text: final.spec, file: SPEC_FILE }));
+      return final.spec;
+    } catch (cause) {
+      const stopped = controller.signal.aborted;
+      const error = stopped ? "Stopped." : `${cause instanceof Error ? cause.message : String(cause)} The agent got your words as you wrote them.`;
+      this.#change(chat, item.id, () => ({ id: item.id, at: item.at, kind: "spec", status: "failed", error }));
+      this.#context.log(`chat ${chat.meta.id}: no spec: ${error}`);
+      return undefined;
+    } finally {
+      if (turn.optimizing === controller) turn.optimizing = undefined;
+    }
+  }
+
+  /** OpenStage's project brief for this turn (`continuity.ts`): whole, with its protocol, every turn. */
+  async #brief(chat: Chat, options: { specGiven: boolean; fresh: string[] }): Promise<string | undefined> {
+    const user = chat.turn?.user ? chat.items.get(chat.turn.user) : undefined;
+    return wholeBrief(this.#context.home, chat.project, { specGiven: options.specGiven, fresh: options.fresh, ...(user ? { now: { chat: chat.meta.id, at: user.at } } : {}) });
+  }
+
+  /**
+   * Has the Context Analyzer pick the game's Skills for the person's message (`analyzer.ts`), shown as a `skills` item
+   * as it goes, and keeps the pick in the project. Resolves with the Skills this pick added, which the agent is told to
+   * read now; with none when nothing changed, it failed (the pick before stays, the item says why) or was stopped.
+   */
+  async #analyze(chat: Chat, message: Outgoing): Promise<string[]> {
+    const turn = chat.turn;
+    if (!turn || !contextCatalog(this.#context.home).length) return [];
+    const item = this.#add(chat, { kind: "skills", status: "running" });
+    turn.progress("Picking the Skills this game needs");
+    const controller = new AbortController();
+    turn.optimizing = controller;
+    try {
+      const { context, added, removed } = await this.analyzeGame({
+        project: chat.project,
+        request: message.text,
+        agent: chat.meta.agent,
+        ...(chat.meta.model ? { model: chat.meta.model } : {}),
+        ...(chat.meta.effort ? { effort: chat.meta.effort } : {}),
+        signal: controller.signal,
+      });
+      this.#change(chat, item.id, () => ({
+        id: item.id,
+        at: item.at,
+        kind: "skills",
+        status: "done",
+        skills: context.skills.map(({ name, level, why }) => ({ name, level, why })),
+        added,
+        removed,
+        ...(context.open.length ? { open: context.open } : {}),
+        ...(context.market?.length ? { market: context.market.map(({ need, id }) => ({ need, id })) } : {}),
+        ...(context.missing.length ? { missing: context.missing } : {}),
+      }));
+      return added;
+    } catch (cause) {
+      const stopped = controller.signal.aborted;
+      const error = stopped ? "Stopped." : `${cause instanceof Error ? cause.message : String(cause)} The Skills picked before stay.`;
+      this.#change(chat, item.id, () => ({ id: item.id, at: item.at, kind: "skills", status: "failed", error }));
+      this.#context.log(`chat ${chat.meta.id}: no Skills picked: ${error}`);
+      return [];
+    } finally {
+      if (turn.optimizing === controller) turn.optimizing = undefined;
+    }
+  }
+
+  /**
+   * OpenStage's Context Analyzer on a game (`analyzer.ts`), in a session of its own of `agent` on `model`: it reads
+   * the game (the requests in its chats, the spec, the project) and `request`, picks the Skills it needs, and the pick
+   * is merged with the one before and kept in the project. Open needs are looked up in the Skills market (its saved
+   * index, else a quick read), so the builder is told what there may answer them. Throws when the answer has no pick.
+   */
+  async analyzeGame(options: { project: string; request: string; agent: string; model?: string; effort?: string; signal: AbortSignal }): Promise<{ context: ProjectContext; added: string[]; removed: string[] }> {
+    const catalog = contextCatalog(this.#context.home);
+    const before = readContext(options.project);
+    const [spec, steps] = await Promise.all([readFile(path.join(options.project, SPEC_FILE), "utf8").catch(() => ""), projectSteps(options.project).catch(() => [])]);
+    // A game made without chats (omg skill analyze alone) has the requests its picks were made for.
+    const asked = steps.length ? steps.map((step) => step.request) : before.history.filter((change) => change.request !== PERSON_REQUEST).map((change) => change.request);
+    const requests = asked.filter((request) => request && request !== options.request);
+    const engine = projectEngine(options.project);
+    const answer = await this.consult({
+      agent: options.agent,
+      ...(options.model ? { model: options.model } : {}),
+      ...(options.effort ? { effort: options.effort } : {}),
+      brief: ANALYZER_BRIEF,
+      signal: options.signal,
+      messages: [analyzerRequest({ request: options.request, ...(requests[0] ? { intent: requests[0] } : {}), ...(spec.trim() ? { spec: spec.trim() } : {}), ...(engine ? { engine } : {}), earlier: requests.slice(1), before, catalog })],
+    });
+    if (options.signal.aborted) throw new EngineError("failed", "Stopped.");
+    const analysis = readAnalysis(answer);
+    if (!analysis) throw new EngineError("failed", "The answer had no pick in it.");
+    const merged = mergeAnalysis(readContext(options.project), analysis, catalog, options.request, new Date().toISOString());
+    const market = merged.context.open.length ? await this.#marketHints(options.project, merged.context.open) : [];
+    const context = { ...merged.context, ...(market.length ? { market } : {}) };
+    await writeContext(options.project, context);
+    return { context, added: merged.added, removed: merged.removed };
+  }
+
+  /** The market's Skills for a game's open needs; none when the market is off or can't be read in a few seconds. */
+  async #marketHints(project: string, open: string[]): Promise<MarketHint[]> {
+    const url = marketUrl(this.#context.config.get("skills.url").value);
+    if (!url) return [];
+    const index = cachedMarket(this.#context.home, url) ?? (await Promise.race([readMarket(this.#context.home, url).then((read) => read.index), new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), MARKET_MS).unref())]).catch(() => undefined));
+    if (!index) return [];
+    let installed: string[] = [];
+    try {
+      installed = readdirSync(path.join(project, PROJECT_SKILLS));
+    } catch {
+      // No Skills of its own yet.
+    }
+    return marketHints(open, index.skills, new Set(installed));
+  }
+
+  /** A turn stopped before its agent had the message: it ends as a stopped one does, and the agent never got it. */
+  #endUnsent(chat: Chat, finished: Promise<TurnResult>): Promise<TurnResult> {
+    this.#flush(chat);
+    this.#closeQuestions(chat);
+    if (!chat.closing) this.#add(chat, { kind: "note", text: "Stopped.", about: "stopped" });
+    this.#status(chat, chat.agent ? "idle" : "off");
+    chat.turn?.done();
+    if (chat.agent) this.#idleLater(chat);
+    return finished;
   }
 
   /**
@@ -1034,7 +1319,7 @@ export class Chats {
         this.#context.publish("project.changed", { project: chat.project, files: [PROJECT_FILE] } satisfies ProjectChangedEvent);
       }
       const checkpoint = await saveCheckpoint(chat.project, before, after);
-      // The lines, as Tibum's summary shows them (+36 −1), kept per file as well as for the whole turn.
+      // The lines, as OpenStage's summary shows them (+36 −1), kept per file as well as for the whole turn.
       const diffs = await checkpointDiff(chat.project, checkpoint);
       const lines = diffs.reduce((sum, file) => ({ added: sum.added + file.added, removed: sum.removed + file.removed }), { added: 0, removed: 0 });
       const summary = diffs.slice(0, 200).map((file) => ({
@@ -1306,6 +1591,7 @@ export class Chats {
     }
     const turn = chat.turn;
     turn.stopWanted = true;
+    turn.optimizing?.abort();
     chat.agent.session.stop();
     this.#closeQuestions(chat);
     if (!turn.stopTimer) {
@@ -1396,7 +1682,7 @@ export class Chats {
       this.#closeQuestions(chat);
       this.#finishRunningTools(chat, "failed");
       const waiting = chat.queue.map((each) => `"${oneLine(each.text, TITLE_LENGTH)}"`);
-      const text = [chat.turn ? "Tibum closed during this reply; send again to carry on." : "", waiting.length ? `Not sent before Tibum closed: ${waiting.join(", ")}.` : ""];
+      const text = [chat.turn ? "OpenStage closed during this reply; send again to carry on." : "", waiting.length ? `Not sent before OpenStage closed: ${waiting.join(", ")}.` : ""];
       this.#add(chat, { kind: "note", text: text.filter(Boolean).join(" ") });
       chat.closing = true;
     }
@@ -1453,7 +1739,7 @@ export class Chats {
     return item;
   }
 
-  /** Agent-exposed Tibum MCP tool names (matching `omg mcp`'s `command.join("_").replace('-', "_")`). */
+  /** Agent-exposed OpenStage MCP tool names (matching `omg mcp`'s `command.join("_").replace('-', "_")`). */
   #tibumTools(): Set<string> {
     const tools = new Set<string>();
     for (const entry of this.#context.catalog.document().entries) {
@@ -1587,7 +1873,7 @@ export class Chats {
           this.#closeQuestions(chat);
           this.#finishRunningTools(chat, outcome.stopped || outcome.error ? "failed" : "done");
           if (outcome.stopped && !chat.closing) this.#add(chat, { kind: "note", text: "Stopped.", about: "stopped" });
-          // At a usage limit only on the agent's own subscription (never Tibum relay models) and when the turn itself
+          // At a usage limit only on the agent's own subscription (never OpenStage relay models) and when the turn itself
           // hit a limit (or reported a limit-related error), so stale cached 100% windows never misclassify network/403 errors.
           const limitResets =
             outcome.error && !outcome.signedOut && !isOwnModel(chat.meta.model ?? undefined) && (chat.turn?.limitHit || LIMIT_ERROR.test(outcome.error))

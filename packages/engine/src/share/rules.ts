@@ -3,7 +3,7 @@
 // players' browsers, never in the engine; here they load in a worker, so their top-level code doesn't run in the
 // engine, a hang is cut off, and whatever they start ends with the worker.
 //
-// Tibum bundled them with esbuild first. Node 24 reads TypeScript itself (types stripped), so the worker imports
+// OpenStage bundled them with esbuild first. Node 24 reads TypeScript itself (types stripped), so the worker imports
 // the files as they are, with two of a bundler's habits: `./x.js` and `./x` find `./x.ts`, and `@tibum/game-sdk`'s
 // rules entries (and the game's copy of them, before setup writes it) resolve to the engine's copy.
 import { access } from "node:fs/promises";

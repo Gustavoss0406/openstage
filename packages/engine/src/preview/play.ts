@@ -6,14 +6,15 @@ import type { Page } from "playwright-core";
 import { PNG } from "pngjs";
 import { EngineError } from "../core/errors.ts";
 import { closeBrowser, launchBrowser, type PlayEngine, withTimeout } from "./browser.ts";
+import { BODIES_PROBE, type PhysicsReport, physicsReport } from "./bodies.ts";
 import { type Level, levelProblem, reach } from "./reach.ts";
 import { record } from "./record.ts";
 
 export const STEP_HELP =
-  "Steps: `wait <ms>` or `wait <css selector>` (until it shows, up to 10 seconds), `press <key>`, `hold <key>[+<key>] <ms>`, `click <x> <y>` or `click <css selector>`, `type <text>`, `shot`. Keys are browser key names (Enter, Space, ArrowLeft, KeyA) or left, right, up, down, space, enter, esc.";
+  "Steps: `wait <ms>` or `wait <css selector>` (until it shows, up to 10 seconds), `press <key>`, `hold <key>[+<key>] <ms>`, `click <x> <y>` or `click <css selector>`, `move <x> <y>` (the mouse, as a player looks around), `type <text>`, `shot`. Keys are browser key names (Enter, Space, ArrowLeft, KeyA) or left, right, up, down, space, enter, esc.";
 export const PLAYERS_HELP =
   "With --players N, each player is a separate browser (a separate guest): `2: click text=Join` is one player's step, a step without a number is every player's at the same time, and `type {{1:#code}}` types the text of #code on player 1's page (an invite code).";
-/** As many as Tibum's playtests had. */
+/** As many as OpenStage's playtests had. */
 export const MAX_PLAYERS = 4;
 const MAX_STEP_WAIT_MS = 60_000;
 const READ_TIMEOUT_MS = 5_000;
@@ -32,6 +33,7 @@ type Action =
   | { kind: "press"; keys: string[] }
   | { kind: "hold"; keys: string[]; ms: number }
   | { kind: "click"; x: number; y: number }
+  | { kind: "move"; x: number; y: number }
   | { kind: "clickSelector"; selector: string }
   | { kind: "type"; text: string }
   | { kind: "shot" };
@@ -78,6 +80,12 @@ export function parseSteps(steps: string[], players = 1): Step[] {
         if (rest.length === 2 && Number.isFinite(x) && Number.isFinite(y)) parsed.push({ kind: "click", x: x!, y: y! });
         else if (rest.length) parsed.push({ kind: "clickSelector", selector: rest.join(" ") });
         else fail(step, "needs x y or a selector");
+        break;
+      }
+      case "move": {
+        const [x, y] = rest.map(Number);
+        if (rest.length === 2 && Number.isFinite(x) && Number.isFinite(y)) parsed.push({ kind: "move", x: x!, y: y! });
+        else fail(step, "needs x y");
         break;
       }
       case "type":
@@ -151,6 +159,8 @@ export interface PlayReport {
   state?: unknown;
   /** Whether the level the game describes in `window.__TIBUM_LEVEL__` can be beaten from its start. */
   level?: string;
+  /** Whether what moves went into or through a solid, from the bodies the game lists in `window.__TIBUM_BODIES__`. */
+  physics?: PhysicsReport;
   /** What a glance at the end shows wrong: a game that doesn't fill the window, a screen of nearly one colour. */
   look?: string[];
   /** A three.js game's scene as it ended, from its scene runtime (tibum-scene.js): every node, parents first. */
@@ -158,7 +168,7 @@ export interface PlayReport {
   /** With several players: how many, and whether their pages saw the same room (from the SDK's snapshot). */
   players?: number;
   rooms?: string;
-  /** Frame timing and WebKit compatibility signals, collected under `--engine webkit`. */
+  /** Frame timing, and WebKit compatibility signals under `--engine webkit`. */
   diagnostics?: PlayDiagnostics;
   /** The step that could not be done; the steps after it were skipped. */
   stoppedAt?: string;
@@ -173,7 +183,7 @@ export interface PlayReport {
  * covering little of the window (a default 300 × 150 one, a fixed size never fitted), and a screenshot of nearly one
  * colour (a blank page, only sky, a camera pointing at nothing).
  */
-/** What the game put in `window.__TIBUM_PLAYTEST__`: a function, an object with snapshot() (Tibum's playtest bridge, and the SDK's room client), or the state itself. */
+/** What the game put in `window.__TIBUM_PLAYTEST__`: a function, an object with snapshot() (OpenStage's playtest bridge, and the SDK's room client), or the state itself. */
 function stateOf(page: Page): Promise<unknown> {
   return page.evaluate(() => {
     const hook = (globalThis as unknown as { __TIBUM_PLAYTEST__?: unknown }).__TIBUM_PLAYTEST__;
@@ -208,6 +218,35 @@ async function lookAt(page: Page, screenshot: string, width: number, height: num
     "measuring the canvas",
   ).catch(() => undefined);
   if (canvas !== undefined && canvas > 0 && canvas < 0.75) found.push(`the game's canvas covers ${Math.round(canvas * 100)}% of the ${width} × ${height} window: make it fill the window and follow its size.`);
+  // The page's own interface, measured: what a player can press or read that the window cuts off, and buttons on
+  // top of each other. A canvas game's interface drawn in the canvas isn't here: the visual inspection sees that.
+  const layout = await withTimeout(
+    page.evaluate<{ cut: string[]; overlap: string[] }>(`(() => {
+      const name = (each) => (each.getAttribute("aria-label") || each.textContent || each.getAttribute("title") || each.tagName.toLowerCase()).replace(/\\s+/g, " ").trim().slice(0, 40);
+      const shown = (each) => { const style = getComputedStyle(each); const box = each.getBoundingClientRect(); return style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) > 0.05 && box.width > 4 && box.height > 4; };
+      const pressable = [...document.querySelectorAll("button, a[href], [role=button], input, select, textarea")].filter(shown);
+      const readable = [...document.querySelectorAll("h1, h2, h3, p, label, [class*=title i], [class*=score i], [class*=hud i]")].filter((each) => shown(each) && (each.textContent || "").trim());
+      const cut = [];
+      for (const each of [...pressable, ...readable]) {
+        const box = each.getBoundingClientRect();
+        const sides = [box.left < -2 ? "left" : "", box.top < -2 ? "top" : "", box.right > innerWidth + 2 ? "right" : "", box.bottom > innerHeight + 2 ? "bottom" : ""].filter(Boolean);
+        if (sides.length && cut.length < 6) cut.push((pressable.includes(each) ? "the button " : "the text ") + JSON.stringify(name(each)) + " goes past the " + sides.join(" and ") + " edge (" + Math.round(box.left) + ", " + Math.round(box.top) + " to " + Math.round(box.right) + ", " + Math.round(box.bottom) + ")");
+      }
+      const overlap = [];
+      for (let i = 0; i < pressable.length; i++)
+        for (let j = i + 1; j < pressable.length; j++) {
+          const a = pressable[i].getBoundingClientRect(), b = pressable[j].getBoundingClientRect();
+          if (pressable[i].contains(pressable[j]) || pressable[j].contains(pressable[i])) continue;
+          const area = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+          if (area > 0.3 * Math.min(a.width * a.height, b.width * b.height) && overlap.length < 4) overlap.push("the buttons " + JSON.stringify(name(pressable[i])) + " and " + JSON.stringify(name(pressable[j])) + " overlap");
+        }
+      return { cut, overlap };
+    })()`),
+    READ_TIMEOUT_MS,
+    "measuring the interface",
+  ).catch(() => undefined);
+  for (const line of layout?.cut ?? []) found.push(`${line} of the ${width} × ${height} window: a player can't see or press all of it.`);
+  for (const line of layout?.overlap ?? []) found.push(`${line}: one hides the other.`);
   const image = await readFile(screenshot).then((bytes) => PNG.sync.read(bytes), () => undefined);
   if (image) {
     // Colours in steps of 16, every 4th pixel each way: how much of the screen the commonest one takes.
@@ -226,8 +265,8 @@ async function lookAt(page: Page, screenshot: string, width: number, height: num
   return found;
 }
 
-/** Injected at document start on `--engine webkit` to capture stalls, fps and WebKit-specific gaps. */
-const WEBKIT_PROBE = `(() => {
+/** Injected at document start for the first player, to capture fps, stalls, and WebKit-specific gaps there. */
+const FRAME_PROBE = `(() => {
   if (window !== window.top) return;
   const d = (window.__omgDiagnostics = {
     frames: [], maxStallMs: 0, contextLost: 0, missingExtensions: [], unsupportedMedia: [],
@@ -344,7 +383,10 @@ export async function play(options: PlayOptions): Promise<PlayReport> {
       const who = players > 1 ? `player ${player}: ` : "";
       // A playtest plays the game alone, without the bridge to the page that shows it (bridge.ts).
       await page.addInitScript("window.__omgPlaytest = true");
-      if (engine === "webkit" && player === 1) await page.addInitScript(WEBKIT_PROBE);
+      if (player === 1) {
+        await page.addInitScript(FRAME_PROBE);
+        await page.addInitScript(BODIES_PROBE);
+      }
       page.on("pageerror", (error) => report.errors.length < 50 && report.errors.push(who + error.message));
       page.on("crash", () => report.errors.length < 50 && report.errors.push(`${who}page crashed`));
       page.on("console", (message) => {
@@ -421,6 +463,13 @@ export async function play(options: PlayOptions): Promise<PlayReport> {
       const problem = levelProblem(level);
       report.level = problem ? `__TIBUM_LEVEL__ can't be checked: ${problem}.` : reach(level as Level).text;
     }
+    const bodies = await withTimeout(
+      pages[0]!.evaluate(() => (globalThis as unknown as { __omgBodies?: unknown }).__omgBodies),
+      READ_TIMEOUT_MS,
+      "reading the bodies",
+    ).catch(() => undefined);
+    const physics = physicsReport(bodies as Parameters<typeof physicsReport>[0]);
+    if (physics) report.physics = physics;
     const look = await lookAt(pages[0]!, report.screenshots.at(players > 1 ? -players : -1)!, options.width, options.height);
     const stuck = stayed(heldFrom, states[0]);
     if (stuck) look.push(`the player stayed at ${stuck} while keys were held: moving doesn't work, or the game hadn't started (a title screen waiting for a click or a key?).`);
@@ -448,10 +497,8 @@ export async function play(options: PlayOptions): Promise<PlayReport> {
       "reading the scene",
     ).catch(() => undefined);
     if (scene?.length) report.scene = scene;
-    if (engine === "webkit") {
-      const diagnostics = await readDiagnostics(pages[0]!);
-      if (diagnostics) report.diagnostics = diagnostics;
-    }
+    const diagnostics = await readDiagnostics(pages[0]!);
+    if (diagnostics) report.diagnostics = diagnostics;
     if (recording) {
       options.progress("Saving the recording");
       const video = path.join(folder, VIDEO);
@@ -481,7 +528,7 @@ interface RawDiagnostics {
   canvas2d: { radial: number; shadow: number; filter: boolean };
 }
 
-/** Reads the frame timing and WebKit compatibility signals collected by `WEBKIT_PROBE`. */
+/** Reads the frame timing and WebKit compatibility signals collected by `FRAME_PROBE`. */
 async function readDiagnostics(page: Page): Promise<PlayDiagnostics | undefined> {
   const raw = await withTimeout(
     page.evaluate(() => (globalThis as unknown as { __omgDiagnostics?: { read(): RawDiagnostics } }).__omgDiagnostics?.read() ?? null),
@@ -552,6 +599,9 @@ async function runStep(pages: Page[], player: number, step: Step, shot: (player:
       return;
     case "click":
       return page.mouse.click(step.x, step.y);
+    case "move":
+      // In steps, as a hand moves: a game reading mouse movement (looking around) sees it as motion, not a jump.
+      return page.mouse.move(step.x, step.y, { steps: 12 });
     case "clickSelector":
       // A busy game (a slow renderer) can keep Playwright waiting after the click; the player has clicked by then.
       return page.click(step.selector, { timeout: 5_000, noWaitAfter: true }).catch(async (cause: unknown) => {

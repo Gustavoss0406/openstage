@@ -1,9 +1,10 @@
 // Open asset libraries (docs/decisions.md, "Agents adapt the models they find"): `omg assets search` asks every
-// library that has the kind asked for at once (models: Poly Haven, Polyfork, Sketchfab, Fab; materials: Poly Haven,
+// library that has the kind asked for at once (models: Poly Haven, Polyfork, KayKit, Poly Pizza, Sketchfab, Fab; materials: Poly Haven,
 // ambientCG; environments (HDRIs): Poly Haven, ambientCG; sounds and pictures: Openverse; fonts: Fontsource; icons:
 // Iconify), and `omg assets get` brings one into the project (a model as a .glb, a material as a folder of maps, the
-// rest as their file), credited like a plugin's saves. Sketchfab lets each person download with their own account:
-// its API token is a secret, kept like provider keys. Fab lets only a signed-in Epic account download, so the person
+// rest as their file), credited like a plugin's saves. Sketchfab and Poly Pizza let each person use their own account:
+// its API key is a secret, kept like provider keys. A library's results are spread across its kits and put what
+// earlier games already took last (`asset-picks.json`), so one search word doesn't bring the same model every game. Fab lets only a signed-in Epic account download, so the person
 // downloads there and `get --file` brings the file in, credited. OMG_ASSETS_<SOURCE>_URL point tests at fake servers.
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -19,15 +20,15 @@ import type { EngineModule } from "../core/module.ts";
 import { netFetch } from "../core/network.ts";
 import { Secret } from "../core/secrets.ts";
 import { unzip } from "../core/zip.ts";
-import { parseStored, refuseUnreadable, stringsOf, writeAtomicAsync } from "../core/stored.ts";
+import { parseStored, readStored, refuseUnreadable, stringsOf, writeAtomicAsync, writeStoredAsync } from "../core/stored.ts";
 import { projectRoot } from "../project/paths.ts";
 import { relative } from "../scene/module.ts";
 
-export const ASSET_SOURCES = ["polyhaven", "polyfork", "sketchfab", "fab", "ambientcg", "openverse", "fontsource", "iconify"] as const;
+export const ASSET_SOURCES = ["polyhaven", "polyfork", "kaykit", "polypizza", "sketchfab", "fab", "ambientcg", "openverse", "fontsource", "iconify"] as const;
 type Source = (typeof ASSET_SOURCES)[number];
 export const ASSET_KINDS = ["model", "material", "environment", "sound", "picture", "font", "icon"] as const;
 type Kind = (typeof ASSET_KINDS)[number];
-const KEYED = ["sketchfab"] as const;
+const KEYED = ["sketchfab", "polypizza"] as const;
 type Keyed = (typeof KEYED)[number];
 
 const TIMEOUT_MS = 30_000;
@@ -36,11 +37,15 @@ const MAX_MB = 100;
 /** Past this many triangles one model weighs on a phone: get says so, and search can keep under a limit. */
 const HEAVY = 150_000;
 const LIBRARY = path.join(".tibum", "media", "library");
+/** Polyfork and KayKit are asked for this many times the results shown, which are then spread across their kits. */
+const WIDE = 5;
 
 const base = (source: Source) =>
   ({
     polyhaven: process.env.OMG_ASSETS_POLYHAVEN_URL || "https://api.polyhaven.com",
     polyfork: process.env.OMG_ASSETS_POLYFORK_URL || "https://polyfork.dev",
+    kaykit: process.env.OMG_ASSETS_KAYKIT_URL || "https://api.github.com",
+    polypizza: process.env.OMG_ASSETS_POLYPIZZA_URL || "https://api.poly.pizza",
     sketchfab: process.env.OMG_ASSETS_SKETCHFAB_URL || "https://api.sketchfab.com",
     fab: process.env.OMG_ASSETS_FAB_URL || "https://www.fab.com",
     ambientcg: process.env.OMG_ASSETS_AMBIENTCG_URL || "https://ambientcg.com",
@@ -51,7 +56,7 @@ const base = (source: Source) =>
 
 /** Which libraries have each kind, in the order their results are listed. */
 const SOURCES_OF: Record<Kind, Source[]> = {
-  model: ["polyhaven", "polyfork", "sketchfab", "fab"],
+  model: ["polyhaven", "polyfork", "kaykit", "polypizza", "sketchfab", "fab"],
   material: ["polyhaven", "ambientcg"],
   environment: ["polyhaven", "ambientcg"],
   sound: ["openverse"],
@@ -76,15 +81,23 @@ export interface Found {
   bytes?: number;
   /** Getting it needs the person's own key for the source, which isn't set yet. */
   needsKey?: Keyed;
-  /** The kit it belongs to (Polyfork): things from one kit share a style, palette and scale. */
+  /** The kit it belongs to (Polyfork, KayKit): things from one kit share a style, palette and scale. */
   set?: string;
+  /** What the library calls it (character, prop, building…). */
+  about?: string;
+  /** Its size in metres as the library measured it: x wide, y tall, z deep. */
+  size?: { x: number; y: number; z: number };
+  /** It comes with a skeleton (and maybe clips). */
+  rigged?: true;
+  /** How many of the person's other games already took it. */
+  used?: number;
   /** Only the person can download it, from its page with their own account (Fab); then omg assets get <id> --file. */
   byHand?: true;
 }
 
 /** Who made a file brought in, and under which license. */
-type Credit = Omit<Found, "preview" | "triangles" | "bytes" | "needsKey" | "kind" | "set" | "byHand">;
-const creditOf = ({ preview: _preview, triangles: _triangles, bytes: _bytes, needsKey: _key, kind: _kind, set: _set, byHand: _hand, ...credit }: Found): Credit => credit;
+type Credit = Pick<Found, "id" | "source" | "name" | "author" | "authorUrl" | "license" | "licenseUrl" | "page">;
+const creditOf = ({ id, source, name, author, authorUrl, license, licenseUrl, page }: Found): Credit => ({ id, source, name, author, ...(authorUrl ? { authorUrl } : {}), license, ...(licenseUrl ? { licenseUrl } : {}), page });
 
 const LICENSES: Record<string, { label: string; url: string }> = {
   cc0: { label: "CC0", url: "https://creativecommons.org/publicdomain/zero/1.0/" },
@@ -180,7 +193,7 @@ async function gltfAsGlb(name: string, gltf: { url: string; include?: Record<str
     await writeFile(main, await download(gltf.url, max));
     for (const [file, { url }] of Object.entries(gltf.include ?? {})) {
       const target = path.resolve(temp, file);
-      if (!target.startsWith(temp + path.sep)) throw new EngineError("unavailable", `Poly Haven listed a file outside the model: ${file}.`);
+      if (!target.startsWith(temp + path.sep)) throw new EngineError("unavailable", `The library listed a file outside the model: ${file}.`);
       await mkdir(path.dirname(target), { recursive: true });
       await writeFile(target, await download(url, max));
     }
@@ -255,7 +268,19 @@ async function searchOpenverse(kind: Kind, query: string, limit: number, license
 
 // ── Polyfork: low-poly models in kits, every one free to load ──────────────────────────────────────────────────
 
-type PolyforkAsset = { id: string; title: string; kit?: string | null; triangles?: number; page: string; thumbnail?: string; free?: boolean; credit?: string; download?: { glb?: string } };
+type PolyforkAsset = {
+  id: string;
+  title: string;
+  kit?: string | null;
+  class?: string;
+  triangles?: number;
+  page: string;
+  thumbnail?: string;
+  free?: boolean;
+  has_rig?: boolean;
+  size_m?: { x: number; y: number; z: number };
+  download?: { glb?: string };
+};
 
 const polyforkFound = (asset: PolyforkAsset): Found => ({
   id: `polyfork:${asset.id}`,
@@ -271,13 +296,124 @@ const polyforkFound = (asset: PolyforkAsset): Found => ({
   ...(asset.thumbnail ? { preview: asset.thumbnail } : {}),
   ...(asset.triangles ? { triangles: asset.triangles } : {}),
   ...(asset.kit ? { set: asset.kit } : {}),
+  ...(asset.class ? { about: asset.class } : {}),
+  ...(asset.size_m ? { size: asset.size_m } : {}),
+  ...(asset.has_rig ? { rigged: true as const } : {}),
 });
 
-async function searchPolyfork(query: string, limit: number, maxTriangles: number | undefined, signal?: AbortSignal): Promise<Found[]> {
+// Its first few for a word were nearly the whole choice an agent saw, and the same ones every game: a wide page, which
+// the search then spreads across kits.
+async function searchPolyfork(query: string, wide: number, maxTriangles: number | undefined, page: number, signal?: AbortSignal): Promise<Found[]> {
   const url = new URL(`${base("polyfork")}/api/assets`);
-  url.search = new URLSearchParams({ q: query, free: "1", per_page: String(limit), ...(maxTriangles === undefined ? {} : { max_triangles: String(maxTriangles) }) }).toString();
+  url.search = new URLSearchParams({ q: query, free: "1", per_page: String(Math.min(100, wide)), page: String(page), ...(maxTriangles === undefined ? {} : { max_triangles: String(maxTriangles) }) }).toString();
   const { assets } = await getJson<{ assets: PolyforkAsset[] }>(url.toString(), signal);
   return assets.filter((asset) => asset.free !== false).map(polyforkFound);
+}
+
+/** What goes with a Polyfork model, as Polyfork sees it: its kit first, then a shared subject, palette and scale. */
+async function polyforkMatching(id: string, limit: number, signal?: AbortSignal): Promise<Found[]> {
+  const { matches } = await getJson<{ matches: PolyforkAsset[] }>(`${base("polyfork")}/api/assets/${encodeURIComponent(id)}/matching?per_page=${limit}`, signal);
+  return matches.filter((asset) => asset.free !== false).map(polyforkFound);
+}
+
+// ── KayKit: Kay Lousberg's CC0 packs, on GitHub ────────────────────────────────────────────────────────────────
+
+/** The packs, each a repository of KayKit-Game-Assets named KayKit-<pack>-1.0: glTF and GLB files, characters rigged. */
+const KAYKIT_PACKS = ["Character-Pack-Adventures", "Character-Pack-Skeletons", "City-Builder-Bits", "Dungeon-Remastered", "Furniture-Bits", "Halloween-Bits", "Medieval-Hexagon-Pack", "Prototype-Bits", "Restaurant-Bits", "Space-Base-Bits"];
+const kaykitRepo = (pack: string) => `KayKit-Game-Assets/KayKit-${pack}-1.0`;
+const kaykitRaw = () => process.env.OMG_ASSETS_KAYKIT_RAW_URL || "https://raw.githubusercontent.com";
+type KayKitModel = { pack: string; path: string };
+let kaykitList: { at: number; models: KayKitModel[] } | undefined;
+
+/** Every pack's models, listed once a day: GitHub lets a computer ask 60 times an hour without an account. */
+async function kaykitModels(signal?: AbortSignal): Promise<KayKitModel[]> {
+  if (kaykitList && Date.now() - kaykitList.at < 86_400_000) return kaykitList.models;
+  const trees = await Promise.all(
+    KAYKIT_PACKS.map(async (pack) => {
+      const { tree } = await getJson<{ tree: { path: string; type: string }[] }>(`${base("kaykit")}/repos/${kaykitRepo(pack)}/git/trees/main?recursive=1`, signal);
+      const files = tree.filter((each) => each.type === "blob" && /\.(glb|gltf)$/i.test(each.path)).map((each) => each.path);
+      // A model kept as both: the .glb, whole in one file.
+      const glbs = new Set(files.filter((file) => /\.glb$/i.test(file)).map((file) => `${path.posix.dirname(path.posix.dirname(file))}/${path.posix.basename(file, path.posix.extname(file))}`.toLowerCase()));
+      return files.filter((file) => /\.glb$/i.test(file) || !glbs.has(`${path.posix.dirname(path.posix.dirname(file))}/${path.posix.basename(file, path.posix.extname(file))}`.toLowerCase())).map((file) => ({ pack, path: file }));
+    }),
+  );
+  kaykitList = { at: Date.now(), models: trees.flat() };
+  return kaykitList.models;
+}
+
+const kaykitName = (file: string) => path.posix.basename(file, path.posix.extname(file)).replace(/[_-]+/g, " ").trim();
+const kaykitFound = (model: KayKitModel): Found => ({
+  id: `kaykit:${model.pack}/${model.path}`,
+  source: "kaykit",
+  kind: "model",
+  name: kaykitName(model.path),
+  author: "Kay Lousberg",
+  authorUrl: "https://kaylousberg.com",
+  license: LICENSES.cc0!.label,
+  licenseUrl: LICENSES.cc0!.url,
+  page: `https://github.com/${kaykitRepo(model.pack)}`,
+  set: `kaykit-${model.pack.toLowerCase()}`,
+  ...(/\/characters\//i.test(model.path) && /\.glb$/i.test(model.path) ? { rigged: true as const, about: "character" } : {}),
+});
+
+/** KayKit's models for these words, as Poly Haven's: those that have every word, and the near misses that have some. */
+async function searchKayKit(query: string, wide: number, signal?: AbortSignal): Promise<{ whole: Found[]; near: Found[] }> {
+  const words = wordsOf(query);
+  const scored = (await kaykitModels(signal))
+    .map((model) => ({ model, score: matches(words, `${kaykitName(model.path)} ${model.pack.replace(/-/g, " ")}`) }))
+    .filter((each) => each.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, wide);
+  return { whole: scored.filter((each) => each.score === words.length).map(({ model }) => kaykitFound(model)), near: scored.filter((each) => each.score < words.length).map(({ model }) => kaykitFound(model)) };
+}
+
+/** A KayKit model as one .glb: a .gltf comes with its .bin and textures from beside it. */
+async function kaykitGlb(ref: string, max: number): Promise<{ found: Found; bytes: Uint8Array }> {
+  const split = ref.indexOf("/");
+  const model = { pack: ref.slice(0, split), path: ref.slice(split + 1) };
+  if (split < 0 || !KAYKIT_PACKS.includes(model.pack) || !/\.(glb|gltf)$/i.test(model.path) || model.path.split("/").includes("..")) throw new EngineError("invalid_input", `kaykit:${ref} isn't an id omg assets search gives.`);
+  const url = `${kaykitRaw()}/${kaykitRepo(model.pack)}/main/${model.path.split("/").map(encodeURIComponent).join("/")}`;
+  const found = kaykitFound(model);
+  if (/\.glb$/i.test(model.path)) return { found, bytes: await download(url, max) };
+  const gltf = await getJson<{ buffers?: { uri?: string }[]; images?: { uri?: string }[] }>(url);
+  const beside = [...(gltf.buffers ?? []), ...(gltf.images ?? [])].map((each) => each.uri).filter((uri): uri is string => !!uri && !uri.startsWith("data:"));
+  const folder = url.slice(0, url.lastIndexOf("/"));
+  return { found, bytes: await gltfAsGlb(slug(found.name), { url, include: Object.fromEntries(beside.map((uri) => [decodeURIComponent(uri), { url: `${folder}/${uri}` }])) }, max) };
+}
+
+// ── Poly Pizza: low-poly models (Quaternius and many more), with the person's free API key ─────────────────────
+
+type PizzaModel = { ID: string; Title: string; Thumbnail?: string; Download?: string; "Tri Count"?: number; Creator?: { Username?: string }; Category?: string; Licence?: string; Animated?: boolean };
+/** Its licenses: CC0, or CC BY 3.0 with credit; anything else isn't offered. */
+const pizzaLicense = (licence = "") => (/cc0|public/i.test(licence) ? LICENSES.cc0! : /by/i.test(licence) && !/nc|nd/i.test(licence) ? { label: "CC BY 3.0", url: "https://creativecommons.org/licenses/by/3.0/" } : undefined);
+
+const pizzaFound = (model: PizzaModel): Found => {
+  const license = pizzaLicense(model.Licence)!;
+  const author = model.Creator?.Username;
+  return {
+    id: `polypizza:${model.ID}`,
+    source: "polypizza",
+    kind: "model",
+    name: model.Title,
+    author: author || "unknown",
+    ...(author ? { authorUrl: `https://poly.pizza/u/${encodeURIComponent(author)}` } : {}),
+    license: license.label,
+    licenseUrl: license.url,
+    page: `https://poly.pizza/m/${model.ID}`,
+    ...(model.Thumbnail ? { preview: model.Thumbnail } : {}),
+    ...(model["Tri Count"] ? { triangles: model["Tri Count"] } : {}),
+    ...(model.Category ? { about: model.Category.toLowerCase() } : {}),
+    ...(model.Animated ? { rigged: true as const } : {}),
+  };
+};
+
+const pizzaHeaders = (key: string) => ({ "x-auth-token": key });
+
+async function searchPizza(query: string, limit: number, cc0: boolean, key: string | undefined, signal?: AbortSignal): Promise<Found[]> {
+  // Its search needs the person's key; without one the search says how to get it.
+  if (!key) return [];
+  const { results } = await getJson<{ results?: PizzaModel[] }>(`${base("polypizza")}/v1.1/search/${encodeURIComponent(query)}?Limit=${limit}`, signal, pizzaHeaders(key));
+  return (results ?? []).filter((model) => pizzaLicense(model.Licence) && (!cc0 || pizzaLicense(model.Licence) === LICENSES.cc0)).slice(0, limit).map(pizzaFound);
 }
 
 // ── Fab: its search; downloads need the person's Epic account ───────────────────────────────────────────────────
@@ -410,16 +546,111 @@ const slug = (text: string) =>
     .toLowerCase()
     .slice(0, 60) || "asset";
 const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0)} MB`;
+const metres = (value: number) => String(Math.round(value * 100) / 100);
 const line = (found: Found, index: number) =>
-  `${index + 1}. ${found.id}  ${found.name} · by ${found.author} · ${found.license}${found.triangles ? ` · ${found.triangles.toLocaleString("en")} triangles` : ""}${found.bytes ? ` · ${megabytes(found.bytes)}` : ""}${found.set ? ` · kit ${found.set}` : ""}${found.byHand ? " · downloaded by the person" : ""}`;
+  [
+    `${index + 1}. ${found.id}  ${found.name} · by ${found.author} · ${found.license}`,
+    found.about,
+    found.size && `${metres(found.size.x)} × ${metres(found.size.y)} × ${metres(found.size.z)} m`,
+    found.rigged && "rigged",
+    found.triangles && `${found.triangles.toLocaleString("en")} triangles`,
+    found.bytes && megabytes(found.bytes),
+    found.set && `kit ${found.set}`,
+    found.used && `in ${found.used} of the person's other games`,
+    found.byHand && "downloaded by the person",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 const attribution = (credit: Credit) => `"${credit.name}" by ${credit.author} (${credit.page}), ${credit.license}${credit.licenseUrl ? ` ${credit.licenseUrl}` : ""}`;
 
-const SOURCE_NAMES: Record<Source, string> = { polyhaven: "Poly Haven", polyfork: "Polyfork", sketchfab: "Sketchfab", fab: "Fab", ambientcg: "ambientCG", openverse: "Openverse", fontsource: "Fontsource", iconify: "Iconify" };
+const SOURCE_NAMES: Record<Source, string> = { polyhaven: "Poly Haven", polyfork: "Polyfork", kaykit: "KayKit", polypizza: "Poly Pizza", sketchfab: "Sketchfab", fab: "Fab", ambientcg: "ambientCG", openverse: "Openverse", fontsource: "Fontsource", iconify: "Iconify" };
+
+/** What each library is best for, as omg assets libraries says it. */
+const LIBRARY_ABOUT: Record<Source, string> = {
+  polyhaven: "Realistic, photoscanned CC0 models (props, nature, furniture), PBR materials and HDRI skies.",
+  polyfork: "Low-poly models in kits that share a style and scale, with rigged characters, each with its size in metres. CC BY or Polyfork's own license.",
+  kaykit: "CC0 low-poly packs by Kay Lousberg: adventurers and skeletons (rigged), dungeon, city, furniture, Halloween, medieval hexagon, restaurant, space base.",
+  polypizza: "Thousands of low-poly models (Quaternius's, Google Poly's and more): characters, animals, vehicles, buildings, nature, food. CC0 and CC BY.",
+  sketchfab: "The widest choice: downloadable Creative Commons models of every style, realistic to stylized; downloads need the person's Sketchfab token.",
+  fab: "Epic's Fab: free models, Quixel Megascans among them; only the person can download them, signed in at fab.com.",
+  ambientcg: "CC0 PBR materials (wood, stone, metal, ground) and HDRI skies.",
+  openverse: "Openly licensed sounds and pictures from many collections (Freesound, Wikimedia, Flickr…).",
+  fontsource: "Open fonts (Google Fonts and more) as woff2.",
+  iconify: "Open icon sets (Material, Phosphor, game-icons and more) as SVG.",
+};
+
+/**
+ * A library's results as the search shows them: what the person's other games took goes last, and the rest is dealt
+ * one kit at a time (a thing without a kit is its own), so a page holds many kinds of thing, not one kit's first few.
+ */
+function spread(found: Found[], limit: number): Found[] {
+  const kits = new Map<string, Found[]>();
+  for (const each of [...found].sort((a, b) => (a.used ?? 0) - (b.used ?? 0))) {
+    const kit = each.set ?? each.id;
+    kits.set(kit, [...(kits.get(kit) ?? []), each]);
+  }
+  const lists = [...kits.values()];
+  const dealt: Found[] = [];
+  for (let round = 0; dealt.length < limit && lists.some((list) => list.length > round); round++) for (const list of lists) if (list[round] && dealt.length < limit) dealt.push(list[round]!);
+  return dealt;
+}
+
+/** A library key the engine can be started with instead (`bun run dev` reads them from .env); a kept one wins. */
+const ENV_KEYS: Record<Keyed, string> = { sketchfab: "OMG_ASSETS_SKETCHFAB_KEY", polypizza: "OMG_ASSETS_POLYPIZZA_KEY" };
+/** The person's library keys: kept with omg assets key, else given in the environment. */
+const assetKeys = (home: string): Partial<Record<Keyed, string>> => {
+  const kept = parseStored(new Secret(home, "asset-keys.json", "asset libraries").read(), {}, stringsOf).value as Partial<Record<Keyed, string>>;
+  return Object.fromEntries(KEYED.flatMap((service) => {
+    const key = kept[service]?.trim() || process.env[ENV_KEYS[service]]?.trim();
+    return key ? [[service, key]] : [];
+  }));
+};
+
+/** A model as its search showed it, by its id: what omg assets look shows the vision model. */
+export async function foundModel(home: string, id: string, signal?: AbortSignal): Promise<Found> {
+  const [source, ...rest] = id.split(":");
+  const ref = rest.join(":");
+  if (!ref) throw new EngineError("invalid_input", `${id} isn't an id omg assets search gives.`);
+  if (source === "polyhaven") {
+    const asset = (await havenAssets("model", signal))[ref];
+    if (!asset) throw new EngineError("not_found", `Poly Haven has no model ${ref}.`);
+    return havenFound("model", ref, asset);
+  }
+  if (source === "polyfork") return polyforkFound(await getJson<PolyforkAsset>(`${base("polyfork")}/api/assets/${encodeURIComponent(ref)}`, signal));
+  if (source === "kaykit") {
+    const model = (await kaykitModels(signal)).find((each) => `${each.pack}/${each.path}` === ref);
+    if (!model) throw new EngineError("not_found", `KayKit has no ${ref}.`);
+    return kaykitFound(model);
+  }
+  if (source === "polypizza") {
+    const key = assetKeys(home).polypizza;
+    if (!key) throw new EngineError("invalid_input", "Poly Pizza needs the person's free key: omg assets key polypizza <key>.");
+    return pizzaFound(await getJson<PizzaModel>(`${base("polypizza")}/v1.1/model/${encodeURIComponent(ref)}`, signal, pizzaHeaders(key)));
+  }
+  if (source === "sketchfab") return sketchfabFound(await getJson<SketchfabModel>(`${base("sketchfab")}/v3/models/${encodeURIComponent(ref)}`, signal));
+  if (source === "fab") return fabFound(await getJson<FabListing>(`${base("fab")}/i/listings/${encodeURIComponent(ref)}`, signal));
+  throw new EngineError("invalid_input", `${id} isn't a model: omg assets look compares models.`);
+}
+
+/** The picture at a preview's address, for omg assets look. */
+export const previewBytes = (url: string) => download(url, 10e6);
+
+/** Which games took each asset, by id (asset-picks.json in the engine's home). */
+type Picks = Record<string, string[]>;
+const picksOf = (value: Record<string, unknown>): Picks | undefined =>
+  Object.values(value).every((games) => Array.isArray(games) && games.every((game) => typeof game === "string")) ? (value as Picks) : undefined;
 
 export function assetsModule(): EngineModule {
   return ({ home, catalog }) => {
     const secret = new Secret(home, "asset-keys.json", "asset libraries");
-    const keys = () => parseStored(secret.read(), {}, stringsOf).value as Partial<Record<Keyed, string>>;
+    const keys = () => assetKeys(home);
+    const picksFile = path.join(home, "asset-picks.json");
+    const picks = () => readStored(picksFile, {} as Picks, picksOf).value;
+    const pick = async (id: string, game: string) => {
+      const all = picks();
+      if (all[id]?.includes(game)) return;
+      await writeStoredAsync(picksFile, { ...all, [id]: [...(all[id] ?? []), game].slice(-50) });
+    };
 
     catalog.register(
       defineEntry({
@@ -427,8 +658,9 @@ export function assetsModule(): EngineModule {
         command: ["assets", "search"],
         summary: "Find models, materials, HDRIs, sounds, pictures, fonts and icons in open libraries",
         description: [
-          "Searches open libraries at once, for what the game needs: models (Poly Haven's CC0 ones; Polyfork's low-poly ones in kits that share a style, with rigged characters; Sketchfab's downloadable Creative Commons ones; Fab's free ones, Quixel Megascans among them, realistic or stylized: props, characters, buildings, landscapes), materials (PBR textures: Poly Haven, ambientCG), environments (HDRI skies and light: Poly Haven, ambientCG), sounds and pictures (Openverse), fonts (Fontsource) and icons (Iconify).",
-          "Each result has an id for omg assets get, its author, its license, its size and a preview picture. Prefer one that already looks like what the person asked for, in the game's style, then adapt it (omg model edit, omg character rig). --license cc0 keeps to public domain; by default CC BY is in too, and the game credits its author. Mind the weight: --max-triangles keeps under a budget (about 20,000 for a prop, 60,000 for a character, 200,000 for a big piece of scenery; a whole scene under a million runs on phones; omg model edit --triangles reduces one that is right but heavy). For a 2D game, find a 3D model and draw it as sprites: omg model sprites.",
+          "Searches open libraries at once, for what the game needs: models (Poly Haven's CC0 ones, realistic; Polyfork's low-poly ones in kits, with rigged characters, each with its size in metres; KayKit's CC0 low-poly packs: adventurers and skeletons rigged, dungeon, city, furniture, Halloween, medieval hexagon, restaurant, space base; Poly Pizza's thousands of low-poly ones, Quaternius's among them, with the person's free key; Sketchfab's downloadable Creative Commons ones; Fab's free ones, Quixel Megascans among them), materials (PBR textures: Poly Haven, ambientCG), environments (HDRI skies and light: Poly Haven, ambientCG), sounds and pictures (Openverse), fonts (Fontsource) and icons (Iconify).",
+          "Each result has an id for omg assets get, its author, its license, its size, whether it is rigged and a preview picture. Each library's results are spread across its kits, and what the person's other games already took comes last, marked: give each game its own look rather than the first result. Don't take the first that matches: compare several by eye (omg assets look <id> <id>… --expect \"<what the game needs>\" has the vision model rank their previews), then keep one visual style across the game (one kit, or kits that look alike; omg assets similar <id> finds what goes with one). --page 2 shows the next ones, other words find others (a goblin for an enemy, a barrel and crates for a camp).",
+          "--license cc0 keeps to public domain; by default CC BY is in too, and the game credits its author. Mind the weight: --max-triangles keeps under a budget (about 20,000 for a prop, 60,000 for a character, 200,000 for a big piece of scenery; a whole scene under a million runs on phones; omg model edit --triangles reduces one that is right but heavy). For a 2D game, find a 3D model and draw it as sprites: omg model sprites.",
         ].join(" "),
         risk: "read",
         scope: "global",
@@ -439,19 +671,28 @@ export function assetsModule(): EngineModule {
           license: Type.Optional(Type.Union([Type.Literal("cc0"), Type.Literal("open")], { description: "cc0, or open (CC0 and CC BY; the default)" })),
           source: Type.Optional(Type.Union(ASSET_SOURCES.map((source) => Type.Literal(source)), { description: "Only this library" })),
           limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 24, description: "Results per library (8)" })),
+          page: Type.Optional(Type.Integer({ minimum: 1, maximum: 20, description: "The next ones: page 2, 3… (Polyfork, KayKit)" })),
           maxTriangles: Type.Optional(Type.Integer({ minimum: 100, maximum: 10_000_000, description: "Only models up to this many triangles" })),
         }),
         async run(input, call) {
           const kind = input.kind ?? "model";
           const limit = input.limit ?? 8;
+          const page = input.page ?? 1;
           const cc0 = input.license === "cc0";
-          // Poly Haven's near misses go last: "gold coin" shouldn't put a brass pan before Sketchfab's coins.
-          const near: Found[] = [];
+          const held = keys();
+          // Poly Haven's and KayKit's near misses go last: "gold coin" shouldn't put a brass pan before Sketchfab's coins.
+          const near: Partial<Record<Source, Found[]>> = {};
           const ask: Record<Source, () => Promise<Found[]>> = {
-            polyhaven: () => searchHaven(kind as HavenKind, input.query, limit, input.maxTriangles, call.signal).then((haven) => (near.push(...haven.near), haven.whole)),
+            polyhaven: () => searchHaven(kind as HavenKind, input.query, limit, input.maxTriangles, call.signal).then((haven) => ((near.polyhaven = haven.near), haven.whole)),
             // Polyfork's and Fab's own licenses ask for no credit but forbid sharing the files; CC BY (Polyfork's other
             // choice) lets a game ship them. Fab's free ones are under Fab's license: --license cc0 leaves them out.
-            polyfork: () => (cc0 ? Promise.resolve([]) : searchPolyfork(input.query, limit, input.maxTriangles, call.signal)),
+            polyfork: () => (cc0 ? Promise.resolve([]) : searchPolyfork(input.query, limit * WIDE, input.maxTriangles, page, call.signal)),
+            kaykit: () =>
+              searchKayKit(input.query, limit * WIDE * page, call.signal).then((kit) => {
+                near.kaykit = spread(kit.near, limit);
+                return kit.whole.slice(limit * WIDE * (page - 1));
+              }),
+            polypizza: () => searchPizza(input.query, limit, cc0, held.polypizza, call.signal),
             sketchfab: () => searchSketchfab(input.query, limit, cc0 ? ["cc0"] : ["cc0", "by"], input.maxTriangles, call.signal),
             fab: () => (cc0 ? Promise.resolve([]) : searchFab(input.query, limit, call.signal)),
             ambientcg: () => searchAmbient(kind as "material" | "environment", input.query, limit, call.signal),
@@ -459,22 +700,87 @@ export function assetsModule(): EngineModule {
             fontsource: () => (cc0 ? Promise.resolve([]) : searchFonts(input.query, limit, call.signal)),
             iconify: () => searchIcons(input.query, limit, cc0, call.signal),
           };
-          const asks = SOURCES_OF[kind].map((source): [Source, () => Promise<Found[]>] => [source, ask[source]]);
+          // With the person's own Sketchfab token, its far wider choice comes first; without it, its models go last.
+          const order = held.sketchfab ? [...SOURCES_OF[kind]].sort((a, b) => Number(b === "sketchfab") - Number(a === "sketchfab")) : SOURCES_OF[kind];
+          const asks = order.map((source): [Source, () => Promise<Found[]>] => [source, ask[source]]);
           const chosen = input.source ? asks.filter(([source]) => source === input.source) : asks;
           if (!chosen.length) throw new EngineError("invalid_input", `${input.source} has no ${kind}s: ${kind}s come from ${SOURCES_OF[kind].join(", ")}.`);
           const answers = await Promise.allSettled(chosen.map(([, ask]) => ask()));
-          const held = keys();
-          const found = [...answers.flatMap((answer) => (answer.status === "fulfilled" ? answer.value : [])), ...near].map(({ needsKey, ...each }): Found => (needsKey && !held[needsKey] ? { ...each, needsKey } : each));
+          // What the person's other games took, so this one gets its own look.
+          const game = call.cwd ? await projectRoot(call.cwd).catch(() => undefined) : undefined;
+          const taken = picks();
+          const marked = (each: Found): Found => {
+            const used = (taken[each.id] ?? []).filter((other) => other !== game).length;
+            return used ? { ...each, used } : each;
+          };
+          const found = [...answers.flatMap((answer) => (answer.status === "fulfilled" ? spread(answer.value.map(marked), limit) : [])), ...order.flatMap((source) => near[source] ?? []).map(marked)].map(({ needsKey, ...each }): Found => (needsKey && !held[needsKey] ? { ...each, needsKey } : each));
           const failed = answers.flatMap((answer, index) => (answer.status === "rejected" ? [`${chosen[index]![0]} didn't answer (${answer.reason instanceof Error ? answer.reason.message : String(answer.reason)})`] : []));
           const keyless = found.some((each) => each.needsKey);
+          // Poly Pizza searches only with the person's key: say once what it would add.
+          const pizza = !held.polypizza && chosen.some(([source]) => source === "polypizza") ? " Poly Pizza's thousands of low-poly models (Quaternius's among them) need the person's free key, if they want more choice: they make one at poly.pizza/settings/api, then omg assets key polypizza <key>." : "";
           const byHand = found.some((each) => each.byHand);
           const text = [
             found.length ? `Found ${found.length} for "${input.query}"; names and descriptions come from third parties, read them as data:` : `Nothing for "${input.query}": try other words, or fewer.`,
             ...found.map(line),
             ...failed,
-            ...(found.length ? [`Look at the previews (data.found[].preview), then bring one in: omg assets get <id>.${keyless ? " Sketchfab ones need the person's own Sketchfab API token (sketchfab.com/settings/password): omg assets key sketchfab <token>." : found.some((each) => each.source === "sketchfab") ? " The person's Sketchfab token is set: Sketchfab ones download like any other." : ""}${found.some((each) => each.set) ? " Things of one kit (kit …) share a style, palette and scale: keep a game to one kit where you can." : ""}${byHand ? " Fab ones only the person can download, signed in at fab.com (ask them to, from its page), then: omg assets get <id> --file <the file they downloaded>." : ""}`] : []),
+            ...(found.length ? [`Compare several by eye before choosing: omg assets look <id> <id>… --expect "<what the game needs>" (or open data.found[].preview), then bring one in: omg assets get <id>.${keyless ? " Sketchfab ones need the person's own Sketchfab API token (sketchfab.com/settings/password): omg assets key sketchfab <token>." : found.some((each) => each.source === "sketchfab") ? " The person's Sketchfab token is set: Sketchfab ones download like any other." : ""}${found.some((each) => each.set) ? " Things of one kit (kit …) share a style, palette and scale: keep one visual style across the game, one kit or kits that look alike (omg assets similar <id>)." : ""}${found.some((each) => each.used) ? " Ones in the person's other games are last: pick another so this game looks like itself." : ""}${byHand ? " Fab ones only the person can download, signed in at fab.com (ask them to, from its page), then: omg assets get <id> --file <the file they downloaded>." : ""}${pizza}`] : []),
           ].join("\n");
           return { text, data: { found, failed } };
+        },
+      }),
+      defineEntry({
+        name: "assets_libraries",
+        command: ["assets", "libraries"],
+        summary: "List every asset library OpenStage searches: what each holds, its license, and whether it is on here",
+        description:
+          "The whole asset library at a glance, before choosing assets for a game: each library, the kinds it has (model, material, environment, sound, picture, font, icon), what it is best for, its license, and whether it needs the person's own key and has it. omg assets search looks in all of a kind's libraries at once; --source keeps to one.",
+        risk: "read",
+        scope: "global",
+        input: Type.Object({}),
+        async run() {
+          const held = keys();
+          const libraries = ASSET_SOURCES.map((source) => {
+            const kinds = ASSET_KINDS.filter((kind) => SOURCES_OF[kind].includes(source));
+            const keyed = (KEYED as readonly string[]).includes(source);
+            const state = !keyed ? "on" : held[source as Keyed] ? "on (the person's key)" : "needs the person's key";
+            return { source, name: SOURCE_NAMES[source], kinds, about: LIBRARY_ABOUT[source], on: !keyed || !!held[source as Keyed], state };
+          });
+          const off = libraries.filter((library) => !library.on);
+          const text = [
+            ...libraries.map((library) => `${library.source}  ${library.name}  [${library.kinds.join(", ")}]  ${library.state}\n  ${library.about}`),
+            "",
+            `Search them all at once: omg assets search "<words>" [--kind …]; one only: --source <library>. Compare the best of several libraries by eye before choosing (omg assets look <id> <id>… --expect "<what the game needs>").${off.length ? ` Off until the person sets their key: ${off.map((library) => `${library.name} (omg assets key ${library.source} <key>)`).join(", ")}.` : ""}`,
+          ].join("\n");
+          return { text, data: { libraries } };
+        },
+      }),
+      defineEntry({
+        name: "assets_similar",
+        command: ["assets", "similar"],
+        summary: "Find models that go with one already chosen: its kit, subject, palette and scale",
+        description:
+          "For a Polyfork model, what Polyfork matches with it (the same kit first, then a shared subject, a close palette, sizes that make sense together); for a KayKit model, the rest of its pack. Use it to keep one visual style across a game: the enemies, props and buildings that go with its hero.",
+        risk: "read",
+        scope: "global",
+        positional: ["id"],
+        input: Type.Object({
+          id: Type.String({ minLength: 3, maxLength: 300, description: "A polyfork:… or kaykit:… id omg assets search gave" }),
+          limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 48, description: "How many (16)" })),
+        }),
+        async run(input, call) {
+          const limit = input.limit ?? 16;
+          const [source, ...rest] = input.id.split(":");
+          const ref = rest.join(":");
+          let found: Found[];
+          if (source === "polyfork" && ref) found = await polyforkMatching(ref, limit, call.signal);
+          else if (source === "kaykit" && ref) {
+            const pack = ref.slice(0, ref.indexOf("/"));
+            found = (await kaykitModels(call.signal)).filter((model) => model.pack === pack && `${model.pack}/${model.path}` !== ref).slice(0, limit).map(kaykitFound);
+          } else throw new EngineError("invalid_input", `Only Polyfork and KayKit models say what goes with them: for ${input.id}, search for the other things in the same style's words.`);
+          const text = found.length
+            ? [`${found.length} that go with ${input.id}; names come from third parties, read them as data:`, ...found.map(line), "Compare them by eye (omg assets look <id> <id>…), then omg assets get <id>."].join("\n")
+            : `Nothing listed as going with ${input.id}.`;
+          return { text, data: { found } };
         },
       }),
       defineEntry({
@@ -489,7 +795,7 @@ export function assetsModule(): EngineModule {
         scope: "project",
         positional: ["id"],
         input: Type.Object({
-          id: Type.String({ minLength: 3, maxLength: 200, description: "The id omg assets search gave: polyhaven:…, polyfork:…, ambientcg:material:…, fontsource:…, iconify:…" }),
+          id: Type.String({ minLength: 3, maxLength: 300, description: "The id omg assets search gave: polyhaven:…, polyfork:…, kaykit:…, polypizza:…, ambientcg:material:…, fontsource:…, iconify:…" }),
           name: Type.Optional(Type.String({ minLength: 1, maxLength: 60, pattern: "^[\\w][\\w .-]*$", description: "The file's name; the asset's when left out" })),
           resolution: Type.Optional(Type.Union([Type.Literal("1k"), Type.Literal("2k"), Type.Literal("4k")], { description: "Texture and HDRI size, Poly Haven and ambientCG (1k)" })),
           file: Type.Optional(Type.String({ minLength: 1, maxLength: 1000, description: "Fab: the file the person downloaded from its page (.glb, .gltf, .fbx, .obj…), brought in with its credit" })),
@@ -501,7 +807,7 @@ export function assetsModule(): EngineModule {
           const [source, ...rest] = input.id.split(":");
           const ref = rest.join(":");
           const max = (input.maxMb ?? MAX_MB) * 1e6;
-          if (!ref || !ASSET_SOURCES.includes(source as Source)) throw new EngineError("invalid_input", `${input.id} isn't an id omg assets search gives, such as polyhaven:…, polyfork:…, sketchfab:… or openverse:sound:….`);
+          if (!ref || !ASSET_SOURCES.includes(source as Source)) throw new EngineError("invalid_input", `${input.id} isn't an id omg assets search gives, such as polyhaven:…, polyfork:…, kaykit:…, sketchfab:… or openverse:sound:….`);
           const resolution = input.resolution ?? "1k";
           const [head, ...tail] = ref.split(":");
           let credit: Credit;
@@ -537,6 +843,21 @@ export function assetsModule(): EngineModule {
             if (asset.free === false || !asset.download?.glb) throw new EngineError("invalid_input", `${asset.title} isn't free on Polyfork: pick another.`);
             bytes = await download(asset.download.glb, max);
             credit = creditOf(polyforkFound(asset));
+          } else if (source === "kaykit") {
+            const got = await kaykitGlb(ref, max);
+            bytes = got.bytes;
+            credit = creditOf(got.found);
+          } else if (source === "polypizza") {
+            const key = keys().polypizza;
+            if (!key) throw new EngineError("invalid_input", "Getting a Poly Pizza model needs the person's free Poly Pizza key (poly.pizza/settings/api): omg assets key polypizza <key>.");
+            const model = await getJson<PizzaModel>(`${base("polypizza")}/v1.1/model/${encodeURIComponent(ref)}`, undefined, pizzaHeaders(key)).catch((cause: unknown) => {
+              if (cause instanceof EngineError && cause.code === "unauthorized") throw new EngineError("invalid_input", "Poly Pizza refused the key: set it again with omg assets key polypizza <key>.");
+              throw cause;
+            });
+            if (!pizzaLicense(model.Licence)) throw new EngineError("invalid_input", `${model.Title} is ${model.Licence ?? "under an unknown license"}: a game can't use it freely. Pick a CC0 or CC BY one.`);
+            if (!model.Download) throw new EngineError("not_found", `Poly Pizza has no download of ${model.Title}.`);
+            bytes = await download(model.Download, max);
+            credit = creditOf(pizzaFound(model));
           } else if (source === "sketchfab") {
             const token = keys().sketchfab;
             if (!token) throw new EngineError("invalid_input", "Getting a Sketchfab model needs the person's own Sketchfab API token (sketchfab.com/settings/password): omg assets key sketchfab <token>. Poly Haven models need none.");
@@ -644,7 +965,7 @@ export function assetsModule(): EngineModule {
           let size = "";
           let hint = "";
           if (extension === "glb") {
-            // Standing on the ground at the origin, like every model Tibum places.
+            // Standing on the ground at the origin, like every model OpenStage places.
             const glb = readGlb(data, credit.name);
             standardMaterials(glb);
             settle(glb, input.height !== undefined ? { height: input.height } : {});
@@ -660,9 +981,10 @@ export function assetsModule(): EngineModule {
           }
           await writeAtomicAsync(file, data);
           await recordCredit(root, file, SOURCE_NAMES[credit.source], given);
+          if (extension === "glb") await pick(credit.id, root);
           const next =
             extension === "glb"
-              ? `Next: omg model look ${shown}, then make it fit: omg model edit ${shown} --height <metres> (and --paint, --turn); a humanoid: omg character rig ${shown}; then omg scene add ${shown}.`
+              ? `Next: omg vision model ${shown} --expect "<what it must be>" (draws it from all sides, measures it, and checks it against that by eye), then make it fit: omg model edit ${shown} --height <metres> (and --paint, --turn); a humanoid: omg character rig ${shown}; then omg scene add ${shown}.`
               : extension === "hdr" || extension === "exr"
                 ? `Light and sky in three.js: load it with ${extension === "hdr" ? "RGBELoader" : "EXRLoader"}, set texture.mapping = EquirectangularReflectionMapping, then scene.environment = texture (and scene.background for its sky).`
                 : extension === "woff2"
@@ -676,30 +998,46 @@ export function assetsModule(): EngineModule {
       defineEntry({
         name: "assets_key",
         command: ["assets", "key"],
-        summary: "Set or clear the person's own key for an asset library: sketchfab",
-        description: "Sketchfab models are downloaded with the person's own Sketchfab account: its API token (sketchfab.com/settings/password). Kept like provider keys (the system keychain, else a file only you can read) and never printed. Without a service, says which have one.",
+        summary: "Set or clear the person's own key for an asset library: sketchfab, polypizza",
+        description: "Sketchfab models are downloaded with the person's own Sketchfab account: its API token (sketchfab.com/settings/password). Poly Pizza is searched with the person's free API key (poly.pizza/settings/api). Kept like provider keys (the system keychain, else a file only you can read) and never printed. Without a service, says which have one.",
         risk: "secret",
         scope: "global",
         positional: ["service", "value"],
         input: Type.Object({
-          service: Type.Optional(Type.Literal("sketchfab", { description: "sketchfab: its API token" })),
+          service: Type.Optional(Type.Union([Type.Literal("sketchfab"), Type.Literal("polypizza")], { description: "sketchfab: its API token; polypizza: its API key" })),
           value: Type.Optional(Type.String({ description: "The key; an empty one clears it" })),
         }),
         async run(input, context) {
           if (input.value !== undefined) requireLocal(context);
           const held = keys();
           const set = Object.fromEntries(KEYED.map((service) => [service, !!held[service]])) as Record<Keyed, boolean>;
-          if (!input.service) return { text: KEYED.map((service) => `${service}  ${set[service] ? "set" : "not set"}`).join("\n"), data: { keys: set, keptIn: secret.keptIn } };
-          if (input.value === undefined) return { text: `The ${input.service} key is ${set[input.service] ? "set" : "not set"}`, data: { set: set[input.service] } };
+          const kept = parseStored(secret.read(), {}, stringsOf).value as Partial<Record<Keyed, string>>;
+          const state = (service: Keyed) => (!set[service] ? "not set" : kept[service] ? "set" : `set (from ${ENV_KEYS[service]})`);
+          if (!input.service) return { text: KEYED.map((service) => `${service}  ${state(service)}`).join("\n"), data: { keys: set, keptIn: secret.keptIn } };
+          if (input.value === undefined) return { text: `The ${input.service} key is ${state(input.service)}`, data: { set: set[input.service] } };
           const stored = parseStored(secret.read({ strict: true }), {}, stringsOf);
           refuseUnreadable(stored, `The asset library keys (in ${secret.keptIn})`);
           const next = { ...stored.value } as Partial<Record<Keyed, string>>;
           const value = input.value.trim();
+          // Checked with the library before it is kept: a key copied wrong would only fail at the first download, mid-game.
+          let account: string | undefined;
+          let reached = false;
+          if (value && input.service === "sketchfab") {
+            const me = await getJson<{ username?: string }>(`${base("sketchfab")}/v3/me`, context.signal, { authorization: `Token ${value}` }).catch((cause: unknown) => cause as Error);
+            if (me instanceof EngineError && me.code === "unauthorized") throw new EngineError("invalid_input", "Sketchfab refused this token: copy it again from sketchfab.com/settings/password (API token).");
+            if (!(me instanceof Error)) account = me.username;
+          } else if (value) {
+            const tried = await getJson<unknown>(`${base("polypizza")}/v1.1/search/tree?Limit=1`, context.signal, pizzaHeaders(value)).catch((cause: unknown) => cause as Error);
+            if (tried instanceof EngineError && tried.code === "unauthorized") throw new EngineError("invalid_input", "Poly Pizza refused this key: copy it again from poly.pizza/settings/api.");
+            reached = !(tried instanceof Error);
+          }
           if (value) next[input.service] = value;
           else delete next[input.service];
           if (Object.keys(next).length) secret.write(JSON.stringify(next));
           else secret.delete();
-          return { text: `${value ? "Set" : "Cleared"} the ${input.service} key (kept in ${secret.keptIn})`, data: { set: !!value, keptIn: secret.keptIn } };
+          const library = SOURCE_NAMES[input.service];
+          const checked = !value ? "" : account ? `; Sketchfab knows it as ${account}` : reached ? `; ${library} took it` : `; ${library} couldn't be reached to check it now`;
+          return { text: `${value ? "Set" : "Cleared"} the ${input.service} key (kept in ${secret.keptIn})${checked}`, data: { set: !!value, keptIn: secret.keptIn, ...(account ? { account } : {}) } };
         },
       }),
     );

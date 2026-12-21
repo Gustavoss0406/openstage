@@ -28,7 +28,7 @@ export interface ChatMeta {
   fork?: { session: string; through?: string; before?: string } | null;
   /** Told to the agent with the next message: the conversation so far, for a session that starts without it. */
   handoff?: string | null;
-  /** Auto: the agent's questions and Tibum's spending are answered yes without asking (not publishing); null once off. */
+  /** Auto: the agent's questions and OpenStage's spending are answered yes without asking (not publishing); null once off. */
   auto?: boolean | null;
   /** Permission mode (`chat_mode`): ask, accept-edits, auto, or bypass; null falls back to default. */
   permission?: ChatPermissionMode | null;
@@ -179,9 +179,12 @@ const HANDOFF_CHARS = 30_000;
  * without it, what was said, then `files` (how the project's files stand).
  */
 export function handoffOf(items: ChatItem[], why: string, files: string, who: (item: ChatItem) => string = () => "You", what = "What was said before this message"): string {
-  let said = items
-    .flatMap((item) => (item.kind === "user" ? [`Person: ${item.text}`] : item.kind === "agent" && item.text.trim() ? [`${who(item)}: ${item.text}`] : []))
-    .join("\n\n");
-  if (said.length > HANDOFF_CHARS) said = `…${said.slice(-HANDOFF_CHARS)}`;
+  const lines = items.flatMap((item) => (item.kind === "user" ? [`Person: ${item.text}`] : item.kind === "agent" && item.text.trim() ? [`${who(item)}: ${item.text}`] : []));
+  let said = lines.join("\n\n");
+  // Cut from the middle: the first request says what the work is about, the latest where it is.
+  if (said.length > HANDOFF_CHARS) {
+    const first = lines.find((line) => line.startsWith("Person: "))?.slice(0, HANDOFF_CHARS / 6) ?? "";
+    said = `${first}\n\n…\n\n${said.slice(-(HANDOFF_CHARS - first.length))}`;
+  }
   return `\n\n(${why}. ${what}, oldest first:\n\n${said}\n\n${files})`;
 }

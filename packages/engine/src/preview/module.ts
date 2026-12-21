@@ -412,7 +412,7 @@ export function previewModule(): EngineModule {
         name: "play",
         command: ["play"],
         summary: "Playtest the game in a headless browser: act like a player, get screenshots and errors",
-        description: `Opens the project's preview in headless Chromium (or WebKit with --engine webkit to check Safari/iOS/macOS desktop issues), runs the steps in order, and reports screenshots (the last one is taken at the end), page errors, console errors and warnings, failed loads, what the game exposes as window.__TIBUM_PLAYTEST__ (a function, or an object with snapshot()), whether a platformer's level can be beaten from its start when the game describes it in window.__TIBUM_LEVEL__ (its tile map and movement; the Tibum Skill says how), and a three.js game's scene (each node's path, position, rotation and scale) when it loads tibum-scene.js. Look at the screenshots. ${STEP_HELP} ${PLAYERS_HELP} The SDK's room client then reports each page's room, and the report says whether they agree.`,
+        description: `Opens the project's preview in headless Chromium (or WebKit with --engine webkit to check Safari/iOS/macOS desktop issues), runs the steps in order, and reports screenshots (the last one is taken at the end), page errors, console errors and warnings, failed loads, what the game exposes as window.__TIBUM_PLAYTEST__ (a function, or an object with snapshot()), whether a platformer's level can be beaten from its start when the game describes it in window.__TIBUM_LEVEL__ (its tile map and movement; the OpenStage Skill says how), and a three.js game's scene (each node's path, position, rotation and scale) when it loads tibum-scene.js. Look at the screenshots. ${STEP_HELP} ${PLAYERS_HELP} The SDK's room client then reports each page's room, and the report says whether they agree.`,
         risk: "write",
         scope: "project",
         input: Type.Object({
@@ -505,6 +505,7 @@ function describeReport(report: PlayReport): string[] {
     ...(report.rooms ? [`Rooms: ${report.rooms}`] : []),
     ...(report.state === undefined ? [] : report.players ? (report.state as unknown[]).map((state, at) => `Player ${at + 1}'s state: ${clip(JSON.stringify(state) ?? "none")}`) : [`Game state: ${JSON.stringify(report.state)}`]),
     ...(report.level ? [`Level: ${report.level}`] : []),
+    ...(report.physics ? [`Physics: ${report.physics.text}`] : []),
     ...(report.look ?? []).map((line) => `Look: ${line}`),
     ...describeScene(report),
     ...describeDiagnostics(report),
@@ -533,12 +534,13 @@ function describeScene(report: PlayReport): string[] {
 function describeDiagnostics(report: PlayReport): string[] {
   const diagnostics = report.diagnostics;
   if (!diagnostics) return [];
-  const lines = [`WebKit: ~${diagnostics.fps} fps${diagnostics.maxStallMs >= 150 ? `, max stall ${diagnostics.maxStallMs} ms` : ""}`];
+  const webkit = report.engine === "webkit";
+  const lines = [`${webkit ? "WebKit" : "Frames (headless Chromium, so a real device may differ)"}: ~${diagnostics.fps} fps${diagnostics.maxStallMs >= 150 ? `, max stall ${diagnostics.maxStallMs} ms` : ""}`];
   if (diagnostics.contextLost) lines.push(`WebGL context lost: ${diagnostics.contextLost}`);
   if (diagnostics.missingExtensions?.length) lines.push(`Missing WebGL extensions: ${diagnostics.missingExtensions.join(", ")}`);
   if (diagnostics.unsupportedMedia?.length) lines.push(`Unsupported media types: ${diagnostics.unsupportedMedia.join(", ")}`);
   const c2d = diagnostics.canvas2d;
-  if (c2d) {
+  if (c2d && webkit) {
     const notes: string[] = [];
     if (c2d.filter) notes.push("ctx.filter used (ignored in WebKit)");
     if ((c2d.radial ?? 0) >= 50) notes.push(`${c2d.radial} radial gradients`);

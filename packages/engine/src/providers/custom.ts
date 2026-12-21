@@ -445,7 +445,7 @@ export function saveProvidersState(
   });
 }
 
-/** Pi's provider for Tibum's models, through the engine's gateway (gateway.ts): written by the engine, not a custom one. */
+/** Pi's provider for OpenStage's models, through the engine's gateway (gateway.ts): written by the engine, not a custom one. */
 export const TIBUM_PROVIDER = "tibum";
 
 /** Pi's models.json, or an empty one; throws when it is there but can't be read. */

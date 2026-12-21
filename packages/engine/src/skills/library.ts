@@ -1,8 +1,9 @@
-// Skills: standard Agent Skills folders (agentskills.io), as Tibum's. Tibum's
-// own comes with Tibum; an installed plugin brings its own (its manifest's `skills`); one for every project is in the
+// Skills: standard Agent Skills folders (agentskills.io), as OpenStage's. OpenStage's
+// own comes with OpenStage; an installed plugin brings its own (its manifest's `skills`); one for every project is in the
 // engine's `skills/`; a project's own is in its `.agents/skills/`. A project turns one of the others off in its
 // tibum.json (`"skills": { "name": false }`). Of the same name, the project's wins, then the one for every project,
 // then a plugin's. Each chat hands the ones in effect to its agent (`sessionSkills`, then the drivers).
+import { givenSkills } from "./context.ts";
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,7 +15,7 @@ export const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const SKILL_NAME_MAX = 64;
 export const PROJECT_SKILLS = path.join(".agents", "skills");
 
-/** Where a Skill comes from: with Tibum, with a plugin, for every project, this project's own. */
+/** Where a Skill comes from: with OpenStage, with a plugin, for every project, this project's own. */
 export type SkillScope = "builtin" | "plugin" | "global" | "project";
 
 export interface Skill {
@@ -29,8 +30,10 @@ export interface Skill {
   on: boolean;
   /** Why it isn't, when it isn't. */
   off?: "turned-off" | "shadowed" | "unstarred";
-  /** The agents that get it: every one for those Tibum hands over, only Claude Code for a project's `.claude/skills`. */
+  /** The agents that get it: every one for those OpenStage hands over, only Claude Code for a project's `.claude/skills`. */
   agents: AgentName[];
+  /** One of OpenStage's contextual Skills, given here because the Context Analyzer picked it for this game (skills/context.ts). */
+  contextual?: true;
 }
 
 export type AgentName = "claude" | "codex" | "pi";
@@ -47,6 +50,20 @@ export function readSkill(folder: string): { name: string; description: string }
   return readSkillText(text);
 }
 
+/** The `metadata` map of a SKILL.md's front matter (the Agent Skills standard's string map), by key. */
+export function metadataOf(text: string): Record<string, string> {
+  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
+  const lines = front.split(/\r?\n/);
+  const start = lines.findIndex((line) => /^metadata:\s*$/.test(line));
+  if (start < 0) return {};
+  const block: string[] = [];
+  for (const line of lines.slice(start + 1)) {
+    if (!/^\s+\S/.test(line)) break;
+    block.push(line.replace(/^\s+/, ""));
+  }
+  return frontMatter(block.join("\n"));
+}
+
 /** `readSkill` of a SKILL.md's text. */
 export function readSkillText(text: string): { name: string; description: string } | undefined {
   const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1];
@@ -59,9 +76,9 @@ export function readSkillText(text: string): { name: string; description: string
 
 /**
  * The top-level text fields of YAML front matter: `key: value`, quoted or not, and `>` or `|` blocks. Enough for a
- * Skill's name and description; nested maps (`metadata`) are skipped.
+ * Skill's name and description; nested maps (`metadata`) are skipped (`metadataOf` reads that one).
  */
-function frontMatter(yaml: string): Record<string, string> {
+export function frontMatter(yaml: string): Record<string, string> {
   const fields: Record<string, string> = {};
   const lines = yaml.split(/\r?\n/);
   for (let at = 0; at < lines.length; at++) {
@@ -85,13 +102,20 @@ function frontMatter(yaml: string): Record<string, string> {
   return fields;
 }
 
-/** Tibum's own Skill (how to use `omg`): in a source checkout the repository's, in the package a copy beside the bundle. */
+/** OpenStage's own Skill (how to use `omg`): in a source checkout the repository's, in the package a copy beside the bundle. */
 export function builtinSkill(): string | undefined {
   for (const candidate of ["../../../../skills/tibum/", "./skills/tibum/"]) {
     const folder = fileURLToPath(new URL(candidate, import.meta.url));
     if (existsSync(path.join(folder, "SKILL.md"))) return path.resolve(folder);
   }
   return undefined;
+}
+
+/** Every Skill that comes with OpenStage: its own (tibum) and the others beside it, such as find-skills. */
+export function builtinSkills(): Found[] {
+  const own = builtinSkill();
+  if (!own) return [];
+  return [{ ...(readSkill(own) ?? { name: "tibum", description: "" }), name: "tibum", folder: own }, ...skillsIn(path.dirname(own)).filter((skill) => skill.name !== "tibum")];
 }
 
 export const globalSkills = (home: string) => path.join(home, "skills");
@@ -177,15 +201,16 @@ type Found = { name: string; description: string; folder: string };
 export function listSkills(home: string, project?: string): Skill[] {
   const overrides = project ? skillOverrides(project) : { on: new Set<string>(), off: new Set<string>() };
   const activePlugins = project ? activeProjectPlugins(home, project) : undefined;
-  const builtin = builtinSkill();
-  const builtins: Found[] = builtin ? [{ ...(readSkill(builtin) ?? { name: "tibum", description: "" }), name: "tibum", folder: builtin }] : [];
+  const builtins = builtinSkills();
+  // The contextual Skills picked for this game: OpenStage's too, given only here.
+  const picked: Found[] = project ? givenSkills(home, project).map(({ name, description, folder }) => ({ name, description, folder })) : [];
   const plugins = pluginSkills(home).filter((skill) => skill.name !== "tibum");
   const globals = skillsIn(globalSkills(home)).filter((skill) => skill.name !== "tibum");
   const own = project ? skillsIn(path.join(project, PROJECT_SKILLS)) : [];
   const pluginActive = (skill: Found & { plugin: string }) => !activePlugins || activePlugins.has(skill.plugin) || overrides.on.has(skill.name);
   // Of the same name the first here wins: the project's, then global, then active plugins', then built-in, then unstarred plugins'.
   const winners = new Map<string, Found>();
-  for (const skill of [...own, ...globals, ...plugins.filter(pluginActive), ...builtins, ...plugins.filter((each) => !pluginActive(each))]) {
+  for (const skill of [...own, ...globals, ...plugins.filter(pluginActive), ...builtins, ...picked, ...plugins.filter((each) => !pluginActive(each))]) {
     if (!winners.has(skill.name)) winners.set(skill.name, skill);
   }
   const shared = (scope: "builtin" | "plugin" | "global") => (skill: Found & { plugin?: string }): Skill => {
@@ -199,10 +224,11 @@ export function listSkills(home: string, project?: string): Skill[] {
             : undefined;
     return { ...skill, scope, on: !why, ...(why ? { off: why } : {}), agents: EVERY_AGENT };
   };
-  // Claude Code reads a project's .claude/skills itself (`omg setup claude` puts Tibum's there): listed, not handed over.
+  // Claude Code reads a project's .claude/skills itself (`omg setup claude` puts OpenStage's there): listed, not handed over.
   const claudes = project ? skillsIn(path.join(project, ".claude", "skills")).filter((skill) => !winners.has(skill.name)) : [];
   return [
     ...builtins.map(shared("builtin")),
+    ...picked.map((skill) => ({ ...shared("builtin")(skill), contextual: true as const })),
     ...plugins.map(shared("plugin")),
     ...globals.map(shared("global")),
     ...own.map((skill) => ({ ...skill, scope: "project" as const, on: true, agents: EVERY_AGENT })),

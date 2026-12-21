@@ -1,4 +1,4 @@
-// Messages to send later (`omg chat later`, `/later` in a chat), as Tibum's scheduled messages: kept in
+// Messages to send later (`omg chat later`, `/later` in a chat), as OpenStage's scheduled messages: kept in
 // `<home>/chat-later.json`, looked at every 30 seconds while the engine runs, which they keep running. One that came
 // due while the engine was stopped is marked missed and never sent by itself: the person sends or removes it, so an
 // agent doesn't start working (and spending) at a time nobody chose.
@@ -11,9 +11,9 @@ import { readStored, unreadableError, writeStored } from "../core/stored.ts";
 const TICK_MS = 30_000;
 const MINUTE_MS = 60_000;
 const UNIT_MS: Record<string, number> = { s: 1000, m: MINUTE_MS, h: 60 * MINUTE_MS, d: 24 * 60 * MINUTE_MS };
-/** The furthest ahead a message can be set: Tibum's limit. */
+/** The furthest ahead a message can be set: OpenStage's limit. */
 const LONGEST_MS = 365 * UNIT_MS.d!;
-/** After a usage limit's reported reset, so the first request isn't refused again (Tibum's margin). */
+/** After a usage limit's reported reset, so the first request isn't refused again (OpenStage's margin). */
 export const LIMIT_MARGIN_MS = 30_000;
 /** Sent when no words are given: text sent to agents stays in English. */
 export const CONTINUE = "Continue where you left off.";

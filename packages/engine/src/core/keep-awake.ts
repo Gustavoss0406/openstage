@@ -1,4 +1,4 @@
-// Settings › General's "Keep the computer awake", as Tibum's: while an agent works, the computer doesn't go to sleep
+// Settings › General's "Keep the computer awake", as OpenStage's: while an agent works, the computer doesn't go to sleep
 // (`power.keepAwake`, on unless "off"). On macOS, `caffeinate -i -w <engine pid>`; on Windows, a hidden PowerShell
 // child that sets ES_CONTINUOUS | ES_SYSTEM_REQUIRED and waits for the engine PID to exit. Both let the display sleep
 // and go away if the engine exits or dies. `OMG_CAFFEINATE` names another command for tests.

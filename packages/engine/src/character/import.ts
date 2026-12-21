@@ -1,4 +1,4 @@
-// Any model a person has, as the .glb the rest of Tibum works with (docs/decisions.md, "Agents see the models they
+// Any model a person has, as the .glb the rest of OpenStage works with (docs/decisions.md, "Agents see the models they
 // make"): three.js's own loaders read it in the headless browser, with what it loads beside it (an .obj's .mtl,
 // textures), and its exporter writes one .glb with everything inside. What the model turned out to be is told back.
 import { readFile, realpath } from "node:fs/promises";
@@ -117,7 +117,7 @@ try {
 /** Reads `file` (one of FORMATS) and what it loads from its folder, scales it by `scale`, and writes it as a .glb. */
 export async function importModel(file: string, scale = 1): Promise<Imported> {
   const format = path.extname(file).slice(1).toLowerCase();
-  if (!FORMATS.includes(format as (typeof FORMATS)[number])) throw new EngineError("invalid_input", `Tibum can't read .${format} models; it reads ${FORMATS.map((each) => `.${each}`).join(", ")}.`);
+  if (!FORMATS.includes(format as (typeof FORMATS)[number])) throw new EngineError("invalid_input", `OpenStage can't read .${format} models; it reads ${FORMATS.map((each) => `.${each}`).join(", ")}.`);
   const folder = await realpath(path.dirname(file));
   const name = path.basename(file);
   await readFile(file).catch((cause: NodeJS.ErrnoException) => {

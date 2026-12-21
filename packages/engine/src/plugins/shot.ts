@@ -1,5 +1,5 @@
 // `omg plugin shot`: a picture of one of a plugin's pages as people see it, drawn by the web UI in a headless browser
-// with Tibum's components, colours and fonts, so whoever writes the page (often an agent) can look at it. Signed
+// with OpenStage's components, colours and fonts, so whoever writes the page (often an agent) can look at it. Signed
 // in to the web UI the way `omg open` is, with a one-time code; the page's calls run as they would in its panel (in
 // the project the call came from). What the page couldn't do (errors, failed calls) comes back with the pictures.
 import { mkdir, writeFile } from "node:fs/promises";
@@ -42,9 +42,9 @@ export function pluginShotEntry(catalog: EntryCatalog, web: WebAccess, engineUrl
   return defineEntry({
     name: "plugin_shot",
     command: ["plugin", "shot"],
-    summary: "Take a picture of a plugin's page as Tibum shows it",
+    summary: "Take a picture of a plugin's page as OpenStage shows it",
     description:
-      "Draws the page in a headless browser with Tibum's page components, colours and fonts, light and dark, and saves PNGs to look at: in the project's .tibum/shots when run in a project (its calls then run in the project, as in its panel), else in the engine's shots folder. Also says what went wrong on the page: script errors and calls that failed. Its first page when --page is left out.",
+      "Draws the page in a headless browser with OpenStage's page components, colours and fonts, light and dark, and saves PNGs to look at: in the project's .tibum/shots when run in a project (its calls then run in the project, as in its panel), else in the engine's shots folder. Also says what went wrong on the page: script errors and calls that failed. Its first page when --page is left out.",
     risk: "read",
     scope: "global",
     positional: ["plugin"],
@@ -90,7 +90,7 @@ export function pluginShotEntry(catalog: EntryCatalog, web: WebAccess, engineUrl
           }
           await settled(view, context.signal);
           if (!files.length && (await view.frameLocator("iframe.plugin-panel").locator("select:visible").count().catch(() => 0)) > 0) {
-            problems.push("Native <select> on the page: use <omg-select> so macOS WebKit opens Tibum's dropdown instead of an OS-native menu.");
+            problems.push("Native <select> on the page: use <omg-select> so macOS WebKit opens OpenStage's dropdown instead of an OS-native menu.");
           }
           const file = path.join(out, `${input.plugin}-${pageId}-${appearance}.png`);
           await writeFile(file, await view.screenshot());

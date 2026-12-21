@@ -103,7 +103,7 @@ export interface PlaywrightProxy {
 
 const LOOPBACK_BYPASS = ["localhost", "127.0.0.1", "::1", "[::1]"] as const;
 
-/** Translates Tibum's `network.proxy` and `network.bypass` into Playwright's proxy option, keeping loopback direct. */
+/** Translates OpenStage's `network.proxy` and `network.bypass` into Playwright's proxy option, keeping loopback direct. */
 export function playwrightProxy(value: string | undefined = proxyInUse(), bypassEntries: readonly string[] = bypassInUse()): PlaywrightProxy | undefined {
   if (!value) return undefined;
   let url: URL;

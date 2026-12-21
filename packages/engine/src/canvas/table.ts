@@ -1,4 +1,4 @@
-// Tables on the canvas, kept as the Tibum app keeps them: .tibum/canvas/tables/<id>.json holds the title, the columns
+// Tables on the canvas, kept as the OpenStage app keeps them: .tibum/canvas/tables/<id>.json holds the title, the columns
 // (each with an id, a title and a type: text, number or true/false) and the rows (each with an id and its cells by
 // column id); .tibum/canvas/index.json lists each table's id and title. A table node's data names its table (`tableId`).
 // Agents give a table as column titles and rows of cells; ids are made here, and kept for what stays.
