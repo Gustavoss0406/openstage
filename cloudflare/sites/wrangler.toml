@@ -1,0 +1,22 @@
+# OpenStage's game sites: one Worker serves every published game at https://<name>.openstage.space.
+# Deploy: cd cloudflare/sites && npx wrangler deploy (with a Cloudflare API token for the account).
+# DNS: a proxied wildcard record `*` in the openstage.space zone (AAAA 100::, Cloudflare's documented originless
+# target for hosts a Worker answers); the zone's Universal SSL certificate covers *.openstage.space. The apex
+# openstage.space and www stay free for a site of its own: the route below doesn't match the apex, and "www" is a
+# reserved game name.
+name = "openstage-sites"
+main = "src/worker.ts"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+routes = [{ pattern = "*.openstage.space/*", zone_name = "openstage.space" }]
+
+[[r2_buckets]]
+binding = "SITES"
+bucket_name = "openstage-published-games"
+
+[vars]
+DOMAIN = "openstage.space"
+SUPABASE_URL = "https://kigwrbknoocoewzerpbf.supabase.co"
+# COMMUNITY_URL = "https://…"  (where to send visitors who find no game; none until the main site exists)
+# SUPABASE_KEY is the project's publishable key: set with `npx wrangler secret put SUPABASE_KEY`.
