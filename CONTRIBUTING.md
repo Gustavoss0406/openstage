@@ -53,6 +53,7 @@ Install Git, [Bun](https://bun.sh) 1.4.5 or newer, Node.js 22.18 or newer, and
 [Rust](https://rustup.rs).
 
 ```bash
+bun run build:sdk      # the game SDK, which the engine copies when it installs
 bun install --frozen-lockfile
 bun run dev            # the engine and the web UI with hot reload, opened signed in
 bun run dev --desktop  # the same in the desktop shell

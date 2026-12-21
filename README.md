@@ -140,6 +140,7 @@ Requires [Bun](https://bun.sh) 1.4.5+, Node.js 22.18+, and Rust.
 ```bash
 git clone https://github.com/Gustavoss0406/openstage.git
 cd openstage
+bun run build:sdk      # the game SDK, which the engine copies when it installs
 bun install --frozen-lockfile
 bun run dev            # builds the CLI, starts the engine, opens the app with hot reload
 bun run check          # typecheck, lint, and tests

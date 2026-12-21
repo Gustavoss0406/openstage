@@ -94,6 +94,7 @@ OpenStage 不内置模型。首次启动时，连接一个模型服务商，或�
 ```bash
 git clone https://github.com/Gustavoss0406/openstage.git
 cd openstage
+bun run build:sdk      # the game SDK, which the engine copies when it installs
 bun install --frozen-lockfile
 bun run dev            # 编译命令行、启动引擎、打开热更新的应用
 bun run check          # 类型检查、lint 和测试

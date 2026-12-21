@@ -108,6 +108,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: crates/omg
+      # The engine copies the game SDK from sdk/game-sdk when it installs: build it first.
+      - run: bun run build:sdk
       - run: bun install --frozen-lockfile
       - name: Browser for omg play
         working-directory: packages/engine
@@ -143,6 +145,8 @@ jobs:
           workspaces: |
             crates/omg
             apps/desktop
+      # The engine copies the game SDK from sdk/game-sdk when it installs: build it first.
+      - run: bun run build:sdk
       - run: bun install --frozen-lockfile
       - name: Browser for omg play
         working-directory: packages/engine
@@ -276,6 +280,8 @@ jobs:
           workspaces: |
             crates/omg
             apps/desktop
+      # The engine copies the game SDK from sdk/game-sdk when it installs: build it first.
+      - run: bun run build:sdk
       - run: bun install --frozen-lockfile
       - run: bun run build:web
       - name: Light
@@ -317,6 +323,8 @@ jobs:
           workspaces: |
             crates/omg
             apps/desktop
+      # The engine copies the game SDK from sdk/game-sdk when it installs: build it first.
+      - run: bun run build:sdk
       - run: bun install --frozen-lockfile
       - run: cargo test --manifest-path apps/desktop/Cargo.toml
       - run: bun run package --out "$RUNNER_TEMP/package"

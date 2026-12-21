@@ -48,6 +48,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
+      # The engine copies the game SDK from sdk/game-sdk when it installs: build it first.
+      - run: bun run build:sdk
       - run: bun install --frozen-lockfile
       - name: Signing certificate
         if: runner.os == 'macOS' && env.SIGNING == 'true'

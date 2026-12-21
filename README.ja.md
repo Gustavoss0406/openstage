@@ -94,6 +94,7 @@ OpenStage の使い方ガイドは **[docs/](docs/)** にあります：[イン�
 ```bash
 git clone https://github.com/Gustavoss0406/openstage.git
 cd openstage
+bun run build:sdk      # the game SDK, which the engine copies when it installs
 bun install --frozen-lockfile
 bun run dev            # CLI をビルドし、エンジンを起動して、ホットリロード付きでアプリを開く
 bun run check          # 型チェック、lint、テスト

@@ -27,6 +27,7 @@
     "package": "node scripts/package.ts",
     "release": "node scripts/release.ts",
     "check:desktop": "node scripts/desktop.ts",
+    "build:sdk": "cd sdk && bun install --frozen-lockfile && bun run build",
     "build:multiplayer": "cd sdk && bun install --frozen-lockfile && bun run build:service",
     "start:multiplayer": "node --env-file-if-exists=sdk/server/.env sdk/games/dist/server.js"
   },
