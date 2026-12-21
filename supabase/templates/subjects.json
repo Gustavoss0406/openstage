@@ -1,0 +1,8 @@
+{
+  "magic_link": "Your OpenStage sign-in code",
+  "confirmation": "Your OpenStage sign-in code",
+  "email_change": "Confirm your new OpenStage email",
+  "reauthentication": "Your OpenStage confirmation code",
+  "recovery": "Reset your OpenStage sign-in",
+  "invite": "You're invited to OpenStage"
+}
