@@ -1,7 +1,7 @@
 // The plugins that come with OpenStage (plugins/ in this checkout, lib/omg/engine/plugins/ in a package): not installed
 // until someone adds one, by name (`omg plugin add fal`), so nothing runs or asks for a key that wasn't chosen.
-// plugins/market.json names the ones kept here but released to the plugin index instead (as tibum/<name>, by
-// tibumhq/tibum-plugins): they don't come with OpenStage, and the package leaves them out.
+// plugins/market.json names the ones kept here but released to a plugin index instead, which the package leaves out;
+// it is empty while OpenStage runs no index (docs/decisions.md), so every plugin here comes with OpenStage.
 import { existsSync, readFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import path from "node:path";

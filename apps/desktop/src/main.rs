@@ -1641,7 +1641,7 @@ mod tests {
 
     #[test]
     fn allowed_external_url_only_permits_http_https_and_mailto() {
-        for allowed in ["http://example.com", "https://tibum.app/docs?a=1&b=2", "mailto:support@tibum.app"] {
+        for allowed in ["http://example.com", "https://example.org/docs?a=1&b=2", "mailto:support@example.org"] {
             assert!(is_allowed_external_url(&Url::parse(allowed).unwrap()), "expected allowed: {allowed}");
         }
         for blocked in ["file:///etc/passwd", "smb://host/share", "ms-msdt:/id", "javascript:alert(1)", "about:blank", "data:text/html,hi"] {

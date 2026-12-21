@@ -1268,7 +1268,7 @@ const ptBR: typeof en = {
     downloadGithub: "GitHub",
     indexUrl: "URL do índice de plugins",
     indexUrlHint: "Deixe vazio para o índice padrão do OpenStage, ou digite off para desativar o índice.",
-    indexUrlPlaceholder: "https://plugins.ohmygame.ai/plugins/v3/index.json",
+    indexUrlPlaceholder: "https://example.com/plugins/v3/index.json",
     restoreDefault: "Restaurar padrão",
     marketFailed: "Não foi possível carregar o índice de plugins",
     marketSaved: "Exibindo o índice de plugins em cache",

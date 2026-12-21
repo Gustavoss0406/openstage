@@ -14,8 +14,6 @@ import { EngineError } from "../core/errors.ts";
 import { projectRoot } from "../project/paths.ts";
 import { gameContents } from "./pack.ts";
 
-export const PRODUCTION_CLOUD = "https://cloud.tibum.app";
-const PRODUCTION_GAMES = "https://tibum.gg/";
 /** What setup copies, from the installed package. */
 const SDK_FILES = { "client.js": "@tibum/game-sdk/dist/browser/client.js", "AGENT_GUIDE.md": "@tibum/game-sdk/AGENT_GUIDE.md" };
 
@@ -72,9 +70,9 @@ export const gameSdkSetup = defineEntry({
   },
 });
 
-/** The game service shared games use: the setting, or OpenStage's for OpenStage's own cloud; HTTPS only. */
-export function gameService(configured: string | undefined, cloudUrl: string): string | undefined {
-  const url = configured?.trim() || (cloudUrl.replace(/\/+$/, "") === PRODUCTION_CLOUD ? PRODUCTION_GAMES : undefined);
+/** The game service shared games use: the setting (OpenStage runs none of its own yet); HTTPS only. */
+export function gameService(configured: string | undefined): string | undefined {
+  const url = configured?.trim();
   if (!url) return undefined;
   try {
     const parsed = new URL(url);
@@ -185,10 +183,6 @@ export async function sharedManifest(
         const page = new URL(game.pageUrl);
         if (page.protocol === "https:") origins.add(page.origin);
       } catch {}
-    }
-    if (issuer === PRODUCTION_CLOUD) {
-      origins.add("https://tibum.app");
-      origins.add("https://www.tibum.app");
     }
     const hostOrigins = [...origins];
     manifest.account = hostOrigins.length > 1 ? { issuer, hostOrigins } : { issuer };

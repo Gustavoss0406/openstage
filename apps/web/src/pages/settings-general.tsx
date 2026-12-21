@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react
 import { entries as CHANGELOG_ENTRIES } from "virtual:changelog";
 import { navigate } from "../app.tsx";
 import { BrandLogo } from "../brand/brand-logo.tsx";
-import { ExternalLink, Globe2, MessageCircle } from "../icons.ts";
+import { ExternalLink, MessageCircle } from "../icons.ts";
 import { engine, isLocal } from "../engine.ts";
 import {
   APP_ICONS,
@@ -553,10 +553,9 @@ export function Network() {
 }
 
 /** Where OpenStage lives, as OpenStage's About links to it. */
-const REPO_URL = "https://github.com/tibumhq/tibum";
+const REPO_URL = "https://github.com/Gustavoss0406/openstage";
 const LINKS = [
-  { href: "https://tibum.app", title: () => t("settings.about.website"), icon: <Globe2 size="md" /> },
-  { href: "https://github.com/tibumhq/tibum/issues", title: () => t("settings.about.reportIssue"), icon: <MessageCircle size="md" /> },
+  { href: `${REPO_URL}/issues`, title: () => t("settings.about.reportIssue"), icon: <MessageCircle size="md" /> },
 ];
 
 /** Artwork the app ships under a licence; Solar's CC BY 4.0 asks for this credit. */
@@ -696,7 +695,7 @@ export function About() {
   );
 }
 
-const RELEASES_URL = "https://github.com/tibumhq/tibum/releases";
+const RELEASES_URL = `${REPO_URL}/releases`;
 const SHOWN_RELEASES = 6;
 
 /** Release notes bundled from CHANGELOG.md, with the incoming or running version open by default. */

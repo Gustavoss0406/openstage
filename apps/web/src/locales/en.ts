@@ -1267,7 +1267,7 @@ export default {
     downloadGithub: "GitHub",
     indexUrl: "Plugin index URL",
     indexUrlHint: "Leave empty for the default OpenStage index, or enter off to disable the index.",
-    indexUrlPlaceholder: "https://plugins.tibum.app/plugins/v3/index.json",
+    indexUrlPlaceholder: "https://example.com/plugins/v3/index.json",
     restoreDefault: "Restore default",
     marketFailed: "Couldn't load the plugin index",
     marketSaved: "Showing cached plugin index",

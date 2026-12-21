@@ -1177,7 +1177,7 @@ export async function fakePluginIndex(): Promise<FakePluginIndex> {
   publish("ada/tint", "0.1.0", "Tints sprites");
   publish("ada/forged", "1.0.0", "Signed with a key the market doesn't have", {}, true);
   publish("bob/openai", "9.0.0", "Not the OpenAI plugin that comes with OpenStage");
-  publish("tibum/sprites", "2.0.0", "OpenStage's own, released from tibumhq", {}, false, "tibumhq/tibum-plugins");
+  publish("tibum/sprites", "2.0.0", "OpenStage's own", {}, false, "tibum/tibum-plugins");
   publish("tibum/fake", "1.0.0", "Claims to be OpenStage's", {}, false, "mallory/tibum-fake");
   versions.push({ repository: "eve/bad-plugin", tag: "v1.0.0", commit: "0".repeat(40), version: "1.0.0", rejected: ["omg-plugin.json is missing"] });
   write();

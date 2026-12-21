@@ -226,7 +226,7 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
             context.progress("Putting the rooms online");
             return registerDeployment(gamesUrl, game!.id, account, local, context.signal, options.fetch);
           };
-          replaced["manifest.json"] = (await sharedManifest(contents.folder, { id: game!.id, cloudUrl, gamesUrl: gameService(config.get("games.url").value, cloudUrl), pageUrl: game!.pageUrl }, register))!;
+          replaced["manifest.json"] = (await sharedManifest(contents.folder, { id: game!.id, cloudUrl, gamesUrl: gameService(config.get("games.url").value), pageUrl: game!.pageUrl }, register))!;
         }
         // The cover goes where the cloud looks for it; without one (or a browser to draw it) the game still shares.
         const coverFile = await shareCover(root);

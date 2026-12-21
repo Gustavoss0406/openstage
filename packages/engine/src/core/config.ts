@@ -134,7 +134,7 @@ export const CONFIG_KEYS = {
     localOnly: true,
   },
   "plugins.url": {
-    description: "The plugin index's address (a pointer to its index), for Discover and `omg plugin add <owner/name>`; `off` turns it off",
+    description: "The plugin index's address (a pointer to its index), for Discover and `omg plugin add <owner/name>`; unset (off) by default, as OpenStage runs no index yet; its keys go in OMG_PLUGINS_KEYS",
     env: "OMG_PLUGINS_URL",
     localOnly: true,
   },

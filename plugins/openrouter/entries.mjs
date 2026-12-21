@@ -6,7 +6,7 @@
 const API = "https://openrouter.ai/api/v1";
 const HEADERS = {
   authorization: "Bearer {{secret:apiKey}}",
-  "HTTP-Referer": "https://tibum.app/",
+  "HTTP-Referer": "https://github.com/Gustavoss0406/openstage",
   "X-OpenRouter-Title": "OpenStage",
   "X-OpenRouter-Categories": "game,native-app-builder",
 };

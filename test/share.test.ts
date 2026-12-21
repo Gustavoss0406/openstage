@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { ConfirmRequired, EngineClient } from "../packages/client/src/index.ts";
 import { addGame, fakeAuth, fakeCloud, FAKE_USER, type FakeCloud, linkIfAllowed } from "./fakes.ts";
 import { buildGame, gameContents, previewModule, projectModule, shareModule, startEngine, writePicture, writeZip, type RunningEngine } from "../packages/engine/src/index.ts";
-import { gameService, PRODUCTION_CLOUD, sharedManifest } from "../packages/engine/src/share/sdk.ts";
+import { gameService, sharedManifest } from "../packages/engine/src/share/sdk.ts";
 
 let home: string;
 let game: string;
@@ -336,16 +336,14 @@ describe("omg share publish", () => {
     }
   });
 
-  test("the game service is OpenStage's for OpenStage's cloud, the setting otherwise, and only over HTTPS", () => {
-    expect(gameService(undefined, "https://cloud.tibum.app/")).toBe("https://tibum.gg/");
-    expect(gameService(undefined, "https://cloud.example.test")).toBeUndefined();
-    expect(gameService("http://games.example.test", "https://cloud.tibum.app")).toBeUndefined();
+  test("the game service is the setting, only over HTTPS; OpenStage runs none of its own", () => {
+    expect(gameService(undefined)).toBeUndefined();
+    expect(gameService("https://games.example.test")).toBe("https://games.example.test/");
+    expect(gameService("http://games.example.test")).toBeUndefined();
   });
 
   test("sharedManifest includes hostOrigins for HTTPS clouds and embedding page origins", async () => {
     write("manifest.json", JSON.stringify({ name: "Moon" }));
-    const prod = JSON.parse((await sharedManifest(game, { id: "g1", cloudUrl: PRODUCTION_CLOUD, gamesUrl: "https://tibum.gg/" }))!.toString("utf8"));
-    expect(prod.account).toEqual({ issuer: PRODUCTION_CLOUD, hostOrigins: [PRODUCTION_CLOUD, "https://tibum.app", "https://www.tibum.app"] });
     const custom = JSON.parse((await sharedManifest(game, { id: "g1", cloudUrl: "https://api.example.test", pageUrl: "https://play.example.test/g/g1" }))!.toString("utf8"));
     expect(custom.account).toEqual({ issuer: "https://api.example.test", hostOrigins: ["https://api.example.test", "https://play.example.test"] });
   });

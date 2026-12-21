@@ -1,6 +1,6 @@
 # Skills
 
-A Skill is a standard [Agent Skills](https://agentskills.io) folder: a `SKILL.md` file starting with `name` and `description` frontmatter, alongside any supporting files it references. OpenStage delivers active Skills to every agent in a chat (Claude Code, Codex, Pi, and ACP agents). For background and trade-offs from the legacy app, see [the earlier Skills research](https://github.com/tibumhq/tibum/blob/5aaea739/docs/research/skills.zh-CN.md).
+A Skill is a standard [Agent Skills](https://agentskills.io) folder: a `SKILL.md` file starting with `name` and `description` frontmatter, alongside any supporting files it references. OpenStage delivers active Skills to every agent in a chat (Claude Code, Codex, Pi, and ACP agents). For background and trade-offs from the legacy app, see [the earlier Skills research](https://github.com/WhiteTowerAI/ohmygame/blob/5aaea739/docs/research/skills.zh-CN.md).
 
 ## Where Skills live
 

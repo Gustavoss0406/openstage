@@ -1268,7 +1268,7 @@ const zhCN: typeof en = {
     downloadGithub: "GitHub",
     indexUrl: "插件索引地址",
     indexUrlHint: "留空使用默认的 OpenStage 插件索引，填写 off 可关闭索引。",
-    indexUrlPlaceholder: "https://plugins.tibum.app/plugins/v3/index.json",
+    indexUrlPlaceholder: "https://example.com/plugins/v3/index.json",
     restoreDefault: "恢复默认",
     marketFailed: "未能加载插件索引",
     marketSaved: "正在显示已缓存的插件索引",

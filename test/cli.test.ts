@@ -1124,7 +1124,8 @@ describe("with the engine", () => {
     const listed = (JSON.parse(omg("plugin", "list", "--all", "--json").stdout) as { result: { data: { plugins: Row[]; available: { name: string }[] } } }).result.data;
     expect(listed.plugins.map((plugin) => plugin.name)).toEqual(["antigravity-cli", "cline", "codebuddy-code", "command-code", "elevenlabs", "fal", "fish-audio", "gemini", "gemini-cli", "github-copilot-cli", "hyper3d", "kilo", "meshy", "minimax", "openai", "opencode", "openrouter", "qwen-code", "tripo", "volcengine"]);
     expect(listed.plugins.every((plugin) => plugin.builtIn)).toBe(true);
-    expect(listed.available).toEqual([]);
+    // With no plugin index, the rest come with OpenStage too, to add by name.
+    expect(listed.available.map((plugin) => plugin.name)).toEqual(["aseprite", "bilibili-minigame", "blender", "cocos-creator", "douyin-minigame", "godot", "pixel-sprites", "sketchfab", "taptap-maker", "tiled", "unity", "unreal", "wechat-minigame", "xiaohongshu"]);
     const both = { en: expect.any(String), "zh-CN": expect.any(String) };
     // What it makes, before its key installs it, and what it adds to chats: the plugins page groups them by these.
     expect(listed.plugins.find((plugin) => plugin.name === "fal")).toMatchObject({ keys: { apiKey: false }, keyNotes: { apiKey: both }, categories: ["gateway"], provides: ["image", "video", "audio", "3d"] });
@@ -1150,8 +1151,9 @@ describe("with the engine", () => {
     // Installed, what it makes comes from the entries it loaded.
     expect(after.filter((plugin) => plugin.name === "openrouter")).toEqual([expect.objectContaining({ displayName: "OpenRouter", source: "openrouter", categories: ["gateway"], provides: ["image", "video"] })]);
     expect(after.find((plugin) => plugin.name === "openrouter")).not.toHaveProperty("builtIn");
-    // A plugin plugins/market.json names doesn't come with OpenStage: its name is tibum/<name> in the index (off here).
-    expect(omg("plugin", "add", "godot")).toMatchObject({ code: 2, stderr: expect.stringContaining("nor tibum/godot in the plugin index") });
+    // With no plugin index, every plugin here comes with OpenStage (plugins/market.json is empty): Godot too.
+    expect(omg("plugin", "add", "godot", "--yes")).toMatchObject({ code: 0, stdout: expect.stringContaining("Installed godot") });
+    expect(omg("plugin", "remove", "godot", "--yes").code).toBe(0);
     expect(omg("plugin", "add", "nothing-like-it")).toMatchObject({ code: 2, stderr: expect.stringContaining("omg plugin list --all") });
     expect(omg("plugin", "remove", "openrouter", "--yes").code).toBe(0);
     rmSync(path.join(home, "openrouter"), { recursive: true });

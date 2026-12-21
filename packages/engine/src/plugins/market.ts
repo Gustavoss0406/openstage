@@ -1,4 +1,4 @@
-// The plugin index (index v3, built by tibumhq/tibum-plugins): a pointer at `plugins.url` names the index by
+// The plugin index (index v3): a pointer at `plugins.url` names the index by
 // its digest; the index lists every release of every public repository with the topic `tibum-plugin` that has an
 // omg-plugin.json and passes the checks in check.ts, kept on its mirror and signed with the market's key over
 // `tibum-plugin-release:1\n<id>\n<version>\n<sha256>`. Only signed releases are listed, and an archive, from the mirror
@@ -22,12 +22,11 @@ const ARCHIVE_TIMEOUT_MS = 120_000;
 const PLUGIN_ID = /^[A-Za-z0-9-]{1,39}\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
 /**
- * The market's keys (public, Ed25519): the OpenStage plugin market's own, which signs the index
- * tibumhq/tibum-plugins builds (docs/plugins.md, Plugin index). `OMG_PLUGINS_KEYS`
- * (`{"<id>": "<base64 SPKI>"}`) replaces them, for tests.
+ * The keys (public, Ed25519) an index's releases are signed with, from `OMG_PLUGINS_KEYS` (`{"<id>": "<base64 SPKI>"}`).
+ * OpenStage runs no plugin index of its own yet (docs/decisions.md), so none are built in: whoever sets `plugins.url`
+ * to an index gives its keys too, and without them no release counts as signed.
  */
-const KEYS: Record<string, string> = { "tibum-market-1": "MCowBQYDK2VwAyEA8sWKJq/mIHK7kKptXzPMAvUfM8sbx3pqo7s7zrCXU7s=" };
-const keys = (): Record<string, string> => (process.env.OMG_PLUGINS_KEYS ? (JSON.parse(process.env.OMG_PLUGINS_KEYS) as Record<string, string>) : KEYS);
+const keys = (): Record<string, string> => (process.env.OMG_PLUGINS_KEYS ? (JSON.parse(process.env.OMG_PLUGINS_KEYS) as Record<string, string>) : {});
 
 export interface SignedRelease {
   id: string;
@@ -86,12 +85,9 @@ export interface PluginIndex {
   featured: string[];
 }
 
-export const PLUGINS_INDEX = "https://plugins.tibum.app/plugins/v3/index.json";
-
-/** The index's address (`plugins.url`, OpenStage's by default); undefined when it is `off`. */
+/** The index's address (`plugins.url`); undefined when it is unset or `off`, as it is by default. */
 export function indexUrl(setting: string | undefined): string | undefined {
-  const url = setting ?? PLUGINS_INDEX;
-  return url === "off" ? undefined : url;
+  return setting && setting !== "off" ? setting : undefined;
 }
 
 async function read(url: string, maxBytes: number, timeoutMs = TIMEOUT_MS): Promise<Buffer> {
@@ -125,8 +121,8 @@ const https = (value: unknown) => {
   }
 };
 
-/** The GitHub owner that publishes a publisher's plugins: OpenStage's own (`tibum/…`) come from tibumhq. */
-const publisherOwner = (publisher: string) => (publisher.toLowerCase() === "tibum" ? "tibumhq" : publisher.toLowerCase());
+/** The GitHub owner that publishes a publisher's plugins. */
+const publisherOwner = (publisher: string) => publisher.toLowerCase();
 
 /** The newest signed version of each plugin this OpenStage (`release`, as in tooNew) runs, with what can't be trusted left out. */
 function trusted(raw: unknown, appRelease: string | undefined): PluginIndex {
