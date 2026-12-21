@@ -104,56 +104,6 @@ describe("account", () => {
     expect((await fetch(`${back}?code=auth-code`)).status).toBe(404);
   });
 
-  test("the browser comes back to this engine with a code, traded once for a session", async () => {
-    const response = await client().call("account_login", { with: "github" }, { wait: 0 });
-    if (!("job" in response)) throw new Error("expected a running job");
-    let job = response.job;
-    for (let tries = 0; !job.progress?.message && tries < 50; tries++) {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      job = ((await client().job(job.id)) as { job: typeof job }).job;
-    }
-    const authorize = new URL(/https?:\/\/\S+/.exec(job.progress!.message!)![0]);
-    expect(authorize.origin + authorize.pathname).toBe(`${auth.url}/auth/v1/authorize`);
-    expect(authorize.searchParams.get("provider")).toBe("github");
-    expect(authorize.searchParams.get("code_challenge_method")).toBe("s256");
-    const back = authorize.searchParams.get("redirect_to")!;
-    expect(back).toMatch(new RegExp(`^${engine.url}/auth/callback/[\\w-]{32}$`));
-
-    const page = await fetch(authorize);
-    expect(page.status).toBe(200);
-    expect(await page.text()).toContain("Signed in to OpenStage as Pat Example. You can close this tab.");
-    expect((await client().job(job.id, 5000)) as unknown).toMatchObject({ ok: true, result: { text: "Signed in as Pat Example (pat@example.com)." } });
-    // The verifier went to the service, which checks it against the challenge it was given.
-    const exchange = auth.seen.find((request) => request.path === "/auth/v1/token?grant_type=pkce")!;
-    const { createHash } = await import("node:crypto");
-    expect(createHash("sha256").update(String(exchange.body.code_verifier)).digest("base64url")).toBe(authorize.searchParams.get("code_challenge"));
-    // The address works once, and not without an engine flow waiting for it.
-    expect((await fetch(`${back}?code=auth-code`)).status).toBe(404);
-    expect((await fetch(`${engine.url}/auth/callback/made-up?code=auth-code`)).status).toBe(404);
-    expect(await everythingShown()).not.toMatch(/access-\d|refresh-\d|auth-code/);
-  });
-
-  test("a refused browser sign-in fails the job, and cancelling stops the wait", async () => {
-    const refused = await client().call("account_login", { with: "google" }, { wait: 0 });
-    if (!("job" in refused)) throw new Error("expected a running job");
-    let job = refused.job;
-    for (let tries = 0; !job.progress?.message && tries < 50; tries++) {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      job = ((await client().job(job.id)) as { job: typeof job }).job;
-    }
-    const back = new URL(/https?:\/\/\S+/.exec(job.progress!.message!)![0]).searchParams.get("redirect_to")!;
-    const page = await fetch(`${back}?error=access_denied&error_description=${encodeURIComponent("The user said <no>")}`);
-    expect(page.status).toBe(401);
-    expect(await page.text()).toContain("The sign-in was refused: The user said &#60;no&#62;");
-    expect(await client().job(job.id, 5000)).toMatchObject({ ok: false, error: { code: "unauthorized" } });
-
-    const waiting = await client().call("account_login", { with: "github" }, { wait: 0 });
-    if (!("job" in waiting)) throw new Error("expected a running job");
-    await client().cancel(waiting.job.id);
-    expect(await client().job(waiting.job.id, 5000)).toMatchObject({ ok: false, error: { code: "cancelled" } });
-    expect((await client().run("account_whoami", {})).data).toEqual({ signedIn: false });
-  });
-
   test("tokens refresh before they lapse, once for many callers; a refused refresh signs out", async () => {
     auth.expiresIn = 60;
     await client().run("account_login", { with: "pat@example.com", code: "123456" });
@@ -222,7 +172,7 @@ describe("account", () => {
 
   test("without a sign-in service set up, login says what's missing", async () => {
     delete process.env.OMG_AUTH_URL;
-    await expect(client().run("account_login", { with: "github" })).rejects.toMatchObject({ body: { code: "unavailable", next: "omg config set auth.url <url> && omg config set auth.key <key>" } });
+    await expect(client().run("account_login", { with: "pat@example.com" })).rejects.toMatchObject({ body: { code: "unavailable", next: "omg config set auth.url <url> && omg config set auth.key <key>" } });
     await expect(client().run("account_login", { with: "someone" })).rejects.toMatchObject({ body: { code: "invalid_input" } });
     expect((await client().run("account_login", {})).text).toContain("omg account login you@example.com");
   });
@@ -547,36 +497,6 @@ describe("account", () => {
       if (prevCloud === undefined) delete process.env.OMG_CLOUD_URL;
       else process.env.OMG_CLOUD_URL = prevCloud;
       await cloud.close();
-    }
-  });
-
-  test("browser callback maps 429 and 5xx token exchange errors to unavailable (HTTP 503) instead of unauthorized", async () => {
-    let pkceStatus = 429;
-    await engine.close();
-    engine = await start(async (input, init) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (url.includes("/auth/v1/token?grant_type=pkce")) {
-        return new Response(JSON.stringify({ msg: "try later" }), {
-          status: pkceStatus,
-          headers: { "content-type": "application/json", ...(pkceStatus === 429 ? { "retry-after": "15" } : {}) },
-        });
-      }
-      return fetch(input, init);
-    });
-
-    for (const status of [429, 503]) {
-      pkceStatus = status;
-      const response = await client().call("account_login", { with: "github" }, { wait: 0 });
-      if (!("job" in response)) throw new Error("expected a running job");
-      let job = response.job;
-      for (let tries = 0; !job.progress?.message && tries < 50; tries++) {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        job = ((await client().job(job.id)) as { job: typeof job }).job;
-      }
-      const authorize = new URL(/https?:\/\/\S+/.exec(job.progress!.message!)![0]);
-      const page = await fetch(authorize);
-      expect(page.status).toBe(503);
-      expect(await client().job(job.id, 5000)).toMatchObject({ ok: false, error: { code: "unavailable", retryable: true } });
     }
   });
 

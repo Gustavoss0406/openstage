@@ -1,5 +1,5 @@
-// The person's OpenStage account, held by the engine (H7): signed in by a
-// browser callback to this engine (PKCE) or by an emailed code, kept in the
+// The person's OpenStage account, held by the engine (H7): signed in by an
+// emailed code, or its link coming back to this engine (PKCE), kept in the
 // system's keychain (else <home>/account.json, readable only by this user;
 // see secrets.ts) and refreshed before it expires. Tokens never leave there:
 // no entry, event or log line shows them. Frontends and paired phones use
@@ -16,7 +16,6 @@ import { netFetch } from "../core/network.ts";
 export const CALLBACK_PATH = "/auth/callback/";
 /** Refreshed when less than this is left, so a call never starts with a token about to lapse. */
 const REFRESH_BEFORE_S = 120;
-const BROWSER_WAIT_MS = 5 * 60_000;
 /** As long as the sign-in service keeps an emailed code (mailer_otp_exp). */
 const EMAIL_LINK_WAIT_MS = 15 * 60_000;
 const AUTH_TIMEOUT_MS = 20_000;
@@ -25,8 +24,6 @@ const REFRESH_BACKOFF_BASE_MS = 2_000;
 const REFRESH_BACKOFF_MAX_MS = 60_000;
 const MAX_RETRY_AFTER_MS = 5 * 60_000;
 const KEYCHAIN_MISS_COOLDOWN_MS = 2_000;
-const PROVIDERS = ["github", "google"] as const;
-type Provider = (typeof PROVIDERS)[number];
 
 /** In code points, mirroring tibum-cloud's account-names contract. */
 const ACCOUNT_NAME_MAX_LENGTH = 24;
@@ -378,7 +375,7 @@ export class Account implements AccountAccess {
 
   /**
    * Emails a one-time code; the first sign-in makes the account. The same email's link signs in too, when it is opened
-   * on this computer: it comes back to this engine (PKCE, as the browser sign-in) and is traded with a verifier only
+   * on this computer: it comes back to this engine (PKCE) and is traded with a verifier only
    * this engine knows, so a link opened anywhere else signs nobody in. Typing the code works either way.
    */
   async sendCode(email: string, signal?: AbortSignal, engineUrl?: string): Promise<void> {
@@ -430,54 +427,6 @@ export class Account implements AccountAccess {
         throw new EngineError("unauthorized", "That code is wrong or has expired.", { next: `omg account login ${email}` });
       throw toEngineError(cause);
     }
-  }
-
-  /**
-   * Signs in through the browser: the service sends it back to this engine's address with a code, traded here
-   * for a session with the verifier only this engine knows. Waits for that, up to five minutes.
-   */
-  async signInWithBrowser(provider: Provider, engineUrl: string, options: { signal: AbortSignal; open(url: string): boolean; progress(message: string): void }): Promise<AccountUser> {
-    const { url } = this.#service();
-    const verifier = randomBytes(32).toString("base64url");
-    const challenge = createHash("sha256").update(verifier).digest("base64url");
-    const id = randomBytes(24).toString("base64url");
-    const query = new URLSearchParams({ provider, redirect_to: `${engineUrl}${CALLBACK_PATH}${id}`, code_challenge: challenge, code_challenge_method: "s256" });
-    const authorize = `${url}/auth/v1/authorize?${query}`;
-    return new Promise<AccountUser>((resolve, reject) => {
-      const finish = (outcome: AccountUser | Error) => {
-        clearTimeout(timer);
-        this.#callbacks.delete(id);
-        options.signal.removeEventListener("abort", cancelled);
-        if (outcome instanceof Error) reject(outcome);
-        else resolve(outcome);
-      };
-      const cancelled = () => finish(new EngineError("cancelled", "Sign-in cancelled."));
-      const timer = setTimeout(() => finish(new EngineError("failed", "Nobody finished signing in within five minutes.", { next: `omg account login ${provider}` })), BROWSER_WAIT_MS);
-      options.signal.addEventListener("abort", cancelled, { once: true });
-      this.#callbacks.set(id, async (answer) => {
-        // Used once, whatever happens next.
-        this.#callbacks.delete(id);
-        try {
-          const refused = answer.get("error_description") ?? answer.get("error");
-          if (refused) throw new EngineError("unauthorized", `The sign-in was refused: ${refused}`);
-          const code = answer.get("code");
-          if (!code) throw new EngineError("failed", "The browser came back without a sign-in code.");
-          const stored = this.#keep(await this.#ask("/auth/v1/token?grant_type=pkce", { auth_code: code, code_verifier: verifier }, options.signal));
-          const user = (await this.syncProfile(options.signal, { force: true })) ?? stored.user;
-          finish(user);
-          return user;
-        } catch (cause) {
-          const error =
-            cause instanceof AuthServiceError && (cause.status === 400 || cause.status === 401 || cause.status === 403)
-              ? new EngineError("unauthorized", `The sign-in was refused: ${cause.message}`)
-              : toEngineError(cause);
-          finish(error);
-          throw error;
-        }
-      });
-      const opened = options.open(authorize);
-      options.progress(opened ? "Waiting for you to sign in in the browser" : `Open this address on this computer to sign in: ${authorize}`);
-    });
   }
 
   /** GET /auth/callback/<id>: where the browser lands after signing in. Answers with a small page. */
@@ -642,7 +591,7 @@ function describe(user: AccountUser): string {
   return user.name && user.email ? `${user.name} (${user.email})` : (user.name ?? user.email ?? user.id);
 }
 
-export function accountEntries(account: Account, engineUrl: () => string, openBrowser: (url: string) => boolean): Entry[] {
+export function accountEntries(account: Account, engineUrl: () => string): Entry[] {
   return [
     defineEntry({
       name: "account_login",
@@ -650,31 +599,22 @@ export function accountEntries(account: Account, engineUrl: () => string, openBr
       agents: false,
       summary: "Sign in to OpenStage",
       description:
-        "`omg account login github` or `omg account login google` signs in in the browser on this computer. `omg account login you@example.com` emails a code; then `omg account login you@example.com --code <code>` signs in, from anywhere, including SSH. The engine keeps the sign-in; paired phones use it too.",
+        "`omg account login you@example.com` emails a code; then `omg account login you@example.com --code <code>` signs in, from anywhere, including SSH. The engine keeps the sign-in; paired phones use it too.",
       risk: "write",
       scope: "global",
       positional: ["with"],
       input: Type.Object({
-        with: Type.Optional(Type.String({ description: "github, google, or your email address" })),
+        with: Type.Optional(Type.String({ description: "Your email address" })),
         code: Type.Optional(Type.String({ minLength: 4, maxLength: 12, description: "The code from the email" })),
       }),
       async run(input, context) {
         const how = input.with?.trim();
         if (!how) {
           const user = account.user();
-          const ways = "  omg account login github\n  omg account login google\n  omg account login you@example.com   (emails a code)";
+          const ways = "  omg account login you@example.com   (emails a code)";
           return { text: user ? `Signed in as ${describe(user)}. To switch:\n${ways}` : `Sign in with one of:\n${ways}`, data: { signedIn: !!user, ...(user ? { user } : {}) } };
         }
-        if ((PROVIDERS as readonly string[]).includes(how.toLowerCase())) {
-          if (input.code) throw new EngineError("invalid_input", "--code is for email sign-in.");
-          const user = await account.signInWithBrowser(how.toLowerCase() as Provider, engineUrl(), {
-            signal: context.signal,
-            open: (url) => process.env.OMG_NO_BROWSER !== "1" && openBrowser(url),
-            progress: (message) => context.progress(message),
-          });
-          return { text: `Signed in as ${describe(user)}.`, data: { signedIn: true, user } };
-        }
-        if (!EMAIL.test(how)) throw new EngineError("invalid_input", `${how} isn't github, google or an email address.`, { next: "omg account login" });
+        if (!EMAIL.test(how)) throw new EngineError("invalid_input", `${how} isn't an email address.`, { next: "omg account login" });
         if (input.code) {
           const user = await account.verifyCode(how, input.code.replace(/\s+/g, ""), context.signal);
           return { text: `Signed in as ${describe(user)}.`, data: { signedIn: true, user } };

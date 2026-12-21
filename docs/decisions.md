@@ -1528,3 +1528,13 @@ SMTP from `no-reply@openstage.space` (DKIM and SPF on the domain), at 30 emails
 an hour. The templates, kept in `supabase/templates/`, put the code first: the
 app signs in with the code, and the link only works on the computer that asked.
 
+
+## Email-only sign-in, for now (2026-12-21)
+
+The OpenStage account signs in by emailed code only. Google and GitHub sign-in
+through the account service are off, in the app and in the Supabase project
+(`external_google_enabled` false; its client id stays, so it can come back),
+until a browser sign-in is worth the setup and review it needs. Publishing
+Skills and plugins still signs in to GitHub itself (`github/account.ts`), which
+the account service doesn't take part in. The engine's `/auth/callback/<id>`
+stays: the emailed link comes back there.

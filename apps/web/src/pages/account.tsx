@@ -3,12 +3,12 @@
 // to the computer's 127.0.0.1.
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import mark from "../brand/mark.svg";
-import { engine, isLocal, onNewEvents, onResync } from "../engine.ts";
+import { engine, onNewEvents, onResync } from "../engine.ts";
 import { navigate } from "../app.tsx";
 import { t } from "../i18n.ts";
 import { Gamepad2, InfoCircle, LogIn, Settings, Spinner, UserRound, X } from "../icons.ts";
 import { shortcut } from "../command-menu.tsx";
-import { Avatar, Button, DropdownMenu, Field, IconButton, Input, type MenuEntry, Separator, useModal } from "../ui/index.ts";
+import { Avatar, Button, DropdownMenu, Field, IconButton, Input, type MenuEntry, useModal } from "../ui/index.ts";
 
 export interface User {
   id: string;
@@ -223,9 +223,6 @@ export function SignInForm({ description }: { description?: string } = {}) {
   const [resendSeconds, setResendSeconds] = useState(0);
   const [busy, setBusy] = useState<string>();
   const [failed, setFailed] = useState<string>();
-  const [fallbackUrl, setFallbackUrl] = useState<string>();
-  const waiting = useRef<AbortController>(undefined);
-  const job = useRef<string>(undefined);
   const lastSent = useRef<{ email: string; until: number }>(undefined);
 
   useEffect(() => {
@@ -234,20 +231,9 @@ export function SignInForm({ description }: { description?: string } = {}) {
     return () => clearTimeout(timer);
   }, [resendSeconds]);
 
-  // Closing the dialog stops waiting for the browser.
-  useEffect(() => () => stopWaiting(), []);
-  const stopWaiting = () => {
-    waiting.current?.abort();
-    waiting.current = undefined;
-    if (job.current) void engine.cancel(job.current).catch(() => {});
-    job.current = undefined;
-    setFallbackUrl(undefined);
-  };
-
   const attempt = async (what: string, work: () => Promise<unknown>) => {
     setBusy(what);
     setFailed(undefined);
-    setFallbackUrl(undefined);
     try {
       await work();
     } catch (cause) {
@@ -255,29 +241,7 @@ export function SignInForm({ description }: { description?: string } = {}) {
       if (!(cause instanceof DOMException && cause.name === "AbortError") && (cause as { body?: { code?: string } }).body?.code !== "cancelled") setFailed(message(cause));
     }
     setBusy(undefined);
-    setFallbackUrl(undefined);
   };
-
-  const withBrowser = (provider: "github" | "google") =>
-    attempt(provider, async () => {
-      waiting.current = new AbortController();
-      // Answered at once with the running job, so it can be cancelled; surface the authorize link if browser launch failed.
-      await engine.run(
-        "account_login",
-        { with: provider },
-        {
-          wait: 0,
-          signal: waiting.current.signal,
-          onProgress: (running) => {
-            job.current = running.id;
-            const match = /https?:\/\/\S+/.exec(running.progress?.message ?? "");
-            if (match) setFallbackUrl(match[0]);
-          },
-        },
-      );
-      job.current = undefined;
-      await refreshUser(true);
-    });
 
   const sendCode = (to: string) =>
     attempt("email", async () => {
@@ -322,25 +286,9 @@ export function SignInForm({ description }: { description?: string } = {}) {
     }
   };
 
-  const pending = busy === "github" || busy === "google" ? busy : undefined;
-  const provider = (which: "github" | "google", name: string) => (
-    <Button variant="secondary" className="sign-in-provider" disabled={!!busy} aria-busy={pending === which} onClick={() => void withBrowser(which)}>
-      {pending === which ? <Spinner size="md" aria-hidden="true" /> : which === "google" ? <GoogleIcon /> : <GitHubIcon />}
-      <span>{t("signIn.continueWith", { provider: name })}</span>
-    </Button>
-  );
   return (
     <div className="sign-in-body">
       <p className="sign-in-description">{description ?? t("signIn.description")}</p>
-      {isLocal() && (
-        <>
-          <div className="sign-in-actions">
-            {provider("google", "Google")}
-            {provider("github", "GitHub")}
-          </div>
-          <Separator label={t("signIn.or")} />
-        </>
-      )}
       <form className="sign-in-email" onSubmit={submit}>
         {sentTo ? (
           <>
@@ -381,35 +329,12 @@ export function SignInForm({ description }: { description?: string } = {}) {
         <p className="sign-in-error" role="alert">
           {failed}
         </p>
-      ) : pending ? (
-        <p className="sign-in-status" role="status">
-          {t("signIn.completeInBrowser", { provider: pending === "google" ? "Google" : "GitHub" })}{" "}
-          {fallbackUrl ? (
-            <a href={fallbackUrl} target="_blank" rel="noreferrer">
-              {fallbackUrl}
-            </a>
-          ) : null}{" "}
-          <Button variant="ghost" size="sm" onClick={stopWaiting}>
-            {t("common.cancel")}
-          </Button>
-        </p>
       ) : null}
     </div>
   );
 }
 
-// OpenStage's provider marks (sign-in-dialog.tsx).
-function GoogleIcon() {
-  return (
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 18 18">
-      <path fill="#4285f4" d="M17.64 9.205c0-.638-.057-1.252-.164-1.841H9v3.482h4.844a4.14 4.14 0 0 1-1.797 2.715v2.258h2.909c1.702-1.567 2.684-3.874 2.684-6.614Z" />
-      <path fill="#34a853" d="M9 18c2.43 0 4.467-.806 5.956-2.181l-2.909-2.258c-.806.54-1.835.859-3.047.859-2.344 0-4.328-1.585-5.037-3.714H.956v2.332A9 9 0 0 0 9 18Z" />
-      <path fill="#fbbc05" d="M3.963 10.706A5.414 5.414 0 0 1 3.682 9c0-.592.102-1.167.281-1.706V4.962H.956A9 9 0 0 0 0 9c0 1.452.347 2.827.956 4.038l3.007-2.332Z" />
-      <path fill="#ea4335" d="M9 3.58c1.321 0 2.507.454 3.441 1.346l2.581-2.581C13.463.892 11.426 0 9 0A9 9 0 0 0 .956 4.962l3.007 2.332C4.672 5.165 6.656 3.58 9 3.58Z" />
-    </svg>
-  );
-}
-
+// GitHub's mark, for the publishing account (settings-account.tsx).
 export function GitHubIcon() {
   return (
     <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">

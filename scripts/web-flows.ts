@@ -2960,7 +2960,7 @@ try {
     await page.waitForTimeout(300);
     await page.click(".sidebar-account");
     await page.click("[role=menuitem]:has-text('Sign in')");
-    await page.waitForSelector("text=Continue with GitHub");
+    await page.waitForSelector("input[type=email]");
     await page.screenshot({ path: path.join(out, `sign-in-${scheme}.png`) });
     await page.fill("input[type=email]", "pat@example.com");
     await page.click("button:has-text('Send code')");
@@ -3905,7 +3905,6 @@ try {
       await phone.tap("[role=menuitem]:has-text('Publish to the OpenStage community')");
       if (index === 0) {
         await phone.waitForSelector("text=Sign in to publish games.");
-        if (await phone.isVisible("text=Continue with GitHub")) throw new Error("The phone offers a browser sign-in it can't finish");
         await phone.fill("input[type=email]", "pat@example.com");
         await phone.tap("button:has-text('Send code')");
         await phone.fill(".sign-in-email input", "123456");

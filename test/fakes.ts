@@ -133,10 +133,6 @@ export async function fakeAuth(): Promise<FakeAuth> {
     const sent = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
     fake.seen.push({ path: `${url.pathname}${url.search}`, body: sent, apikey: request.headers.apikey as string, authorization: request.headers.authorization });
     const json = reply(response);
-    if (url.pathname === "/auth/v1/authorize") {
-      response.writeHead(302, { location: `${url.searchParams.get("redirect_to")}?code=auth-code` });
-      return response.end();
-    }
     if (url.pathname === "/auth/v1/otp") return json(200, {});
     if (url.pathname === "/auth/v1/verify") return sent.token === FAKE_CODE ? json(200, session()) : json(403, { code: 403, error_code: "otp_expired", msg: "Token has expired or is invalid" });
     if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "pkce")

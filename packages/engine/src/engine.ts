@@ -24,7 +24,7 @@ import { UiChoices } from "./core/ui.ts";
 import { EngineError } from "./core/errors.ts";
 import type { AskInChat, PageCalls } from "./core/consent.ts";
 import { createEngineServer, type RouteHandler } from "./core/server.ts";
-import { openBrowser, WebAccess, webDirectory, webEntries } from "./core/web.ts";
+import { WebAccess, webDirectory, webEntries } from "./core/web.ts";
 import { pluginShotEntry } from "./plugins/shot.ts";
 import { replaceWith } from "./core/stored.ts";
 
@@ -167,7 +167,7 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
     catalog.register(...webEntries(web, () => url));
     catalog.register(pluginShotEntry(catalog, web, () => url));
     const account = new Account(home, config, options.fetch);
-    catalog.register(...accountEntries(account, () => url, openBrowser));
+    catalog.register(...accountEntries(account, () => url));
     catalog.register(...syncEntries(new Sync(home, config, account, options.fetch)));
     const mcpClients = new McpClients(home, config);
     catalog.register(...mcpClientEntries(mcpClients, home));
