@@ -304,7 +304,9 @@ async function smoke() {
     const settings = omg(["config", "list"]);
     for (const key of Object.keys(defaults)) if (!settings.includes(`${key} = ${defaults[key]}  (default)`)) throw new Error(`${key}'s default is missing:\n${settings}`);
     omg(["new", "smoke"]);
-    if (!existsSync(path.join(temp, "games/smoke/index.html"))) throw new Error("omg new made no game");
+    // A new game starts empty: a page of its own is what an agent would write first.
+    if (!existsSync(path.join(temp, "games/smoke/tibum.json"))) throw new Error("omg new made no game");
+    writeFileSync(path.join(temp, "games/smoke/index.html"), "<!doctype html><title>Smoke</title><canvas width=320 height=180></canvas>\n");
     const played = spawnSync(omgPath, ["play", "--settle", "300"], { cwd: path.join(temp, "games/smoke"), env, encoding: "utf8" });
     if (played.stdout.startsWith("Played")) step("  omg play: ok");
     else if (/No Chromium-based browser/.test(played.stderr + played.stdout)) step("  omg play: no browser on this machine, skipped");
