@@ -1,4 +1,4 @@
-// Hyper3D Rodin for Tibum Next, as the Tibum app runs it (hyper3d-provider.ts): a GLB from a prompt or from one
+// Hyper3D Rodin for OpenStage Next, as the OpenStage app runs it (hyper3d-provider.ts): a GLB from a prompt or from one
 // to five pictures of an object. The job is submitted as a form, its status polled until every part is Done, and the
 // GLB fetched from the link Hyper3D hands out. The engine puts the key in for Hyper3D's API; the download goes
 // without it. Requests follow developer.hyper3d.ai.

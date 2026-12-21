@@ -1,4 +1,4 @@
-// Gemini image generation for Tibum Next: the Nano Banana models through generateContent, as the Tibum app
+// Gemini image generation for OpenStage Next: the Nano Banana models through generateContent, as the OpenStage app
 // sends it (its src/daemon/image-adapters.ts). Reference pictures go in the same message as the prompt. The engine
 // adds the key to requests for generativelanguage.googleapis.com; this code only writes the placeholder.
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";

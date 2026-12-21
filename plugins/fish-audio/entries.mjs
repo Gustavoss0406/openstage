@@ -1,4 +1,4 @@
-// Fish Audio for Tibum: text to speech in a voice (a "model" in Fish's words) of the person's own or a public one.
+// Fish Audio for OpenStage: text to speech in a voice (a "model" in Fish's words) of the person's own or a public one.
 // The engine adds the key to requests for api.fish.audio; this code only writes the placeholder.
 const API = "https://api.fish.audio";
 const KEY = { authorization: "Bearer {{secret:apiKey}}" };

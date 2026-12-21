@@ -1,4 +1,4 @@
-// The Cocos Creator plugin's entries, as the Tibum app's Cocos plugin asked its agent to work (skills/cocos-creator),
+// The Cocos Creator plugin's entries, as the OpenStage app's Cocos plugin asked its agent to work (skills/cocos-creator),
 // done here instead: the Creator of the project's version (package.json's creator.version; Cocos Dashboard installs
 // each version in its own folder), command-line builds for any platform Creator builds for, the editor for the
 // person, and the web build the preview plays. Creator itself is started by the engine (`host.run`, the "cocos"

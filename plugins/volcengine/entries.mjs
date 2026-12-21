@@ -1,4 +1,4 @@
-// Volcengine Ark for Tibum Next, as the Tibum app runs it (seedream-provider.ts, seedance-provider.ts and their
+// Volcengine Ark for OpenStage Next, as the OpenStage app runs it (seedream-provider.ts, seedance-provider.ts and their
 // models): Doubao Seedream pictures in one request, and Seedance videos as a task to poll. Seedance also runs on
 // BytePlus ModelArk (Volcengine's international service, its own account and key) as Dreamina Seedance. The engine
 // puts the key in for the API; downloads go without it. Sound is Doubao Speech (volcengine-tts-provider.ts,

@@ -1,4 +1,4 @@
-// Meshy for Tibum Next, as the Tibum app runs it (meshy-provider.ts): a GLB from a prompt (text-to-3d: a
+// Meshy for OpenStage Next, as the OpenStage app runs it (meshy-provider.ts): a GLB from a prompt (text-to-3d: a
 // preview, then a refine that adds the texture) or from one to four pictures (image-to-3d, multi-image-to-3d). Each is
 // a task: submit, poll until it succeeds or fails, download the GLB. The engine puts the key in for api.meshy.ai; the
 // download goes without it. Requests follow docs.meshy.ai.

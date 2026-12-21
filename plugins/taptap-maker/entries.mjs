@@ -1,11 +1,11 @@
-// TapTap Maker for Tibum Next: games in UrhoX and Lua on TapTap Maker, made with Maker's own CLI and MCP server
+// TapTap Maker for OpenStage Next: games in UrhoX and Lua on TapTap Maker, made with Maker's own CLI and MCP server
 // (@taptap/maker, pinned below). The CLI is downloaded once into the plugin's folder and checked against the
-// registry's hash, with a private Python environment for its Lua checks; it runs on the Node that runs Tibum. Its
+// registry's hash, with a private Python environment for its Lua checks; it runs on the Node that runs OpenStage. Its
 // sign-in stays where Maker keeps it (~/.taptap-maker). A project is connected to a Maker project by Maker's `init`,
 // which makes the folder that project's Git repository and writes `.maker-mcp/config.json`. The game runs in Maker
 // Runtime's own window. Maker's tools (images, sounds, builds…) come from its MCP server, through `host.mcp`.
 // Maker's output can hold tokens (a Git address with one, the account's): none of it is shown, only what it reports
-// as JSON on success, and our own words on failure. Rewritten from Tibum's plugin (tibum-plugins,
+// as JSON on success, and our own words on failure. Rewritten from OpenStage's plugin (tibum-plugins,
 // plugins/taptap-maker), which runs the same CLI the same way.
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -236,7 +236,7 @@ async function excludeAppFiles(project) {
     if (cause.code === "ENOENT") return "";
     throw cause;
   });
-  // compat: since 0.0.0-beta.6, remove from 0.0.0-beta.8 and 2027-03-07. The canvas was Tibum's `canvas/` and was
+  // compat: since 0.0.0-beta.6, remove from 0.0.0-beta.8 and 2027-03-07. The canvas was OpenStage's `canvas/` and was
   // excluded under the header; it is in .tibum now, and a `canvas/` there is the game's own, which Maker must build.
   // An old canvas the engine hasn't moved yet (it moves on the first read) stays excluded until then.
   let raw = current.split(/\r?\n/);

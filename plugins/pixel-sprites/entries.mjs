@@ -1,4 +1,4 @@
-// Pixel sprites for Tibum Next: search the Pixel Art Atlas (1.4 million AI-generated 16×16 sprites, CC0,
+// Pixel sprites for OpenStage Next: search the Pixel Art Atlas (1.4 million AI-generated 16×16 sprites, CC0,
 // huggingface.co/datasets/Angais/pixel-art-atlas-1.4m) by meaning and add one to the project as a PNG.
 // The search data (about 12 MB) and the query engine come from the Pixel Search Space
 // (huggingface.co/spaces/cfahlgren1/pixel-search, CC0); the data is downloaded once into host.data.

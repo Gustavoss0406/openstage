@@ -1,4 +1,4 @@
-// fal.ai for Tibum Next: one entry per kind of media, each with a few of fal.ai's models. Every model goes through
+// fal.ai for OpenStage Next: one entry per kind of media, each with a few of fal.ai's models. Every model goes through
 // fal.ai's queue: submit, follow its status, read the result, download the file. The engine adds the key to requests
 // for queue.fal.run; this code only writes the placeholder. Requests follow each model's schema on fal.ai
 // (fal.ai/models/<id>/api).

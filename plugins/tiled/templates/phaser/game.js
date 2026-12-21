@@ -5,6 +5,12 @@
 import Phaser from "phaser";
 
 const SIZE = 32;
+// How the player moves, in pixels a second (gravity, a second squared), and its size: used by the physics below and
+// by the level's description, so a change here is checked too.
+const RUN = 220;
+const JUMP = 560;
+const GRAVITY = 1400;
+const BODY = [24, 32];
 const state = { score: 0, coins: 0, player: null, onGround: false, won: false };
 
 class Play extends Phaser.Scene {
@@ -33,8 +39,8 @@ class Play extends Phaser.Scene {
     this.scale.on("resize", fit);
 
     const graphics = this.make.graphics({ x: 0, y: 0 }, false);
-    graphics.fillStyle(0xf25f5c).fillRoundedRect(0, 0, 24, 32, 6).fillStyle(0xffffff).fillRect(14, 8, 6, 6);
-    graphics.generateTexture("player", 24, 32);
+    graphics.fillStyle(0xf25f5c).fillRoundedRect(0, 0, ...BODY, 6).fillStyle(0xffffff).fillRect(14, 8, 6, 6);
+    graphics.generateTexture("player", ...BODY);
     graphics.destroy();
 
     const objects = map.getObjectLayer("objects")?.objects ?? [];
@@ -48,6 +54,20 @@ class Play extends Phaser.Scene {
     const coins = this.physics.add.staticGroup();
     for (const object of objects.filter((each) => each.name === "coin")) coins.create(object.x + SIZE / 2, object.y - SIZE / 2, "tile-frames", (object.gid ?? 4) - 1);
     state.coins = coins.countActive();
+    // The level as `omg play` reads it, from the map: solid tiles, where the player starts, and the farthest coin as
+    // the goal, so the playtest proves the level can be played through, or says where a player gets stuck.
+    const far = objects.filter((each) => each.name === "coin").sort((a, b) => b.x - a.x)[0];
+    window.__TIBUM_LEVEL__ = {
+      tile: SIZE,
+      rows: ground.layer.data.map((row) => row.map((tile) => (tile.collides ? "#" : ".")).join("")),
+      solid: "#",
+      start: [Math.floor(this.spawn.x / SIZE), Math.floor(this.spawn.y / SIZE)],
+      goal: far ? [Math.floor((far.x + SIZE / 2) / SIZE), Math.floor((far.y - SIZE / 2) / SIZE)] : [map.width - 1, Math.floor(this.spawn.y / SIZE)],
+      player: BODY,
+      run: RUN,
+      jump: JUMP,
+      gravity: GRAVITY,
+    };
     this.physics.add.overlap(this.player, coins, (_player, coin) => {
       coin.destroy();
       state.score += 1;
@@ -64,7 +84,7 @@ class Play extends Phaser.Scene {
   }
 
   jump() {
-    if (this.player.body.blocked.down) this.player.setVelocityY(-560);
+    if (this.player.body.blocked.down) this.player.setVelocityY(-JUMP);
   }
 
   update() {
@@ -73,7 +93,7 @@ class Play extends Phaser.Scene {
     const third = this.scale.width / 3;
     const left = keys.LEFT.isDown || keys.A.isDown || (pointer.isDown && pointer.x < third);
     const right = keys.RIGHT.isDown || keys.D.isDown || (pointer.isDown && pointer.x > third * 2);
-    player.setVelocityX((right - left) * 220);
+    player.setVelocityX((right - left) * RUN);
     if (Phaser.Input.Keyboard.JustDown(keys.SPACE) || Phaser.Input.Keyboard.JustDown(keys.UP) || Phaser.Input.Keyboard.JustDown(keys.W)) this.jump();
     if (left || right) this.events.emit("moved");
     // Fell into a gap: back to the start.
@@ -107,7 +127,7 @@ new Phaser.Game({
   backgroundColor: "#8fd3ff",
   pixelArt: true,
   scale: { mode: Phaser.Scale.RESIZE, width: innerWidth, height: innerHeight },
-  physics: { default: "arcade", arcade: { gravity: { x: 0, y: 1400 } } },
+  physics: { default: "arcade", arcade: { gravity: { x: 0, y: GRAVITY } } },
   scene: [Play, Hud],
 });
 

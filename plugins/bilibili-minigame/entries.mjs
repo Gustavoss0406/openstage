@@ -34,7 +34,7 @@ const FAILED = /^\[cli console\]\|1\|([^|\n]*)\|$/m;
 /**
  * The PATH bili-sgame-cli needs: its build runs `npm install` and `node` in a shell, and an app started from the Dock
  * has only the system's folders. npm is beside the CLI's global install (<prefix>/lib/node_modules → <prefix>/bin);
- * Tibum's own Node answers for `node` when there's none there. Windows gives apps the person's whole PATH.
+ * OpenStage's own Node answers for `node` when there's none there. Windows gives apps the person's whole PATH.
  */
 function searchPath(at, node) {
   if (process.platform === "win32") return undefined;
@@ -75,7 +75,7 @@ async function oneAtATime(host, work) {
 const TIMEOUT_MS = 1_200_000;
 
 /**
- * Runs bili-sgame-cli in the mini game's folder, with Tibum's own Node (its launcher looks for `node` on the PATH);
+ * Runs bili-sgame-cli in the mini game's folder, with OpenStage's own Node (its launcher looks for `node` on the PATH);
  * a Windows wrapper (.cmd) found on the PATH runs as it is.
  */
 async function bili(host, folder, args) {

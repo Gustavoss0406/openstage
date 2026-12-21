@@ -16,7 +16,7 @@
   ],
   "programs": {
     "node": {
-      "about": {"en": "The Node that runs Tibum, which runs tmg: so tmg works when no Node of yours is on the app's PATH", "pt-BR": "O Node que roda o Tibum, que roda o tmg: assim o tmg funciona mesmo sem um Node seu no PATH do app", "zh-CN": "运行 Tibum 的 Node，用来运行 tmg：这样应用的 PATH 上没有你自己的 Node 也能用"},
+      "about": {"en": "The Node that runs OpenStage, which runs tmg: so tmg works when no Node of yours is on the app's PATH", "pt-BR": "O Node que roda o OpenStage, que roda o tmg: assim o tmg funciona mesmo sem um Node seu no PATH do app", "zh-CN": "运行 OpenStage 的 Node，用来运行 tmg：这样应用的 PATH 上没有你自己的 Node 也能用"},
       "find": [
         "@node"
       ]

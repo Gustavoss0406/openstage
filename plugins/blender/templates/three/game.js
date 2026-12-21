@@ -63,9 +63,9 @@ const scoreText = document.getElementById("score");
 const hint = document.getElementById("hint");
 hint.textContent = matchMedia("(pointer: coarse)").matches ? "Hold and drag to move" : "Arrow keys or WASD to move";
 
-/** The next sphere: 3 to 7 away from the hero, so it is on screen, and inside the arena. */
+/** The next sphere: 3 to 7 away from the hero and ahead of it as the camera looks (-Z), so it is on screen, and inside the arena. */
 function placeDot() {
-  const angle = Math.random() * Math.PI * 2;
+  const angle = Math.PI * (1.2 + Math.random() * 0.6);
   const away = 3 + Math.random() * 4;
   const limit = ARENA - 1.5;
   dot.position.set(THREE.MathUtils.clamp(player.position.x + Math.cos(angle) * away, -limit, limit), 0.5, THREE.MathUtils.clamp(player.position.z + Math.sin(angle) * away, -limit, limit));
