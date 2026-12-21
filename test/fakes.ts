@@ -135,8 +135,6 @@ export async function fakeAuth(): Promise<FakeAuth> {
     const json = reply(response);
     if (url.pathname === "/auth/v1/otp") return json(200, {});
     if (url.pathname === "/auth/v1/verify") return sent.token === FAKE_CODE ? json(200, session()) : json(403, { code: 403, error_code: "otp_expired", msg: "Token has expired or is invalid" });
-    if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "pkce")
-      return sent.auth_code === "auth-code" && typeof sent.code_verifier === "string" ? json(200, session()) : json(400, { msg: "bad code" });
     if (url.pathname === "/auth/v1/token") return fake.refuseRefresh ? json(400, { error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" }) : json(200, session());
     if (url.pathname === "/auth/v1/logout") return json(204);
     json(404, { msg: "no route" });

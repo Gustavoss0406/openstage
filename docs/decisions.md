@@ -1536,5 +1536,13 @@ through the account service are off, in the app and in the Supabase project
 (`external_google_enabled` false; its client id stays, so it can come back),
 until a browser sign-in is worth the setup and review it needs. Publishing
 Skills and plugins still signs in to GitHub itself (`github/account.ts`), which
-the account service doesn't take part in. The engine's `/auth/callback/<id>`
-stays: the emailed link comes back there.
+the account service doesn't take part in.
+
+## Sign-in emails carry only the code (2026-12-21)
+
+The emailed link led to this computer's engine (`http://127.0.0.1:<port>/auth/callback/…`),
+so it failed on a phone, on another computer, or once the engine had
+restarted, and an email sent without the engine's address fell back to the
+project's site URL, `http://127.0.0.1`. The app asks for the code anyway; the
+link, the engine's callback route and its PKCE exchange are gone, and the
+templates in `supabase/templates/` show the code alone.

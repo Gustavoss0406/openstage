@@ -167,7 +167,7 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
     catalog.register(...webEntries(web, () => url));
     catalog.register(pluginShotEntry(catalog, web, () => url));
     const account = new Account(home, config, options.fetch);
-    catalog.register(...accountEntries(account, () => url));
+    catalog.register(...accountEntries(account));
     catalog.register(...syncEntries(new Sync(home, config, account, options.fetch)));
     const mcpClients = new McpClients(home, config);
     catalog.register(...mcpClientEntries(mcpClients, home));
@@ -180,7 +180,7 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
     account.onChange.push(({ user }) => {
       events.publish("account.changed", { signedIn: Boolean(user), ...(user ? { user } : {}) });
     });
-    server = createEngineServer({ ...shared, token, web, account, ui: new UiChoices(home), localRoutes });
+    server = createEngineServer({ ...shared, token, web, ui: new UiChoices(home), localRoutes });
     const localLan: Lan = new Lan({
       devices: new Devices(home),
       makeServer: () => createEngineServer({ ...shared, lan: localLan }),

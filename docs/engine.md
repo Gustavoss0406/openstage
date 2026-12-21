@@ -126,7 +126,6 @@ Plain HTTP and JSON on 127.0.0.1, with a bearer token from
 | `GET /v1/ui`, `PUT /v1/ui` | The pages' choices (language, appearance, sidebar, layouts), kept in `<home>/ui.json`; a PUT sets `{ values }` (null removes one) and sends `ui.changed`. Not on the network listener |
 | `POST /v1/login` | Trades `omg open`'s one-time code for the web UI's cookie |
 | `POST /v1/pair` | Trades `omg device pair`'s code for a paired device's cookie (network listener only) |
-| `GET /auth/callback/<id>` | Where an emailed sign-in link comes back to this engine (this computer only) |
 
 Signing in and sharing need three settings, the public values OpenStage's
 builds use: `omg config set auth.url …`, `auth.key …` and `cloud.url …`;

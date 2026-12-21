@@ -1,11 +1,9 @@
 // The person's OpenStage account, held by the engine (H7): signed in by an
-// emailed code, or its link coming back to this engine (PKCE), kept in the
+// emailed code, kept in the
 // system's keychain (else <home>/account.json, readable only by this user;
 // see secrets.ts) and refreshed before it expires. Tokens never leave there:
 // no entry, event or log line shows them. Frontends and paired phones use
 // this one session.
-import { createHash, randomBytes } from "node:crypto";
-import type { ServerResponse } from "node:http";
 import { Type } from "typebox";
 import type { Config } from "../core/config.ts";
 import { defineEntry, type Entry } from "../core/entry.ts";
@@ -13,11 +11,9 @@ import { EngineError } from "../core/errors.ts";
 import { Secret } from "../core/secrets.ts";
 import { netFetch } from "../core/network.ts";
 
-export const CALLBACK_PATH = "/auth/callback/";
 /** Refreshed when less than this is left, so a call never starts with a token about to lapse. */
 const REFRESH_BEFORE_S = 120;
 /** As long as the sign-in service keeps an emailed code (mailer_otp_exp). */
-const EMAIL_LINK_WAIT_MS = 15 * 60_000;
 const AUTH_TIMEOUT_MS = 20_000;
 const PROFILE_SYNC_TTL_MS = 6 * 60 * 60_000;
 const REFRESH_BACKOFF_BASE_MS = 2_000;
@@ -141,7 +137,6 @@ export class Account implements AccountAccess {
   #refreshing: Promise<string> | undefined;
   #refreshBlockedUntil = 0;
   #refreshFailures = 0;
-  readonly #callbacks = new Map<string, (query: URLSearchParams) => Promise<AccountUser>>();
 
   constructor(home: string, config: Config, fetcher: typeof fetch = netFetch) {
     this.#secret = new Secret(home, "account.json");
@@ -373,49 +368,13 @@ export class Account implements AccountAccess {
     return parsed as AuthSession;
   }
 
-  /**
-   * Emails a one-time code; the first sign-in makes the account. The same email's link signs in too, when it is opened
-   * on this computer: it comes back to this engine (PKCE) and is traded with a verifier only
-   * this engine knows, so a link opened anywhere else signs nobody in. Typing the code works either way.
-   */
-  async sendCode(email: string, signal?: AbortSignal, engineUrl?: string): Promise<void> {
-    const pkce = engineUrl ? this.#awaitLink() : undefined;
+  /** Emails a one-time code; the first sign-in makes the account. The email carries only the code. */
+  async sendCode(email: string, signal?: AbortSignal): Promise<void> {
     try {
-      const query = pkce ? `?${new URLSearchParams({ redirect_to: `${engineUrl}${CALLBACK_PATH}${pkce.id}` })}` : "";
-      await this.#ask(`/auth/v1/otp${query}`, { email, create_user: true, ...(pkce ? { code_challenge: pkce.challenge, code_challenge_method: "s256" } : {}) }, signal);
+      await this.#ask("/auth/v1/otp", { email, create_user: true }, signal);
     } catch (cause) {
-      pkce?.drop();
       throw toEngineError(cause);
     }
-  }
-
-  /** A callback for an emailed link, kept as long as its code lasts; used once. */
-  #awaitLink(): { id: string; challenge: string; drop(): void } {
-    const verifier = randomBytes(32).toString("base64url");
-    const challenge = createHash("sha256").update(verifier).digest("base64url");
-    const id = randomBytes(24).toString("base64url");
-    const drop = () => {
-      clearTimeout(timer);
-      this.#callbacks.delete(id);
-    };
-    const timer = setTimeout(drop, EMAIL_LINK_WAIT_MS);
-    timer.unref?.();
-    this.#callbacks.set(id, async (answer) => {
-      drop();
-      const refused = answer.get("error_description") ?? answer.get("error");
-      if (refused) throw new EngineError("unauthorized", `The sign-in was refused: ${refused}`);
-      const code = answer.get("code");
-      if (!code) throw new EngineError("failed", "The link came back without a sign-in code.");
-      try {
-        const stored = this.#keep(await this.#ask("/auth/v1/token?grant_type=pkce", { auth_code: code, code_verifier: verifier }));
-        return (await this.syncProfile(undefined, { force: true })) ?? stored.user;
-      } catch (cause) {
-        throw cause instanceof AuthServiceError && (cause.status === 400 || cause.status === 401 || cause.status === 403)
-          ? new EngineError("unauthorized", `The sign-in was refused: ${cause.message}`)
-          : toEngineError(cause);
-      }
-    });
-    return { id, challenge, drop };
   }
 
   async verifyCode(email: string, code: string, signal?: AbortSignal): Promise<AccountUser> {
@@ -427,33 +386,6 @@ export class Account implements AccountAccess {
         throw new EngineError("unauthorized", "That code is wrong or has expired.", { next: `omg account login ${email}` });
       throw toEngineError(cause);
     }
-  }
-
-  /** GET /auth/callback/<id>: where the browser lands after signing in. Answers with a small page. */
-  async callback(url: URL, response: ServerResponse): Promise<void> {
-    const handler = this.#callbacks.get(url.pathname.slice(CALLBACK_PATH.length));
-    let status = 200;
-    let message: string;
-    if (!handler) {
-      status = 404;
-      message = "This sign-in link was used or has expired. Start again from OpenStage.";
-    } else {
-      try {
-        const user = await handler(url.searchParams);
-        message = `Signed in to OpenStage as ${user.name ?? user.email ?? "you"}. You can close this tab.`;
-      } catch (cause) {
-        status = cause instanceof EngineError && cause.code === "unavailable" ? 503 : 401;
-        message = `${cause instanceof Error ? cause.message : String(cause)} Start again from OpenStage.`;
-      }
-    }
-    const page = `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light dark"><title>OpenStage</title><body style="font:14px system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0"><p>${escapeHtml(message)}</p>`;
-    response.writeHead(status, {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "no-store",
-      "referrer-policy": "no-referrer",
-      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
-    });
-    response.end(page);
   }
 
   /** Called when the signed-in account or its profile changes (sign-in, sign-out, switch, rename, profile sync). */
@@ -581,17 +513,13 @@ function toUser(user: { id: string; email?: string; user_metadata?: Record<strin
   return { id: user.id, ...(user.email ? { email: user.email } : {}), ...(name ? { name: name.trim() } : {}), ...(avatarUrl ? { avatarUrl } : {}) };
 }
 
-function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
-}
-
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function describe(user: AccountUser): string {
   return user.name && user.email ? `${user.name} (${user.email})` : (user.name ?? user.email ?? user.id);
 }
 
-export function accountEntries(account: Account, engineUrl: () => string): Entry[] {
+export function accountEntries(account: Account): Entry[] {
   return [
     defineEntry({
       name: "account_login",
@@ -619,8 +547,8 @@ export function accountEntries(account: Account, engineUrl: () => string): Entry
           const user = await account.verifyCode(how, input.code.replace(/\s+/g, ""), context.signal);
           return { text: `Signed in as ${describe(user)}.`, data: { signedIn: true, user } };
         }
-        await account.sendCode(how, context.signal, engineUrl());
-        return { text: `Sent a sign-in code to ${how}: type it with omg account login ${how} --code <code>, or open the email's link on this computer.`, data: { sent: true, email: how } };
+        await account.sendCode(how, context.signal);
+        return { text: `Sent a sign-in code to ${how}: type it with omg account login ${how} --code <code>.`, data: { sent: true, email: how } };
       },
     }),
     defineEntry({

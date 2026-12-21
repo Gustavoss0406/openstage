@@ -69,8 +69,8 @@ async function everythingShown(): Promise<string> {
 describe("account", () => {
   test("an emailed code signs in; the session is private, survives a restart, and no token shows", async () => {
     expect((await client().run("account_whoami", {})).text).toBe("Not signed in. `omg account login` signs in.");
-    expect((await client().run("account_login", { with: "pat@example.com" })).text).toBe("Sent a sign-in code to pat@example.com: type it with omg account login pat@example.com --code <code>, or open the email's link on this computer.");
-    expect(auth.seen.at(-1)).toMatchObject({ path: expect.stringMatching(/^\/auth\/v1\/otp\?redirect_to=/), body: { email: "pat@example.com", create_user: true, code_challenge_method: "s256" }, apikey: KEY });
+    expect((await client().run("account_login", { with: "pat@example.com" })).text).toBe("Sent a sign-in code to pat@example.com: type it with omg account login pat@example.com --code <code>.");
+    expect(auth.seen.at(-1)).toMatchObject({ path: "/auth/v1/otp", body: { email: "pat@example.com", create_user: true }, apikey: KEY });
     await expect(client().run("account_login", { with: "pat@example.com", code: "000000" })).rejects.toMatchObject({ body: { code: "unauthorized", message: "That code is wrong or has expired." } });
     const signedIn = await client().run("account_login", { with: "pat@example.com", code: "123 456" });
     expect(signedIn.text).toBe("Signed in as Pat Example (pat@example.com).");
@@ -87,21 +87,6 @@ describe("account", () => {
     engine = await start();
     expect((await client().run("account_whoami", {})).text).toBe("Signed in as Pat Example (pat@example.com).");
     expect(await account.accessToken()).toBe("access-1");
-  });
-
-  test("the emailed link signs in on this computer, once, traded with this engine's verifier", async () => {
-    await client().run("account_login", { with: "pat@example.com" });
-    const sent = auth.seen.find((request) => request.path.startsWith("/auth/v1/otp"))!;
-    const back = new URL(sent.path, auth.url).searchParams.get("redirect_to")!;
-    expect(back).toMatch(new RegExp(`^${engine.url}/auth/callback/[\\w-]{32}$`));
-    // The service sends the link back with a code; this engine trades it with the verifier behind the emailed challenge.
-    const page = await fetch(`${back}?code=auth-code`);
-    expect(await page.text()).toContain("Signed in to OpenStage as Pat Example. You can close this tab.");
-    const exchange = auth.seen.find((request) => request.path === "/auth/v1/token?grant_type=pkce")!;
-    const { createHash } = await import("node:crypto");
-    expect(createHash("sha256").update(String(exchange.body.code_verifier)).digest("base64url")).toBe(sent.body.code_challenge);
-    expect((await client().run("account_whoami", {})).text).toBe("Signed in as Pat Example (pat@example.com).");
-    expect((await fetch(`${back}?code=auth-code`)).status).toBe(404);
   });
 
   test("tokens refresh before they lapse, once for many callers; a refused refresh signs out", async () => {

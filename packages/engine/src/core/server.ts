@@ -14,7 +14,6 @@ import { EngineError, errorBody } from "./errors.ts";
 import type { EventLog } from "./events.ts";
 import type { UiChoices } from "./ui.ts";
 import type { Jobs } from "./jobs.ts";
-import { CALLBACK_PATH, type Account } from "../account/module.ts";
 import { deviceCookie, type Lan } from "../lan/module.ts";
 import { browserMayAsk, serveApp, sessionCookie, type WebAccess } from "./web.ts";
 
@@ -66,8 +65,6 @@ export interface ServerOptions {
   askInChat?: AskInChat;
   /** Holds calls from plugin pages to their plugin's rules. */
   pageCalls?: PageCalls;
-  /** Takes the browser back from signing in, at /auth/callback/<id>; this computer's listener only. */
-  account?: Account;
 }
 
 export function createEngineServer(options: ServerOptions): Server {
@@ -98,10 +95,6 @@ export function createEngineServer(options: ServerOptions): Server {
       return files(url, response, request);
     }
     if (parts[0] !== "v1") {
-      if (request.method === "GET" && options.account && url.pathname.startsWith(CALLBACK_PATH)) {
-        options.onActivity?.();
-        return options.account.callback(url, response);
-      }
       if (request.method === "GET" && (options.web || options.lan)) {
         options.onActivity?.();
         return serveApp(options.webDirectory, url.pathname, response, String(request.headers["accept-encoding"] ?? ""));
