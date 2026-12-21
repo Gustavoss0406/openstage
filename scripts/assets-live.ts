@@ -19,7 +19,7 @@ const shots = process.argv[2] ? path.resolve(process.argv[2]) : undefined;
 const token = process.env.SKETCHFAB_TOKEN?.trim();
 
 const work = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tibum-assets-live-")));
-const env = { ...process.env, OMG_HOME: path.join(work, "home"), OMG_KEYCHAIN: "file", OMG_LAN_ADDRESS: "127.0.0.1", SKETCHFAB_TOKEN: "" };
+const env = { ...process.env, OMG_HOME: path.join(work, "home"), OMG_VISION_SOURCE: "off", OMG_KEYCHAIN: "file", OMG_LAN_ADDRESS: "127.0.0.1", SKETCHFAB_TOKEN: "" };
 const game = path.join(work, "quest");
 const omg = (args: string[], input?: string) => execFileSync(binary, args, { cwd: existsSync(game) ? game : work, env, encoding: "utf8", input, stdio: ["pipe", "pipe", "pipe"], timeout: 600_000 });
 const json = (args: string[], input?: string) => JSON.parse(omg([...args, "--json"], input)).result as { text: string; data: Record<string, unknown> };

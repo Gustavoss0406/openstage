@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { formatTargetPath, pathName, pathParent, previewErrorFile, projectFile, slugOf, within } from "../apps/web/src/paths.ts";
+import { buildProgress, doingOf } from "../apps/web/src/building-progress.ts";
 import { isComposing } from "../apps/web/src/keys.ts";
 import { zipFiles } from "../apps/web/src/zip.ts";
 import { EngineClient } from "../packages/client/src/index.ts";
@@ -49,6 +50,30 @@ async function signIn(): Promise<string> {
   return cookie.split(";")[0]!;
 }
 
+test("a game being made: its stage and what the agent does are read from the chat's steps, and never go back", () => {
+  const run = (target: string) => doingOf({ action: "command", target }, "Ran a command")?.what;
+  expect([run('omg assets search "knight"'), run("cd game && omg gen image x"), run("omg vision inspect"), run("omg play --step shot"), run("omg project library three")]).toEqual(["find", "make", "look", "play", "code"]);
+  expect([run("ls -la"), run("omg status")]).toEqual([undefined, undefined]);
+  expect(run("cat > src/game.js <<'E'")).toBe("write");
+  expect(doingOf({ action: "mcp", server: "tibum", name: "assets_search" }, "assets_search")?.what).toBe("find");
+  expect(doingOf({ action: "write", target: "GAME_PLAN.md" }, "")).toEqual({ what: "plan" });
+  expect(doingOf({ action: "edit", target: "src\\enemy.js, src/game.js" }, "")).toEqual({ what: "write", file: "enemy.js" });
+  const at = "2026-12-20T10:00:00.000Z";
+  const step = (id: string, target: string, action: "command" | "write" = "command") => ({ id, at, kind: "tool" as const, title: "", status: "done" as const, step: { action, target } });
+  const items = [{ id: "1", at, kind: "user" as const, text: "a game" }, step("2", "omg assets search tree"), step("3", "game.js", "write"), step("4", "omg play")];
+  expect(buildProgress(items.slice(0, 1), false)).toMatchObject({ reached: 0, now: 0, doing: { what: "starting" }, since: at, steps: [] });
+  expect(buildProgress(items, false)).toMatchObject({ reached: 3, now: 3, doing: { what: "play" } });
+  // Back to the code after a test: the work is at the code again, and what was built stays.
+  const back = [...items, step("5", "game.js", "write"), { id: "6", at, kind: "todos" as const, todos: [{ text: "a", status: "done" as const }, { text: "b", status: "pending" as const }] }];
+  expect(buildProgress(back, false)).toMatchObject({ reached: 3, now: 2, doing: { what: "write", file: "game.js" }, todos: { done: 1, total: 2 } });
+  expect(buildProgress(back, true).doing).toEqual({ what: "waiting" });
+  // What it did and said for this request, in its own words, never a made-up message.
+  const told = [...back, { id: "7", at, kind: "agent" as const, text: "\n## Making the **jump** feel right\nmore" }];
+  expect(buildProgress(told, false)).toMatchObject({ said: "Making the jump feel right", steps: [{ detail: "assets search tree" }, { detail: "game.js" }, { detail: "play" }, { doing: { what: "write", file: "game.js" } }] });
+  // A new message goes on with the same game: what was done stays in view.
+  expect(buildProgress([...told, { id: "8", at, kind: "user" as const, text: "and now?" }], false)).toMatchObject({ doing: { what: "starting" }, steps: { length: 4 }, said: "Making the jump feel right" });
+});
+
 describe("web UI", () => {
   test("the app is served at / and its own routes, with hashed assets cached", async () => {
     for (const route of ["/", "/p/anything", "/login"]) expect(await (await fetch(`${engine.url}${route}`)).text()).toBe("<title>app</title>");
@@ -65,7 +90,7 @@ describe("web UI", () => {
     expect((await fetch(`${engine.url}/v1/catalog`)).status).toBe(401);
   });
 
-  test("an appearance picked in Settings is the first one drawn: no flash of the system's", async () => {
+  test("dark, or the appearance picked in Settings, is the first one drawn: no flash of another", async () => {
     // The real index.html: its first script picks the appearance before anything paints.
     writeFileSync(path.join(home, "app", "index.html"), readFileSync(path.join(import.meta.dirname, "../apps/web/index.html"), "utf8"));
     const browser = await launchBrowser();
@@ -76,11 +101,16 @@ describe("web UI", () => {
         content: `window.seen = []; new MutationObserver(() => window.seen.push(document.documentElement.dataset.appearance)).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-appearance"] });`,
       });
       const seen = () => page.evaluate("window.seen") as Promise<string[]>;
+      // Dark is the default, whatever the system's.
       await page.goto(`${engine.url}/login`);
-      expect(await seen()).toEqual(["light"]);
-      await page.evaluate(`localStorage.setItem("omg.appearance", "dark")`);
-      await page.reload();
       expect(await seen()).toEqual(["dark"]);
+      await page.evaluate(`localStorage.setItem("omg.appearance", "light")`);
+      await page.reload();
+      expect(await seen()).toEqual(["light"]);
+      // System follows the system's, here light.
+      await page.evaluate(`localStorage.setItem("omg.appearance", "system")`);
+      await page.reload();
+      expect(await seen()).toEqual(["light"]);
     } finally {
       await browser.close();
     }

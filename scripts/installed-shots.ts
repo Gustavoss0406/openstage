@@ -14,7 +14,7 @@ if (!omgPath || !out || !process.env.OMG_HOME) {
   process.exit(2);
 }
 const games = mkdtempSync(path.join(os.tmpdir(), "omg-installed-"));
-const env = { ...process.env, OMG_NO_BROWSER: "1", OMG_NO_UPDATE_CHECK: "1", OMG_KEYCHAIN: "file", OMG_LAN_ADDRESS: "127.0.0.1" };
+const env = { ...process.env, OMG_NO_BROWSER: "1", OMG_NO_UPDATE_CHECK: "1", OMG_VISION_SOURCE: "off", OMG_KEYCHAIN: "file", OMG_LAN_ADDRESS: "127.0.0.1" };
 const omg = (args: string[], cwd = games) => {
   const said = execFileSync(omgPath, args, { cwd, env, encoding: "utf8" });
   console.log(`$ omg ${args.join(" ")}\n${said.trim()}`);
@@ -25,7 +25,7 @@ const errors: string[] = [];
 try {
   // Seed first-run onboarding as completed so "/" renders Home directly for the installed smoke screenshots.
   mkdirSync(process.env.OMG_HOME, { recursive: true });
-  writeFileSync(path.join(process.env.OMG_HOME, "ui.json"), `${JSON.stringify({ version: 1, values: { "omg.choicesMoved": "1", "omg.onboarding": "done" } })}\n`);
+  writeFileSync(path.join(process.env.OMG_HOME, "ui.json"), `${JSON.stringify({ version: 1, values: { "omg.choicesMoved": "1", "omg.onboarding": "done", "omg.appearance": "system" } })}\n`);
   omg(["doctor"]);
   omg(["new", "first-game"]);
   omg(["play", "--settle", "300"], path.join(games, "first-game"));

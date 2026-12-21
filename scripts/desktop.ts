@@ -40,6 +40,7 @@ const temp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-desktop-")));
 const env = {
   ...process.env,
   OMG_HOME: path.join(temp, "home"),
+  OMG_VISION_SOURCE: "off",
   OMG_NODE: process.execPath,
   OMG_KEYCHAIN: "file",
   OMG_LAN_ADDRESS: "127.0.0.1",

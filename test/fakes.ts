@@ -129,6 +129,108 @@ export async function fakeAuth(): Promise<FakeAuth> {
   return fake;
 }
 
+export interface FakeSupabase {
+  url: string;
+  /** Each project row, as `cloud_projects` holds it. */
+  projects: Map<string, { id: string; owner_id: string; name: string; sync_enabled: boolean; head_revision: number; updated_at: string }>;
+  revisions: { project_id: string; revision: number; parent: number; owner_id: string; device: string; manifest: { path: string; sha256: string; bytes: number }[]; files: number; bytes: number; created_at: string }[];
+  /** File contents by `<user id>/<sha256>`, as the project-blobs bucket keeps them. */
+  blobs: Map<string, Buffer>;
+  /** The public games bucket: published versions' zips by `<game id>/<version id>.zip`. */
+  published: Map<string, Buffer>;
+  /** Every push and upload, in order. */
+  seen: string[];
+  /** Set: every connection is dropped, as when offline. */
+  offline: boolean;
+  close(): Promise<void>;
+}
+
+/**
+ * Supabase for project sync: PostgREST over cloud_projects and cloud_project_revisions, the push_project_revision
+ * function (compare-and-set on the head; files it lacks come back as `missing`) and the project-blobs bucket, each
+ * row and file visible only to its owner, as row level security has it. `token-<user id>` signs in as that user.
+ */
+export async function fakeSupabase(): Promise<FakeSupabase> {
+  let made = 0;
+  const server = createServer(async (request, response) => {
+    if (fake.offline) return void request.socket.destroy();
+    const url = new URL(request.url ?? "/", "http://supabase");
+    const json = reply(response);
+    const raw = await body(request);
+    const published = /^\/storage\/v1\/object\/public\/games\/(.+)$/.exec(url.pathname);
+    if (published && request.method === "GET") {
+      const bytes = fake.published.get(published[1]!);
+      if (!bytes) return json(400, { statusCode: "404", error: "not_found", message: "Object not found" });
+      fake.seen.push(`download ${published[1]}`);
+      response.writeHead(200, { "content-type": "application/zip" });
+      return void response.end(bytes);
+    }
+    const user = /^Bearer token-(.+)$/.exec(String(request.headers.authorization ?? ""))?.[1];
+    if (!user) return json(401, { message: "JWT expired" });
+    const eq = (name: string) => url.searchParams.get(name)?.replace(/^eq\./, "");
+    const now = () => new Date(Date.now() + made++).toISOString();
+    if (url.pathname === "/rest/v1/cloud_projects") {
+      const mine = [...fake.projects.values()].filter((row) => row.owner_id === user && (!eq("id") || row.id === eq("id")));
+      if (request.method === "GET") return json(200, mine);
+      if (request.method === "POST") {
+        const sent = JSON.parse(raw.toString()) as { name: string; sync_enabled?: boolean };
+        const row = { id: `project-${fake.projects.size + 1}`, owner_id: user, name: sent.name, sync_enabled: sent.sync_enabled ?? false, head_revision: 0, updated_at: now() };
+        fake.projects.set(row.id, row);
+        return json(201, [row]);
+      }
+      if (request.method === "PATCH") {
+        const sent = JSON.parse(raw.toString()) as Record<string, unknown>;
+        if ("head_revision" in sent) return json(403, { message: "head_revision moves only by push_project_revision" });
+        for (const row of mine) Object.assign(row, sent, { updated_at: now() });
+        return json(200, mine);
+      }
+      if (request.method === "DELETE") {
+        for (const row of mine) {
+          fake.projects.delete(row.id);
+          fake.revisions = fake.revisions.filter((each) => each.project_id !== row.id);
+        }
+        return json(204);
+      }
+    }
+    if (url.pathname === "/rest/v1/cloud_project_revisions" && request.method === "GET") {
+      const rows = fake.revisions.filter((row) => row.owner_id === user && row.project_id === eq("project_id") && (!eq("revision") || row.revision === Number(eq("revision"))));
+      return json(200, rows.sort((a, b) => b.revision - a.revision));
+    }
+    if (url.pathname === "/rest/v1/rpc/push_project_revision" && request.method === "POST") {
+      const sent = JSON.parse(raw.toString()) as { p_project: string; p_base: number; p_manifest: { path: string; sha256: string; bytes: number }[]; p_device: string };
+      const project = fake.projects.get(sent.p_project);
+      if (!project || project.owner_id !== user || !project.sync_enabled) return json(404, { code: "P0002", message: "no such synced project" });
+      if (project.head_revision !== sent.p_base) return json(200, { conflict: true, head: project.head_revision });
+      const missing = [...new Set(sent.p_manifest.map((entry) => entry.sha256).filter((hash) => !fake.blobs.has(`${user}/${hash}`)))];
+      if (missing.length) return json(200, { missing });
+      const revision = project.head_revision + 1;
+      fake.revisions.push({ project_id: project.id, revision, parent: project.head_revision, owner_id: user, device: sent.p_device, manifest: sent.p_manifest, files: sent.p_manifest.length, bytes: sent.p_manifest.reduce((sum, entry) => sum + entry.bytes, 0), created_at: now() });
+      Object.assign(project, { head_revision: revision, updated_at: now() });
+      fake.seen.push(`push ${project.id} ${revision}`);
+      return json(200, { revision });
+    }
+    const blob = /^\/storage\/v1\/object\/(?:authenticated\/)?project-blobs\/([^/]+)\/([0-9a-f]{64})$/.exec(url.pathname);
+    if (blob) {
+      // The bucket's policies: a person's own folder only.
+      if (blob[1] !== user) return json(403, { statusCode: "403", error: "Unauthorized", message: "new row violates row-level security policy" });
+      const key = `${blob[1]}/${blob[2]}`;
+      if (request.method === "POST") {
+        if (fake.blobs.has(key)) return json(400, { statusCode: "409", error: "Duplicate", message: "The resource already exists" });
+        fake.blobs.set(key, raw);
+        fake.seen.push(`upload ${blob[2]!.slice(0, 8)}`);
+        return json(200, { Key: `project-blobs/${key}` });
+      }
+      const bytes = fake.blobs.get(key);
+      if (!bytes) return json(404, { statusCode: "404", error: "not_found", message: "Object not found" });
+      response.writeHead(200, { "content-type": "application/octet-stream" });
+      return void response.end(bytes);
+    }
+    json(404, { message: "no route" });
+  });
+  const fake: FakeSupabase = { url: await listen(server), projects: new Map(), revisions: [], blobs: new Map(), published: new Map(), seen: [], offline: false, close: closing(server) };
+  return fake;
+}
+
 export interface FakeGame {
   id: string;
   title: string;
@@ -139,9 +241,31 @@ export interface FakeGame {
   oldNames?: string[];
   /** Each uploaded zip, oldest first. */
   deployments: Buffer[];
+  /** Its own address taken off the web (`PUT /v1/games/:id/site`). */
+  siteOffline?: boolean;
   listed?: boolean;
   /** When its last version went up. */
   updatedAt?: string;
+  remixPolicy?: "off" | "remix";
+  license?: string;
+  /** Each version's project files, when shared with remixes on. */
+  sources?: (Buffer | undefined)[];
+  /** What each version said changed. */
+  notes?: string[];
+  /** The agents and models each version was made with. */
+  builtWith?: ({ agent: string; model?: string }[] | undefined)[];
+  /** Where it was remixed from, nearest first, as the cloud records it. */
+  lineage?: FakeAncestor[];
+}
+
+export interface FakeAncestor {
+  gameId: string;
+  deploymentId: string;
+  title: string;
+  authorId: string;
+  authorName: string;
+  license: string;
+  remixedAt: string;
 }
 
 export interface FakeCloud {
@@ -149,7 +273,9 @@ export interface FakeCloud {
   seen: { method: string; path: string; idempotencyKey?: string; signedIn?: boolean }[];
   games: Map<string, FakeGame>;
   /** Other people's listed games, after FAKE_USER's listed ones in the community; `cover` is served at coverUrl. */
-  others: { id: string; title: string; author: string; views: number; likes: number; cover?: Buffer }[];
+  others: { id: string; title: string; author: string; views: number; likes: number; cover?: Buffer; playUrl?: string; remix?: { source?: Buffer; license?: string; lineage?: FakeAncestor[]; off?: boolean }; builtWith?: { agent: string; model?: string }[] }[];
+  /** Remixes started, as `<game id> <user id>`. */
+  remixStarts: string[];
   /** The others' games FAKE_USER likes (`PUT /v1/community/games/:id/like`), which add one to their likes. */
   liked: Set<string>;
   /** Comments on the others' games, newest first, by game; pages of `commentPage` (20 as the cloud's). FAKE_USER's are theirs to delete. */
@@ -313,13 +439,39 @@ export async function fakeCloud(): Promise<FakeCloud> {
     title: game.title,
     description: `${game.title}, a game by ${game.author}`,
     deploymentId: "deployment-1",
-    playUrl: `${fake.url}/play/${game.id}/`,
+    playUrl: game.playUrl ?? `${fake.url}/play/${game.id}/`,
     pageUrl: `https://tibum.example/g/${game.id}`,
     ...(game.cover ? { coverUrl: `${fake.url}/covers/${game.id}.png` } : {}),
     publishedAt: new Date(Date.UTC(2026, 11, 1) - index * 86_400_000).toISOString(),
     firstListedAt: new Date(Date.UTC(2026, 10, 1) - index * 86_400_000).toISOString(),
     author: { id: `author-${index}`, displayName: game.author },
+    ...(game.builtWith ? { builtWith: game.builtWith } : {}),
+    remixPolicy: game.remix && !game.remix.off ? "remix" : "off",
+    license: game.remix?.license ?? "all-rights-reserved",
+    remixable: !!game.remix && !game.remix.off && !!game.remix.source,
+    remixCount: [...fake.games.values()].filter((each) => each.listed && each.lineage?.[0]?.gameId === game.id).length,
+    remixStarts: fake.remixStarts.filter((each) => each.startsWith(`${game.id} `)).length,
+    ...(game.remix?.lineage?.length ? { remixedFrom: game.remix.lineage[0], lineage: game.remix.lineage } : {}),
     ...(metrics ? { stats: { viewCount: game.views, likeCount: game.likes + (fake.liked.has(game.id) ? 1 : 0), commentCount: fake.comments.get(game.id)?.length ?? 0, ...(signedIn ? { liked: fake.liked.has(game.id) } : {}) } } : {}),
+  });
+  // One of FAKE_USER's listed games, as the community gives it.
+  const communityMine = (game: FakeGame) => ({
+    id: game.id,
+    title: game.title,
+    description: game.description ?? "",
+    deploymentId: `deployment-${game.deployments.length}`,
+    playUrl: `${fake.url}/play/${game.id}/`,
+    pageUrl: `https://tibum.example/g/${game.name ?? game.id}`,
+    publishedAt: game.updatedAt,
+    author: { id: FAKE_USER.id, displayName: FAKE_USER.name },
+    remixPolicy: game.remixPolicy ?? "off",
+    license: game.license ?? "all-rights-reserved",
+    remixable: game.remixPolicy === "remix" && !!game.sources?.[game.deployments.length - 1],
+    remixCount: [...fake.games.values()].filter((each) => each.listed && each.lineage?.[0]?.gameId === game.id).length,
+    remixStarts: fake.remixStarts.filter((each) => each.startsWith(`${game.id} `)).length,
+    ...(game.lineage?.length ? { remixedFrom: game.lineage[0], lineage: game.lineage } : {}),
+    ...(game.notes?.[game.deployments.length - 1] ? { versionNotes: game.notes[game.deployments.length - 1] } : {}),
+    ...(game.builtWith?.[game.deployments.length - 1]?.length ? { builtWith: game.builtWith[game.deployments.length - 1] } : {}),
   });
   let profileName = FAKE_USER.name;
   const server = createServer(async (request, response) => {
@@ -376,7 +528,40 @@ export async function fakeCloud(): Promise<FakeCloud> {
       }
       return json(404, { error: { code: "not_found", message: "Comment not found" } });
     }
+    // Remixing: a link to the version's project files when its creator allows it (FAKE_USER's own games always).
+    const remixing = /^\/v1\/community\/games\/([\w-]+)\/(remix|remixes)$/.exec(url.pathname);
+    if (remixing) {
+      const theirs = fake.others.find((game) => game.id === remixing[1]);
+      const mine = fake.games.get(remixing[1]!);
+      if (!theirs && !(mine?.listed && mine.deployments.length)) return json(404, { error: { code: "not_found", message: "No such game" } });
+      if (remixing[2] === "remixes")
+        return json(200, { games: [...fake.games.values()].filter((each) => each.listed && each.lineage?.[0]?.gameId === remixing[1]).map((each) => ({ ...communityMine(each), stats: { viewCount: 0, likeCount: 0 } })) });
+      if (request.method !== "POST") return json(404, { error: { code: "not_found", message: "No route" } });
+      if (!request.headers.authorization) return json(401, { error: { code: "authentication_required", message: "Sign in to OpenStage first." } });
+      const source = theirs ? (theirs.remix && !theirs.remix.off ? theirs.remix.source : undefined) : mine!.sources?.[mine!.deployments.length - 1];
+      if (theirs && (!theirs.remix || theirs.remix.off)) return json(403, { error: { code: "not_remixable", message: "Its creator doesn't let others remix this game." } });
+      if (!source) return json(409, { error: { code: "no_source", message: "This version was published without its project's files, so it can't be remixed." } });
+      fake.remixStarts.push(`${remixing[1]} ${FAKE_USER.id}`);
+      const index = theirs ? fake.others.indexOf(theirs) : 0;
+      return json(200, {
+        game: theirs ? other(theirs, index, false, true) : communityMine(mine!),
+        deploymentId: theirs ? "deployment-1" : `deployment-${mine!.deployments.length}`,
+        sourceUrl: `${fake.url}/sources/${remixing[1]}?token=signed`,
+        sourceSha256: createHash("sha256").update(source).digest("hex"),
+        sourceBytes: source.length,
+      });
+    }
+    const sourceFile = /^\/sources\/([\w-]+)$/.exec(url.pathname);
+    if (request.method === "GET" && sourceFile) {
+      const mine = fake.games.get(sourceFile[1]!);
+      const bytes = fake.others.find((game) => game.id === sourceFile[1])?.remix?.source ?? mine?.sources?.[mine.deployments.length - 1];
+      if (!bytes || url.searchParams.get("token") !== "signed") return json(400, { error: "InvalidSignature" });
+      response.writeHead(200, { "content-type": "application/zip" });
+      return void response.end(bytes);
+    }
     const communityGame = /^\/v1\/community\/games\/([\w-]+)(\/like)?$/.exec(url.pathname);
+    const ownListed = communityGame && fake.games.get(communityGame[1]!);
+    if (communityGame && ownListed?.listed && ownListed.deployments.length && request.method === "GET" && !communityGame[2]) return json(200, { ...communityMine(ownListed), stats: { viewCount: 0, likeCount: 0, commentCount: 0 } });
     if (communityGame) {
       const index = fake.others.findIndex((game) => game.id === communityGame[1]);
       if (index < 0) return json(404, { error: { code: "not_found", message: "No such game" } });
@@ -389,7 +574,7 @@ export async function fakeCloud(): Promise<FakeCloud> {
         return json(200, stats);
       }
     }
-    // Another person's game itself: a page with its title, enough to see it play in Tibum.
+    // Another person's game itself: a page with its title, enough to see it play in OpenStage.
     const play = /^\/play\/([\w-]+)\/$/.exec(url.pathname);
     const playing = play && fake.others.find((game) => game.id === play[1]);
     if (request.method === "GET" && playing) {
@@ -508,8 +693,12 @@ export async function fakeCloud(): Promise<FakeCloud> {
       description: game.description ?? "",
       name: game.name ?? game.id,
       playUrl: `${fake.url}/play/${game.id}/`,
-      pageUrl: `https://tibum.example/g/${game.name ?? game.id}`,
+      ...(game.siteOffline ? {} : { pageUrl: `https://tibum.example/g/${game.name ?? game.id}` }),
+      siteOnline: !game.siteOffline,
       currentDeploymentId: game.deployments.length ? `deployment-${game.deployments.length}` : null,
+      remixPolicy: game.remixPolicy ?? "off",
+      license: game.license ?? "all-rights-reserved",
+      ...(game.lineage?.length ? { remixedFrom: game.lineage[0], lineage: game.lineage } : {}),
     });
     const [, , what, id, sub] = url.pathname.split("/");
     // The account's shared games: the ones with a version, as the community knows them.
@@ -534,8 +723,21 @@ export async function fakeCloud(): Promise<FakeCloud> {
     if (what !== "games") return json(404, { error: { code: "not_found", message: "No route" } });
     if (request.method === "POST" && !id) {
       if (!request.headers["idempotency-key"]) return json(400, { error: { code: "validation_failed", message: "Idempotency-Key header is required" } });
-      const about = JSON.parse(received.toString()) as { title: string; description?: string };
-      const game: FakeGame = { id: `game-${++made}`, title: about.title, description: about.description?.trim() ?? "", deployments: [] };
+      const about = JSON.parse(received.toString()) as { title: string; description?: string; remixedFrom?: { gameId: string; deploymentId: string } };
+      // As the database: the origin must let others remix it (FAKE_USER's own always may), and its lineage is recorded.
+      let lineage: FakeAncestor[] | undefined;
+      if (about.remixedFrom) {
+        const theirs = fake.others.findIndex((each) => each.id === about.remixedFrom!.gameId);
+        const mine = fake.games.get(about.remixedFrom.gameId);
+        if (theirs < 0 && !mine) return json(409, { error: { code: "conflict", message: "The game remixed is gone" } });
+        if (theirs >= 0 && (!fake.others[theirs]!.remix || fake.others[theirs]!.remix!.off)) return json(403, { error: { code: "forbidden", message: "This game can't be remixed" } });
+        const origin = theirs >= 0 ? fake.others[theirs]! : undefined;
+        lineage = [
+          { gameId: about.remixedFrom.gameId, deploymentId: about.remixedFrom.deploymentId, title: origin?.title ?? mine!.title, authorId: origin ? `author-${theirs}` : FAKE_USER.id, authorName: origin?.author ?? FAKE_USER.name, license: origin?.remix?.license ?? mine?.license ?? "all-rights-reserved", remixedAt: new Date().toISOString() },
+          ...(origin?.remix?.lineage ?? mine?.lineage ?? []),
+        ];
+      }
+      const game: FakeGame = { id: `game-${++made}`, title: about.title, description: about.description?.trim() ?? "", deployments: [], ...(lineage ? { lineage } : {}) };
       fake.games.set(game.id, game);
       return json(201, shown(game));
     }
@@ -543,10 +745,10 @@ export async function fakeCloud(): Promise<FakeCloud> {
     if (!game) return json(404, { error: { code: "not_found", message: "Game not found" } });
     if (request.method === "GET" && !sub) return json(200, shown(game));
     if (request.method === "PUT" && !sub) {
-      const about = JSON.parse(received.toString()) as { title: string; description?: string };
+      const about = JSON.parse(received.toString()) as { title: string; description?: string; remixPolicy?: "off" | "remix"; license?: string };
       if (!about.title?.trim()) return json(400, { error: { code: "validation_failed", message: "title must not be empty" } });
-      // As the cloud: a description left out is none.
-      Object.assign(game, { title: about.title.trim(), description: about.description?.trim() ?? "" });
+      // As the cloud: a description left out is none; remixes and license change only when given.
+      Object.assign(game, { title: about.title.trim(), description: about.description?.trim() ?? "", ...(about.remixPolicy ? { remixPolicy: about.remixPolicy } : {}), ...(about.license ? { license: about.license } : {}) });
       return json(200, shown(game));
     }
     if (request.method === "PUT" && sub === "name") {
@@ -566,6 +768,12 @@ export async function fakeCloud(): Promise<FakeCloud> {
       fake.games.delete(game.id);
       return json(204);
     }
+    if (request.method === "PUT" && sub === "site") {
+      const online = (JSON.parse(received.toString()) as { online?: unknown }).online;
+      if (typeof online !== "boolean") return json(400, { error: { code: "validation_failed", message: "online is true or false" } });
+      game.siteOffline = !online;
+      return json(200, shown(game));
+    }
     if (request.method === "PUT" && sub === "listing") {
       if (!game.deployments.length) return json(409, { error: { code: "conflict", message: "Game must be published before it can be listed" } });
       if (fake.refuseListing) return json(422, { error: { code: "invalid_request", message: fake.refuseListing } });
@@ -574,11 +782,18 @@ export async function fakeCloud(): Promise<FakeCloud> {
     }
     if (request.method === "POST" && sub === "deployments") {
       const form = await new Response(received, { headers: { "content-type": String(request.headers["content-type"]) } }).formData();
-      const metadata = JSON.parse(String(form.get("metadata"))) as { artifactSha256: string; artifactBytes: number };
+      const metadata = JSON.parse(String(form.get("metadata"))) as { artifactSha256: string; artifactBytes: number; sourceSha256?: string; sourceBytes?: number; notes?: string; builtWith?: { agent: string; model?: string }[] };
       const artifact = form.get("artifact") as File;
       const zip = Buffer.from(await artifact.arrayBuffer());
       if (artifact.type !== "application/zip" || createHash("sha256").update(zip).digest("hex") !== metadata.artifactSha256 || zip.length !== metadata.artifactBytes)
         return json(400, { error: { code: "validation_failed", message: "Artifact digest or byte length does not match metadata" } });
+      const sent = form.get("source") as File | null;
+      const source = sent ? Buffer.from(await sent.arrayBuffer()) : undefined;
+      if (source && (createHash("sha256").update(source).digest("hex") !== metadata.sourceSha256 || source.length !== metadata.sourceBytes))
+        return json(400, { error: { code: "validation_failed", message: "Source digest or byte length does not match metadata" } });
+      game.sources = [...(game.sources ?? []), source];
+      game.notes = [...(game.notes ?? []), metadata.notes ?? ""];
+      game.builtWith = [...(game.builtWith ?? []), metadata.builtWith];
       game.deployments.push(zip);
       game.updatedAt = new Date(Date.now() + game.deployments.length).toISOString();
       return json(201, { game: shown(game), deployment: { id: `deployment-${game.deployments.length}`, gameId: game.id, publishedAt: new Date().toISOString() } });
@@ -593,6 +808,7 @@ export async function fakeCloud(): Promise<FakeCloud> {
     seen: [],
     games: new Map(),
     others: [],
+    remixStarts: [],
     liked: new Set(),
     comments: new Map(),
     commentPage: 20,
@@ -665,7 +881,7 @@ export interface FakeExamples {
 }
 
 /**
- * Where Tibum publishes example games (updates.tibum.app/desktop/examples-v1/): <commit>/manifest.json gives
+ * Where OpenStage publishes example games (updates.tibum.app/desktop/examples-v1/): <commit>/manifest.json gives
  * each archive's SHA-256 and size, and <commit>/<sha256>.zip is the archive. `archives` maps "<id>/files" or
  * "<id>/play" to the zip's bytes; `tamper` serves other bytes than the manifest promises for that key.
  */
@@ -785,7 +1001,8 @@ export async function fakeModel(): Promise<FakeModel> {
     const messages = sent.messages ?? [];
     const lastUser = messages.findLast((message) => message.role === "user");
     const parts: Record<string, any>[] = typeof lastUser?.content === "string" ? [{ type: "text", text: lastUser.content }] : (lastUser?.content ?? []);
-    const text = parts.filter((part) => part.type === "text").map((part) => part.text).join("");
+    // OpenStage's project brief after the message isn't the person's: left out.
+    const text = parts.filter((part) => part.type === "text").map((part) => part.text).join("").replace(/\n\n<project brief from OpenStage>[\s\S]*?<\/project brief from OpenStage>/g, "");
     const afterTool = messages.at(-1)?.role === "tool";
     const toolOutput = afterTool ? String(messages.at(-1)!.content ?? "") : "";
     if (text.includes("fail please")) {
@@ -847,7 +1064,7 @@ export interface FakeSkillsMarket {
 }
 
 /**
- * Tibum's Skills market (skills.tibum.app, index v2) with three signed Skills by "ada": juice (which links to
+ * OpenStage's Skills market (skills.ohmygame.ai, index v2) with three signed Skills by "ada": juice (which links to
  * feel) and feel make the collection "Arcade kit", dash is on its own. Each release is a zip of its folder.
  */
 export async function fakeSkillsMarket(): Promise<FakeSkillsMarket> {
@@ -874,7 +1091,7 @@ export async function fakeSkillsMarket(): Promise<FakeSkillsMarket> {
     files.set(`/skills/packages/${name}.zip`, bytes);
     const id = `ada/${name}`;
     const version = "0123456789abcdef";
-    const signature = sign(null, Buffer.from(`tibum-skill-release:2\n${id}\n${version}\n${sha256}`), privateKey).toString("base64");
+    const signature = sign(null, Buffer.from(`ohmygame-skill-release:2\n${id}\n${version}\n${sha256}`), privateKey).toString("base64");
     skills.push({
       id, name, publisher: "ada", description: about[name], categories: ["feel"], scripts: false, size: bytes.length,
       ...(name === "dash" ? {} : { collection: "ada/arcade-kit" }), ...(name === "juice" ? { links: ["ada/feel"] } : {}),
@@ -914,7 +1131,7 @@ export interface FakePluginIndex {
 /**
  * Next's plugin index (src/plugins/market.ts) as the index job would write it: ada/tint (a plugin with one entry and a
  * key for api.tint.test), a version whose signature doesn't check, a rejected one, and bob/openai, named as a plugin
- * that comes with Tibum. Archives on a mirror and on "GitHub", both paths here.
+ * that comes with OpenStage. Archives on a mirror and on "GitHub", both paths here.
  */
 export async function fakePluginIndex(): Promise<FakePluginIndex> {
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
@@ -969,9 +1186,9 @@ export async function fakePluginIndex(): Promise<FakePluginIndex> {
   files.set("/plugins/v3/assets/tint.svg", Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#c0784a"/></svg>'));
   publish("ada/tint", "0.1.0", "Tints sprites");
   publish("ada/forged", "1.0.0", "Signed with a key the market doesn't have", {}, true);
-  publish("bob/openai", "9.0.0", "Not the OpenAI plugin that comes with Tibum");
-  publish("tibum/sprites", "2.0.0", "Tibum's own, released from tibumhq", {}, false, "tibumhq/tibum-plugins");
-  publish("tibum/fake", "1.0.0", "Claims to be Tibum's", {}, false, "mallory/tibum-fake");
+  publish("bob/openai", "9.0.0", "Not the OpenAI plugin that comes with OpenStage");
+  publish("tibum/sprites", "2.0.0", "OpenStage's own, released from tibumhq", {}, false, "tibumhq/tibum-plugins");
+  publish("tibum/fake", "1.0.0", "Claims to be OpenStage's", {}, false, "mallory/tibum-fake");
   versions.push({ repository: "eve/bad-plugin", tag: "v1.0.0", commit: "0".repeat(40), version: "1.0.0", rejected: ["omg-plugin.json is missing"] });
   write();
   return {
@@ -992,4 +1209,67 @@ export async function fakePluginIndex(): Promise<FakePluginIndex> {
       await closing(server)();
     },
   };
+}
+
+export interface FakeVisionSource {
+  /** The catalog's address, for OMG_VISION_SOURCE. */
+  catalog: string;
+  /** Every download asked for, with the range it asked from. */
+  seen: { path: string; range?: string }[];
+  /** Set: the next download of the model stops halfway, as a dropped connection does. */
+  dropModel: boolean;
+  close(): Promise<void>;
+}
+
+/**
+ * Where OpenStage's own vision model comes from, in a test: a catalog for this computer naming a llama.cpp build (a
+ * .tar.gz with test/fixtures/fake-llama-server.ts as its llama-server, and a shared library under two names, as the
+ * real builds have) and a model of a few bytes, served with ranges so a stopped download resumes.
+ */
+export async function fakeVisionSource(root: string): Promise<FakeVisionSource> {
+  const work = mkdtempSync(path.join(os.tmpdir(), "omg-vision-source-"));
+  const build = path.join(work, "llama-fake");
+  mkdirSync(build);
+  writeFileSync(path.join(build, "llama-server"), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(root, "test/fixtures/fake-llama-server.ts"))} "$@"\n`, { mode: 0o755 });
+  writeFileSync(path.join(build, "libfake.1.0.dylib"), "library");
+  symlinkSync("libfake.1.0.dylib", path.join(build, "libfake.dylib"));
+  execFileSync(TAR, ["-czf", "runtime.tar.gz", "llama-fake"], { cwd: work });
+  const files: Record<string, Buffer> = { "/runtime.tar.gz": readFileSync(path.join(work, "runtime.tar.gz")), "/model.gguf": Buffer.alloc(256 * 1024, 7), "/mmproj.gguf": Buffer.alloc(64 * 1024, 9) };
+  const download = (name: string) => ({ url: `${fake.url}${name}`, sha256: createHash("sha256").update(files[name]!).digest("hex"), bytes: files[name]!.length });
+  const server = createServer((request, response) => {
+    const url = new URL(request.url ?? "/", "http://vision");
+    if (url.pathname === "/catalog.json") {
+      const catalog = {
+        version: 1,
+        runtimes: { [`${process.platform}-${process.arch}`]: [{ id: "fake-gpu", build: "b1", gpu: "metal", archive: download("/runtime.tar.gz") }] },
+        tiers: [{ id: "qwen3-vl-2b", title: "Fake VL", memoryGB: 0, needsGpu: false, license: "Apache-2.0", model: download("/model.gguf"), mmproj: download("/mmproj.gguf") }],
+      };
+      return response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(catalog));
+    }
+    const bytes = files[url.pathname];
+    if (!bytes) return response.writeHead(404).end();
+    const range = request.headers.range;
+    fake.seen.push({ path: url.pathname, ...(range ? { range } : {}) });
+    const from = range ? Number(/bytes=(\d+)-/.exec(range)?.[1] ?? 0) : 0;
+    response.writeHead(range ? 206 : 200, { "content-type": "application/octet-stream", "content-length": bytes.length - from, ...(range ? { "content-range": `bytes ${from}-${bytes.length - 1}/${bytes.length}` } : {}) });
+    if (url.pathname === "/model.gguf" && fake.dropModel) {
+      fake.dropModel = false;
+      response.write(bytes.subarray(from, from + (bytes.length - from) / 2));
+      return void setTimeout(() => response.destroy(), 50);
+    }
+    response.end(bytes.subarray(from));
+  });
+  const fake: FakeVisionSource & { url: string } = {
+    url: await listen(server),
+    get catalog() {
+      return `${this.url}/catalog.json`;
+    },
+    seen: [],
+    dropModel: true,
+    close: async () => {
+      await closing(server)();
+      rmSync(work, { recursive: true, force: true });
+    },
+  };
+  return fake;
 }

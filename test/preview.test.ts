@@ -308,8 +308,14 @@ describe("projects", () => {
       },
       "ember-route/files",
     );
-    process.env.OMG_EXAMPLES_URL = examples.url;
+    // A source that doesn't answer offers nothing to start yet, and says so.
+    process.env.OMG_EXAMPLES_URL = "http://127.0.0.1:9/examples/";
     try {
+      const unreachable = await client(home).run("project_examples", {});
+      expect((unreachable.data as { examples: { available: boolean }[] }).examples.every((example) => !example.available)).toBe(true);
+      expect(unreachable.text).toContain("operation-ironhold    Operation Ironhold  (can't be downloaded now)  Clear ten hostiles");
+      expect(unreachable.text).toContain("The examples' source, http://127.0.0.1:9/examples/, doesn't answer, so only ones downloaded before can start (0 of 9).");
+      process.env.OMG_EXAMPLES_URL = examples.url;
       expect((await client(home).run("project_examples", {})).text).toMatch(/^operation-ironhold +Operation Ironhold +Clear ten hostiles/);
       const made = await client(home).run("project_new", { folder: "lanes", example: "toy-lanes" });
       expect(made.text).toBe("Made lanes from the example Toy Lanes: game.js, index.html, tibum.json.\nNext: cd lanes && omg play");
@@ -317,6 +323,11 @@ describe("projects", () => {
       // The second one comes from what the first downloaded.
       await client(home).run("project_new", { folder: "lanes-2", example: "toy-lanes" });
       expect(examples.seen.filter((seen) => seen.endsWith(".zip"))).toHaveLength(1);
+      // Without its source, the one downloaded before is still offered; the others aren't.
+      process.env.OMG_EXAMPLES_URL = "http://127.0.0.1:9/examples/";
+      const offered = (await client(home).run("project_examples", {})).data as { examples: { id: string; available: boolean }[] };
+      expect(offered.examples.filter((example) => example.available).map((example) => example.id)).toEqual(["toy-lanes"]);
+      process.env.OMG_EXAMPLES_URL = examples.url;
 
       // Not what the manifest promised: nothing is kept, and no folder is made.
       await expect(client(home).run("project_new", { folder: "ember", example: "ember-route" })).rejects.toMatchObject({ body: { message: expect.stringContaining("doesn't match its SHA-256") } });
@@ -382,7 +393,7 @@ describe("projects", () => {
 
   test("new makes a game that plays, and won't write over files", async () => {
     const made = await client(home).run("project_new", { folder: "my game" });
-    expect(made.text).toBe('Made my game from the Canvas 2D template: .gitignore, game.js, index.html, tibum.json.\nNext: cd "my game" && omg play');
+    expect(made.text).toBe('Made my game from the Canvas 2D template: .gitignore, assets, game.js, index.html, tibum.json.\nNext: cd "my game" && omg play');
     const result = await client(path.join(home, "my game")).run("play", { step: ["hold right 400"], settle: 300 });
     const data = result.data as { title: string; errors: string[]; failedRequests: string[]; state: { score: number; player: { x: number } } };
     expect(data).toMatchObject({ title: "my game", errors: [], failedRequests: [], state: { score: expect.any(Number) } });
@@ -461,14 +472,14 @@ describe("projects", () => {
       writeFileSync(path.join(root, file), "x");
     }
     const files = (await client(path.join(root, "assets")).run("project_files", {})).data as { files: { path: string }[]; truncated: boolean };
-    expect(files.files.map((file) => file.path).sort()).toEqual([".gitignore", "assets/hero.png", "game.js", "index.html", "sounds/jump.ogg", "tibum.json"]);
+    expect(files.files.map((file) => file.path).sort()).toEqual([".gitignore", "assets/field.png", "assets/hero.png", "assets/tiles.png", "game.js", "index.html", "sounds/jump.ogg", "tibum.json"]);
     const assets = await client(root).run("project_assets", {});
     expect((assets.data as { assets: { path: string; kind: string; inGame: boolean }[] }).assets.map(({ path, kind, inGame }) => ({ path, kind, inGame }))).toEqual([
-      expect.objectContaining({ inGame: true }),
-      expect.objectContaining({ inGame: true }),
+      // The template's three pictures, and the sound.
+      ...Array.from({ length: 4 }, () => expect.objectContaining({ inGame: true })),
       { path: ".tibum/media/generated/slime.png", kind: "image", inGame: false },
     ]);
-    expect(assets.text).toContain("In the game (2):");
+    expect(assets.text).toContain("In the game (4):");
     expect(assets.text).toContain("Generated (1):");
     // What the canvas knows of a file comes with it, and follows the file when it's renamed.
     mkdirSync(path.join(root, ".tibum/jobs"), { recursive: true });

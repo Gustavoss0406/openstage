@@ -7,7 +7,7 @@
 // playtest so they have covers, and the example plugins are installed; meteor-run also gets a few sprites, the Blender template's robot (a model with two clips) on its canvas, and a chat with the test entries' fake agent:
 // an earlier turn written into its record (with Claude Code, before the chat moved to the fake), then one waiting for an answer. With OMG_SHOTS_EMPTY=1 there are no
 // projects, for the empty state; with OMG_SHOTS_PHONE=1 the page is a phone's, whole; with OMG_SHOTS_GODOT=1 there is
-// also space-rocks, a Godot project whose web build fails; with OMG_SHOTS_NO_AGENT=1 no agent is installed; with OMG_SHOTS_UPDATE=1 a newer openai comes with Tibum; with OMG_SHOTS_MAKER=1 there is also maker-game, a TapTap Maker project; pages are in English (whatever this computer's language, as the clicks name English text) and OMG_SHOTS_LOCALE=zh-CN gives them that language; OMG_SHOTS_GITHUB=1 a fake GitHub to publish Skills to (=signed-in, signed in to it); OMG_SHOTS_SIZE=900x700 sets the window; OMG_SHOTS_DESKTOP=1 renders in WebKit as the macOS shell's page (desktop-macos), for its scrollbars and title row; OMG_SHOTS_DESKTOP=windows in Chromium (WebView2's engine) as the Windows shell's (desktop-windows), for the window's controls.
+// also space-rocks, a Godot project whose web build fails; with OMG_SHOTS_NO_AGENT=1 no agent is installed; with OMG_SHOTS_UPDATE=1 a newer openai comes with OpenStage; with OMG_SHOTS_MAKER=1 there is also maker-game, a TapTap Maker project; with OMG_SHOTS_REMIX=1 meteor-run is a remix of a community game; with OMG_SHOTS_BUILDING=plan, assets, code or test there is also sky-islands, a web game whose agent is at that stage of its first version; pages are in English (whatever this computer's language, as the clicks name English text) and OMG_SHOTS_LOCALE=zh-CN gives them that language; OMG_SHOTS_GITHUB=1 a fake GitHub to publish Skills to (=signed-in, signed in to it); OMG_SHOTS_SIZE=900x700 sets the window; OMG_SHOTS_DESKTOP=1 renders in WebKit as the macOS shell's page (desktop-macos), for its scrollbars and title row; OMG_SHOTS_DESKTOP=windows in Chromium (WebView2's engine) as the Windows shell's (desktop-windows), for the window's controls.
 import { execFileSync } from "node:child_process";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -37,12 +37,23 @@ writeFileSync(path.join(bin, "godot"), `#!/bin/sh\nFAKE_GODOT_VERSION=4.6.1.stab
 // Kilo is one too, signed out, so the menu offers to connect it; the others stay out (noPluginAgents).
 writeFileSync(path.join(bin, "kilo"), `#!/bin/sh\nFAKE_ACP_AUTH=${JSON.stringify(path.join(work, "kilo-signed-in"))} FAKE_ACP_STATE=${JSON.stringify(path.join(work, "fake-acp"))} exec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(root, "test/fixtures/fake-acp.ts"))} "$@"\n`, { mode: 0o755 });
 writeFileSync(path.join(bin, "opencode"), `#!/bin/sh\nFAKE_ACP_STATE=${JSON.stringify(path.join(work, "fake-acp"))} exec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(root, "test/fixtures/fake-acp.ts"))} "$@"\n`, { mode: 0o755 });
-// The plugins that come with Tibum, from a copy, so OMG_SHOTS_UPDATE=1 can ship a newer openai after it's installed.
+// The plugins that come with OpenStage, from a copy, so OMG_SHOTS_UPDATE=1 can ship a newer openai after it's installed.
 const shipped = path.join(work, "shipped");
 cpSync(path.join(root, "plugins"), shipped, { recursive: true });
 // With OMG_SHOTS_GITHUB=1 a fake GitHub, whose sign-in waits for the code for ever; =signed-in, signed in to it as Octo.
 const github = process.env.OMG_SHOTS_GITHUB ? await startFakeGitHub("Octo", [{ error: "authorization_pending" }], 2) : undefined;
-const env = { ...process.env, ...(github ? { OMG_GITHUB_API: github.origin, OMG_GITHUB_LOGIN: github.origin } : {}), OMG_PLUGINS_DIR: shipped, OMG_PLUGINS_URL: process.env.OMG_PLUGINS_URL ?? "off", PATH: `${bin}${path.delimiter}${process.env.PATH}`, OMG_HOME: path.join(work, "home"), OMG_NODE: process.execPath, OMG_NO_BROWSER: "1", OMG_TEST_ENTRIES: "1", OMG_KEYCHAIN: "file", OMG_LAN_ADDRESS: "127.0.0.1", ...noPluginAgents(path.join(work, "no-agent"), ["opencode", "kilo"]),
+// OpenStage's own vision model, installed and checked (its files are stand-ins): a catalog of that one model only, so
+// nothing is downloaded and the settings show it ready.
+const visionFolder = path.join(work, "home/vision");
+const visionFiles = { server: path.join(visionFolder, "runtime/b1-shots/llama-server"), model: path.join(visionFolder, "models/qwen3-vl-2b/model.gguf"), mmproj: path.join(visionFolder, "models/qwen3-vl-2b/mmproj.gguf") };
+for (const file of Object.values(visionFiles)) {
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, "stand-in");
+}
+writeFileSync(path.join(visionFolder, "state.json"), `${JSON.stringify({ version: 1, catalog: 1, runtime: { id: "shots", build: "b1", server: visionFiles.server }, tier: "qwen3-vl-2b", files: { model: visionFiles.model, mmproj: visionFiles.mmproj }, accel: "gpu", checkedAt: "2026-12-17T09:00:00.000Z", seconds: 4.2 })}\n`);
+const stand = { url: "http://127.0.0.1:9/none", sha256: "0".repeat(64), bytes: 1 };
+const visionCatalog = { version: 1, runtimes: { [`${process.platform}-${process.arch}`]: [{ id: "shots", build: "b1", gpu: "metal", archive: stand }] }, tiers: [{ id: "qwen3-vl-2b", title: "Qwen3-VL 2B", memoryGB: 0, needsGpu: false, license: "Apache-2.0", model: stand, mmproj: stand }] };
+const env = { ...process.env, OMG_VISION_SOURCE: `data:application/json,${encodeURIComponent(JSON.stringify(visionCatalog))}`, ...(github ? { OMG_GITHUB_API: github.origin, OMG_GITHUB_LOGIN: github.origin } : {}), OMG_PLUGINS_DIR: shipped, OMG_PLUGINS_URL: process.env.OMG_PLUGINS_URL ?? "off", PATH: `${bin}${path.delimiter}${process.env.PATH}`, OMG_HOME: path.join(work, "home"), OMG_NODE: process.execPath, OMG_NO_BROWSER: "1", OMG_TEST_ENTRIES: "1", OMG_KEYCHAIN: "file", OMG_LAN_ADDRESS: "127.0.0.1", ...noPluginAgents(path.join(work, "no-agent"), ["opencode", "kilo"]),
   // Neither Claude Code nor Codex on this computer, for the chat's install help.
   ...(process.env.OMG_SHOTS_NO_AGENT === "1" ? { OMG_TEST_ENTRIES: "", OMG_CLAUDE: path.join(work, "no-claude"), OMG_CODEX: path.join(work, "no-codex"), OMG_PI: path.join(work, "no-pi") } : {}) };
 const omg = (args: string[], cwd = work) => execFileSync(omgBinary, args, { cwd, env, encoding: "utf8" }).trim();
@@ -50,13 +61,13 @@ const omg = (args: string[], cwd = work) => execFileSync(omgBinary, args, { cwd,
 try {
   // Seed first-run onboarding as completed so default "/" screenshots render Home; "/welcome" still renders Onboarding directly.
   mkdirSync(env.OMG_HOME, { recursive: true });
-  writeFileSync(path.join(env.OMG_HOME, "ui.json"), `${JSON.stringify({ version: 1, values: { "omg.choicesMoved": "1", "omg.onboarding": "done" } })}\n`);
+  writeFileSync(path.join(env.OMG_HOME, "ui.json"), `${JSON.stringify({ version: 1, values: { "omg.choicesMoved": "1", "omg.onboarding": "done", "omg.appearance": "system" } })}\n`);
   for (const name of process.env.OMG_SHOTS_EMPTY === "1" ? [] : ["meteor-run", "tiny-farm"]) {
     omg(["new", name]);
     omg(["play", "--step", "hold right 400", "--settle", "300"], path.join(work, name));
   }
   if (process.env.OMG_SHOTS_EMPTY !== "1") {
-    // The example plugins, for /plugins; fal with its key set, the others without. Pixel Sprites is in the plugin index, not with Tibum: from its folder.
+    // The example plugins, for /plugins; fal with its key set, the others without. Pixel Sprites is in the plugin index, not with OpenStage: from its folder.
     for (const plugin of ["fal", "openai", path.join(shipped, "pixel-sprites")]) omg(["plugin", "add", plugin, "--yes"]);
     if (process.env.OMG_SHOTS_UPDATE === "1") {
       const file = path.join(shipped, "openai", "omg-plugin.json");
@@ -110,6 +121,14 @@ try {
     skill(path.join(work, "home/skills"), "pixel-style", "Draws sprites in a 16-colour palette with 1 px outlines.", "Use the palette in palette.png and outline every sprite.");
     skill(path.join(game, ".agents/skills"), "meteor-waves", "How meteor-run's waves get harder.", "Each wave adds one meteor and 5% speed.");
     omg(["plugin", "add", path.join(shipped, "tiled"), "--yes"]);
+    // With OMG_SHOTS_REMIX=1 meteor-run is a remix of a community game, for the title bar's mark.
+    if (process.env.OMG_SHOTS_REMIX) {
+      mkdirSync(path.join(game, ".tibum"), { recursive: true });
+      writeFileSync(
+        path.join(game, ".tibum/remix.json"),
+        JSON.stringify({ version: 1, cloud: "http://cloud.invalid", gameId: "game-space", deploymentId: "deployment-1", title: "Space Survival", author: { id: "author-0", name: "Sam" }, license: "CC-BY-4.0", remixedAt: "2026-12-17T00:00:00.000Z", lineage: [] }),
+      );
+    }
     if (process.env.OMG_SHOTS_GITHUB === "signed-in") writeFileSync(path.join(work, "home/github.json"), JSON.stringify({ token: "gho_valid", login: "Octo" }), { mode: 0o600 });
     for (const [file, color] of [
       ["assets/ship.png", [79, 91, 213]],
@@ -139,6 +158,17 @@ try {
     // And an icon of its own, which the sidebar shows instead of the cover.
     omg(["project", "icon", "assets/meteor.png"], game);
     seedChat(game);
+    const stage = ["plan", "assets", "code", "test"].indexOf(process.env.OMG_SHOTS_BUILDING ?? "");
+    if (stage >= 0) {
+      omg(["new", "sky-islands", "--kind", "web"]);
+      const made = path.join(work, "sky-islands");
+      if (stage > 0)
+        for (const [name, color] of [["hero", [91, 140, 255]], ["coin", [214, 173, 102]], ["tree", [111, 182, 143]]] as const) {
+          mkdirSync(path.join(made, "assets"), { recursive: true });
+          await writePicture(path.join(made, `assets/${name}.png`), sprite(color));
+        }
+      seedBuilding(made, stage);
+    }
     seedCanvas(game);
   }
   const desktop = process.env.OMG_SHOTS_DESKTOP === "1" ? "desktop-macos" : process.env.OMG_SHOTS_DESKTOP === "windows" ? "desktop-windows" : undefined;
@@ -162,7 +192,8 @@ try {
       if (index > 0 || route !== "/") await page.goto(new URL(route, page.url()).href);
       // Not "networkidle": the page keeps the event stream open.
       await page.waitForSelector("header:visible, .gate-page:visible, .settings-nav:visible, .onboarding:visible");
-      await page.waitForTimeout(1500);
+      // The world being built takes a while to catch up with its stage.
+      await page.waitForTimeout(process.env.OMG_SHOTS_BUILDING ? 9000 : 1500);
       for (const click of clicks) {
         if (click.startsWith("~")) {
           await page.locator(click.slice(1)).first().hover();
@@ -242,22 +273,27 @@ function seedChat(game: string): void {
   const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   const lines = [
     // Started with Claude Code, then moved to the fake agent (switched), which has it since.
-    { meta: { version: 1, id: "c0ffee01", agent: "fake", title: "Add a boss at the end of level 1", createdAt: at(9), others: { claude: { session: "11111111-2222-4333-8444-555555555555", seen: "8" } } } },
+    { meta: { version: 1, id: "c0ffee01", agent: "fake", title: "Add a boss at the end of level 1", createdAt: at(9), others: { claude: { session: "11111111-2222-4333-8444-555555555555", seen: "9" } } } },
     { item: { id: "1", at: at(9), kind: "user", text: "Add a boss at the end of level 1, a big ship that shoots spreads" } },
-    ...["Read game.js", "Searched for spawnEnemy", "Edited game.js", 'Ran omg play --step "hold right 2000"'].map((title, index) => ({ item: { id: String(index + 2), at: at(8), kind: "tool", title, status: "done" } })),
-    { item: { id: "6", at: at(8), kind: "confirm", title: 'Spend credits: omg gen image "Top-down boss battleship sprite, heavy armor plates, glowing red core, pointing down…"', always: true, answer: "always" } },
-    { item: { id: "7", at: at(7), kind: "agent", text: "**The boss is in.** It comes after the last wave:\n\n- 40 HP, with a health bar at the top\n- a five-bullet spread every two seconds\n- its sprite is `assets/boss.png`\n\nThe playtest shows no errors." } },
-    { item: { id: "8", at: at(7), kind: "usage", usage: { input: 2100, cacheRead: 148_000, cacheWrite: 3400, output: 1850 } } },
-    // Tibum's check of the game after that turn found problems, asked for a fix, and passed the game after it.
-    { item: { id: "9", at: at(7), kind: "check", status: "failed", attempt: 0, problems: [{ kind: "asset", text: "Failed to load GET /assets/boss-bullet.png: HTTP 404" }, { kind: "gameplay", text: "Look: the player stayed at 480, 560 while keys were held: moving doesn't work, or the game hadn't started (a title screen waiting for a click or a key?)." }], unverified: [] } },
-    { item: { id: "10", at: at(7), kind: "user", check: true, text: "Tibum played the game after your turn (with 8 steps that start it, move, jump and wait) and it isn't done yet. This is fix 1 of 3 Tibum asks for.\n\nWhat blocks it:\n- [asset] Failed to load GET /assets/boss-bullet.png: HTTP 404" } },
-    { item: { id: "11", at: at(7), kind: "agent", text: "Added the missing bullet sprite and started the game on a key as well as a click." } },
-    { item: { id: "12", at: at(7), kind: "check", status: "passed", attempt: 1, problems: [], unverified: [], final: true } },
-    { item: { id: "13", at: at(6), kind: "switched", agent: "fake", from: "claude" } },
+    // The prompt optimizer worked the idea into a game spec before the agent had it.
+    { item: { id: "2", at: at(9), kind: "spec", status: "done", file: "GAME_SPEC.md", text: "# Meteor Run: The Dreadnought\n\nThe last wave ends with a boss worth the run: a battleship that fills the top of the screen and fires spreads you thread through.\n\n## Core loop\n\nDodge the spreads, shoot the glowing core when its armor opens, survive three phases.\n\n## Decisions\n\n- 40 HP, a health bar at the top\n- a five-bullet spread every two seconds, faster below half health" } },
+    { item: { id: "2b", at: at(9), kind: "skills", status: "done", added: ["boss-fights"], removed: [], skills: [{ name: "boss-fights", level: "required", why: "a three-phase battleship boss with spreads" }, { name: "shmup-bullet-hell", level: "required", why: "dodging bullet spreads as a ship" }, { name: "damage-and-health", level: "required", why: "needed by boss-fights" }, { name: "camera-effects", level: "optional", why: "shake when the boss's armor breaks" }], open: ["hit pause and flash on boss hits"], market: [{ need: "hit pause and flash on boss hits", id: "ada/juice" }] } },
+    ...["Read game.js", "Searched for spawnEnemy", "Edited game.js", 'Ran omg play --step "hold right 2000"'].map((title, index) => ({ item: { id: String(index + 3), at: at(8), kind: "tool", title, status: "done" } })),
+    { item: { id: "7", at: at(8), kind: "confirm", title: 'Spend credits: omg gen image "Top-down boss battleship sprite, heavy armor plates, glowing red core, pointing down…"', always: true, answer: "always" } },
+    { item: { id: "8", at: at(7), kind: "agent", text: "**The boss is in.** It comes after the last wave:\n\n- 40 HP, with a health bar at the top\n- a five-bullet spread every two seconds\n- its sprite is `assets/boss.png`\n\nThe playtest shows no errors." } },
+    { item: { id: "9", at: at(7), kind: "usage", usage: { input: 2100, cacheRead: 148_000, cacheWrite: 3400, output: 1850 } } },
+    // OpenStage's check of the game after that turn found problems, asked for a fix, and passed the game after it.
+    { item: { id: "10", at: at(7), kind: "check", status: "failed", attempt: 0, problems: [{ kind: "asset", text: "Failed to load GET /assets/boss-bullet.png: HTTP 404" }, { kind: "gameplay", text: "Look: the player stayed at 480, 560 while keys were held: moving doesn't work, or the game hadn't started (a title screen waiting for a click or a key?)." }, { kind: "visual", key: "vision:dog-colour", text: "Seen: the dog: it is black, and the person asked for a caramel dog (frame 4, centre). Fix: tint its coat caramel [identity, high, 90% sure]" }], unverified: [], vision: { by: "qwen3-vl:4b in Ollama", verdict: "differs", summary: "The dog is the wrong colour.", findings: 2, notes: ["the grass: a little dull (observed, low, 70% sure)"], resolved: [] } } },
+    { item: { id: "11", at: at(7), kind: "user", check: true, text: "OpenStage played the game after your turn (with 8 steps that start it, move, jump and wait) and it isn't done yet. This is fix 1 of 3 OpenStage asks for.\n\nWhat blocks it:\n- [asset] Failed to load GET /assets/boss-bullet.png: HTTP 404" } },
+    { item: { id: "12", at: at(7), kind: "agent", text: "Added the missing bullet sprite and started the game on a key as well as a click." } },
+    { item: { id: "13", at: at(7), kind: "check", status: "passed", attempt: 1, problems: [], unverified: [], final: true, vision: { by: "qwen3-vl:4b in Ollama", verdict: "matches", summary: "", findings: 0, notes: [], resolved: ["dog-colour"] } } },
+    // It runs, but its plan's list isn't closed, and the last round closed nothing.
+    { item: { id: "13b", at: at(6), kind: "check", status: "passed", attempt: 0, round: 2, problems: [], unverified: [], open: ["It can be lost, and played again without reloading", "Music and a mute button"], final: true } },
+    { item: { id: "14", at: at(6), kind: "switched", agent: "fake", from: "claude" } },
     // A turn asked to save the chat as a Skill, and the Skill it wrote.
-    { item: { id: "14", at: at(6), kind: "user", text: "Keep how the boss fires", skill: true } },
-    { item: { id: "15", at: at(6), kind: "agent", text: "Saved it as **boss-patterns**." } },
-    { item: { id: "16", at: at(6), kind: "skill", name: "boss-patterns", description: "How meteor-run's bosses fire their spreads", updated: false } },
+    { item: { id: "15", at: at(6), kind: "user", text: "Keep how the boss fires", skill: true } },
+    { item: { id: "16", at: at(6), kind: "agent", text: "Saved it as **boss-patterns**." } },
+    { item: { id: "17", at: at(6), kind: "skill", name: "boss-patterns", description: "How meteor-run's bosses fire their spreads", updated: false } },
   ];
   mkdirSync(path.join(game, ".agents/skills/boss-patterns"), { recursive: true });
   writeFileSync(path.join(game, ".agents/skills/boss-patterns/SKILL.md"), "---\nname: boss-patterns\ndescription: How meteor-run's bosses fire their spreads\n---\n\nA five-bullet spread every two seconds, 15° apart.\n");
@@ -265,6 +301,24 @@ function seedChat(game: string): void {
   writeFileSync(path.join(game, ".tibum/chats/c0ffee01.jsonl"), `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`);
   // Waits for an answer until the engine stops.
   spawn(omgBinary, ["chat", "send", "--chat", "c0ffee01", "--wait", "0", "Now give it a sprite; keep a to-do; ask me before writing files"], { cwd: game, env, stdio: "ignore" }).unref();
+}
+
+/** A chat whose agent is making the project's first version, as far as `stage` (plan, assets, code, test). */
+function seedBuilding(game: string, stage: number): void {
+  const at = new Date(Date.now() - (stage * 4 + 1) * 60_000).toISOString();
+  const step = (id: string, title: string, action: string, target: string) => ({ item: { id, at, kind: "tool", title, status: "done", step: { action, target } } });
+  const todos = ["Plan the islands", "Find the hero and the trees", "Build the islands", "Add the enemies", "Play it through"].map((text, index) => ({ text, status: index < stage ? "done" : index === stage ? "running" : "pending" }));
+  const steps = [
+    [step("2", "Wrote GAME_PLAN.md", "write", "GAME_PLAN.md")],
+    [step("3", "Searched the libraries", "command", 'omg assets search "low poly hero"')],
+    [step("4", "Wrote game.js", "write", "game.js")],
+    [step("5", "Played the game", "command", 'omg play --step "press Enter"')],
+  ];
+  const lines = [{ meta: { version: 1, id: "c0ffee02", agent: "fake", title: "Islands in the sky", createdAt: at } }, { item: { id: "1", at, kind: "user", text: "A platformer on islands in the sky" } }, ...steps.slice(0, stage + 1).flat(), { item: { id: "6", at, kind: "todos", todos } }, { item: { id: "7", at, kind: "agent", text: ["I'll plan three islands joined by moving platforms.", "Found a hero, coins and trees that match.", "The islands are up; now the hero needs to jump between them.", "Playing it through to check every jump can be made."][stage] } }];
+  mkdirSync(path.join(game, ".tibum/chats"), { recursive: true });
+  writeFileSync(path.join(game, ".tibum/chats/c0ffee02.jsonl"), `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`);
+  // At work until the engine stops.
+  spawn(omgBinary, ["chat", "send", "--chat", "c0ffee02", "--wait", "0", "ponder"], { cwd: game, env, stdio: "ignore" }).unref();
 }
 
 /** A 48×48 diamond on a transparent background. */

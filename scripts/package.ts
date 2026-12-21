@@ -1,4 +1,4 @@
-// `bun run package [--out dir] [--desktop] [--no-smoke] [--version x.y.z]`: Tibum as a self-contained Mac app,
+// `bun run package [--out dir] [--desktop] [--no-smoke] [--version x.y.z]`: OpenStage as a self-contained Mac app,
 // DMG, and update archive on macOS, or one folder and a .tar.gz elsewhere (with its SHA-256 and version, for install.sh,
 // install.ps1 and `omg update`), for this platform. --desktop adds the desktop shell on Windows.
 //
@@ -9,7 +9,7 @@
 //     lib/omg/engine/defaults.json  settings' defaults, from OMG_DEFAULT_AUTH_URL, _AUTH_KEY, _CLOUD_URL
 //     lib/omg/engine/templates/  what `omg new` copies, with the libraries each template lists already in it
 //     lib/omg/engine/examples/   the example games' catalog and covers (their files are downloaded when used)
-//     lib/omg/engine/plugins/    the plugins that come with Tibum, installed by name (`omg plugin add fal`);
+//     lib/omg/engine/plugins/    the plugins that come with OpenStage, installed by name (`omg plugin add fal`);
 //                                not those plugins/market.json names, which the plugin index has
 //     lib/omg/engine/web/        the web UI
 //     lib/omg/engine/node_modules/playwright-core/  as files: bundled, it reads its own files from the build machine
@@ -18,14 +18,15 @@
 //     lib/omg/engine/node_modules/@earendil-works/pi-coding-agent/  Pi, the agent that comes with Next: its bundled
 //                                                      command line and what it reads beside it (not its docs)
 //     lib/omg/engine/node_modules/@silvia-odwyer/photon-node/  what Pi makes large pictures smaller with
-//     lib/omg/engine/node_modules/jiti/  what Pi loads extensions with (Tibum's confirmations are one)
-//     lib/omg/engine/skills/tibum/  Tibum's Skill, which the engine gives Pi
+//     lib/omg/engine/node_modules/jiti/  what Pi loads extensions with (OpenStage's confirmations are one)
+//     lib/omg/engine/skills/        OpenStage's Skills: tibum (which the engine gives Pi) and the others beside it
 //     bin/omg-desktop       with --desktop on Windows; on macOS, Tibum.app bundles omg, node and engine inside itself
 //
 // On macOS, OMG_CODESIGN_IDENTITY (and OMG_NOTARY_PROFILE) sign and notarize it: scripts/sign.ts.
 //
 // Then it tries the package in a temp home with no Node on the PATH,
 // through a symlink to bin/omg as the installer makes, and deletes the temp folder.
+import { OPENSTAGE_CLOUD } from "./openstage-cloud.ts";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
@@ -120,13 +121,13 @@ const piFrom = realpathSync(path.join(repo, "packages/engine/node_modules/@earen
 const piTo = path.join(engine, "node_modules/@earendil-works/pi-coding-agent");
 for (const part of ["package.json", "README.md", "dist/bundle", "dist/modes/interactive/theme"]) cpSync(path.join(piFrom, part), path.join(piTo, part), { recursive: true, dereference: true });
 for (const library of ["@silvia-odwyer/photon-node", "jiti"]) cpSync(realpathSync(path.join(piFrom, "../..", library)), path.join(engine, "node_modules", library), { recursive: true, dereference: true });
-cpSync(path.join(repo, "skills/tibum"), path.join(engine, "skills/tibum"), { recursive: true });
+cpSync(path.join(repo, "skills"), path.join(engine, "skills"), { recursive: true });
 
-// Public values (the old app's builds take them from CI variables too), kept out of the repository.
-const defaults = Object.fromEntries(
+// Public values: OpenStage's own cloud (scripts/openstage-cloud.ts) unless CI variables name another.
+const defaults: Record<string, string> = Object.fromEntries(
   Object.entries({ "auth.url": "OMG_DEFAULT_AUTH_URL", "auth.key": "OMG_DEFAULT_AUTH_KEY", "cloud.url": "OMG_DEFAULT_CLOUD_URL", "games.url": "OMG_DEFAULT_GAMES_URL" })
-    .filter(([, variable]) => process.env[variable])
-    .map(([key, variable]) => [key, process.env[variable]!]),
+    .map(([key, variable]) => [key, process.env[variable] || (OPENSTAGE_CLOUD as Record<string, string>)[key]])
+    .filter(([, value]) => value),
 );
 writeFileSync(path.join(root, "lib/omg/VERSION"), `${version}\n`);
 writeFileSync(path.join(engine, "defaults.json"), `${JSON.stringify(defaults, null, 2)}\n`);
@@ -152,7 +153,7 @@ if (mac) {
   try {
     run("ditto", [app, path.join(staging, "Tibum.app")]);
     symlinkSync("/Applications", path.join(staging, "Applications"));
-    run("hdiutil", ["create", "-ov", "-format", "UDZO", "-volname", "Tibum", "-srcfolder", staging, `${base}.dmg`]);
+    run("hdiutil", ["create", "-ov", "-format", "UDZO", "-volname", "OpenStage", "-srcfolder", staging, `${base}.dmg`]);
     for (const line of signMac(`${base}.dmg`)) step(`  ${line}`);
   } finally {
     rmSync(staging, { recursive: true, force: true });
@@ -218,8 +219,8 @@ function desktop() {
   const plist = {
     CFBundleExecutable: "tibum-desktop",
     CFBundleIdentifier: "app.tibum.desktop",
-    CFBundleName: "Tibum",
-    CFBundleDisplayName: "Tibum",
+    CFBundleName: "OpenStage",
+    CFBundleDisplayName: "OpenStage",
     CFBundleIconFile: "icon",
     CFBundlePackageType: "APPL",
     CFBundleShortVersionString: shortVersion,
@@ -284,6 +285,7 @@ async function smoke() {
     // What Windows programs expect to find; Playwright's browsers are under LOCALAPPDATA.
     ...(windows ? { SystemRoot: system, TEMP: os.tmpdir(), TMP: os.tmpdir(), USERPROFILE: home, APPDATA: path.join(home, "AppData", "Roaming"), LOCALAPPDATA: process.env.LOCALAPPDATA } : {}),
     OMG_HOME: path.join(home, ".tibum"),
+    OMG_VISION_SOURCE: "off",
     OMG_KEYCHAIN: "file",
     OMG_LAN_ADDRESS: "127.0.0.1",
     OMG_NO_BROWSER: "1",
@@ -323,7 +325,7 @@ async function smoke() {
     const said = omg(["chat", "send", "--agent", "pi", "edit the notes"], path.join(temp, "games/smoke"));
     if (!said.includes("Wrote it.") || !existsSync(path.join(temp, "games/smoke/notes.txt"))) throw new Error(`Pi didn't edit the notes:\n${said}`);
     const commands = omg(["chat", "commands", "--agent", "pi"], path.join(temp, "games/smoke"));
-    if (!commands.includes("/skill:tibum")) throw new Error(`Pi hasn't Tibum's Skill:\n${commands}`);
+    if (!commands.includes("/skill:tibum")) throw new Error(`Pi hasn't OpenStage's Skill:\n${commands}`);
     const chunks = path.join(packagedEngine, "node_modules/@earendil-works/pi-coding-agent/dist/bundle/chunks/x.js");
     run(packagedNode, ["--input-type=module", "-e", `import { createRequire } from "node:module"; import { pathToFileURL } from "node:url"; await import(pathToFileURL(createRequire(${JSON.stringify(chunks)}).resolve("@silvia-odwyer/photon-node")).href);`]);
     step("  Pi: ok");

@@ -167,7 +167,7 @@ describe("installing", () => {
     expect((await client().run("plugin_list", {})).text).toContain("problem: Plugin broken couldn't load: nope");
   });
 
-  test("categories keep the words Tibum knows and must be a list", async () => {
+  test("categories keep the words OpenStage knows and must be a list", async () => {
     await start();
     writePlugin(path.join(home, "sorted"), { ...manifest, name: "sorted", categories: ["art", "someday-new"] });
     await client().run("plugin_add", { source: path.join(home, "sorted") }, { yes: true });
@@ -200,7 +200,7 @@ describe("installing", () => {
     await client().run("plugin_add", { source: path.join(home, "pictured") }, { yes: true });
     const listed = (await client().run("plugin_list", { all: true })).data as { plugins: { name: string; icon?: string; builtIn?: true }[] };
     expect(listed.plugins.find((plugin) => plugin.name === "pictured")?.icon).toBe(`data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString("base64")}`);
-    // The plugins that come with Tibum have Tibum's icons.
+    // The plugins that come with OpenStage have OpenStage's icons.
     expect(listed.plugins.find((plugin) => plugin.name === "fal")?.icon).toMatch(/^data:image\/svg\+xml;base64,/);
     expect(listed.plugins.filter((plugin) => plugin.builtIn).every((plugin) => plugin.icon?.startsWith("data:image/"))).toBe(true);
     writePlugin(path.join(home, "unpictured"), { ...manifest, name: "unpictured", icon: "../icon.svg" });
@@ -442,15 +442,15 @@ describe("updating", () => {
     await client().run("plugin_config", { plugin: "demo", key: "apiKey", value: "sk-test" });
     expect((await client().run("demo_ask", { url: `${origin}/data` }, { yes: true })).text).toBe("200 key ok");
     // Up to date: nothing to say yes to.
-    expect((await client().run("plugin_update", {})).text).toBe("demo 0.1.0 is the newest that comes with this Tibum.");
+    expect((await client().run("plugin_update", {})).text).toBe("demo 0.1.0 is the newest that comes with this OpenStage.");
 
     // A newer Next brings demo 0.2.0, which sends its key to one more host, has one more key and calls an entry.
     writePlugin(path.join(shipped, "demo"), { ...manifest, version: "0.2.0", uses: ["project_files"], secrets: { apiKey: { about: "The demo key", hosts: ["127.0.0.1", "example.test"] }, region: { about: "Where it runs", hosts: ["example.test"] } } });
-    expect((await client().run("plugin_list", {})).text).toContain("  0.2.0 comes with this Tibum: omg plugin update demo");
+    expect((await client().run("plugin_list", {})).text).toContain("  0.2.0 comes with this OpenStage: omg plugin update demo");
     expect((await client().run("plugin_list", {})).data).toMatchObject({ plugins: [{ name: "demo", version: "0.1.0", update: "0.2.0" }] });
     const preview = (await client().run("plugin_update", {}).catch((cause: unknown) => cause)) as ConfirmRequired;
     expect(preview).toBeInstanceOf(ConfirmRequired);
-    expect(preview.confirm.text).toBe("Update demo 0.1.0 → 0.2.0, which comes with Tibum: A plugin for tests\nNew keys: region (Where it runs; sent only to example.test)\napiKey is now also sent to example.test\nNow calls: omg project files\nIts keys and settings stay.");
+    expect(preview.confirm.text).toBe("Update demo 0.1.0 → 0.2.0, which comes with OpenStage: A plugin for tests\nNew keys: region (Where it runs; sent only to example.test)\napiKey is now also sent to example.test\nNow calls: omg project files\nIts keys and settings stay.");
     expect(preview.confirm.data).toEqual({ updates: [{ name: "demo", from: "0.1.0", to: "0.2.0", source: "demo", secrets: ["region"], keyHosts: { apiKey: ["example.test"] }, programs: [], uses: ["project_files"] }] });
     const updated = await client().run("plugin_update", { name: "demo" }, { yes: true });
     expect(updated.text).toContain("Updated demo 0.1.0 → 0.2.0: 7 entries");
@@ -468,7 +468,7 @@ describe("updating", () => {
     await start();
     await client().run("plugin_add", { source: "maker/demo@v1" }, { yes: true });
     // Without a name only what comes with Next is looked at, so GitHub isn't asked.
-    expect((await client().run("plugin_update", {})).text).toBe("None of the installed plugins comes with Tibum; name one to update it from GitHub (omg plugin update <name>).");
+    expect((await client().run("plugin_update", {})).text).toBe("None of the installed plugins comes with OpenStage; name one to update it from GitHub (omg plugin update <name>).");
     expect((await client().run("plugin_update", { name: "demo" })).text).toBe("demo 0.1.0 is the newest release of maker/demo.");
     writePlugin(source, { ...manifest, version: "0.3.0" });
     execFileSync(TAR, ["-czf", path.join(home, "demo.tar.gz"), "-C", home, "source"]);
@@ -897,7 +897,7 @@ describe("working on a plugin", () => {
     const skill = readFileSync(path.join(root, ".agents", "skills", "tibum-plugin", "SKILL.md"), "utf8");
     expect(skill).toContain("name: tibum-plugin");
     expect(skill).toContain('"name": "palette"');
-    // Every component it names is one Tibum's page components have.
+    // Every component it names is one OpenStage's page components have.
     const elements = JSON.parse(readFileSync(path.join(import.meta.dirname, "../sdk/plugin-ui/ui/1/custom-elements.json"), "utf8"));
     const declarations = elements.modules.flatMap((module: { declarations?: { tagName?: string; events?: { name: string }[]; cssProperties?: { name: string }[] }[] }) => module.declarations ?? []);
     const known = new Set([
@@ -1144,14 +1144,14 @@ describe("the plugin index", () => {
     await index.close();
   });
 
-  test("one that came with Tibum and is now Tibum's in the index updates from there, keeping its keys; its name finds it before a folder", async () => {
+  test("one that came with OpenStage and is now OpenStage's in the index updates from there, keeping its keys; its name finds it before a folder", async () => {
     const shipped = path.join(home, "shipped");
     process.env.OMG_PLUGINS_DIR = shipped;
     writePlugin(path.join(shipped, "sprites"), { ...manifest, name: "sprites", version: "1.0.0" });
     await start();
     await client().run("plugin_add", { source: "sprites" }, { yes: true });
     await client().run("plugin_config", { plugin: "sprites", key: "apiKey", value: "sk-test" });
-    // A later Tibum leaves it out (plugins/market.json names it); the index has tibum/sprites 2.0.0.
+    // A later OpenStage leaves it out (plugins/market.json names it); the index has tibum/sprites 2.0.0.
     writeFileSync(path.join(shipped, "market.json"), JSON.stringify(["sprites"]));
     await client().run("plugin_market", { refresh: true });
     expect((await client().run("plugin_list", {})).text).toContain("  2.0.0 is in the plugin index: omg plugin update sprites");
@@ -1197,8 +1197,8 @@ describe("the plugin index", () => {
     expect(JSON.parse(readFileSync(path.join(home, "plugins.json"), "utf8")).plugins.tint).toMatchObject({ source: "market:ada/tint", version: "0.2.0" });
   });
 
-  test("an installed Tibum lists and installs only plugins made for it or older; from source, any", async () => {
-    // A package of Tibum 0.1.0 (lib/omg/VERSION, as installed); it doesn't look for updates here.
+  test("an installed OpenStage lists and installs only plugins made for it or older; from source, any", async () => {
+    // A package of OpenStage 0.1.0 (lib/omg/VERSION, as installed); it doesn't look for updates here.
     const installed = path.join(home, "package");
     mkdirSync(path.join(installed, "lib", "omg"), { recursive: true });
     writeFileSync(path.join(installed, "lib", "omg", "VERSION"), "0.1.0\n");
@@ -1208,18 +1208,18 @@ describe("the plugin index", () => {
       engine = await startEngine({ home, installRoot: root, modules: [projectModule(), pluginsModule()] });
     };
     try {
-      // ada/tint 0.3.0 needs Tibum 0.2.0: Discover keeps offering 0.1.0, and an update doesn't come up.
-      index.add("ada/tint", "0.3.0", "Tints sprites with what Tibum 0.2.0 brings", { minAppVersion: "0.2.0" }, "ada/tint-plugin");
+      // ada/tint 0.3.0 needs OpenStage 0.2.0: Discover keeps offering 0.1.0, and an update doesn't come up.
+      index.add("ada/tint", "0.3.0", "Tints sprites with what OpenStage 0.2.0 brings", { minAppVersion: "0.2.0" }, "ada/tint-plugin");
       await startAt(installed);
       expect((await client().run("plugin_market", {})).data).toMatchObject({ plugins: [{ id: "ada/tint", version: "0.1.0" }, { id: "bob/openai" }, { id: "tibum/sprites" }] });
-      // A folder made for a newer Tibum doesn't install, and says how to move on.
+      // A folder made for a newer OpenStage doesn't install, and says how to move on.
       const newer = path.join(home, "newer");
       writePlugin(newer, { ...manifest, minAppVersion: "0.2.0" });
-      await expect(client().run("plugin_add", { source: newer }, { yes: true })).rejects.toMatchObject({ body: { code: "conflict", message: "demo needs Tibum 0.2.0 or newer; this is 0.1.0. Update Tibum first.", next: "omg update" } });
+      await expect(client().run("plugin_add", { source: newer }, { yes: true })).rejects.toMatchObject({ body: { code: "conflict", message: "demo needs OpenStage 0.2.0 or newer; this is 0.1.0. Update OpenStage first.", next: "omg update" } });
       writePlugin(path.join(home, "odd"), { ...manifest, minAppVersion: "soon" });
-      await expect(client().run("plugin_add", { source: path.join(home, "odd") }, { yes: true })).rejects.toMatchObject({ body: { message: expect.stringContaining('"minAppVersion" must be a Tibum version, such as "0.1.0"') } });
+      await expect(client().run("plugin_add", { source: path.join(home, "odd") }, { yes: true })).rejects.toMatchObject({ body: { message: expect.stringContaining('"minAppVersion" must be an OpenStage version, such as "0.1.0"') } });
 
-      // Linked with omg plugin dev, it goes off as soon as a save asks for a newer Tibum.
+      // Linked with omg plugin dev, it goes off as soon as a save asks for a newer OpenStage.
       const linked = path.join(home, "linked");
       writePlugin(linked, { ...manifest, minAppVersion: "0.1.0" });
       await client().run("plugin_dev", { folder: linked }, { yes: true });
@@ -1235,10 +1235,10 @@ describe("the plugin index", () => {
       await client().run("plugin_add", { source: newer }, { yes: true });
       expect((await client().run("demo_echo", { text: "hi" })).text).toContain("hi");
 
-      // Back on 0.1.0 (an older Tibum opened the same data): the plugin stays, its entries are off and it says why.
+      // Back on 0.1.0 (an older OpenStage opened the same data): the plugin stays, its entries are off and it says why.
       await startAt(installed);
       expect(engine!.catalog.get("demo_echo")).toBeUndefined();
-      expect((await client().run("plugin_list", {})).text).toContain("demo needs Tibum 0.2.0 or newer; this is 0.1.0, so its entries are off");
+      expect((await client().run("plugin_list", {})).text).toContain("demo needs OpenStage 0.2.0 or newer; this is 0.1.0, so its entries are off");
     } finally {
       delete process.env.OMG_NO_UPDATE_CHECK;
     }
@@ -1858,7 +1858,7 @@ describe("the Douyin mini game plugin", () => {
   const calls = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []);
   const message = (text: string | RegExp) => ({ body: { message: typeof text === "string" ? text : expect.stringMatching(text) } });
   beforeEach(() => {
-    // Where npm installs it, run with Tibum's Node, as the plugin runs it.
+    // Where npm installs it, run with OpenStage's Node, as the plugin runs it.
     const tmg = path.join(home, "npm/lib/node_modules/tt-minigame-ide-cli/bin/tmg.js");
     mkdirSync(path.dirname(tmg), { recursive: true });
     cpSync(path.resolve("test/fixtures/fake-tmg.mjs"), tmg);
@@ -1928,7 +1928,7 @@ describe("the Bilibili mini game plugin", () => {
   const calls = () => lines().filter((line) => !line.startsWith("PATH ") && line !== "end");
   const message = (text: string | RegExp) => ({ body: { message: typeof text === "string" ? text : expect.stringMatching(text) } });
   beforeEach(() => {
-    // Where npm installs it, run with Tibum's Node, as the plugin runs it.
+    // Where npm installs it, run with OpenStage's Node, as the plugin runs it.
     const bili = path.join(home, "npm/lib/node_modules/bili-sgame-cli/index.js");
     mkdirSync(path.dirname(bili), { recursive: true });
     cpSync(path.resolve("test/fixtures/fake-bili.mjs"), bili);
@@ -1961,7 +1961,7 @@ describe("the Bilibili mini game plugin", () => {
     const uploaded = await client(project).run("bilibili_minigame_upload", { uid: "42", folder: "minigame", description: "Faster pipes", playable: true }, { yes: true });
     expect(uploaded.text).toBe("Uploaded 1.0.4 for appId biligame0123. Test it on your phone: https://miniapp.bilibili.com/playable/predev-biligame0123?_biliFrom=testdev&pkgVersion=1.0.4");
     expect(calls().at(-1)).toBe(`${realpathSync(path.join(project, "minigame"))}: upload 42 Faster pipes --playable 1`);
-    // Its build runs npm and node: npm's folder beside the global install, then Tibum's Node.
+    // Its build runs npm and node: npm's folder beside the global install, then OpenStage's Node.
     if (process.platform !== "win32") expect(lines().find((line) => line.startsWith("PATH "))).toMatch(new RegExp(`^PATH ${home}/npm/bin:${path.dirname(process.execPath)}:/opt/homebrew/bin:`));
 
     // It echoes the description: that's never taken for its own lines.

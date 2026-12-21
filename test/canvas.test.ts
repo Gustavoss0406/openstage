@@ -1,4 +1,4 @@
-// The canvas (M6 task 8, M8 task 5): `canvas_board` reads Tibum's canvas files as the app writes them,
+// The canvas (M6 task 8, M8 task 5): `canvas_board` reads OpenStage's canvas files as the app writes them,
 // `canvas.changed` follows them, whoever writes, and `canvas edit` and `canvas read` work on them as the app does.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -237,7 +237,7 @@ test("tables: made from columns and rows, changed whole or in part, imported fro
   expect(broken.issues).toContain(`.tibum/canvas/tables/${tableId}.json isn't a table this version knows.`);
 });
 
-test("no canvas yet, an unknown board, files from a newer Tibum and files it can't read", async () => {
+test("no canvas yet, an unknown board, files from a newer OpenStage and files it can't read", async () => {
   const empty = await board();
   expect(empty.data).toEqual({ boards: [], assets: {}, runs: {}, versions: {}, documents: {}, tables: {}, files: {}, issues: [] });
   expect(empty.text).toContain("This project has no canvas yet.");
@@ -253,7 +253,7 @@ test("no canvas yet, an unknown board, files from a newer Tibum and files it can
   expect(odd.data.board?.nodes.map((node) => node.id)).toEqual(["ship"]);
   expect(odd.data.assets).toEqual({});
   expect(odd.data.issues).toEqual([
-    `.tibum/canvas/boards/${BOARD}.json is version 3, from a newer Tibum; some of it may be missing here.`,
+    `.tibum/canvas/boards/${BOARD}.json is version 3, from a newer OpenStage; some of it may be missing here.`,
     ".tibum/assets.json can't be read (not valid JSON); fix or remove it first.",
   ]);
 
@@ -291,7 +291,7 @@ test("canvas.changed follows the files after a read, whoever writes them", async
   await until(2);
   expect(events[1]).toEqual({ project });
 
-  // Files that aren't the canvas's say nothing, nor Tibum's temporary files before they're renamed.
+  // Files that aren't the canvas's say nothing, nor OpenStage's temporary files before they're renamed.
   write("index.html", "<p>hi</p>");
   write(`.tibum/canvas/boards/${BOARD}.json.0b1c.tmp`, "{}");
   write(".tibum/chats/x.jsonl", "{}\n");

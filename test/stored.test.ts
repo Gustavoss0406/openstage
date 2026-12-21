@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(home, { recursive: true, force: true, maxRetries: 20 }));
 
-const LEFT = /from another version of Tibum or damaged, so it was left as it is/;
+const LEFT = /from another version of OpenStage or damaged, so it was left as it is/;
 const hooks = { due() {}, changed() {}, activity() {}, log() {} };
 
 /** Each store: its file, and a change that must not write over it (it throws, or writes nothing). */

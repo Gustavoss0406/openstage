@@ -35,16 +35,19 @@ afterEach(async () => {
 });
 
 describe("what shares", () => {
-  test("a static game shares its folder, without tools, history, Tibum's files or symlinks", async () => {
-    for (const file of ["index.html", "game.js", "assets/ship.png", "levels/AGENTS.md"]) write(file, "x");
+  test("a static game shares its folder and the media its code names, without tools, history, OpenStage's files, unused media or symlinks", async () => {
+    for (const file of ["index.html", "assets/ship.png", "levels/AGENTS.md"]) write(file, "x");
+    // A model from the libraries the game loads from .tibum/media goes with it; a draft it doesn't name stays.
+    write("game.js", "loader.load('.tibum/media/library/hero.glb')");
+    write(".tibum/media/library/hero.glb", "glb");
     for (const file of ["tibum.json", "AGENTS.md", "CLAUDE.md", "README.md", "DESIGN.md", "docs/design.md", "notes/gdd.md", ".tibum/media/generated/boss.png", ".tibum/playtests/a/1.png", ".git/HEAD", ".env", "node_modules/lib/index.js", "assets/.DS_Store"]) write(file, "x");
     write("tibum.json", JSON.stringify({ design: "notes/gdd.md" }));
     writeFileSync(path.join(home, "secret.txt"), "secret");
     linkIfAllowed(path.join(home, "secret.txt"), path.join(game, "leak.txt"));
     const contents = await gameContents(game);
     expect(contents.source).toBe("files");
-    expect(contents.files.map((file) => file.path)).toEqual(["assets/ship.png", "game.js", "index.html", "levels/AGENTS.md"]);
-    expect(contents.bytes).toBe(4);
+    expect(contents.files.map((file) => file.path)).toEqual([".tibum/media/library/hero.glb", "assets/ship.png", "game.js", "index.html", "levels/AGENTS.md"]);
+    expect(contents.bytes).toBe(3 + 44 + 3);
   });
 
   test("excludes tibum.json, docs/, node_modules, and design document case-insensitively", async () => {
@@ -169,17 +172,17 @@ describe("omg share publish", () => {
     write("assets/ship.png", "x");
     const preview = await client(path.join(game, "assets")).run("share", {}).catch((cause: unknown) => cause);
     expect(preview).toBeInstanceOf(ConfirmRequired);
-    expect((preview as ConfirmRequired).confirm.text).toMatch(/^Shares "game" as Pat Example in Tibum's community: anyone can find it and play it\.\nNo cover: choose a picture in the project's assets, or playtest once \(omg play\)\.\n3 files, [\d.]+ KB, from the game's folder:\n {2}assets\/ship\.png {2}1 B\n {2}game\.js {10}[\d.]+ KB\n {2}index\.html {7}[\d.]+ (KB|B)$/);
+    expect((preview as ConfirmRequired).confirm.text).toMatch(/^Shares "game" as Pat Example in OpenStage's community: anyone can find it and play it\.\nNo cover: choose a picture in the project's assets, or playtest once \(omg play\)\.\nRemixes: off\. People can play it, not take its files\.\n6 files, [\d.]+ KB, from the game's folder:\n {2}assets\/field\.png {2}[\d.]+ B\n {2}assets\/hero\.png {3}[\d.]+ B\n {2}assets\/ship\.png {3}1 B\n {2}assets\/tiles\.png {2}[\d.]+ B\n {2}game\.js {11}[\d.]+ KB\n {2}index\.html {8}[\d.]+ (KB|B)$/);
     expect(cloud.seen).toEqual([]);
 
     const shared = await client().run("share", {}, { yes: true });
-    expect(shared.text).toBe(`Shared "game" in Tibum's community: https://tibum.example/g/game-1`);
+    expect(shared.text).toBe(`Shared "game" in OpenStage's community: https://tibum.example/g/game-1`);
     expect(shared.links).toEqual(["https://tibum.example/g/game-1"]);
-    // As Tibum's Publish: the first upload is listed; there are no unlisted shares.
+    // As OpenStage's Publish: the first upload is listed; there are no unlisted shares.
     expect(cloud.seen.map((request) => `${request.method} ${request.path}`)).toEqual(["POST /v1/games", "POST /v1/games/game-1/deployments", "PUT /v1/games/game-1/listing"]);
     expect(cloud.games.get("game-1")!.listed).toBe(true);
     expect(cloud.seen[1]!.idempotencyKey).toMatch(/^deploy-game-1-[0-9a-f]{64}$/);
-    expect(zipNames(cloud.games.get("game-1")!.deployments[0]!)).toEqual(["assets/ship.png", "game.js", "index.html"]);
+    expect(zipNames(cloud.games.get("game-1")!.deployments[0]!)).toEqual(["assets/field.png", "assets/hero.png", "assets/ship.png", "assets/tiles.png", "game.js", "index.html"]);
     expect(JSON.parse(readFileSync(path.join(game, ".tibum", "share.json"), "utf8"))).toMatchObject({ gameId: "game-1", publisherId: "user-1", url: "https://tibum.example/g/game-1" });
     expect(JSON.stringify(shared)).not.toContain("access-1");
 
@@ -197,7 +200,7 @@ describe("omg share publish", () => {
     await expect(client().run("share", {})).rejects.toMatchObject({ confirm: { text: expect.stringMatching(/^Shares a new version of "game" as Pat Example, at https:\/\/tibum\.example\/g\/game-1\./) } });
     // Taken out of the community on the website, it goes back with the new version.
     cloud.games.get("game-1")!.listed = false;
-    expect((await client().run("share", {}, { yes: true })).text).toBe(`Shared a new version of "game" in Tibum's community: https://tibum.example/g/game-1`);
+    expect((await client().run("share", {}, { yes: true })).text).toBe(`Shared a new version of "game" in OpenStage's community: https://tibum.example/g/game-1`);
     expect(cloud.games.get("game-1")!.listed).toBe(true);
     expect(cloud.games.size).toBe(1);
     expect(zipNames(cloud.games.get("game-1")!.deployments[1]!)).toContain("assets/meteor.png");
@@ -206,7 +209,7 @@ describe("omg share publish", () => {
   test("a share takes a title and description, keeps them, and changes its page's name", async () => {
     await client(home).run("project_new", { folder: "game" });
     const first = await client().run("share", { title: "  Meteor Run ", description: "Dodge the rocks." }, { yes: true });
-    expect(first.text).toBe(`Shared "Meteor Run" in Tibum's community: https://tibum.example/g/game-1`);
+    expect(first.text).toBe(`Shared "Meteor Run" in OpenStage's community: https://tibum.example/g/game-1`);
     expect(cloud.games.get("game-1")).toMatchObject({ title: "Meteor Run", description: "Dodge the rocks." });
     // The dialog's fields start from what was shared.
     const preview = (await client().run("share", {}).catch((cause: ConfirmRequired) => cause)) as ConfirmRequired;
@@ -228,12 +231,11 @@ describe("omg share publish", () => {
     const renamed = await client().run("share_name", { name: "meteor-run" }, { yes: true });
     expect(renamed.text).toBe('"Meteor Run 2" is now at https://tibum.example/g/meteor-run');
     expect(JSON.parse(readFileSync(path.join(game, ".tibum", "share.json"), "utf8"))).toMatchObject({ name: "meteor-run", url: "https://tibum.example/g/meteor-run" });
-    expect((await client().run("share", {}, { yes: true })).text).toBe(`Shared a new version of "Meteor Run 2" in Tibum's community: https://tibum.example/g/meteor-run`);
+    expect((await client().run("share", {}, { yes: true })).text).toBe(`Shared a new version of "Meteor Run 2" in OpenStage's community: https://tibum.example/g/meteor-run`);
   });
 
   test("the cover goes where the cloud looks for it, drawn as WebP", async () => {
     await client(home).run("project_new", { folder: "game" });
-    mkdirSync(path.join(game, "assets"));
     await writePicture(path.join(game, "assets/cover.png"), { width: 2000, height: 1000, data: new Uint8Array(2000 * 1000 * 4).fill(200) });
     write("tibum.json", JSON.stringify({ type: "general", cover: "assets/cover.png" }));
     await expect(client().run("share", {})).rejects.toMatchObject({ confirm: { text: expect.stringContaining("\nCover: assets/cover.png\n"), data: { cover: "assets/cover.png" } } });
@@ -260,10 +262,10 @@ describe("omg share publish", () => {
     write("build.js", `const fs = require("fs"); fs.mkdirSync("dist", { recursive: true }); fs.writeFileSync("dist/index.html", "<title>Built Game</title>");`);
     write("tibum.json", "{}");
     await expect(client().run("share", {})).rejects.toMatchObject({ confirm: { text: expect.stringContaining("The game hasn't been built yet. Sharing runs `npm run build` first") } });
-    expect((await client().run("share", {}, { yes: true })).text).toContain(`Shared "game" in Tibum's community: https://tibum.example/g/game-1`);
+    expect((await client().run("share", {}, { yes: true })).text).toContain(`Shared "game" in OpenStage's community: https://tibum.example/g/game-1`);
     expect(zipNames(cloud.games.get("game-1")!.deployments[0]!)).toEqual(["index.html"]);
     cloud.games.clear();
-    expect((await client().run("share", {}, { yes: true })).text).toContain(`Shared "game" in Tibum's community: https://tibum.example/g/game-2`);
+    expect((await client().run("share", {}, { yes: true })).text).toContain(`Shared "game" in OpenStage's community: https://tibum.example/g/game-2`);
     expect(cloud.seen.filter((request) => request.method === "POST" && request.path === "/v1/games")).toHaveLength(2);
   });
 
@@ -309,10 +311,10 @@ describe("omg share publish", () => {
     await client().run("multiplayer_setup", { rules: "gomoku" });
     const local = readFileSync(path.join(game, "manifest.json"), "utf8");
     // Without a game service for this cloud, nothing goes up.
-    await expect(client().run("share", {}, { yes: true })).rejects.toMatchObject({ body: { code: "unavailable", message: expect.stringContaining("needs Tibum's game service") } });
+    await expect(client().run("share", {}, { yes: true })).rejects.toMatchObject({ body: { code: "unavailable", message: expect.stringContaining("needs OpenStage's game service") } });
     process.env.OMG_GAMES_URL = "https://games.example.test";
     try {
-      await expect(client().run("share", {})).rejects.toMatchObject({ confirm: { text: expect.stringContaining("Rooms for up to 2 players go online with it, on Tibum's game service.") } });
+      await expect(client().run("share", {})).rejects.toMatchObject({ confirm: { text: expect.stringContaining("Rooms for up to 2 players go online with it, on OpenStage's game service.") } });
       await client().run("share", {}, { yes: true });
       expect(registered).toEqual([{ path: "/v1/games/game-2/deployments", auth: "Bearer access-1", body: { mode: "turn-based", adapterId: "gomoku", maxClients: 2, roomPolicy: "invite-or-public", reconnectSeconds: 120 } }]);
       const zip = path.join(home, "rooms.zip");
@@ -321,14 +323,14 @@ describe("omg share publish", () => {
       expect(readFileSync(path.join(game, "manifest.json"), "utf8")).toBe(local);
       // A refusal stops the share and says why; the version isn't uploaded.
       refuse = true;
-      await expect(client().run("share", {}, { yes: true })).rejects.toMatchObject({ body: { message: "Tibum's game service refused the game's rooms: This game isn't yours." } });
+      await expect(client().run("share", {}, { yes: true })).rejects.toMatchObject({ body: { message: "OpenStage's game service refused the game's rooms: This game isn't yours." } });
       expect(cloud.games.get("game-2")!.deployments).toHaveLength(1);
     } finally {
       delete process.env.OMG_GAMES_URL;
     }
   });
 
-  test("the game service is Tibum's for Tibum's cloud, the setting otherwise, and only over HTTPS", () => {
+  test("the game service is OpenStage's for OpenStage's cloud, the setting otherwise, and only over HTTPS", () => {
     expect(gameService(undefined, "https://cloud.tibum.app/")).toBe("https://tibum.gg/");
     expect(gameService(undefined, "https://cloud.example.test")).toBeUndefined();
     expect(gameService("http://games.example.test", "https://cloud.tibum.app")).toBeUndefined();
@@ -439,7 +441,7 @@ describe("omg share publish", () => {
     write("index.html", "<title>Moon Hop</title>");
     write("tibum.json", "{}");
     await client().run("share", {}, { yes: true });
-    await expect(client().run("unshare", {})).rejects.toMatchObject({ confirm: { text: `Deletes "Moon Hop" from Tibum: https://tibum.example/g/game-1 stops working.` } });
+    await expect(client().run("unshare", {})).rejects.toMatchObject({ confirm: { text: `Deletes "Moon Hop" from OpenStage: https://tibum.example/g/game-1 stops working.` } });
     expect((await client().run("unshare", {}, { yes: true })).text).toBe(`Deleted "Moon Hop". https://tibum.example/g/game-1 no longer works.`);
     expect(cloud.games.size).toBe(0);
     expect(existsSync(path.join(game, ".tibum", "share.json"))).toBe(false);
@@ -461,7 +463,7 @@ describe("omg share publish", () => {
     });
     expect(listed.text).toBe(`game-1  Moon Hop  listed  https://tibum.example/g/game-1  game\ngame-9  Elsewhere  listed  https://tibum.example/g/game-9  (not from a project here)`);
 
-    await expect(client(home).run("unshare", { game: "game-9" })).rejects.toMatchObject({ confirm: { text: `Deletes "Elsewhere" from Tibum: https://tibum.example/g/game-9 stops working.` } });
+    await expect(client(home).run("unshare", { game: "game-9" })).rejects.toMatchObject({ confirm: { text: `Deletes "Elsewhere" from OpenStage: https://tibum.example/g/game-9 stops working.` } });
     await client(home).run("unshare", { game: "game-9" }, { yes: true });
     // The project's own game, from outside it: its folder forgets it too.
     expect((await client(home).run("unshare", { game: "game-1" }, { yes: true })).text).toBe(`Deleted "Moon Hop". https://tibum.example/g/game-1 no longer works.`);
@@ -492,7 +494,7 @@ describe("omg share publish", () => {
     cloud.others.push({ id: "game-42", title: "Slime Hop", author: "Sam", views: 1200, likes: 31, cover: Buffer.from("png") });
     const listed = await client().run("community", {});
     expect(listed.text).toBe("Moon Hop  by Pat Example  0 views, 0 likes  https://tibum.example/g/game-1\nSlime Hop  by Sam  1200 views, 31 likes  https://tibum.example/g/game-42");
-    expect((listed.data as { games: unknown[] }).games[1]).toEqual({ id: "game-42", title: "Slime Hop", author: "Sam", authorId: "author-0", url: "https://tibum.example/g/game-42", playUrl: `${cloud.url}/play/game-42/`, coverUrl: `${cloud.url}/covers/game-42.png`, views: 1200, likes: 31, comments: 0, publishedAt: expect.any(String), firstListedAt: expect.any(String), description: "Slime Hop, a game by Sam" });
+    expect((listed.data as { games: unknown[] }).games[1]).toEqual({ id: "game-42", title: "Slime Hop", author: "Sam", authorId: "author-0", url: "https://tibum.example/g/game-42", playUrl: `${cloud.url}/play/game-42/`, coverUrl: `${cloud.url}/covers/game-42.png`, views: 1200, likes: 31, comments: 0, publishedAt: expect.any(String), firstListedAt: expect.any(String), description: "Slime Hop, a game by Sam" , remixable: false, license: "all-rights-reserved", remixes: 0, remixStarts: 0 });
     expect(cloud.seen.at(-1)).toEqual({ method: "GET", path: "/v1/community/games", signedIn: true });
     expect(((await client().run("community", { limit: 1 })).data as { games: unknown[] }).games).toHaveLength(1);
     // Signed out, it still lists them, asking without a sign-in.
@@ -514,7 +516,7 @@ describe("omg share publish", () => {
     rmSync(path.join(home, "account.json"));
     await engine!.close();
     engine = await startEngine({ home, modules: [projectModule(), shareModule()] });
-    await expect(client().run("share", {})).rejects.toMatchObject({ body: { code: "auth_required", message: "Sharing needs you signed in to Tibum." } });
+    await expect(client().run("share", {})).rejects.toMatchObject({ body: { code: "auth_required", message: "Sharing needs you signed in to OpenStage." } });
     delete process.env.OMG_CLOUD_URL;
     await expect(client().run("share", {})).rejects.toMatchObject({ body: { code: "unavailable", next: "omg config set cloud.url <url>" } });
   });

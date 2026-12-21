@@ -19,7 +19,7 @@ const PROJECTS = 12;
 const TARGET_MS = 500;
 execFileSync("cargo", ["build", "-q", "--release", "--manifest-path", path.join(root, "crates/omg/Cargo.toml")], { stdio: "inherit" });
 const work = mkdtempSync(path.join(os.tmpdir(), "omg-h3-web-"));
-const env = { ...process.env, OMG_HOME: path.join(work, "home"), OMG_NODE: process.execPath, OMG_NO_BROWSER: "1" };
+const env = { ...process.env, OMG_HOME: path.join(work, "home"), OMG_VISION_SOURCE: "off", OMG_NODE: process.execPath, OMG_NO_BROWSER: "1" };
 mkdirSync(env.OMG_HOME, { recursive: true });
 writeFileSync(path.join(env.OMG_HOME, "ui.json"), `${JSON.stringify({ version: 1, values: { "omg.choicesMoved": "1", "omg.onboarding": "done" } })}\n`);
 const omg = (args: string[], cwd = work) => execFileSync(path.join(root, "crates/omg/target/release/omg"), args, { cwd, env, encoding: "utf8" }).trim();

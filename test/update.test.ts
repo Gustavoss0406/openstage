@@ -171,23 +171,23 @@ describe("applying an update", () => {
 
   test("Windows NSIS update arguments keep /D= last and unquoted and toggle post-update restart", () => {
     expect(setupName("0.2.0")).toBe("Tibum-0.2.0-win-x64-setup.exe");
-    const withRestart = setupUpdateArgs("C:\\Users\\demo\\AppData\\Local\\Tibum", { afterPid: 4242, restart: true });
+    const withRestart = setupUpdateArgs("C:\\Users\\demo\\AppData\\Local\\OpenStage", { afterPid: 4242, restart: true });
     expect(withRestart).toEqual([
       "/S",
       "/UPDATE",
       "/NS",
       "/AFTER=4242",
       "/OMG_RESTART",
-      "/D=C:\\Users\\demo\\AppData\\Local\\Tibum",
+      "/D=C:\\Users\\demo\\AppData\\Local\\OpenStage",
     ]);
     // NSIS GetOptions prefix-matches Tauri's built-in /R flag; never emit a /R* flag.
     expect(withRestart.some((arg) => arg.toUpperCase().startsWith("/R"))).toBe(false);
-    expect(setupUpdateArgs("C:\\Users\\demo\\AppData\\Local\\Tibum", { afterPid: 4242, restart: false })).toEqual([
+    expect(setupUpdateArgs("C:\\Users\\demo\\AppData\\Local\\OpenStage", { afterPid: 4242, restart: false })).toEqual([
       "/S",
       "/UPDATE",
       "/NS",
       "/AFTER=4242",
-      "/D=C:\\Users\\demo\\AppData\\Local\\Tibum",
+      "/D=C:\\Users\\demo\\AppData\\Local\\OpenStage",
     ]);
   });
 
@@ -261,9 +261,9 @@ describe("omg update", () => {
     const started = Date.now();
     const updating = client.run("update", {});
     await new Promise((resolve) => setTimeout(resolve, 300));
-    await expect(client.run("update", {})).rejects.toMatchObject({ body: { code: "conflict", message: "Tibum is already being updated." } });
+    await expect(client.run("update", {})).rejects.toMatchObject({ body: { code: "conflict", message: "OpenStage is already being updated." } });
     expect((await updating).text).toBe("Updated omg 0.1.0 → 0.2.0. The engine starts again with it.");
-    await expect(client.run("status", {})).rejects.toMatchObject({ body: { code: "unavailable", message: "Tibum is updating to 0.2.0 and starts again in a moment." } });
+    await expect(client.run("status", {})).rejects.toMatchObject({ body: { code: "unavailable", message: "OpenStage is updating to 0.2.0 and starts again in a moment." } });
     expect(seen).toContainEqual({});
     expect(Date.now() - started).toBeGreaterThan(1000);
     expect(await client.job((slow as { job: { id: string } }).job.id)).toMatchObject({ result: { text: "Done after 1500 ms" } });

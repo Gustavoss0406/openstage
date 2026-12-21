@@ -159,7 +159,7 @@ describe("with plugins", () => {
 
       expect((await client().run("provider_remove", { provider: "pixel-place" })).text).toBe("Removed Pixel Place with its key");
       expect((await client().run("models", { media: "image" })).text).not.toContain("pixel-place");
-      await expect(client().run("provider_remove", { provider: "openai" })).rejects.toMatchObject({ body: { code: "not_found", message: expect.stringContaining("comes with Tibum") } });
+      await expect(client().run("provider_remove", { provider: "openai" })).rejects.toMatchObject({ body: { code: "not_found", message: expect.stringContaining("comes with OpenStage") } });
     } finally {
       await service.close();
     }
@@ -456,7 +456,7 @@ describe("Codex Image", () => {
       await engine!.close();
       engine = await startEngine({ home, modules: [projectModule(), generateModule({})] });
       await expect(client().run("gen_image", { prompt: "a ship" })).rejects.toMatchObject({
-        body: { message: "Nothing here makes images yet. Sign in to Tibum (`omg account login`) for its models, connect an image provider in Settings → Providers (`omg provider key <provider> <key>`), or install Codex (`npm install -g @openai/codex`) to draw with your Codex sign-in.", next: "omg account login" },
+        body: { message: "Nothing here makes images yet. Sign in to OpenStage (`omg account login`) for its models, connect an image provider in Settings → Providers (`omg provider key <provider> <key>`), or install Codex (`npm install -g @openai/codex`) to draw with your Codex sign-in.", next: "omg account login" },
       });
     } finally {
       delete process.env.OMG_CODEX;

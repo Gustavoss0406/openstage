@@ -538,7 +538,7 @@ describe("chats", () => {
     expect(((await client.run("project_files", {})).data as { files: { path: string }[] }).files.map((file) => file.path)).toContain("debug.log");
     expect((await send("write mixed/drop.txt noisy")).items.some((item) => item.kind === "changes")).toBe(false);
 
-    // Negated paths, tracked files matching .gitignore, and Tibum's own canvas files stay checkpointed.
+    // Negated paths, tracked files matching .gitignore, and OpenStage's own canvas files stay checkpointed.
     expect((await send("write mixed/keep.txt kept")).items.at(-1)).toMatchObject({ kind: "changes", files: [{ path: "mixed/keep.txt", change: "added" }] });
     expect((await send("write tracked.log after")).items.at(-1)).toMatchObject({ kind: "changes", files: [{ path: "tracked.log", change: "modified" }] });
     expect((await send("write .tibum/canvas/boards/b1.json {}")).items.at(-1)).toMatchObject({ kind: "changes", files: [{ path: ".tibum/canvas/boards/b1.json", change: "added" }] });
@@ -693,7 +693,7 @@ describe("chats", () => {
     expect(afterNetErr.items.findLast((item) => item.kind === "note")).toMatchObject({ text: "Connection reset by peer (502).", about: "error" });
     expect(afterNetErr.later.some((item) => item.afterLimit)).toBe(false);
 
-    // On a Tibum relay model, an agent's own exhausted subscription window never classifies turns as `about: "limit"` or schedules autoContinue.
+    // On an OpenStage relay model, an agent's own exhausted subscription window never classifies turns as `about: "limit"` or schedules autoContinue.
     await client.run("chat_send", { text: "exhausted", model: "tibum/claude-sonnet" }).catch(() => undefined);
     const afterOwnErr = await shown();
     expect(afterOwnErr.items.findLast((item) => item.kind === "note")).toMatchObject({ text: "You've hit your usage limit.", about: "error" });
@@ -777,7 +777,7 @@ describe("chats", () => {
     await start();
     expect((await client.run("chats")).data).toMatchObject({ chats: [{ id: turn.chat.id, status: "off", title: "remember me" }] });
     const { items } = (await client.run("chat_show")).data as Turn;
-    expect(texts(items).slice(-3)).toEqual([expect.stringMatching(/^agent:1\n/), 'note:Tibum closed during this reply; send again to carry on. Not sent before Tibum closed: "then this".', "note:Gap marker."]);
+    expect(texts(items).slice(-3)).toEqual([expect.stringMatching(/^agent:1\n/), 'note:OpenStage closed during this reply; send again to carry on. Not sent before OpenStage closed: "then this".', "note:Gap marker."]);
     const resumed = await send("and now?");
     expect(Number(resumed.items[0]!.id)).toBeGreaterThan(50);
     expect(texts(resumed.items)[1]).toMatch(/^agent:Resumed fake-\d+\.$/);
@@ -908,13 +908,14 @@ describe("chats", () => {
         let stopped = false;
         return {
           send(message) {
-            sent.push(message.text);
+            // What the person sent, without OpenStage's project brief after it (`continuity.ts`).
+            sent.push(message.text.replace(/\n\n<project brief from OpenStage>[\s\S]*?<\/project brief from OpenStage>/g, ""));
             if (options.fork && failFirstFork) {
               failFirstFork = false;
               queueMicrotask(() => sink.exited("Claude Code quit (1): No conversation found with session ID: s1"));
               return;
             }
-            if (message.text === "later-invalid-session") {
+            if (sent.at(-1) === "later-invalid-session") {
               sink.ended({ error: "API error: invalid session cookie from upstream tool" });
               return;
             }

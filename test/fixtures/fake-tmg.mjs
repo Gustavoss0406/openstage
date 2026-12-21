@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // A stand-in for Douyin's mini game command line (tmg's bin/tmg.js), for the Douyin mini game plugin's tests. Plain
-// JavaScript, as the plugin runs it with Tibum's Node. Like tmg 2.1.2, a failed preview or upload exits 0:
+// JavaScript, as the plugin runs it with OpenStage's Node. Like tmg 2.1.2, a failed preview or upload exits 0:
 //   preview <p> --output <png>                         writes the QR code
 //   upload <p> --app-version <v> --app-changelog <log>  says "🎉 Upload success"
 // FAKE_TMG_LOG names a file each call appends its arguments to; FAKE_TMG_FAIL is "login" (no saved sign-in),

@@ -264,7 +264,7 @@ async function turn(threadId: string, turnId: string, text: string, pictures: st
   done();
 }
 
-/** Folders of Skills Tibum added (`skills/extraRoots/set`). */
+/** Folders of Skills OpenStage added (`skills/extraRoots/set`). */
 let extraRoots: string[] = [];
 
 createInterface({ input: process.stdin }).on("line", (line) => {
@@ -338,7 +338,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       notify("turn/started", { threadId: params.threadId, turn: { id: turnId } });
       model = params.model ?? model;
       const input: Message[] = params.input ?? [];
-      const text = input.filter((part) => part.type === "text").map((part) => part.text).join("\n");
+      // OpenStage's project brief after the message isn't the person's: left out.
+      const text = input.filter((part) => part.type === "text").map((part) => part.text).join("\n").replace(/\n\n<project brief from OpenStage>[\s\S]*?<\/project brief from OpenStage>/g, "");
       const pictures = input.filter((part) => part.type === "localImage").map((part) => (existsSync(part.path) ? path.basename(part.path) : `missing ${part.path}`));
       const skills = input.filter((part) => part.type === "skill").map((part) => `${part.name} at ${part.path}`);
       const all = histories();
@@ -376,7 +377,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
           skills: [
             { name: "wave", description: "Waves back. Use when the person waves.", interface: { shortDescription: "Waves back" }, enabled: true, path: `${folder}/.agents/skills/wave/SKILL.md`, scope: "repo" },
             { name: "off", description: "Turned off", enabled: false, path: "/off/SKILL.md", scope: "user" },
-            // The roots Tibum added: each folder with a SKILL.md, by its folder's name.
+            // The roots OpenStage added: each folder with a SKILL.md, by its folder's name.
             ...extraRoots.flatMap((root) =>
               readdirSync(root)
                 .filter((name) => existsSync(path.join(root, name, "SKILL.md")))

@@ -12,7 +12,8 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { EngineClient } from "../packages/client/src/index.ts";
 import { githubModule, projectModule, skillsModule, startEngine, writeZip, type RunningEngine } from "../packages/engine/src/index.ts";
 import { TAR } from "../packages/engine/src/core/process.ts";
-import { readMarket } from "../packages/engine/src/skills/market.ts";
+import { type MarketSkill, readMarket } from "../packages/engine/src/skills/market.ts";
+import { contextCatalog, type ContextSkill, MAX_GIVEN, marketHints, mergeAnalysis, pinContext, type ProjectContext } from "../packages/engine/src/skills/context.ts";
 import { linkIfAllowed } from "./fakes.ts";
 import { startFakeGitHub } from "./fixtures/fake-github.ts";
 
@@ -62,7 +63,7 @@ const list = async (cwd: string) => {
   return { text: result.text, skills: (result.data as { skills: { name: string; scope: string; on: boolean; off?: string; agents: string[]; description: string }[] }).skills };
 };
 
-test("lists Tibum's own, the ones for every project and the project's, and which apply there", async () => {
+test("lists OpenStage's own, the ones for every project and the project's, and which apply there", async () => {
   skill(path.join(home, "skills"), "hit-feel", "name: hit-feel\ndescription: >\n  Makes hits feel heavy:\n  shake, pause, flash.");
   skill(path.join(home, "skills"), "pixel", "name: pixel\ndescription: 'Pixel art, the ''proper'' way'");
   skill(path.join(home, "skills"), "muted", 'name: muted\ndescription: "Off in the game"');
@@ -76,6 +77,7 @@ test("lists Tibum's own, the ones for every project and the project's, and which
   const inside = await list(path.join(game));
   expect(inside.skills.map(({ name, scope, on, off, agents }) => ({ name, scope, on, ...(off ? { off } : {}), agents: agents.join(" ") }))).toEqual([
     { name: "tibum", scope: "builtin", on: true, agents: "claude codex pi" },
+    { name: "find-skills", scope: "builtin", on: true, agents: "claude codex pi" },
     { name: "hit-feel", scope: "global", on: true, agents: "claude codex pi" },
     { name: "muted", scope: "global", on: false, off: "turned-off", agents: "claude codex pi" },
     { name: "pixel", scope: "global", on: false, off: "shadowed", agents: "claude codex pi" },
@@ -87,9 +89,9 @@ test("lists Tibum's own, the ones for every project and the project's, and which
   expect(inside.text).toContain("muted  every project (off here)");
   expect(inside.text).toContain("only-claude  this project, Claude Code only");
 
-  // Outside a project: Tibum's and the ones for every project, all on.
+  // Outside a project: OpenStage's and the ones for every project, all on.
   const outside = await list(temp);
-  expect(outside.skills.map((each) => `${each.name}:${each.on}`)).toEqual(["tibum:true", "hit-feel:true", "muted:true", "pixel:true"]);
+  expect(outside.skills.map((each) => `${each.name}:${each.on}`)).toEqual(["tibum:true", "find-skills:true", "hit-feel:true", "muted:true", "pixel:true"]);
 });
 
 test("every known project's own, for the Skills page, and one Skill's SKILL.md and files", async () => {
@@ -104,7 +106,7 @@ test("every known project's own, for the Skills page, and one Skill's SKILL.md a
   await client(other).run("project_init", {}, { yes: true });
 
   const listed = (await client(temp).run("skill_list", { everywhere: true })).data as { skills: { name: string; scope: string }[]; projects: { name: string; root: string; skills: { name: string; scope: string }[] }[] };
-  expect(listed.skills.map((each) => `${each.scope}:${each.name}`)).toEqual(["builtin:tibum", "global:glow"]);
+  expect(listed.skills.map((each) => `${each.scope}:${each.name}`)).toEqual(["builtin:tibum", "builtin:find-skills", "global:glow"]);
   expect(listed.projects.map((each) => ({ name: each.name, root: each.root, skills: each.skills.map((one) => `${one.scope}:${one.name}`) }))).toEqual([{ name: "game", root: game, skills: ["project:glow"] }]);
 
   const shown = async (input: Record<string, unknown>, cwd = game) => (await client(cwd).run("skill_show", input)).data as { skill: { scope: string; folder: string }; text: string; files: string[] };
@@ -142,7 +144,7 @@ describe("installing", () => {
     await add({ source, names: ["shake"], project: true });
     expect(existsSync(path.join(game, ".agents/skills/shake/run.sh"))).toBe(true);
     const { skills } = (await client().run("skill_list")).data as { skills: { name: string; scope: string; source?: string }[] };
-    expect(skills.filter((each) => each.name !== "tibum").map(({ name, scope, source: from }) => `${name} ${scope} ${from === source}`)).toEqual(["glow global true", "shake global true", "shake project true"]);
+    expect(skills.filter((each) => each.scope !== "builtin").map(({ name, scope, source: from }) => `${name} ${scope} ${from === source}`)).toEqual(["glow global true", "shake global true", "shake project true"]);
     await expect(add({ source, names: ["nope"] })).rejects.toMatchObject({ body: { code: "not_found", message: expect.stringContaining("it has glow, shake") } });
     // --project needs a project.
     await expect(add({ source, project: true }, temp)).rejects.toMatchObject({ body: { code: "invalid_input" } });
@@ -188,7 +190,7 @@ describe("installing", () => {
       const sha256 = createHash("sha256").update(zip).digest("hex");
       routes[`/skills/packages/${name}.zip`] = { body: tamper ? Buffer.concat([zip, Buffer.from(" ")]) : zip };
       const release = { id: `ada/${name}`, version: "0123456789abcdef", url: "", size: zip.length, sha256, key: "test-1", signature: "" };
-      release.signature = sign(null, Buffer.from(`tibum-skill-release:2\n${release.id}\n${release.version}\n${sha256}`), privateKey).toString("base64");
+      release.signature = sign(null, Buffer.from(`ohmygame-skill-release:2\n${release.id}\n${release.version}\n${sha256}`), privateKey).toString("base64");
       return { id: `ada/${name}`, name, publisher: "ada", description: `The ${name} Skill`, categories: [], links, scripts: false, size: 10, release };
     };
     const skills = [{ ...(await entry("juice", ["ada/feel"])), cover: "covers/juice.png", motion: "https://elsewhere.example/juice.mp4" }, await entry("feel"), await entry("bent", [], true)];
@@ -223,7 +225,7 @@ describe("installing", () => {
     const shaV2 = createHash("sha256").update(zipV2).digest("hex");
     routes["/skills/packages/juice-v2.zip"] = { body: zipV2 };
     const releaseV2 = { id: "ada/juice", version: "fedcba9876543210", url: `${origin}/skills/packages/juice-v2.zip`, size: zipV2.length, sha256: shaV2, key: "test-1", signature: "" };
-    releaseV2.signature = sign(null, Buffer.from(`tibum-skill-release:2\n${releaseV2.id}\n${releaseV2.version}\n${shaV2}`), privateKey).toString("base64");
+    releaseV2.signature = sign(null, Buffer.from(`ohmygame-skill-release:2\n${releaseV2.id}\n${releaseV2.version}\n${shaV2}`), privateKey).toString("base64");
     const skillsV2 = [{ ...skills[0]!, description: "The updated juice Skill", release: releaseV2 }, ...skills.slice(1), unsigned];
     const indexV2 = Buffer.from(JSON.stringify({ schemaVersion: 2, categories: [], publishers: {}, collections: [], skills: skillsV2 }));
     const digestV2 = createHash("sha256").update(indexV2).digest("hex");
@@ -459,3 +461,43 @@ function makeRawTarGz(entryName: string, content: string): Buffer {
   const tar = Buffer.concat([header, data, pad, Buffer.alloc(1024, 0)]);
   return gzipSync(tar);
 }
+
+describe("the contextual Skill library", () => {
+  test("every Skill in it reads: its name is its folder, what it needs and is near exist, it is short enough to give whole, and it says how to playtest and look at its part", () => {
+    const catalog = contextCatalog(path.join(os.tmpdir(), "omg-no-home"));
+    const names = new Set(catalog.map((each) => each.name));
+    expect(catalog.length).toBeGreaterThanOrEqual(50);
+    for (const each of catalog) {
+      expect(path.basename(each.folder)).toBe(each.name);
+      expect(each.description.length, each.name).toBeLessThan(400);
+      expect(each.size, each.name).toBeLessThan(8_000);
+      expect(each.visual.length, each.name).toBeGreaterThan(0);
+      expect(readFileSync(path.join(each.folder, "SKILL.md"), "utf8"), each.name).toContain("## Playtest check");
+      for (const other of [...each.requires, ...each.related, ...each.conflicts]) expect(names.has(other), `${each.name} → ${other}`).toBe(true);
+    }
+  });
+
+  test("a pick merges with the one before: needs come along and go with what needed them, of two that conflict the person's choice or the stronger stays, unknown names are told, and a chat is given at most MAX_GIVEN", () => {
+    const skill = (name: string, more: Partial<ContextSkill> = {}): ContextSkill => ({ name, description: name, category: "test", requires: [], conflicts: [], related: [], engines: [], folder: name, size: 1, visual: [], ...more });
+    const catalog = [skill("a", { requires: ["b"] }), skill("b", { requires: ["c"] }), skill("c"), skill("d", { conflicts: ["e"] }), skill("e"), ...Array.from({ length: 10 }, (_, index) => skill(`r${index}`))];
+    const empty: ProjectContext = { version: 1, skills: [], open: [], missing: [], refused: [], history: [] };
+    const first = mergeAnalysis(empty, { skills: [{ name: "a", level: "required", why: "" }, { name: "e", level: "recommended", why: "" }, { name: "d", level: "required", why: "" }, { name: "zz", level: "required", why: "" }], drop: [], open: ["x"] }, catalog, "first", "1");
+    expect(first.context.skills.map((pick) => `${pick.name}:${pick.level}:${pick.by}`)).toEqual(["a:required:analyzer", "b:required:dependency", "c:required:dependency", "d:required:analyzer"]);
+    expect(first.context).toMatchObject({ missing: ["zz"], open: ["x"], history: [{ request: "first", added: ["a", "d", "b", "c"], removed: [] }] });
+    const pinned = pinContext(first.context, catalog, { add: "e", level: "optional" }, "2");
+    const second = mergeAnalysis(pinned, { skills: Array.from({ length: 10 }, (_, index) => ({ name: `r${index}`, level: "recommended" as const, why: "" })), drop: [{ name: "a", why: "" }], open: [] }, catalog, "second", "3");
+    expect(second.removed).toEqual(["a", "b", "c", "d"]);
+    expect(second.context.skills.filter((pick) => pick.level !== "optional")).toHaveLength(MAX_GIVEN);
+    expect(second.context.skills.find((pick) => pick.name === "e")).toMatchObject({ level: "optional", by: "person" });
+    expect(second.context.skills.some((pick) => pick.name === "d")).toBe(false);
+  });
+});
+
+test("needs no library Skill covers are looked up in the market: the best Skill answering half a need's words, not one the project has", () => {
+  const market = [
+    { id: "ada/dash", name: "dash", description: "Adds a quick dash with a cooldown.", categories: ["feel"] },
+    { id: "bo/cards", name: "card-trading", description: "Trading cards between players.", categories: ["genres"] },
+  ] as unknown as MarketSkill[];
+  expect(marketHints(["a quick dash move", "card trading between players", "weather"], market, new Set()).map((hint) => `${hint.need}=${hint.id}`)).toEqual(["a quick dash move=ada/dash", "card trading between players=bo/cards"]);
+  expect(marketHints(["a quick dash move"], market, new Set(["dash"]))).toEqual([]);
+});

@@ -10,7 +10,7 @@ import { listenSteadily } from "../packages/engine/src/core/listen.ts";
 import { killProgram } from "../packages/engine/src/core/process.ts";
 import { readText, writeStored } from "../packages/engine/src/core/stored.ts";
 import { openBrowser } from "../packages/engine/src/core/web.ts";
-import { PRODUCTION_CLOUD } from "../packages/engine/src/share/sdk.ts";
+import { OPENSTAGE_CLOUD } from "./openstage-cloud.ts";
 
 const { values } = parseArgs({ options: { desktop: { type: "boolean" } } });
 const repo = path.resolve(import.meta.dirname, "..");
@@ -19,7 +19,10 @@ const omg = path.join(repo, `crates/omg/target/debug/omg${exe}`);
 const configured = process.env.OMG_HOME?.trim();
 const home = path.resolve(configured ? configured.replace(/^~(?=$|[\\/])/, os.homedir()) : path.join(os.homedir(), ".tibum-dev"));
 mkdirSync(home, { recursive: true });
-const env = { ...process.env, OMG_HOME: home, OMG_KEYCHAIN: process.env.OMG_KEYCHAIN || "file", OMG_CLOUD_URL: process.env.OMG_CLOUD_URL || PRODUCTION_CLOUD };
+const env = { ...process.env, OMG_HOME: home, OMG_KEYCHAIN: process.env.OMG_KEYCHAIN || "file", OMG_CLOUD_URL: process.env.OMG_CLOUD_URL || OPENSTAGE_CLOUD["cloud.url"],
+  OMG_AUTH_URL: process.env.OMG_AUTH_URL || OPENSTAGE_CLOUD["auth.url"],
+  OMG_AUTH_KEY: process.env.OMG_AUTH_KEY || OPENSTAGE_CLOUD["auth.key"],
+};
 const say = (message: string) => process.stderr.write(`${message}\n`);
 
 function run(command: string, args: string[]): string {

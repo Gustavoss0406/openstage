@@ -38,6 +38,7 @@ const env: Record<string, string | undefined> = {
   ...process.env,
   HOME: path.join(work, "user"),
   OMG_HOME: path.join(work, "home"),
+  OMG_VISION_SOURCE: "off",
   OMG_NODE: process.execPath,
   OMG_NO_BROWSER: "1",
   OMG_TEST_ENTRIES: "1",

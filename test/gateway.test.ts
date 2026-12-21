@@ -1,4 +1,4 @@
-// The gateway to Tibum's model relay (M29): agents send requests in the relay's formats to <engine>/gateway/v1
+// The gateway to OpenStage's model relay (M29): agents send requests in the relay's formats to <engine>/gateway/v1
 // with the engine's token, and the engine sends them on with the account's relay key, which it trades for at the
 // cloud, keeps, trades again when refused and forgets on signing out. Against the fake cloud and its fake relay.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -50,19 +50,19 @@ const ask = (pathname: string, init: { method?: string; body?: unknown; headers?
     ...(init.body ? { body: JSON.stringify(init.body) } : {}),
   });
 
-describe("the gateway to Tibum's models", () => {
+describe("the gateway to OpenStage's models", () => {
   test("signed out, it says to sign in; without the engine's token it refuses before anything", async () => {
     engine = await startEngine({ home, modules: [] });
     const signedOut = await ask("/models");
     expect(signedOut.status).toBe(401);
-    expect(await signedOut.json()).toEqual({ type: "error", error: { type: "authentication_error", message: "Using Tibum's models needs you signed in to Tibum. Run `omg account login`." } });
+    expect(await signedOut.json()).toEqual({ type: "error", error: { type: "authentication_error", message: "Using OpenStage's models needs you signed in to OpenStage. Run `omg account login`." } });
     await expect(client().run("gateway_status", {})).rejects.toMatchObject({ body: { code: "auth_required" } });
 
     signIn();
     for (const headers of [{ authorization: "Bearer wrong" }, { authorization: "" }, { cookie: "omg_session=x", authorization: "" }] as Record<string, string>[]) {
       const refused = await ask("/models", { headers });
       expect(refused.status).toBe(401);
-      expect(((await refused.json()) as { error: { message: string } }).error.message).toBe("Use the Tibum engine's token as the API key.");
+      expect(((await refused.json()) as { error: { message: string } }).error.message).toBe("Use the OpenStage engine's token as the API key.");
     }
     expect((await fetch(`${engine.url}/gateway/models`, { headers: { authorization: `Bearer ${engine.token}` } })).status).toBe(404);
     expect(cloud.relay.credentials).toBe(0);
@@ -140,7 +140,7 @@ describe("the gateway to Tibum's models", () => {
     cloud.relay.broke = true;
     const broke = await ask("/chat/completions", { body: { model: "gpt-5.1", messages: [{ role: "user", content: "Hi" }] } });
     expect(broke.status).toBe(403);
-    expect(((await broke.json()) as { error: { message: string } }).error.message).toBe("Your Tibum subscription quota has run out. Manage your plan at https://account.tibum.app/billing.");
+    expect(((await broke.json()) as { error: { message: string } }).error.message).toBe("Your OpenStage subscription quota has run out. Manage your plan at https://account.tibum.app/billing.");
 
     // Distinct New API subscription error codes surface accurate messages pointing at the deployment's dashboard_url.
     cloud.relay.broke = false;
@@ -150,7 +150,7 @@ describe("the gateway to Tibum's models", () => {
     cloud.relay.deny = "subscription_required";
     const noSub = await ask("/chat/completions", { body: { model: "gpt-5.1", messages: [{ role: "user", content: "Hi" }] } });
     expect(noSub.status).toBe(403);
-    expect(((await noSub.json()) as { error: { message: string } }).error.message).toBe("A Tibum subscription is required to use Tibum's models. View plans at https://account-staging.tibum.app/plans.");
+    expect(((await noSub.json()) as { error: { message: string } }).error.message).toBe("An OpenStage subscription is required to use OpenStage's models. View plans at https://account-staging.tibum.app/plans.");
     cloud.relay.deny = "subscription_model_unavailable";
     const wrongModel = await ask("/chat/completions", { body: { model: "o3-pro", messages: [{ role: "user", content: "Hi" }] } });
     expect(wrongModel.status).toBe(403);
@@ -167,7 +167,7 @@ describe("the gateway to Tibum's models", () => {
 
 describe("omg gen on the account: the relay's pictures and the cloud's free 3D", () => {
   const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-  // No Codex here, whatever this computer has (it's looked for on every call): Tibum's models are the defaults.
+  // No Codex here, whatever this computer has (it's looked for on every call): OpenStage's models are the defaults.
   let codex: string | undefined;
   beforeEach(() => {
     codex = process.env.OMG_CODEX;
@@ -211,7 +211,7 @@ describe("omg gen on the account: the relay's pictures and the cloud's free 3D",
     const cost = (media: string, input: Record<string, unknown>) => engine.catalog.get(`gen_${media}`)!.cost!(input, { home, cwd: root, signal: new AbortController().signal, progress: () => {} });
     expect(await cost("image", { prompt: "a ship" })).toEqual({ model: "gpt-image-1", free: false });
     const drawn = await inGame.run("gen_image", { prompt: "a ship", aspectRatio: "3:2" }, { yes: true });
-    expect(drawn.text).toContain("Drew it with gpt-image-1, on your Tibum subscription:");
+    expect(drawn.text).toContain("Drew it with gpt-image-1, on your OpenStage subscription:");
     const drawnFile = (drawn as { files?: string[] }).files?.[0] ?? "";
     expect(drawnFile).toMatch(/\.tibum[\\/]media[\\/]tibum[\\/]image-\d{4}-\d{2}-\d{2}-[0-9a-f]{10}\.png$/);
     expect(readFileSync(drawnFile)).toEqual(PNG);
@@ -223,13 +223,13 @@ describe("omg gen on the account: the relay's pictures and the cloud's free 3D",
     ]);
     // The monthly subscription quota runs out: it says so, and where to manage the plan.
     cloud.relay.broke = true;
-    await expect(inGame.run("gen_image", { prompt: "a ship" }, { yes: true })).rejects.toMatchObject({ body: { code: "failed", message: "Your Tibum subscription quota has run out. Manage your plan at https://account.tibum.app/billing.", next: "https://account.tibum.app/billing" } });
+    await expect(inGame.run("gen_image", { prompt: "a ship" }, { yes: true })).rejects.toMatchObject({ body: { code: "failed", message: "Your OpenStage subscription quota has run out. Manage your plan at https://account.tibum.app/billing.", next: "https://account.tibum.app/billing" } });
 
     // 3D: free, from pictures, not a prompt.
     await expect(inGame.run("gen_3d", { prompt: "a ship" }, { yes: true })).rejects.toThrow("takes no prompt");
     expect(await cost("3d", { images: ["ship.png"] })).toEqual({ model: "Rodin Gen 2.5 Medium", free: true });
     const made = await inGame.run("gen_3d", { images: ["ship.png"], options: { polycount: 10_000 } }, { yes: true });
-    expect(made.text).toContain("Made it with Rodin Gen 2.5 Medium, on Tibum's free daily quota:");
+    expect(made.text).toContain("Made it with Rodin Gen 2.5 Medium, on OpenStage's free daily quota:");
     const glb = (made as { files?: string[] }).files?.[0] ?? "";
     expect(readFileSync(glb).subarray(0, 4).toString()).toBe("glTF");
     expect(cloud.free3d.jobs.map((job) => ({ ...job.body, images: job.body.images.length, key: job.key.length }))).toEqual([{ provider: "cloud-hyper3d", modelId: "Gen-2.5-Medium", images: 1, targetPolycount: 10_000, texture: true, pbr: false, key: 36 }]);
@@ -318,7 +318,7 @@ describe("the account's subscription and usage", () => {
     for (const [pathname, body] of [["/chat/completions", { model: "gpt-5.1", messages: [{ role: "user", content: "Hi" }] }], ["/messages", { model: "claude-sonnet-4-5", max_tokens: 10, messages: [{ role: "user", content: "Hi" }] }]] as const) {
       const refused = await ask(pathname, { body });
       expect(refused.status).toBe(403);
-      expect(await refused.json()).toEqual({ type: "error", error: { type: "permission_error", message: "Your Tibum subscription quota has run out. Manage your plan at https://account-staging.tibum.app/billing." } });
+      expect(await refused.json()).toEqual({ type: "error", error: { type: "permission_error", message: "Your OpenStage subscription quota has run out. Manage your plan at https://account-staging.tibum.app/billing." } });
     }
 
     // Encoded traversal segments are rejected before forwarding to the relay.
@@ -538,7 +538,7 @@ describe("gateway races, caching, quotas, errors, and LAN locality", () => {
     mode = "401-always";
     const res401 = await ask("/chat/completions", { body: { model: "gpt-5.1", messages: [{ role: "user", content: "Hi" }] } });
     expect(res401.status).toBe(401);
-    expect(await res401.json()).toEqual({ type: "error", error: { type: "authentication_error", message: "Tibum's model relay didn't take the account's key. Run `omg account login`." } });
+    expect(await res401.json()).toEqual({ type: "error", error: { type: "authentication_error", message: "OpenStage's model relay didn't take the account's key. Run `omg account login`." } });
     await engine.close();
 
     // 3D job polling retries transient 429 (Retry-After: 0) instead of failing the job immediately.

@@ -8,7 +8,8 @@ import { launchBrowser } from "../packages/engine/src/index.ts";
 const root = path.resolve(import.meta.dirname, "..");
 const icons = path.join(root, "apps/desktop/icons");
 const icon = readFileSync(path.join(icons, "icon.svg"), "utf8");
-const blue = icon.replace('fill="#0B1016"', 'fill="#12395A"');
+// The Azure tile: the symbol turns Stone first, then the Graphite tile turns Azure.
+const blue = icon.replace('fill="#5B8CFF"', 'fill="#EDE9E4"').replace('fill="#0B0E14"', 'fill="#5B8CFF"');
 // The tray image is a template: macOS keeps only its alpha, so the mark goes black on transparent.
 const tray = readFileSync(path.join(root, "apps/web/src/brand/mark.svg"), "utf8").replaceAll("#FFFFFF", "#000000");
 

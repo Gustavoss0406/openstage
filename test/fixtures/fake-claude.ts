@@ -276,7 +276,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   } else if (message.type === "user") {
     const content = message.message.content;
     const blocks: Message[] = Array.isArray(content) ? content : [{ type: "text", text: content }];
-    const text = blocks.filter((block) => block.type === "text").map((block) => block.text).join("\n");
+    // OpenStage's project brief after the message isn't the person's: left out.
+    const text = blocks.filter((block) => block.type === "text").map((block) => block.text).join("\n").replace(/\n\n<project brief from OpenStage>[\s\S]*?<\/project brief from OpenStage>/g, "");
     // Pictures come as base64 blocks; say their type and size so tests see what arrived.
     const pictures = blocks.filter((block) => block.type === "image").map((block) => `${block.source.media_type} ${Buffer.from(block.source.data, "base64").length} B`);
     // Signed out, Claude Code makes up a reply saying so and ends the turn with the same words.

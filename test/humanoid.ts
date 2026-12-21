@@ -118,7 +118,7 @@ export function humanoid({ names, yawDegrees = 0, unit = 1, armDegrees = 0, clip
   }
   return writeGlb({
     json: {
-      asset: { version: "2.0", generator: "Tibum tests" },
+      asset: { version: "2.0", generator: "OpenStage tests" },
       scene: 0,
       scenes: [{ nodes: [nodes.length - 1] }],
       nodes,
@@ -195,7 +195,7 @@ export function body({ yawDegrees = 0, armDegrees = 0 }: { yawDegrees?: number; 
   const max = [0, 1, 2].map((axis) => Math.max(...turned.filter((_, at) => at % 3 === axis)));
   return writeGlb({
     json: {
-      asset: { version: "2.0", generator: "Tibum tests" },
+      asset: { version: "2.0", generator: "OpenStage tests" },
       scene: 0,
       scenes: [{ nodes: [0] }],
       nodes: [{ name: "Body", mesh: 0 }],

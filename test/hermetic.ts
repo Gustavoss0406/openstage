@@ -4,7 +4,13 @@
 const PROVIDER = /^(ANTHROPIC|OPENAI|CODEX|GEMINI|GOOGLE|GROQ|MISTRAL|MOONSHOT|DEEPSEEK|XAI|OPENROUTER|MINIMAX|AZURE_OPENAI|AWS_BEARER_TOKEN)_|^(CLAUDECODE|CLAUDE_CODE_.+)$/;
 for (const name of Object.keys(process.env)) if (PROVIDER.test(name)) delete process.env[name];
 
-// Tibum's plugin index is on by default: tests use the fake one (fakePluginIndex) or none.
+// OpenStage's Context Analyzer asks the chat's agent before each turn: tests that want it turn it on.
+process.env.OMG_CHAT_SKILLS = "off";
+// Library keys a developer's environment may hold (.env for bun run dev): tests set their own.
+delete process.env.OMG_ASSETS_POLYPIZZA_KEY;
+delete process.env.OMG_ASSETS_SKETCHFAB_KEY;
+
+// OpenStage's plugin index is on by default: tests use the fake one (fakePluginIndex) or none.
 process.env.OMG_PLUGINS_URL = "off";
 
 // The local game service prefers the app's port when it is free; engines of test files running at once would all find

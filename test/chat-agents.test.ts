@@ -24,12 +24,15 @@ import * as processes from "../packages/engine/src/core/process.ts";
 import type { AgentLimit, ChatItem, ChatModel, ChatSummary, JobState } from "../packages/protocol/src/index.ts";
 import { FAKE_USER, fakeCloud, type FakeModel, fakeModel, linkIfAllowed } from "./fakes.ts";
 
+/** A message as the person wrote it, without OpenStage's project brief after it (`continuity.ts`). */
+const withoutBrief = (text: string) => text.replace(/\n\n<project brief from OpenStage>[\s\S]*?<\/project brief from OpenStage>/g, "");
 const root = path.resolve(import.meta.dirname, "..");
 /** A one-pixel PNG. */
 const PNG_1PX = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const omg = path.join(root, `crates/omg/target/debug/omg${process.platform === "win32" ? ".exe" : ""}`);
 
 const TIBUM_SKILL = /description: (.*)/.exec(readFileSync(path.join(root, "skills/tibum/SKILL.md"), "utf8"))![1]!;
+const FIND_SKILLS = /description: (.*)/.exec(readFileSync(path.join(root, "skills/find-skills/SKILL.md"), "utf8"))![1]!;
 
 /** Each agent, its fake, and what differs in what it says. */
 const AGENTS = [
@@ -73,7 +76,8 @@ const AGENTS = [
       { name: "compact", description: "Free up context by summarizing the conversation so far", argument: "<optional custom summarization instructions>" },
       { name: "init", description: "Initialize a new CLAUDE.md file with codebase documentation" },
       { name: "usage", description: "Show plan usage" },
-      // Tibum's own, in the chat's plugin.
+      // OpenStage's own, in the chat's plugin.
+      { name: "tibum:find-skills", description: FIND_SKILLS },
       { name: "tibum:tibum", description: TIBUM_SKILL },
     ],
     skill: (name: string) => `tibum:${name}`,
@@ -131,7 +135,7 @@ const AGENTS = [
       skipped: "Codex: Answers: {}",
     },
     spent: /Codex: tibum said: Done after 10 ms$/,
-    refusedSpend: "· Used Tibum: test_slow (failed)",
+    refusedSpend: "· Used OpenStage: test_slow (failed)",
     models: ["gpt-6.2-sol", "gpt-6.2-astra"],
     commands: [
       // Its own that work here, run through its app-server.
@@ -139,7 +143,8 @@ const AGENTS = [
       { name: "compact", description: "Free up context by summarizing the conversation so far" },
       { name: "init", description: expect.stringContaining("AGENTS.md") },
       { name: "wave", description: "Waves back" },
-      // Tibum's own, from the folder the chat adds.
+      // OpenStage's own, from the folder the chat adds.
+      { name: "find-skills", description: FIND_SKILLS },
       { name: "tibum", description: TIBUM_SKILL },
     ],
     skill: (name: string) => name,
@@ -323,7 +328,7 @@ describe.each(AGENTS)("$title", (agent) => {
     expect(refused).toMatchObject({ code: "invalid_input", message: expect.stringContaining("isn't a PNG, JPEG, WebP or GIF picture") });
   });
 
-  test("signed in to Tibum, lists the account's models too, and one of them runs through the engine's gateway", async () => {
+  test("signed in to OpenStage, lists the account's models too, and one of them runs through the engine's gateway", async () => {
     const cloud = await fakeCloud();
     const previous = { cloud: process.env.OMG_CLOUD_URL, auth: process.env.OMG_AUTH_URL, key: process.env.OMG_AUTH_KEY };
     try {
@@ -352,7 +357,7 @@ describe.each(AGENTS)("$title", (agent) => {
         expect(env).toEqual({ ANTHROPIC_BASE_URL: `${engine.url}/gateway`, ANTHROPIC_AUTH_TOKEN: engine.token, ANTHROPIC_DEFAULT_OPUS_MODEL: own, ANTHROPIC_DEFAULT_SONNET_MODEL: own, ANTHROPIC_DEFAULT_HAIKU_MODEL: own, ANTHROPIC_SMALL_FAST_MODEL: own, CLAUDE_CODE_ENTRYPOINT: "tibum", CLAUDE_CODE_DISABLE_ARTIFACT: "1" });
       } else {
         // A provider for this process only, its key in the environment, not in the arguments.
-        expect(args).toEqual(expect.arrayContaining([`model_providers.tibum={ name = "Tibum", base_url = "${engine.url}/gateway/v1", env_key = "OMG_GATEWAY_KEY", wire_api = "responses" }`, 'model_provider="tibum"']));
+        expect(args).toEqual(expect.arrayContaining([`model_providers.tibum={ name = "OpenStage", base_url = "${engine.url}/gateway/v1", env_key = "OMG_GATEWAY_KEY", wire_api = "responses" }`, 'model_provider="tibum"']));
         expect(env).toEqual({ OMG_GATEWAY_KEY: engine.token });
       }
       expect(args.join(" ")).not.toContain(engine.token);
@@ -392,7 +397,7 @@ describe.each(AGENTS)("$title", (agent) => {
     expect(readFileSync(process.env.FAKE_CODEX_TRACE!, "utf8")).toContain('"text":"Write AGENTS.md in the project folder');
   });
 
-  test("gets Tibum's Skill, starred plugins' and the ones for every project, but not unstarred plugins' or one the project turns off", async () => {
+  test("gets OpenStage's Skill, starred plugins' and the ones for every project, but not unstarred plugins' or one the project turns off", async () => {
     for (const name of ["glow", "muted"]) {
       mkdirSync(path.join(temp, "home/skills", name), { recursive: true });
       writeFileSync(path.join(temp, "home/skills", name, "SKILL.md"), `---\nname: ${name}\ndescription: The ${name} one\n---\nDo it.\n`);
@@ -416,7 +421,7 @@ describe.each(AGENTS)("$title", (agent) => {
     await send("hello");
     const chat = readdirSync(path.join(project, ".tibum/chats"))[0]!.replace(/\.jsonl$/, "");
     const copies = path.join(temp, "home/chat-skills", chat, agent.name === "claude" ? "skills" : "");
-    expect(readdirSync(copies).sort()).toEqual(["glow", "maps", "tibum"]);
+    expect(readdirSync(copies).sort()).toEqual(["find-skills", "glow", "maps", "tibum"]);
   });
 
   test("asked to save the chat as a Skill, the agent is told how and the Skill it writes is noted; skill move makes it every project's", async () => {
@@ -505,7 +510,7 @@ describe.each(AGENTS)("$title", (agent) => {
     expect(readFileSync(argsFile, "utf8")).not.toMatch(/files-server|docs\.example/);
   });
 
-  test("gets the person's own instructions after Tibum's; a change starts it again", async () => {
+  test("gets the person's own instructions after OpenStage's; a change starts it again", async () => {
     process.env.FAKE_CODEX_THREAD = path.join(temp, "thread.json");
     const told = () => agent.instructions(JSON.parse(readFileSync(argsFile, "utf8")) as string[]);
     try {
@@ -989,7 +994,7 @@ describe("Pi", () => {
     expect(texts(sent.items).at(-1)).toMatch(/^agent:You said: look at these\n\n\(2 pictures are attached, saved in the project at .+\.\) \(pictures: 2\)$/);
   });
 
-  test("signed in to Tibum with no key, Pi chats on the account's models through the engine's gateway", async () => {
+  test("signed in to OpenStage with no key, Pi chats on the account's models through the engine's gateway", async () => {
     const cloud = await fakeCloud();
     cloud.relay.model = model.url;
     const previous = { cloud: process.env.OMG_CLOUD_URL, auth: process.env.OMG_AUTH_URL, key: process.env.OMG_AUTH_KEY };
@@ -1002,10 +1007,10 @@ describe("Pi", () => {
       const account = { version: 1, service: "http://auth.invalid", accessToken: "access-1", refreshToken: "refresh-1", expiresAt: Math.floor(Date.now() / 1000) + 3600, user: { id: FAKE_USER.id, name: FAKE_USER.name } };
       writeFileSync(path.join(temp, "home/account.json"), JSON.stringify(account), { mode: 0o600 });
       await start();
-      // The engine writes Pi's Tibum provider once it has the account's models: the chat ones, at its gateway.
+      // The engine writes Pi's OpenStage provider once it has the account's models: the chat ones, at its gateway.
       const provider = async () => (JSON.parse(readFileSync(path.join(settings, "models.json"), "utf8")) as { providers: Record<string, any> }).providers.tibum;
       for (let tries = 0; !(await provider()) && tries < 100; tries++) await new Promise((resolve) => setTimeout(resolve, 50));
-      expect(await provider()).toEqual({ name: "Tibum", baseUrl: `${engine.url}/gateway/v1`, api: "openai-completions", apiKey: "$OMG_GATEWAY_KEY", models: [{ id: "gpt-5.1" }, { id: "claude-sonnet-4-5" }] });
+      expect(await provider()).toEqual({ name: "OpenStage", baseUrl: `${engine.url}/gateway/v1`, api: "openai-completions", apiKey: "$OMG_GATEWAY_KEY", models: [{ id: "gpt-5.1" }, { id: "claude-sonnet-4-5" }] });
       expect((await client.run("providers", {})).data).toMatchObject({ tibum: { signedIn: true, models: ["gpt-5.1", "claude-sonnet-4-5"] } });
 
       const { models } = (await client.run("chat_models", { agent: "pi" })).data as { models: ChatModel[] };
@@ -1022,7 +1027,7 @@ describe("Pi", () => {
       // The monthly subscription quota runs out: the chat says so, and where to manage the plan.
       cloud.relay.broke = true;
       const broke = await client.run("chat_send", { text: "hello again" }).catch((cause: EngineCallError) => cause.body);
-      expect(broke).toMatchObject({ code: "failed", message: expect.stringContaining("Your Tibum subscription quota has run out. Manage your plan at https://account.tibum.app/billing.") });
+      expect(broke).toMatchObject({ code: "failed", message: expect.stringContaining("Your OpenStage subscription quota has run out. Manage your plan at https://account.tibum.app/billing.") });
       cloud.relay.broke = false;
 
       // Signed out: the provider goes.
@@ -1037,7 +1042,7 @@ describe("Pi", () => {
     }
   });
 
-  test("gets the person's own instructions after Tibum's in its system prompt; a change starts it again", async () => {
+  test("gets the person's own instructions after OpenStage's in its system prompt; a change starts it again", async () => {
     const system = () => JSON.stringify(model.requests.at(-1)!.messages.filter((message) => message.role === "system" || message.role === "developer"));
     await send("hello");
     expect(system()).toContain("omg");
@@ -1067,12 +1072,12 @@ describe("Pi", () => {
     await start();
     const before = model.requests.length;
     expect(texts((await send("are you back?")).items).at(-1)).toBe("agent:You said: are you back?");
-    expect(model.requests[before]!.messages.filter((message) => message.role === "user").map((message) => (typeof message.content === "string" ? message.content : message.content[0].text))).toEqual(["hello", "edit the notes", "hello", "are you back?"]);
+    expect(model.requests[before]!.messages.filter((message) => message.role === "user").map((message) => withoutBrief(typeof message.content === "string" ? message.content : message.content[0].text))).toEqual(["hello", "edit the notes", "hello", "are you back?"]);
     expect(sessionOf(first.chat.id)).toBe(session);
   });
 
   test("going back to a message forks Pi's session before it; a branch clones or forks it", async () => {
-    const users = () => model.requests.at(-1)!.messages.filter((message) => message.role === "user").map((message) => (typeof message.content === "string" ? message.content : message.content[0].text));
+    const users = () => model.requests.at(-1)!.messages.filter((message) => message.role === "user").map((message) => withoutBrief(typeof message.content === "string" ? message.content : message.content[0].text));
     const hello = await send("hello");
     const second = (await send("second")).items[0]!;
     const session = sessionOf(hello.chat.id);
@@ -1101,7 +1106,7 @@ describe("Pi", () => {
   test("a message sent now goes into the turn running, which carries on", async () => {
     const turn = await client.call("chat_send", { text: "work slowly" }, { wait: 0 });
     const { id } = ((await client.run("chats")).data as { chats: ChatSummary[] }).chats[0]!;
-    // `sleep` isn't Tibum's, so Pi's extension asks first; then it runs for two seconds.
+    // `sleep` isn't OpenStage's, so Pi's extension asks first; then it runs for two seconds.
     let question: ChatItem | undefined;
     for (let tries = 0; tries < 500 && !question; tries++) {
       question = ((await client.run("chat_show")).data as { items: ChatItem[] }).items.find((item) => item.kind === "confirm");
@@ -1149,7 +1154,7 @@ describe("Pi", () => {
     writeFileSync(path.join(project, ".agents/skills/wave/SKILL.md"), "---\nname: wave\ndescription: Waves back\n---\nWave back.\n");
     const { commands } = (await client.run("chat_commands", { agent: "pi" })).data as { commands: { name: string }[] };
     // With the person's own Skills (~/.agents/skills) too, which this computer may have.
-    // Tibum's own Skill comes with it, with no setup step.
+    // OpenStage's own Skill comes with it, with no setup step.
     expect(commands).toEqual(expect.arrayContaining([expect.objectContaining({ name: "compact" }), { name: "greet", description: "Greets someone" }, { name: "skill:wave", description: "Waves back" }, expect.objectContaining({ name: "skill:tibum" })]));
     expect(commands.filter((command) => ["mcp", "llama"].includes(command.name))).toEqual([]);
     // Pi expands them before the model sees the message.
@@ -1177,8 +1182,8 @@ describe("Pi", () => {
     await client.run("chat_answer", { question: outside.question.id, answer: "no" });
     expect(await outside.finish()).toContain("Tool said: The person said no.");
     expect(existsSync(path.join(temp, "outside.txt"))).toBe(false);
-    // The extension is in Pi's folder, as Tibum wrote it.
-    expect(readFileSync(path.join(temp, "home/pi/tibum-confirm.mjs"), "utf8")).toMatch(/^\/\/ Written by Tibum.*\nexport default function confirmExtension\(pi\)/s);
+    // The extension is in Pi's folder, as OpenStage wrote it.
+    expect(readFileSync(path.join(temp, "home/pi/tibum-confirm.mjs"), "utf8")).toMatch(/^\/\/ Written by OpenStage.*\nexport default function confirmExtension\(pi\)/s);
   });
 
   test("Pi's questions card asks for a recommended option before it waits on the person", async () => {
@@ -1428,7 +1433,7 @@ describe("Pi", () => {
     await engine.close();
     rmSync(path.join(temp, "home/pi"), { recursive: true });
     await start();
-    expect(await client.run("chat_send", { text: "hi" }).catch((cause: EngineCallError) => cause.body)).toMatchObject({ code: "failed", message: "Pi has no model to use yet: sign in to Tibum to use its models (omg account login), or add a key for a language model provider in Settings → Providers (omg provider key), then send the message again." });
+    expect(await client.run("chat_send", { text: "hi" }).catch((cause: EngineCallError) => cause.body)).toMatchObject({ code: "failed", message: "Pi has no model to use yet: sign in to OpenStage to use its models (omg account login), or add a key for a language model provider in Settings → Providers (omg provider key), then send the message again." });
     const agentsCheck = async () => ((await client.run("doctor")).data as { checks: { name: string; status: string; code?: string }[] }).checks.find((check) => check.name === "Agents");
     expect(await agentsCheck()).toMatchObject({ status: "fail", code: "agents.noKey" });
 
@@ -1504,6 +1509,26 @@ describe("ACP agent", () => {
     // Resetting effort back to "default" restores the session's original default thought_level ("low").
     expect(texts(((await client.run("chat_send", { text: "what effort", effort: "default" })).data as Turn).items).at(-1)).toBe("agent:Effort: low");
     expect(texts((await send("/review the art")).items).at(-1)).toBe("agent:You said: /review the art");
+    // Its instructions go with messages, not as a system prompt: an agent that summarized may have lost them, so they
+    // come with every message, beside OpenStage's whole project brief; a / command goes as it is.
+    const instructed = () => requests("session/prompt").map((each) => (each.params.prompt as { text?: string }[]).filter((block) => block.text?.startsWith("<instructions from OpenStage>")).length);
+    expect(instructed()).toEqual([1, 1, 1, 1, 0]);
+    writeFileSync(path.join(project, "GAME_SPEC.md"), "# Orbit\n\nA one-button space game.\n");
+    await send("add a comet");
+    expect(instructed().at(-1)).toBe(1);
+    expect((requests("session/prompt").at(-1)!.params.prompt as { text?: string }[]).at(-1)!.text).toContain("## The game spec (GAME_SPEC.md): the main reference");
+    // A remix: the agent is told whose game it continues, and how it was made, before anything else of the brief.
+    mkdirSync(path.join(project, ".tibum", "remix"), { recursive: true });
+    writeFileSync(
+      path.join(project, ".tibum", "remix.json"),
+      JSON.stringify({ version: 1, cloud: "http://cloud", gameId: "g-2", deploymentId: "d-2", title: "Orbit Plus", author: { id: "b", name: "Bea" }, license: "CC-BY-4.0", remixedAt: "2026-12-17T00:00:00.000Z", lineage: [{ gameId: "g-1", deploymentId: "d-1", title: "Orbit", authorId: "a", authorName: "Ana", license: "MIT", remixedAt: "2026-12-01T00:00:00.000Z" }] }),
+    );
+    writeFileSync(path.join(project, ".tibum", "remix", "HISTORY.md"), "# How this game was made\n\n## Orbit Plus, by Bea\n\n- add a second planet\n");
+    await send("add base building");
+    const brief = (requests("session/prompt").at(-1)!.params.prompt as { text?: string }[]).at(-1)!.text!;
+    expect(brief).toMatch(/<project brief from OpenStage>[\s\S]*## This game is a remix\n\nThe person is continuing someone else's game, not starting one: this project is their own copy of "Orbit Plus" by Bea \(CC BY 4\.0[^\n]*\), made 2026-12-17\.\n {2}↳ which remixed "Orbit" by Ana \(MIT/);
+    expect(brief).toContain("- add a second planet");
+    expect(brief.indexOf("## This game is a remix")).toBeLessThan(brief.indexOf("## The game spec"));
   });
 
   test("only confirms an unchanged default model reactively when the server rejects the first prompt for lacking one", async () => {
@@ -1539,14 +1564,14 @@ describe("ACP agent", () => {
     expect(requests("session/set_config_option").length).toBe(3);
   });
 
-  test("replies and tool calls stream in; the first message tells it Tibum's ways and servers; a new process resumes its session", async () => {
+  test("replies and tool calls stream in; every message tells it OpenStage's ways, the first its servers; a new process resumes its session", async () => {
     await client.run("chat_start", { agent: "fake" });
     const first = await send("told?");
     expect(texts(first.items)).toEqual(["user:told?", "agent:Told."]);
     const opened = requests("session/new").at(-1)!.params;
     expect(opened.cwd).toBe(project);
     expect(opened.mcpServers[0]).toMatchObject({ name: "tibum", command: omg, args: ["mcp"], env: expect.arrayContaining([{ name: "OMG_CHAT", value: first.chat.id }, { name: "OMG_WAIT", value: "540" }]) });
-    expect(texts((await send("told?")).items).at(-1)).toBe("agent:Not told.");
+    expect(texts((await send("told?")).items).at(-1)).toBe("agent:Told.");
     const session = sessionOf(first.chat.id);
     expect(session).toBeTruthy();
 
@@ -1594,9 +1619,9 @@ describe("ACP agent", () => {
     expect(sessionOf(first.chat.id)).not.toBe("gone-acp");
   });
 
-  test("its permission requests become questions in the chat; always delegates allow_always; Tibum MCP and bypass skip prompts", async () => {
+  test("its permission requests become questions in the chat; always delegates allow_always; OpenStage MCP and bypass skip prompts", async () => {
     await client.run("chat_start", { agent: "fake" });
-    // Tibum catalog MCP tools auto-bypass agent permission prompts without sticking as allow_always.
+    // OpenStage catalog MCP tools auto-bypass agent permission prompts without sticking as allow_always.
     const omgMcp = await send("mcp-omg please");
     expect(omgMcp.items.filter((item) => item.kind === "confirm")).toEqual([]);
     expect(omgMcp.items.find((item) => item.kind === "tool")?.step).toEqual({ action: "mcp", server: "tibum", name: "test_slow" });
@@ -1699,7 +1724,7 @@ describe("ACP agent", () => {
   });
 
   test("signed out, the chat says how to sign in, and connecting signs it in with its own flow; not installed, how to install", async () => {
-    // An agent that signs in through ACP: Tibum asks it (auth/status) and connects it with its own flow (authenticate).
+    // An agent that signs in through ACP: OpenStage asks it (auth/status) and connects it with its own flow (authenticate).
     process.env.FAKE_ACP_AUTH = path.join(temp, "signed-in");
     await engine.close();
     await start();
@@ -1793,7 +1818,7 @@ describe("ACP agent", () => {
   });
 });
 
-test("usage limits read as Tibum reads them: Claude Code's windows and Codex's buckets", () => {
+test("usage limits read as OpenStage reads them: Claude Code's windows and Codex's buckets", () => {
   expect(claudeLimits({ unifiedWindows: { five_hour: { utilization: 1.2, resetsAt: 1800000000 }, seven_day: { utilization: 0.4 } } })).toEqual([
     { id: "claude/five_hour", usedPercent: 100, windowMinutes: 300, resetsAt: 1800000000 },
     { id: "claude/seven_day", usedPercent: 40, windowMinutes: 10080 },
@@ -1821,7 +1846,7 @@ test("a Claude Code call's step says what it does for the page to word", () => {
   expect(toolStep("TodoWrite", {}, "/game")).toEqual({ action: "todo" });
   // Claude Code names MCP tools mcp__<server>__<tool>; the title no longer shows that.
   expect(toolStep("mcp__tibum__gen_image", {}, "/game")).toEqual({ action: "mcp", server: "tibum", name: "gen_image" });
-  expect(describeTool("mcp__tibum__gen_image", {}, "/game")).toBe("Used Tibum: gen_image");
+  expect(describeTool("mcp__tibum__gen_image", {}, "/game")).toBe("Used OpenStage: gen_image");
   expect(toolStep("NotebookEdit", {}, "/game")).toEqual({ action: "other", name: "NotebookEdit" });
 });
 
@@ -1997,10 +2022,10 @@ test("Pi auth respects a disabled tibum provider, and explicit Pi catalog refres
     await fetch(`${running.url}/v1/catalog?settle=3000`, { headers: { authorization: `Bearer ${running.token}` } });
     const client = new EngineClient({ url: running.url, token: running.token, cwd: game });
     const before = ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents[0]!;
-    expect(before).toMatchObject({ name: "pi", signedIn: true, authDetail: "Tibum" });
+    expect(before).toMatchObject({ name: "pi", signedIn: true, authDetail: "OpenStage" });
     expect(before.needs).toBeUndefined();
 
-    // Signed-in Tibum account with no active subscription (relay exposes 0 models) must NOT mark Pi ready.
+    // Signed-in OpenStage account with no active subscription (relay exposes 0 models) must NOT mark Pi ready.
     cloud.relay.models = [];
     await client.run("account_subscription", { refresh: true });
     const freeTier = ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents[0]!;
@@ -2012,13 +2037,13 @@ test("Pi auth respects a disabled tibum provider, and explicit Pi catalog refres
     const emptyTibum = ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents[0]!;
     expect(emptyTibum).toMatchObject({ name: "pi", signedIn: false, needs: "key" });
 
-    // Restoring subscription models marks Pi ready again; disabling Tibum provider falls back to piHasKey().
+    // Restoring subscription models marks Pi ready again; disabling OpenStage provider falls back to piHasKey().
     cloud.relay.models = undefined;
     await client.run("account_subscription", { refresh: true });
     const restored = ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents[0]!;
-    expect(restored).toMatchObject({ name: "pi", signedIn: true, authDetail: "Tibum" });
+    expect(restored).toMatchObject({ name: "pi", signedIn: true, authDetail: "OpenStage" });
 
-    // Disabling the Tibum provider makes Pi fall through to piHasKey() instead of claiming Tibum sign-in.
+    // Disabling the OpenStage provider makes Pi fall through to piHasKey() instead of claiming OpenStage sign-in.
     await client.run("provider_enable", { provider: "tibum", enabled: false });
     const disabled = ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents[0]!;
     expect(disabled).toMatchObject({ name: "pi", signedIn: false, needs: "key" });
