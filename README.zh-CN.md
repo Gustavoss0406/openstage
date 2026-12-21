@@ -9,7 +9,7 @@
   <a href="LICENSE"><img alt="许可证" src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square" /></a>
 </p>
 
-<p><a href="README.md">English</a> | <b>简体中文</b> | <a href="README.ja.md">日本語</a></p>
+<p><a href="README.md">English</a> | <a href="README.pt-BR.md">Português (BR)</a> | <b>简体中文</b> | <a href="README.ja.md">日本語</a></p>
 
 <p>
   <a href="docs/">文档</a> ·

@@ -2,47 +2,42 @@
 
 <a href="https://github.com/Gustavoss0406/openstage"><img src="docs/assets/banner.webp" alt="OpenStage — the open-source studio for making games with AI" width="100%" /></a>
 
-<p><b>The open-source studio for making games with AI.</b></p>
+<h3>Build games by chatting with AI. Open source. Works with free models.</h3>
 
 <p>
   <a href="https://github.com/Gustavoss0406/openstage/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Gustavoss0406/openstage?include_prereleases&style=flat-square&label=release" /></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square" /></a>
 </p>
 
-<p><b>English</b> | <a href="README.zh-CN.md">简体中文</a> | <a href="README.ja.md">日本語</a></p>
+<p><b>English</b> | <a href="README.pt-BR.md">Português (BR)</a> | <a href="README.zh-CN.md">简体中文</a> | <a href="README.ja.md">日本語</a></p>
 
 <p>
   <a href="docs/">Docs</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-<p><a href="https://github.com/Gustavoss0406/openstage"><img src="docs/assets/screenshot.webp" alt="OpenStage: chat with the agent on the left, the game it built running on the right" width="100%" /></a></p>
+<p><img src="docs/assets/demo.gif" alt="OpenStage: a prompt typed in the chat, the agent building a 3D platformer, and the game running" width="100%" /></p>
 
 </div>
 
-Describe a game, and the agent designs it, makes the art, writes the code,
-plays it to check it works, and publishes it to a link anyone can open.
-Design docs, images, video, 3D, and audio live on one canvas next to the code,
-instead of across five different apps.
+Describe a game in the chat. The agent writes the code, finds the 3D models,
+plays the game to check it works, and publishes it to a link anyone can open.
+It runs on the coding agent you already use, or on free models: the game
+above was made from one prompt by OpenCode on a free model.
 
 > [!NOTE]
 > OpenStage is in beta. Expect rough edges, and tell us what breaks.
 
-## Download
+## Try it in 3 steps
 
-| Platform                         | Download                                                   |
-| -------------------------------- | ---------------------------------------------------------- |
-| macOS (Apple silicon and Intel)  | [OpenStage for Mac](https://github.com/Gustavoss0406/openstage/releases/latest)       |
-| Windows (x64)                    | [OpenStage for Windows](https://github.com/Gustavoss0406/openstage/releases/latest) |
+1. **Download** OpenStage for [Mac](https://github.com/Gustavoss0406/openstage/releases/latest)
+   or [Windows](https://github.com/Gustavoss0406/openstage/releases/latest), and open it.
+2. **Pick an agent.** Free: [OpenCode](https://opencode.ai) with its free
+   models, or a local model through [Ollama](https://ollama.com) or LM Studio.
+   Or use what you already pay for: Claude Code, Codex, Gemini CLI, and more.
+3. **Describe your game** in the chat, and watch it build and play.
 
-Older builds and release notes are on [Releases](https://github.com/Gustavoss0406/openstage/releases).
-The Windows build isn't code-signed yet, so SmartScreen may warn on first install.
-
-On macOS, open the DMG and drag OpenStage to Applications or a writable APFS
-external drive (choose **OpenStage → Install omg Command…** to link `omg` and
-`openstage` for your terminal). On Linux—or from a terminal on macOS—you can also
-install with the script below (on macOS this puts the app in `~/Applications`;
-Linux opens OpenStage in the browser with `omg open`):
+On Linux, or from a terminal on macOS:
 
 ```bash
 curl -fsSL https://github.com/Gustavoss0406/openstage/releases/latest/download/install.sh | sh
@@ -50,20 +45,19 @@ curl -fsSL https://github.com/Gustavoss0406/openstage/releases/latest/download/i
 
 On Windows, in PowerShell:
 `irm https://github.com/Gustavoss0406/openstage/releases/latest/download/install.ps1 | iex`.
-Coming from an earlier OpenStage? Its last update brings your projects and
-settings over and leaves its own data as it was; chats stay there, and each can
-be copied as text into a new chat.
 
-OpenStage ships without a model. On first launch, connect a provider or a
-coding agent you already use: [first run](docs/foundation.md).
+The Mac and Windows builds aren't code-signed yet. On a Mac, right-click
+OpenStage and choose **Open** the first time; on Windows, SmartScreen may warn
+on the first install. More on the first run: [first run](docs/foundation.md).
 
 ## Features
 
 - **Let the agent build the game.** The agent drafts the design doc, writes the
   code, runs the game in a live preview, then plays it and tries a fix when something breaks.
-- **One canvas for every asset.** Generate images, video, 3D models, animation,
-  voices, sound effects, and music with AI, and keep them organized on one
-  canvas, ready to use in your game.
+- **Open 3D models and sounds.** The agent searches open libraries (Poly
+  Haven, KayKit, Poly Pizza, Sketchfab and more) and keeps each file's license
+  and credit: see [asset licenses](docs/asset-licenses.md). Or generate
+  images, 3D, voices and music with your own providers, on one canvas.
 - **Publish to a link.** Anyone can play it in the browser, and it shows up in
   the Community. A multiplayer game's rooms,
   and its players' sign-in, saves, and leaderboards, come with it.
@@ -77,9 +71,10 @@ coding agent you already use: [first run](docs/foundation.md).
   GitHub, a folder, or a ZIP, for every project or for one project. Save one
   from a conversation that went well, and
   [publish your own](docs/skills.md).
-- **Bring your own agent.** Run OpenStage on the built-in Pi agent with
-  your own model providers' keys, or on Claude Code, Codex, Antigravity or
-  OpenCode. No per-run credits. It works the other way too: use the
+- **Free models, or your own agent.** Run OpenStage on OpenCode's free
+  models, on a local model (Ollama, LM Studio), on the built-in Pi agent with
+  your own providers' keys, or on Claude Code, Codex, Gemini CLI, Kilo and
+  more. No per-run credits, no OpenStage subscription. It works the other way too: use the
   canvas, media generation, and playtesting from your own agent, with
   `omg setup` for Claude Code and Codex or `omg mcp` for any other.
   [Models](docs/foundation.md#providers) ·
@@ -98,21 +93,6 @@ coding agent you already use: [first run](docs/foundation.md).
 
 ## What you can make
 
-Three games our team made with OpenStage:
-
-<table>
-  <tr>
-    <td width="33%"><img src="docs/assets/showcase/interactive-film.webp" alt="An interactive film made with OpenStage" width="100%" /></td>
-    <td width="33%"><img src="docs/assets/showcase/island-builder.webp" alt="An island builder made with OpenStage" width="100%" /></td>
-    <td width="33%"><img src="docs/assets/showcase/deckbuilding-roguelike.webp" alt="A deckbuilding roguelike made with OpenStage" width="100%" /></td>
-  </tr>
-  <tr>
-    <td align="center">Interactive film</td>
-    <td align="center">Island builder</td>
-    <td align="center">Deckbuilding roguelike</td>
-  </tr>
-</table>
-
 **Web games** (Phaser, Three.js, React Three Fiber) are the best place to
 start. **General games** work with any engine or stack.
 Web games can be **multiplayer**, from board and card games to realtime arenas,
@@ -122,7 +102,7 @@ played online with friends with no server of your own. See
 ## Documentation
 
 Guides for using OpenStage are at **[docs/](docs/)**:
-[install](#download),
+[install](#try-it-in-3-steps),
 [first run](docs/foundation.md),
 [models](docs/foundation.md#providers),
 [Skills](docs/skills.md), and
