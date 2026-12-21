@@ -1487,3 +1487,22 @@ list the boxes in Phaser and three.js.
   A plugin's sandbox limits its files, not its network (docs/plugins.md), so the
   runner passes `--allow-net` where Node has it; the app's own Node 24 has none.
 
+## Services OpenStage doesn't run (2026-12-21)
+
+The fork kept addresses of services only upstream ran (`*.tibum.app`, `tibumhq`),
+which don't exist. What each became:
+
+- Example games: removed (`omg examples`, `--example`, `example play`).
+- Plugin index: off unless `plugins.url` is set, with no built-in key
+  (`OMG_PLUGINS_KEYS`); `plugins/market.json` is empty, so every plugin in
+  `plugins/` comes with the app.
+- Game service for shared games (cloud saves, online rooms, leaderboards, game
+  sign-in): none by default (`games.url`); they work in the preview, on this
+  computer's service.
+- Skills market: stays on `skills.ohmygame.ai`, which runs, signs what it lists
+  and is read again only when stale; offline the last index read serves, and
+  `skills.url off` turns it off.
+- OpenStage's own cloud is Supabase (`scripts/openstage-cloud.ts`): sign-in,
+  sync, publishing and the community. Its tables all have row level security,
+  so the publishable key in the app lets a person act only as themselves.
+
