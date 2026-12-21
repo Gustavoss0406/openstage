@@ -225,7 +225,10 @@ export class PluginProcess {
     if (this.#ready) return this.#ready;
     this.#stderr = "";
     const project = this.#project ? [`--allow-fs-read=${this.#project}`, `--allow-fs-write=${this.#project}`] : [];
-    const child = spawn(process.execPath, ["--permission", `--allow-fs-read=${this.#folder}`, `--allow-fs-read=${this.#data}`, `--allow-fs-write=${this.#data}`, ...project, "--input-type=module", "-e", CHILD, this.#entriesFile, this.#data], {
+    // The permission model limits a plugin's files, not its network: from Node 25 it also blocks the network unless
+    // allowed, and older Node has no such flag.
+    const network = process.allowedNodeEnvironmentFlags.has("--allow-net") ? ["--allow-net"] : [];
+    const child = spawn(process.execPath, ["--permission", `--allow-fs-read=${this.#folder}`, `--allow-fs-read=${this.#data}`, `--allow-fs-write=${this.#data}`, ...project, ...network, "--input-type=module", "-e", CHILD, this.#entriesFile, this.#data], {
       // Not its own folder or its data: Windows won't replace or remove a folder a running program works in.
       cwd: os.tmpdir(),
       // Nothing of the engine's environment: no tokens, no keys. Windows' own folder, which Node needs there.

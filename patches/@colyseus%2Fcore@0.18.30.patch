@@ -1,0 +1,22 @@
+diff --git a/package.json b/package.json
+index 7f3816232e12bc8343736dc2d2758ebf34ab02ae..a32893a07303e091d24b06f2aae8f712488fc73d 100644
+--- a/package.json
++++ b/package.json
+@@ -68,7 +68,6 @@
+   "peerDependencies": {
+     "@colyseus/auth": "0.18.x",
+     "@colyseus/schema": "^5.0.8",
+-    "@colyseus/ws-transport": "0.18.x",
+     "@pm2/io": "^6.1.0",
+     "express": "^4.16.0 || ^5.0.0",
+     "zod": "^4.1.12",
+@@ -78,9 +77,6 @@
+     "@colyseus/auth": {
+       "optional": true
+     },
+-    "@colyseus/ws-transport": {
+-      "optional": true
+-    },
+     "@pm2/io": {
+       "optional": true
+     },

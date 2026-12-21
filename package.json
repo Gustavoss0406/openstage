@@ -37,5 +37,8 @@
     "oxlint": "1.96.0",
     "tsgo": "npm:typescript@7.0.2",
     "vitest": "5.1.2"
+  },
+  "patchedDependencies": {
+    "@colyseus/core@0.18.30": "patches/@colyseus%2Fcore@0.18.30.patch"
   }
 }

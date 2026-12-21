@@ -1471,3 +1471,19 @@ Boxes the game already uses for collision are listed, not new ones, so the check
 OpenStage Skill says how to build collision that holds (the engine's colliders, one axis at a time, a fixed
 step, sweeps for fast things, bodies the size of what is seen, models standing by their box's bottom) and how to
 list the boxes in Phaser and three.js.
+
+## One copy of Colyseus, and plugins keep their network on newer Node (2026-12-21)
+
+- `@colyseus/core` and `@colyseus/ws-transport` name each other as peers. Bun's
+  isolated install broke the cycle with a second copy of the core under the
+  transport, so rooms made over HTTP were in one matchmaker and players joined
+  through the other's ("seat reservation expired"); the package bundle carried
+  both. The patch in `patches/` and the core's entry in `bun.lock` drop the
+  core's optional peer on the transport, which the game service always passes
+  itself, so both resolve to one core. Check with `readlink -f` on
+  `packages/game-server/node_modules/@colyseus/core` and on the transport's
+  `../core` after an install that changes Colyseus.
+- Node 25 made `--permission` block the network unless `--allow-net` is given.
+  A plugin's sandbox limits its files, not its network (docs/plugins.md), so the
+  runner passes `--allow-net` where Node has it; the app's own Node 24 has none.
+
