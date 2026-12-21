@@ -8,7 +8,7 @@ import { spawnProgram, type Message } from "../core/process.ts";
 import { EngineError } from "../core/errors.ts";
 import { type McpForAgent, mcpServersObject, mcpVariables } from "../mcp/module.ts";
 import type { ChildProcess } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { replaceWith } from "../core/stored.ts";
 import path from "node:path";
@@ -193,6 +193,23 @@ export function confirmExtension(pi: any): void {
   }
 }
 
+/**
+ * The instructions as a file Pi reads (`--append-system-prompt` takes a path): as text they can pass Windows' limit
+ * on a command line (32,767 characters). Named by their content, so chats with the same ones share it; files a week
+ * old go.
+ */
+function promptFile(folder: string, text: string): string {
+  const dir = path.join(folder, "instructions");
+  const file = path.join(dir, `${createHash("sha256").update(text).digest("hex").slice(0, 16)}.md`);
+  if (!existsSync(file)) {
+    mkdirSync(dir, { recursive: true });
+    const old = Date.now() - 7 * 86_400_000;
+    for (const name of readdirSync(dir)) if (statSync(path.join(dir, name)).mtimeMs < old) rmSync(path.join(dir, name), { force: true });
+    writeFileSync(file, text);
+  }
+  return file;
+}
+
 /** Writes the extension into Pi's folder when it isn't there as it is now; returns its path. */
 function extensionFile(folder: string): string {
   const file = path.join(folder, "tibum-confirm.mjs");
@@ -375,7 +392,7 @@ export function piDriver(options: PiOptions = {}): AgentDriver {
       const from = start.fork?.session ?? start.resume;
       const resume = from ? sessionFile(sessions, from, start.cwd) : undefined;
       const mcp = piMcp(env.PI_CODING_AGENT_DIR!, start.mcp ?? []);
-      const args = [...first, "--mode", "rpc", "--session-dir", sessions, ...(resume ? ["--session", resume] : []), "-e", extensionFile(env.PI_CODING_AGENT_DIR!), ...skillArgs(start), ...(start.brief ? ["--no-tools"] : []), "--append-system-prompt", sessionInstructions(`${INSTRUCTIONS}${skillText()}`, start)];
+      const args = [...first, "--mode", "rpc", "--session-dir", sessions, ...(resume ? ["--session", resume] : []), "-e", extensionFile(env.PI_CODING_AGENT_DIR!), ...skillArgs(start), ...(start.brief ? ["--no-tools"] : []), "--append-system-prompt", promptFile(env.PI_CODING_AGENT_DIR!, sessionInstructions(`${INSTRUCTIONS}${skillText()}`, start))];
       const child = spawnProgram(program!, args, { cwd: start.cwd, env: { ...process.env, ...env, ...mcp, OMG_WAIT: String(COMMAND_WAIT_S) }, stdio: ["pipe", "pipe", "pipe"] });
       return new PiSession(child, program!, start, sink, Boolean(from && !resume), Boolean(resume));
     },
