@@ -1,6 +1,6 @@
 [package]
 name = "openstage-desktop"
-version = "0.0.0-beta.6"
+version = "0.1.0"
 edition = "2021"
 description = "OpenStage's desktop shell: the engine's web UI in a window, and a menu bar icon"
 publish = false
