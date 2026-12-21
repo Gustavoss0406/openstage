@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://tibum.app/zh/"><img src="docs/assets/banner.webp" alt="Tibum：用 AI 做游戏的开源工作室" width="100%" /></a>
+<a href="https://tibum.app/zh/"><img src="docs/assets/banner.webp" alt="OpenStage：用 AI 做游戏的开源工作室" width="100%" /></a>
 
 <p><b>用 AI 做游戏的开源工作室。</b></p>
 
@@ -21,14 +21,14 @@
   <a href="CHANGELOG.md">更新日志</a>
 </p>
 
-<p><a href="https://tibum.app/zh/"><img src="docs/assets/screenshot-zh.webp" alt="Tibum：左侧和 Agent 对话，右侧运行它做好的游戏" width="100%" /></a></p>
+<p><a href="https://tibum.app/zh/"><img src="docs/assets/screenshot-zh.webp" alt="OpenStage：左侧和 Agent 对话，右侧运行它做好的游戏" width="100%" /></a></p>
 
 </div>
 
 描述你想做的游戏，Agent 会写设计文档、做美术、写代码，亲自试玩确认能跑通，再发布成一个谁都能打开的链接。设计文档、图片、视频、3D 和音频都和代码放在同一块画布上，不用在五六个工具之间来回切换。
 
 > [!NOTE]
-> Tibum 目前处于 Beta 阶段，难免有粗糙的地方。遇到问题欢迎告诉我们。
+> OpenStage 目前处于 Beta 阶段，难免有粗糙的地方。遇到问题欢迎告诉我们。
 
 ## 下载
 
@@ -39,15 +39,15 @@
 
 历史版本和更新说明见 [Releases](https://github.com/tibumhq/tibum/releases)。Windows 版暂未做代码签名，首次安装时可能会弹出 SmartScreen 警告。
 
-Mac 用户可直接打开 DMG 将 Tibum 拖进「应用程序」或可写 APFS 外置盘（在菜单选择 **Tibum → 安装 omg 命令…** 即可在终端使用 `omg` 和 `tibum`）。Linux 用户或习惯终端安装的 Mac 用户也可以运行（Mac 上同样会把应用装进 `~/Applications`；Linux 上用 `omg open` 在浏览器里打开 Tibum）：
+Mac 用户可直接打开 DMG 将 OpenStage 拖进「应用程序」或可写 APFS 外置盘（在菜单选择 **OpenStage → 安装 omg 命令…** 即可在终端使用 `omg` 和 `tibum`）。Linux 用户或习惯终端安装的 Mac 用户也可以运行（Mac 上同样会把应用装进 `~/Applications`；Linux 上用 `omg open` 在浏览器里打开 OpenStage）：
 
 ```bash
 curl -fsSL https://github.com/tibumhq/tibum/releases/latest/download/install.sh | sh
 ```
 
-Windows 上在 PowerShell 里运行 `irm https://github.com/tibumhq/tibum/releases/latest/download/install.ps1 | iex`。用过旧版 Tibum？它的最后一次更新会把项目和设置搬过来，旧版的数据原样不动；对话留在旧版，每段都能复制成文字，贴进新的对话。
+Windows 上在 PowerShell 里运行 `irm https://github.com/tibumhq/tibum/releases/latest/download/install.ps1 | iex`。用过旧版 OpenStage？它的最后一次更新会把项目和设置搬过来，旧版的数据原样不动；对话留在旧版，每段都能复制成文字，贴进新的对话。
 
-Tibum 不内置模型。首次启动时，连接一个模型服务商，或者选择你已经在用的编程 Agent：见[首次运行](https://tibum.app/docs/first-run/)。
+OpenStage 不内置模型。首次启动时，连接一个模型服务商，或者选择你已经在用的编程 Agent：见[首次运行](https://tibum.app/docs/first-run/)。
 
 ## 功能
 
@@ -56,26 +56,26 @@ Tibum 不内置模型。首次启动时，连接一个模型服务商，或者�
 - **发布成一个链接。** 任何人都能在浏览器里玩，游戏也会出现在[社区](https://tibum.app/zh/community/)里。多人游戏的房间，以及玩家的登录、存档和排行榜，也会一起上线。
 - **用插件扩展。** 插件可以教 Agent 新技能、给它新工具，也可以给应用添加面板、Agent 和模型服务商。官方插件覆盖 Godot、Unity、Unreal Engine、Blender、Aseprite、Tiled 和 TapTap Maker，在 **插件** 页的 **发现** 里添加，或者 `omg plugin add godot`。也可以[自己做插件](https://tibum.app/docs/plugins/make/)。
 - **添加技能。** 技能教 Agent 做一类事，比如某种像素风格、打击感。可以在 **技能** 页的 **发现** 里安装，也可以从 GitHub、文件夹或 ZIP 添加，给所有项目用或只给一个项目用。还可以把一段顺利的对话存成技能，并[发布自己的技能](https://tibum.app/docs/skills/publish/)。
-- **自带 Agent。** 用内置的 Pi Agent 配上你自己的模型服务商密钥来驱动 Tibum，也可以用 Claude Code、Codex、Antigravity 或 OpenCode。不按次收费。反过来也行：在你自己的 Agent 里使用 Tibum 的画布、媒体生成和试玩能力，Claude Code 和 Codex 用 `omg setup`，其他 Agent 接 `omg mcp`。[模型](https://tibum.app/docs/models/) · [Agent](docs/engine.md#chats-and-agents)
+- **自带 Agent。** 用内置的 Pi Agent 配上你自己的模型服务商密钥来驱动 OpenStage，也可以用 Claude Code、Codex、Antigravity 或 OpenCode。不按次收费。反过来也行：在你自己的 Agent 里使用 OpenStage 的画布、媒体生成和试玩能力，Claude Code 和 Codex 用 `omg setup`，其他 Agent 接 `omg mcp`。[模型](https://tibum.app/docs/models/) · [Agent](docs/engine.md#chats-and-agents)
 - **随处都能用。** 所有事都由本机的一个引擎来做，桌面应用、浏览器、`omg` 命令行和同一个 Wi-Fi 下的手机都是平等的入口。你能做的，Agent 也能做。
 
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/engine-dark.zh-CN.svg" />
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/engine-light.zh-CN.svg" />
-    <img alt="Tibum 的结构：本机一个引擎，桌面应用、浏览器、omg 命令行、手机和你自己的 Agent 都连到它，由它运行编程 Agent、插件、技能和游戏 SDK" src="docs/assets/engine-light.zh-CN.svg" width="100%" />
+    <img alt="OpenStage 的结构：本机一个引擎，桌面应用、浏览器、omg 命令行、手机和你自己的 Agent 都连到它，由它运行编程 Agent、插件、技能和游戏 SDK" src="docs/assets/engine-light.zh-CN.svg" width="100%" />
   </picture>
 </p>
 
 ## 你可以做什么
 
-我们团队用 Tibum 做的三款游戏：
+我们团队用 OpenStage 做的三款游戏：
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/assets/showcase/interactive-film.webp" alt="用 Tibum 做的互动电影" width="100%" /></td>
-    <td width="33%"><img src="docs/assets/showcase/island-builder.webp" alt="用 Tibum 做的岛屿建造游戏" width="100%" /></td>
-    <td width="33%"><img src="docs/assets/showcase/deckbuilding-roguelike.webp" alt="用 Tibum 做的卡牌构筑 Roguelike" width="100%" /></td>
+    <td width="33%"><img src="docs/assets/showcase/interactive-film.webp" alt="用 OpenStage 做的互动电影" width="100%" /></td>
+    <td width="33%"><img src="docs/assets/showcase/island-builder.webp" alt="用 OpenStage 做的岛屿建造游戏" width="100%" /></td>
+    <td width="33%"><img src="docs/assets/showcase/deckbuilding-roguelike.webp" alt="用 OpenStage 做的卡牌构筑 Roguelike" width="100%" /></td>
   </tr>
   <tr>
     <td align="center">互动电影</td>
@@ -108,7 +108,7 @@ bun run check          # 类型检查、lint 和测试
 
 ## 隐私
 
-你的项目和 API 密钥都留在本机，提示词直接发给你选择的服务商。只有发布游戏时才需要账号。Tibum 不发送使用数据和崩溃报告；`omg doctor --bundle report.zip` 打包一份日志用来报告问题，令牌和密钥已去掉。
+你的项目和 API 密钥都留在本机，提示词直接发给你选择的服务商。只有发布游戏时才需要账号。OpenStage 不发送使用数据和崩溃报告；`omg doctor --bundle report.zip` 打包一份日志用来报告问题，令牌和密钥已去掉。
 
 ## 参与贡献
 
@@ -132,4 +132,4 @@ bun run check          # 类型检查、lint 和测试
 
 ## 许可证
 
-[Apache-2.0](LICENSE)。Tibum 的名称和标志不在许可证授权范围内。
+[Apache-2.0](LICENSE)。OpenStage 的名称和标志不在许可证授权范围内。

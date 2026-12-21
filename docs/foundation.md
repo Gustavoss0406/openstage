@@ -6,20 +6,20 @@ Agreed with the maintainers on 2026-12-05: how the major subsystems are structur
 
 - **Three native agents behind one driver interface**: Claude Code (`claude -p` stream-json), Codex (`codex app-server`), and Pi (`pi --mode rpc`). The engine only translates and forwards—it holds no agent loop of its own (confirming the H9 experiment).
 - **Pi ships bundled in the package**: people without a Claude or ChatGPT subscription can start immediately, keeping the barrier low for open-source users. The legacy app embedded Pi as a library inside the daemon; now the engine spawns Pi's CLI as a child process just like the other agents.
-- **Approvals**: Pi does not prompt per tool call on its own, so Tibum ships a Pi extension that turns gated calls into confirmation cards in the chat (forwarded over Pi's RPC).
+- **Approvals**: Pi does not prompt per tool call on its own, so OpenStage ships a Pi extension that turns gated calls into confirmation cards in the chat (forwarded over Pi's RPC).
 - **Native commands and capabilities**:
   - Pi's RPC exposes `get_commands` (extension commands, prompt templates, Skills) along with model switching, context compaction, branching, and mid-turn steering—all wired up directly.
   - Claude Code custom commands and Skills work by sending `/name`; interactive built-ins such as `/model` and `/login` are unavailable under `-p`, so the UI provides them directly.
   - Codex `/` commands belong to its terminal UI; methods exposed by `app-server` (model listing, compaction, steering, etc.) are wired individually in the UI.
   - Every driver is tested capability by capability before wiring, and the `/` menu lists only commands that genuinely work in chat.
-- **How agents call Tibum**: Claude Code runs `omg` in Bash (guided by the bundled Skill); Codex and Pi call `omg mcp` or Bash. Calls inside a chat carry the chat id so paid and public operations route back to the chat for user confirmation.
+- **How agents call OpenStage**: Claude Code runs `omg` in Bash (guided by the bundled Skill); Codex and Pi call `omg mcp` or Bash. Calls inside a chat carry the chat id so paid and public operations route back to the chat for user confirmation.
 
 ## Subscription
 
-- The cloud runs a model relay (like OpenRouter or Zed) so users can call models from multiple providers using their Tibum account and subscription quota.
+- The cloud runs a model relay (like OpenRouter or Zed) so users can call models from multiple providers using their OpenStage account and subscription quota.
 - The relay exposes both OpenAI (Chat Completions, Responses) and Anthropic (Messages) wire formats: Codex speaks only the former, Claude Code only the latter, and Pi speaks both.
 - The local engine runs a lightweight gateway that attaches account credentials before forwarding to the relay, so tokens never appear in agent configs or environment files. Shipped in M29 as `/gateway/v1/*` on the engine's loopback listener only: it accepts the engine's own per-boot token (`Authorization: Bearer` or `x-api-key`, already held by `omg` and agents spawned by the engine) and swaps in the relay key exchanged via `POST /api/credential` on the cloud, stored as an engine secret, refreshed once if rejected, and deleted on sign-out. `omg gateway` prints the gateway URL and available models for the signed-in account. See the [subscription research](https://github.com/tibumhq/tibum/blob/5aaea739/docs/research/subscription.zh-CN.md).
-- Pi gets an "Tibum" provider pointing at this gateway; Codex and Claude Code point their custom base URLs at it; `omg gen` adds a quota-backed "Tibum" provider; `omg claude` and `omg codex` launch them from a terminal with per-run environment variables and `-c` flags without touching the user's own config files.
+- Pi gets an "OpenStage" provider pointing at this gateway; Codex and Claude Code point their custom base URLs at it; `omg gen` adds a quota-backed "OpenStage" provider; `omg claude` and `omg codex` launch them from a terminal with per-run environment variables and `-c` flags without touching the user's own config files.
 
 ## Providers
 
@@ -37,7 +37,7 @@ Agreed with the maintainers on 2026-12-05: how the major subsystems are structur
 2. **Pages and placements**: plugin HTML files declared uniformly for a full sidebar page, a Settings section, a project panel, or a Home card. Pages appear on install, disappear on removal, and participate in sidebar customization (show, hide, reorder) alongside built-in items. Plugins that only need API keys or a few toggles need no custom Settings page—one is generated from the manifest.
 3. **Used entries (`uses`)**: catalog entries (including built-in engine entries) that plugin code (`host.call`) or plugin pages call, declared in the manifest and previewed before install. Read-only entries run directly; write entries are scoped to the current project; paid and public entries prompt through the same confirmation flow as agents.
 
-Richness comes from growing the command catalog rather than inventing bespoke plugin extension APIs: every new engine entry becomes available to both plugins and agents at once (unlike the legacy app, which had dozens of special-purpose contribution points across thirty documentation sections). For example, a usage dashboard is a Settings page calling read-only usage entries; a multi-provider router is a `provides: "image"` entry calling other generators via `host.call`; an alternative project view is a project page calling project, preview, and chat entries. Plugin pages match Tibum out of the box using injected theme variables plus the shared component stylesheet and custom elements.
+Richness comes from growing the command catalog rather than inventing bespoke plugin extension APIs: every new engine entry becomes available to both plugins and agents at once (unlike the legacy app, which had dozens of special-purpose contribution points across thirty documentation sections). For example, a usage dashboard is a Settings page calling read-only usage entries; a multi-provider router is a `provides: "image"` entry calling other generators via `host.call`; an alternative project view is a project page calling project, preview, and chat entries. Plugin pages match OpenStage out of the box using injected theme variables plus the shared component stylesheet and custom elements.
 
 **Security—what stays gated and what opens up**:
 
@@ -60,7 +60,7 @@ Key additions built on this foundation:
 
 - **Top-level "Skills" item in the sidebar**, alongside Home, Projects, Community, and Plugins, matching the legacy app:
   - **Installed**: global Skills, per-project Skills, plugin-bundled Skills, and built-in Skills;
-  - **Discover**: curated Skills and collections from `skills.tibum.app` plus community Skills on GitHub (`publisher/name`);
+  - **Discover**: curated Skills and collections from `skills.ohmygame.ai` plus community Skills on GitHub (`publisher/name`);
   - Install globally or into a single project, delivered to each agent's expected location;
   - Save a workflow from an active chat as a Skill, and publish Skills to Discover.
 - Backed purely by engine entries (`omg skill list`, `add`, `remove`, `publish`, etc.), which the UI calls exclusively.

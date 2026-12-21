@@ -1,6 +1,6 @@
 # Decisions
 
-Why Tibum is built the way it is. Grouped by area: each heading states the decision itself, followed by the date it was made or last updated in parentheses, the rationale, and what we intentionally do not do.
+Why OpenStage is built the way it is. Grouped by area: each heading states the decision itself, followed by the date it was made or last updated in parentheses, the rationale, and what we intentionally do not do.
 
 - Keep only decisions that hold today. When a decision changes, update the entry in place with the new date; when overturned, delete it—Git history keeps the record.
 - One decision per entry; detailed usage belongs in the corresponding guide, linked from here.
@@ -10,9 +10,9 @@ Contents: [Overall](#overall) · [Engine core](#engine-core) · [Chat and agents
 
 ## Overall
 
-### Tibum is a fork of OhMyGame: rebrand what people see, keep the internal `omg` names (2026-12-14)
+### OpenStage is a fork of OhMyGame: rebrand what people see, keep the internal `omg` names (2026-12-14)
 
-Tibum forks [WhiteTowerAI/ohmygame](https://github.com/WhiteTowerAI/ohmygame) at `dev` (Apache-2.0). The OhMyGame name and logo are not licensed, so every user-facing name, domain, bundle identifier, package scope and data folder says Tibum. The internal `omg` prefix (CLI binary, `OMG_` environment variables, `omg-*` CSS classes and elements, `omg-plugin.json`) stays: it is not the trademark, and renaming it would break existing plugins and scripts for no gain. Root `NOTICE` credits the upstream project and the per-asset `NOTICE.md` files are kept as they are. The engine takes `@tibum/game-sdk` from `sdk/game-sdk` (`file:`), built locally, until Tibum publishes it to npm: the published `@ohmygame/game-sdk` names itself inside its files, so an alias of it can't stand in. A fresh clone runs `bun run setup`, which builds the SDK before installing. Decisions below dated before 2026-12-14 were made by the upstream maintainers; links to `tibumhq/tibum` history before that date point to upstream commits.
+OpenStage forks [WhiteTowerAI/ohmygame](https://github.com/WhiteTowerAI/ohmygame) at `dev` (Apache-2.0). The OhMyGame name and logo are not licensed, so every user-facing name, domain, bundle identifier, package scope and data folder says OpenStage. The internal `omg` prefix (CLI binary, `OMG_` environment variables, `omg-*` CSS classes and elements, `omg-plugin.json`) stays: it is not the trademark, and renaming it would break existing plugins and scripts for no gain. Root `NOTICE` credits the upstream project and the per-asset `NOTICE.md` files are kept as they are. The engine takes `@tibum/game-sdk` from `sdk/game-sdk` (`file:`), built locally, until OpenStage publishes it to npm: the published `@ohmygame/game-sdk` names itself inside its files, so an alias of it can't stand in. A fresh clone runs `bun run setup`, which builds the SDK before installing. Decisions below dated before 2026-12-14 were made by the upstream maintainers; links to `tibumhq/tibum` history before that date point to upstream commits.
 
 ### Brazilian Portuguese is a first-class UI language (2026-12-14)
 
@@ -24,7 +24,7 @@ The engine exposes a single public command catalog, and every frontend goes thro
 
 ### Replace the legacy app in place: same name and bundle ID, continuous versioning, data in `~/.tibum` (2026-12-07)
 
-Decided by the maintainers. The Next rewrite merged into `tibumhq/tibum:dev`, keeping commit history from both sides. The app keeps the name `Tibum` and identifier `app.tibum.desktop` so the OS treats it as the same application (Dock, Start menu, granted permissions). Versioning continues from the legacy `0.0.0-beta.5.14` to `0.0.0-beta.6` under standard semver prerelease ordering. Data is not shared with the legacy Electron directory (whose schemas differ); the legacy app's final release migrates data over (see "Migration from the legacy app is performed by the legacy app"). Linux has no desktop shell—`omg open` opens the web UI in the user's browser.
+Decided by the maintainers. The Next rewrite merged into `tibumhq/tibum:dev`, keeping commit history from both sides. The app keeps the name `OpenStage` and identifier `app.tibum.desktop` so the OS treats it as the same application (Dock, Start menu, granted permissions). Versioning continues from the legacy `0.0.0-beta.5.14` to `0.0.0-beta.6` under standard semver prerelease ordering. Data is not shared with the legacy Electron directory (whose schemas differ); the legacy app's final release migrates data over (see "Migration from the legacy app is performed by the legacy app"). Linux has no desktop shell—`omg open` opens the web UI in the user's browser.
 
 ### Ongoing maintenance delegated to Claude (2026-12-03)
 
@@ -86,7 +86,7 @@ The legacy app already allowlisted random loopback OAuth redirect ports. Paired 
 
 ### GitHub sign-in lives in the engine via device flow and the legacy OAuth App (2026-12-05)
 
-Publishing Skills and plugins requires GitHub. Reusing the legacy "Tibum Plugin Publisher" OAuth App with GitHub's device flow requires no client secret and requests only `public_repo`; the token is stored as a per-home secret and cleared automatically if rejected by GitHub. Exposed as `omg github login|status|logout` and tested against `test/fixtures/fake-github.ts`.
+Publishing Skills and plugins requires GitHub. Reusing the legacy "OpenStage Plugin Publisher" OAuth App with GitHub's device flow requires no client secret and requests only `public_repo`; the token is stored as a per-home secret and cleared automatically if rejected by GitHub. Exposed as `omg github login|status|logout` and tested against `test/fixtures/fake-github.ts`.
 
 ## Chat and agents
 
@@ -100,7 +100,7 @@ Claude Code (`claude -p` stream-json), Codex (`codex app-server`), and Pi (`pi -
 
 ### Agents ordered Pi, Claude Code, Codex; new chats pick Pi last by default (2026-12-08)
 
-Order set by the maintainers: Pi ships with the engine and sits first, with Antigravity CLI next among ACP agents. When no explicit default is configured, new chats prefer another installed and signed-in agent ahead of Pi because Pi requires a provider key or Tibum subscription whereas a user-installed agent CLI is usually ready immediately.
+Order set by the maintainers: Pi ships with the engine and sits first, with Antigravity CLI next among ACP agents. When no explicit default is configured, new chats prefer another installed and signed-in agent ahead of Pi because Pi requires a provider key or OpenStage subscription whereas a user-installed agent CLI is usually ready immediately.
 
 Settings › Agents lists only agents currently installed on this machine, with a link to Plugins at the bottom (on 12-09 the maintainers cut the wall of uninstalled CLI commands). Install instructions still appear in chat when no agent is ready and in `omg chat agents`. Clicking an agent opens its own page: sign-in, usage windows, picker visibility (`chat.hidden`), and custom binary path (`omg chat program`). Auto-approve, auto-answering `(Recommended)` choices after a delay (`chat.answerAfter`), and auto-continuing after usage-limit resets (`chat.autoContinue`) live here rather than under General. Legacy permission-mode matrices, multi-account switchers, and built-in prompt viewers were intentionally dropped (2026-12-09).
 
@@ -108,9 +108,9 @@ Settings › Agents lists only agents currently installed on this machine, with 
 
 Core contract: spawn/resume native session, send turn, stop, close, stream text/steps/confirmations/usage/turn-end, list models, report installation status/instructions/version, and run a toolless single-shot `answer` (used by plugins' `ai_answer`). Capabilities supported only by a subset of agents—slash commands, mid-turn `steer`, context compaction, and model speed tiers (`ChatModel.speeds`, mapped from Codex `serviceTiers` via per-turn `serviceTierForTurn` and Claude Code `supportsFastMode` via live `apply_flag_settings` `fastMode` without restarting sessions)—are optional fields/methods added together with their first real driver and caller (never empty stubs); the UI hides controls for capabilities a driver lacks.
 
-### Pi ships bundled with an isolated `<home>/pi` directory and Tibum's Skill (2026-12-05)
+### Pi ships bundled with an isolated `<home>/pi` directory and OpenStage's Skill (2026-12-05)
 
-Bundling Pi's CLI (+14 MB unpacked, +3.3 MB compressed) lets users chat immediately after entering an API key. Pi's config, `models.json`, and sessions live under `<home>/pi`, never touching `~/.pi`, with API keys passed strictly via environment variables and `--skill` loading `skills/tibum`. Because Pi has no built-in approval prompts, Tibum's Pi extension mirrors Codex's approval boundary: reads/writes inside the project and single `omg` invocations run directly, while everything else prompts. Sessions resume only when the project directory matches.
+Bundling Pi's CLI (+14 MB unpacked, +3.3 MB compressed) lets users chat immediately after entering an API key. Pi's config, `models.json`, and sessions live under `<home>/pi`, never touching `~/.pi`, with API keys passed strictly via environment variables and `--skill` loading `skills/tibum`. Because Pi has no built-in approval prompts, OpenStage's Pi extension mirrors Codex's approval boundary: reads/writes inside the project and single `omg` invocations run directly, while everything else prompts. Sessions resume only when the project directory matches.
 
 ### Providers: one key per vendor shared across Pi language models and bundled media plugins, including custom providers (2026-12-10, updated 12-12)
 
@@ -118,7 +118,7 @@ Bundling Pi's CLI (+14 MB unpacked, +3.3 MB compressed) lets users chat immediat
 
 ### Bundled plugins count as installed; Settings lists only providers from installed plugins, each with its own page (2026-12-09)
 
-Decided by the maintainers (#1526): the Plugins page lists all plugins, while Settings › Providers and Settings › Agents reflect what installed plugins contribute. Bundled agent and model-provider plugins ship as part of Tibum (`builtIn` in `omg plugin list --all`, not copied into `<home>`, non-removable, versioned with the app), though model-provider entries load only once their key is configured so unconfigured models never clutter pickers. Any other installed plugin whose entries declare `provides` (`image`, `video`, `audio`, `3d`) appears automatically in Providers using its own plugin secret; uninstalled third-party plugins stay out of Settings, and non-provider plugin secrets live in each plugin's own Settings drawer. Plugins › Discover groups by the legacy taxonomy (Engines & Platforms, Agents, AI Models, Creative Tools, …) with sub-filters (gateways and the four media types under AI Models). Each provider page mirrors the legacy layout—key, models grouped by kind with default toggles for media, and contributing plugins—and clicking Settings on a model-provider plugin opens that same page.
+Decided by the maintainers (#1526): the Plugins page lists all plugins, while Settings › Providers and Settings › Agents reflect what installed plugins contribute. Bundled agent and model-provider plugins ship as part of OpenStage (`builtIn` in `omg plugin list --all`, not copied into `<home>`, non-removable, versioned with the app), though model-provider entries load only once their key is configured so unconfigured models never clutter pickers. Any other installed plugin whose entries declare `provides` (`image`, `video`, `audio`, `3d`) appears automatically in Providers using its own plugin secret; uninstalled third-party plugins stay out of Settings, and non-provider plugin secrets live in each plugin's own Settings drawer. Plugins › Discover groups by the legacy taxonomy (Engines & Platforms, Agents, AI Models, Creative Tools, …) with sub-filters (gateways and the four media types under AI Models). Each provider page mirrors the legacy layout—key, models grouped by kind with default toggles for media, and contributing plugins—and clicking Settings on a model-provider plugin opens that same page.
 
 ### Subscription routes through the engine's loopback gateway to the cloud relay; agents never see the relay key (2026-12-06, updated 12-11)
 
@@ -184,7 +184,7 @@ Because Claude Code, Codex CLI, and Pi differ in browser capabilities (and Pi ha
 
 ## Generation and models
 
-### Tibum Engine routes `tibum-free` over the person's own free keys, never pooled keys (2026-12-14)
+### OpenStage Engine routes `tibum-free` over the person's own free keys, never pooled keys (2026-12-14)
 
 The gateway answers `tibum-free` (quality first), `tibum-free-fast` and `tibum-free-deep` (Nemotron 3 Ultra where a provider has it: about five times slower than Super VL on NVIDIA, for runs where care matters more than time) itself, signed in or not: it tries Gemini, Groq, OpenRouter's `:free` models, NVIDIA and Z.ai in that order, with the key the person gave for each, and moves to the next provider on a 429, a refused key, a server error or no answer, before any of the reply is sent (at most 4 tries in 45 s). A model that fails on its own (a server error) rests alone and the provider's next model is tried; a request a provider won't take (400) rests nobody. A provider that failed rests for its `retry-after`, a minute after a 429, ten after a refused key. Model ids are not fixed: each provider has patterns in order of preference matched against its live `/models` (newest version first), cached six hours. Pi sees it as the `tibum-free` provider while the person has one of those keys. We never use a second key or account of the same provider to get past a limit, nor a key of ours for everyone: the providers' terms forbid both (OpenRouter, Groq, Gemini). Not yet: Cloudflare Workers AI (needs an account id), local models in the chain, failover in the middle of a stream.
 
@@ -196,7 +196,7 @@ Since 2026-12-15 OpenRouter comes first, then NVIDIA, Gemini, Groq and Z.ai: NVI
 
 ### Default model resolution: project override, machine default, then first listed model (2026-12-07)
 
-`omg models` sorts deterministically (zero-marginal-cost models first, then Tibum account models, then user-key plugins) so the top listed model is a predictable default when neither project (`tibum.json` `gen`, `omg project models`) nor machine default (`gen.<media>`) is set. Codex Image appears as a toggleable row on the Providers page.
+`omg models` sorts deterministically (zero-marginal-cost models first, then OpenStage account models, then user-key plugins) so the top listed model is a predictable default when neither project (`tibum.json` `gen`, `omg project models`) nor machine default (`gen.<media>`) is set. Codex Image appears as a toggleable row on the Providers page.
 
 ### Paid entries report what they run on: free tiers run directly, paid confirmation cards name only the model (2026-12-07)
 
@@ -224,6 +224,26 @@ Vendors do not split audio uniformly (ElevenLabs separates SFX and music entries
 
 Home presents three starting cards (Web Game, General Game, Asset Canvas) alongside templates from installed plugins (`omg templates`), opening the creation dialog pre-selected on that starting point (supporting image drag-and-drop, `@` plugin/Skill mentions, and `ai_answer` inspiration prompts with offline preset fallback) and creating the project upon sending the first message or clicking **Blank project**. Kind governs only starter files, scaffolded `AGENTS.md`, and initial open panels. **Import from folder/ZIP** uses the native desktop folder picker to open in place (`omg init`) by default, or copies to a new folder / unpacks a ZIP. The Projects page supports multi-select batch export/removal and live "Working" badges while `chat_send` jobs run.
 
+### Every starter template is a small game that plays as described, checked by playing it (2026-12-17)
+
+The starters promised a game and gave a coloured square, or loaded a model from a path that wasn't in the project.
+Now each one is a small, finished example of its kind, with its art inside the project, and is judged by running it:
+
+- Canvas 2D: a top-down pixel-art hero collecting coins, art in `assets/`. Phaser: a platformer with sprites, a
+  following camera and a score kept out of the zoom. Three.js: an animated robot (`models/robot.glb`, Idle and
+  Walk) collecting coins. A picture or model that is missing is said on screen and in the playtest's state.
+- A platformer describes its level in `__TIBUM_LEVEL__` with its own movement numbers (Phaser, and Phaser +
+  Tiled from the map it loads), so `omg play` proves it can be played through. That found the Tiled map's two
+  right-hand platforms 128 px up for a jump that rises 112: five coins nobody could reach. They are a row lower.
+- The Blender template's target is placed ahead of the camera, so it is always on screen. `omg check` names a
+  Godot project as one instead of "no engine OpenStage recognizes".
+- `project_new` resolves a template's libraries before copying and removes what it made when it fails, so a
+  failed start never leaves half a project; Home hides examples whose source doesn't answer.
+- The app offered them too, until 2026-12-20 (see "A new game starts empty").
+- The tests create each template and play it: no errors or failed loads, the player moves, `omg check` has
+  nothing to fix, the three.js robot has its clips, a missing picture is reported, and the platformers' levels
+  are beatable. Collecting coins was played by hand once for each (random placements make it a poor test).
+
 ### Example games reuse the legacy published catalog with instant static preview before remixing; Vite projects auto-build (2026-12-10)
 
 The example catalog and cover images ship pinned to a commit; game archives download on first use, verify size and SHA-256 into `<home>/examples/<commit>/`, and reject absolute paths, `..`, symlinks, and zip64 on extraction. `omg example play <id>` serves a read-only local static port (without preview bridge injection or SDK wiring) so clicking an example on Home lets users play immediately before remixing. Projects with a build script serve `dist/`, `build/`, or `out/` across preview, `omg play`, and sharing, auto-installing dependencies (matching the lockfile's package manager) and rebuilding whenever source files changed; pre-built examples are marked fresh on creation.
@@ -234,7 +254,7 @@ Decided by the maintainers: unlisted links turn cloud storage into free general 
 
 Matching the legacy web UI, there is no separate shares table under Settings › Account; cards and game pages under **Community › My Games** provide a `…` menu for **Edit game**, **Open project** (when the source project exists locally), and **Unpublish**, plus a **Copy link** button for everyone.
 
-### Sharing packs via Tibum's deterministic built-in ZIP writer (2026-12-04)
+### Sharing packs via OpenStage's deterministic built-in ZIP writer (2026-12-04)
 
 Static games pack the project root; projects with a `package.json` build script run the build and pack the build output folder. Excluded everywhere: dotfiles/dotfolders (`.tibum/`, `.git`, `.env`), `node_modules`, symlinks, and root `tibum.json`, root `*.md` files (`AGENTS.md`, `CLAUDE.md`, `README.md`, `DESIGN.md`, etc.), root `docs/`, and the project's configured `design` file. Missing dependencies fail with the exact install command rather than auto-mutating during share. The ~100-line deterministic ZIP writer uses fixed timestamps (identical files produce identical archives) with a 100 MB cap. Project exports omit chat transcripts by default.
 
@@ -284,7 +304,7 @@ Plugins run in isolated Node child processes under `--permission` scoped to the 
 
 ### Local binaries used by plugins must be declared in `programs` and spawned by the engine (2026-12-05, updated 12-12)
 
-`programs` declares binary names and lookup paths (`@node` for Tibum's bundled Node, `@data/<path>` for binaries downloaded into `host.data`), and the engine exposes three orthogonal process channels over it without adding new manifest permission fields or injecting secrets into child processes:
+`programs` declares binary names and lookup paths (`@node` for OpenStage's bundled Node, `@data/<path>` for binaries downloaded into `host.data`), and the engine exposes three orthogonal process channels over it without adding new manifest permission fields or injecting secrets into child processes:
 
 - `host.run`: bounded one-shot CLI calls (array args, no shell, `OMG_*` stripped, timeouts, cancellation) or detached user-owned GUI launches (`background: true`).
 - `host.mcp`: idle-managed stdio MCP servers (reused per project and command line, stopped after 10 idle minutes).
@@ -292,9 +312,9 @@ Plugins run in isolated Node child processes under `--permission` scoped to the 
 
 `web` declares which marker file triggers a plugin's web build entry (such as Godot or Unity).
 
-### Plugins declare `minAppVersion` so older Tibum builds refuse to list or install incompatible releases (2026-12-09)
+### Plugins declare `minAppVersion` so older OpenStage builds refuse to list or install incompatible releases (2026-12-09)
 
-Because unknown manifest fields are ignored for forward compatibility, `minAppVersion` shipped in the very first public release (#1505) so older builds never install a plugin that relies on newer `host` options (such as `host.run` `cwd`) and silently misbehave. Checked against `lib/omg/VERSION` in packaged installs while bypassed when running from source on `dev`. The v3 index stays app-version-agnostic: each client picks the latest signed version meeting its own `minAppVersion` and keys its local index cache by app version. Version numbers beat a granular capability-flag registry (`"needs": ["run.cwd"]`) because "update Tibum first" is immediately clear to users.
+Because unknown manifest fields are ignored for forward compatibility, `minAppVersion` shipped in the very first public release (#1505) so older builds never install a plugin that relies on newer `host` options (such as `host.run` `cwd`) and silently misbehave. Checked against `lib/omg/VERSION` in packaged installs while bypassed when running from source on `dev`. The v3 index stays app-version-agnostic: each client picks the latest signed version meeting its own `minAppVersion` and keys its local index cache by app version. Version numbers beat a granular capability-flag registry (`"needs": ["run.cwd"]`) because "update OpenStage first" is immediately clear to users.
 
 ### Providers and agents ship bundled; engines and tools live in the market; v3 index runs alongside legacy v2 (2026-12-08)
 
@@ -318,7 +338,7 @@ Set with the maintainers ([#1537](https://github.com/tibumhq/tibum/issues/1537))
 
 1. **One concept**: plugins contribute catalog entries—pages, agents, CLI, and other plugins all share the same catalog.
 2. **Data before code**: anything expressible in `omg-plugin.json` (page placements, required binaries) stays declarative.
-3. **Notify, never intercept**: plugins subscribe to events after the fact and cannot block or mutate in-flight engine operations, so a broken plugin never breaks Tibum.
+3. **Notify, never intercept**: plugins subscribe to events after the fact and cannot block or mutate in-flight engine operations, so a broken plugin never breaks OpenStage.
 4. **UX first, near-zero-friction safety**: bind secrets to declared hosts and sandbox pages in iframes, without nag dialogs or manual store review bottlenecks.
 5. **Additive only, proven by a real plugin first**: every new capability ships alongside a real plugin using it (validated by rebuilding Pixel FX); unused speculative hooks are not built.
 
@@ -406,7 +426,7 @@ The tooltip layer renders `title` tooltips strictly for interactive controls (bu
 
 ### Two-step first-run onboarding (`/welcome`), keeping the interactive pixel shiba on Welcome and About (2026-12-10)
 
-First local launch opens `/welcome`: Step 1 picks language, theme, and accent color; Step 2 connects AI (Tibum account sign-in, detected local agent CLI, or provider API key for bundled Pi), skippable anytime and persisted as `omg.onboarding: "done"` in `/v1/ui` (`ui.json`) without fragile returning-user heuristics. Replayable from Settings › About (`/welcome?replay=1`), preserving the interactive pixel shiba atop both the Welcome and About cards.
+First local launch opens `/welcome`: Step 1 picks language, theme, and accent color; Step 2 connects AI (OpenStage account sign-in, detected local agent CLI, or provider API key for bundled Pi), skippable anytime and persisted as `omg.onboarding: "done"` in `/v1/ui` (`ui.json`) without fragile returning-user heuristics. Replayable from Settings › About (`/welcome?replay=1`), preserving the interactive pixel shiba atop both the Welcome and About cards.
 
 ### Dialog inputs avoid `autoFocus` so focus restores cleanly on close (2026-12-06)
 
@@ -452,7 +472,7 @@ Defaulting `omg play` to system Chromium covers ~80% of players with zero extra 
 
 ### Windows: `.tar.gz` archives, `/` relative paths, custom frameless title bar, and Start menu shortcut (2026-12-08)
 
-Windows 10+ ships `System32\tar.exe`, which `install.ps1` and `omg update` invoke explicitly (Git's bundled `tar` misinterprets `C:` as a remote host). Project-relative paths always use `/` across platforms. Matching the legacy app, Windows uses a frameless window whose top bar provides drag region and custom minimize/maximize/close controls with hidden menu bar and active accelerators. Child CLI processes spawned on Windows set `windowsHide: true` unless `detached`. `install.ps1` creates the `Tibum` Start menu shortcut taking over the legacy app's identity, verified continuously on Windows GitHub Actions runners.
+Windows 10+ ships `System32\tar.exe`, which `install.ps1` and `omg update` invoke explicitly (Git's bundled `tar` misinterprets `C:` as a remote host). Project-relative paths always use `/` across platforms. Matching the legacy app, Windows uses a frameless window whose top bar provides drag region and custom minimize/maximize/close controls with hidden menu bar and active accelerators. Child CLI processes spawned on Windows set `windowsHide: true` unless `detached`. `install.ps1` creates the `OpenStage` Start menu shortcut taking over the legacy app's identity, verified continuously on Windows GitHub Actions runners.
 
 ### Windows refreshes registry `PATH` asynchronously off the hot path (2026-12-10)
 
@@ -486,7 +506,7 @@ POSIX `install.sh` installs into `~/.local/share/omg` and symlinks `~/.local/bin
 
 ### Windows installer uses Tauri v2's built-in NSIS bundler with minimal hooks (2026-12-11)
 
-Windows releases also ship `Tibum-<version>-win-x64-setup.exe`, produced by `scripts/setup.ts` via Tauri v2's built-in NSIS bundler and `apps/desktop/nsis/hooks.nsh` instead of a custom GUI or PE-appended installer. It installs per user into `%LOCALAPPDATA%\Tibum` (no UAC, compatible with silent self-updates and Authenticode signing), bundles `tibum-desktop.exe` alongside `bin\omg.exe`, `bin\tibum.cmd`, and `lib\omg\`, and uses `hooks.nsh` to stop running processes (`omg stop --no-start`), update the user `PATH` without truncating or expanding `%VAR%`, clean up any `install.ps1` copy at `%LOCALAPPDATA%\omg` (while legacy Electron migration and uninstall remain in `0.0.0-beta.5.15`), and restart either the desktop app or the engine after silent updates. `install.ps1` remains alongside it for PowerShell and CLI installs.
+Windows releases also ship `OpenStage-<version>-win-x64-setup.exe`, produced by `scripts/setup.ts` via Tauri v2's built-in NSIS bundler and `apps/desktop/nsis/hooks.nsh` instead of a custom GUI or PE-appended installer. It installs per user into `%LOCALAPPDATA%\OpenStage` (no UAC, compatible with silent self-updates and Authenticode signing), bundles `tibum-desktop.exe` alongside `bin\omg.exe`, `bin\tibum.cmd`, and `lib\omg\`, and uses `hooks.nsh` to stop running processes (`omg stop --no-start`), update the user `PATH` without truncating or expanding `%VAR%`, clean up any `install.ps1` copy at `%LOCALAPPDATA%\omg` (while legacy Electron migration and uninstall remain in `0.0.0-beta.5.15`), and restart either the desktop app or the engine after silent updates. `install.ps1` remains alongside it for PowerShell and CLI installs.
 
 ### Release pipeline: organization signing secrets, R2 primary mirror, GitHub Releases fallback (2026-12-07)
 
@@ -494,7 +514,7 @@ Reuses the organization's Apple Developer ID and `notarytool` credentials (`OMG_
 
 ### macOS bundles the desktop app and engine together and updates in place through the engine (2026-12-10)
 
-macOS users drag a self-contained `Tibum.app` (containing `Contents/MacOS/{tibum-desktop,omg,node}` and `Contents/Resources/omg/`) from the DMG to Applications or a writable APFS external drive, or use `install.sh` to install into `~/Applications/Tibum.app` (also supporting `--uninstall` and migration from `~/.local/share/omg`). The desktop shell respects `OMG_BIN` first, then the bundled `omg`, comparing the canonicalized running engine path and version on startup to avoid attaching to a different instance. CLI links (`omg` and `tibum`) can be installed in `~/.local/bin` via **Tibum → Install omg Command…**, replacing only Tibum's own symlinks without touching foreign tools. Updates still go exclusively through the engine's `update` entry (R2 mirror first, GitHub Releases fallback; verifying Ed25519 minisign signature and signed version when `OMG_MAC_UPDATE_PUBKEY` is configured, plus `codesign --verify --deep --strict` before swapping), sharing one flow across the sidebar pill, **Settings › About**, Auto-update, `omg update`, and the macOS **Check for Updates…** menu item. After the engine swaps the bundle on its own volume and restarts, the macOS shell relaunches the updated `.app` from its original path.
+macOS users drag a self-contained `Tibum.app` (containing `Contents/MacOS/{tibum-desktop,omg,node}` and `Contents/Resources/omg/`) from the DMG to Applications or a writable APFS external drive, or use `install.sh` to install into `~/Applications/Tibum.app` (also supporting `--uninstall` and migration from `~/.local/share/omg`). The desktop shell respects `OMG_BIN` first, then the bundled `omg`, comparing the canonicalized running engine path and version on startup to avoid attaching to a different instance. CLI links (`omg` and `tibum`) can be installed in `~/.local/bin` via **OpenStage → Install omg Command…**, replacing only OpenStage's own symlinks without touching foreign tools. Updates still go exclusively through the engine's `update` entry (R2 mirror first, GitHub Releases fallback; verifying Ed25519 minisign signature and signed version when `OMG_MAC_UPDATE_PUBKEY` is configured, plus `codesign --verify --deep --strict` before swapping), sharing one flow across the sidebar pill, **Settings › About**, Auto-update, `omg update`, and the macOS **Check for Updates…** menu item. After the engine swaps the bundle on its own volume and restarts, the macOS shell relaunches the updated `.app` from its original path.
 
 ### Self-update swaps the install directory atomically and surfaces the sidebar update pill (2026-12-10)
 
@@ -528,13 +548,13 @@ Following Superpowers, `skill-creator`, and Anthropic's Skill engineering guidan
 
 ### Delegate permissions to each agent's native permission/sandbox mode through a unified 4-mode selector (2026-12-11)
 
-Tibum does not build a custom permission-rule engine on top of coding agents. Instead, every chat exposes one unified permission mode (`ask`, `accept-edits`, `auto`, `bypass`) via `chat_mode` / `chat.permission` that maps directly onto each agent's native approval and sandbox system (`Claude Code`: `manual` / `acceptEdits` / `auto` / `bypassPermissions`; `Codex`: `untrusted` / `on-request` / `never` with `workspace-write` vs `danger-full-access`; `ACP`: native `modes`/`configOptions[mode]`; `Pi`: live `confirmExtension` gating). Answering "always" delegates to the agent's own protocol (`updatedPermissions`, `acceptForSession`, `allow_always`) with a project-scoped fallback in engine-owned `<home>/permissions.json` (`chat_permissions`) so workspace files cannot self-grant approvals. Tibum's own MCP tools auto-bypass agent prompts because `Chats.ask` already gates `paid` and `public` catalog entries (`auto` approves `paid` while still prompting `public`; `bypass` skips all confirmations including `public`, while Plan turns never auto-approve).
+OpenStage does not build a custom permission-rule engine on top of coding agents. Instead, every chat exposes one unified permission mode (`ask`, `accept-edits`, `auto`, `bypass`) via `chat_mode` / `chat.permission` that maps directly onto each agent's native approval and sandbox system (`Claude Code`: `manual` / `acceptEdits` / `auto` / `bypassPermissions`; `Codex`: `untrusted` / `on-request` / `never` with `workspace-write` vs `danger-full-access`; `ACP`: native `modes`/`configOptions[mode]`; `Pi`: live `confirmExtension` gating). Answering "always" delegates to the agent's own protocol (`updatedPermissions`, `acceptForSession`, `allow_always`) with a project-scoped fallback in engine-owned `<home>/permissions.json` (`chat_permissions`) so workspace files cannot self-grant approvals. OpenStage's own MCP tools auto-bypass agent prompts because `Chats.ask` already gates `paid` and `public` catalog entries (`auto` approves `paid` while still prompting `public`; `bypass` skips all confirmations including `public`, while Plan turns never auto-approve).
 
 ## First run asks who the person is, and offers Simple or Pro
 
 The first run has three steps: language and how much the person has made games
 (never, a little, in an engine, writing code) with what for; connecting AI, with
-the free keys Tibum Engine routes over listed first, each with a link to get one;
+the free keys OpenStage Engine routes over listed first, each with a link to get one;
 and the studio mode. Simple hides Skills and Plugins from the sidebar through the
 existing `ui.sidebar` setting, so the person can still show them one by one and
 nothing new decides what a page shows. The first two levels suggest Simple. The
@@ -542,23 +562,52 @@ mode can change any time in Settings › General. Theme and palette left the fir
 run: they are in Settings › Appearance and a beginner doesn't need them to start.
 NVIDIA and Z.ai keys also reach Pi directly, as `NVIDIA_API_KEY` and `ZAI_API_KEY`.
 
-## Tibum's symbol replaces the gamepad
+## OpenStage's symbol replaces the gamepad
 
-The mark is "the dive" (a cube tumbling into ripples, two yellow droplets),
-drawn in a 64-unit square in `apps/web/src/brand/brand-logo.tsx`, one-colour in
-`brand/mark.svg`, and for the desktop in `apps/desktop/icons/icon.svg`.
+The name shown everywhere is OpenStage; what identifies an install stays as it
+was until a release can move it with a migration: the bundle `Tibum.app` and its
+identifier, the Windows product name, install folder and setup file name, the
+keychain service that holds saved secrets, `~/.tibum`, the `omg` and `tibum`
+commands, the `tibum.app` domains, and markers already written into people's
+projects (the Unity plugin's `Tibum.WebBuild` code, TapTap Maker's exclude
+header). Renaming any of those would lose secrets or break updates for people
+who already have the app.
+
+The mark is three blocks stepping down and back, touching only at their
+corners, drawn once as `MARK_PATH` in `apps/web/src/brand/brand-logo.tsx` on a
+64-unit tile, one-colour in `brand/mark.svg`, for the browser tab in
+`brand/favicon.svg`, and for the desktop in `apps/desktop/icons/icon.svg`.
 `node scripts/icons.ts` renders the PNG, .ico and tray files from those with the
 browser the engine already ships, so no image tool joins the build; run it after
-changing a drawing and commit what it writes. The blue app-icon choice keeps its
-name and becomes a deep blue tile.
+changing a drawing and commit what it writes. The default icon is the Azure mark
+on a Graphite tile; the blue app-icon choice keeps its name and becomes an Azure
+tile with the mark in Stone.
 
-## Água is the accent
+## Azure is the accent, and dark is the default
 
-Controls that are on, the canvas selection and links take Tibum's Água
-(`#1FD6C4`) instead of the inherited blue, with dark text on it in dark mode.
-On light surfaces it darkens to `#0C9E92` for fills and `#0A7A71` for links,
-which keeps link text above WCAG AA (5.2:1 on white). Buttons stay ink, so the
-accent still means "on" or "selected" rather than "press me".
+The brand's colours are primitives in `ui/tokens.css` (`--brand-*`), read by
+semantic roles, never by components, except brand art. Azure (`#5B8CFF`) is the
+signature: controls that are on, the canvas selection and links, with Graphite
+text on it in dark mode (6.1:1). On light surfaces it darkens to `#3366E0` for
+fills (white on it 5.1:1) and `#2A56C6` for links (5.3:1 on Stone). Buttons stay
+ink, so the accent still means "on" or "selected" rather than "press me". The
+default palette's greys come from Graphite (`#0B0E14`) in dark and Stone
+(`#EDE9E4`) with Graphite text in light. Cyan Flux (`#23E6D9`,
+`--color-highlight`) is kept for moments things come alive: the mascot's magic
+and a game being made. Coral (`#FF6B6B`) is the danger hue. Dark is the default
+appearance; System and Light stay choices in Settings › Appearance (the check
+scripts seed System so they can draw both).
+
+## The mascot is a pixel wizard, used sparingly
+
+The brand's wizard is drawn as 16×18 pixel grids in `apps/web/src/brand/mascot.tsx`,
+as crisp SVG squares like the Shiba pup it replaces, in its own colours in both
+appearances. It appears in four places only: perched on the first run's card and
+Settings › About (sits, notices the pointer, naps, says hello when poked), the
+art of an empty projects list and of an empty game panel, and, while the chat's
+agent is at work and the project has no game yet, typing at a laptop with cubes
+rising and a line on what is going on. Its motion is a few frames and CSS, none
+under reduced motion.
 
 ## The scene editor edits the running game, and keeps the edits beside the code
 
@@ -657,16 +706,16 @@ profile every character and clip is put on.
   T-pose is given to the same bone of the target from its own T-pose, and the
   hips travel as far as the target's legs make it. A character resting in an
   A-pose plays T-pose clips without baking a new rest pose into its mesh.
-- **Rigging and clips are Tibum's own, free and offline.** A Tibum release
+- **Rigging and clips are OpenStage's own, free and offline.** An OpenStage release
   is open source and costs nothing, so the pipeline mustn't hang on a paid
-  service or a library Tibum can't share. `omg character rig` fits the
+  service or a library OpenStage can't share. `omg character rig` fits the
   profile's joints to the body's shape, sampled evenly over its surface (a
   low-poly mesh's vertices are too sparse for that): legs part at the crotch,
   arms are the long axis of what reaches out past the chest, the neck is where
   the body narrows most above the shoulders, and the feet's toes say which
   way it faces. Weights are bone heat (Baran and Popović, 2007) on the mesh's
   own edges, each part of the body limited to the bones it can follow, so
-  holes, seams and loose parts don't stop it. Tibum's clips are a few curves
+  holes, seams and loose parts don't stop it. OpenStage's clips are a few curves
   per bone on the profile, kept on the ground by placing the hips so the
   lowest foot rests where it rests. Blender's auto-rig and provider riggers
   were left out: one needs a large install, the others a paid key.
@@ -681,7 +730,7 @@ file it wrote.
 
 - **A card in the model.** A prepared character carries what a game needs to
   use it: profile, height, facing, sockets (hands, head, back) and a collision
-  capsule; each Tibum clip carries in its extras whether it loops, the speed
+  capsule; each OpenStage clip carries in its extras whether it loops, the speed
   that keeps its feet from sliding, and when each foot lands.
   `omg character check` reads the card.
 - **A picture to look at.** `omg model look` draws a .glb with three.js in the
@@ -692,7 +741,7 @@ file it wrote.
 - **People see the same card.** A .glb opened from the assets shows,
   beside its viewer, what `omg character check` says it is and only the next
   step that makes it usable: make it a character (rig), prepare it, give it
-  Tibum's clips, or add it to the scene. Each button is the same catalog
+  OpenStage's clips, or add it to the scene. Each button is the same catalog
   command an agent runs, so a person and an agent never get different
   results; rigging opens the character it wrote.
 - **Any model in.** `omg model import` reads the common formats with
@@ -733,14 +782,14 @@ written in code.
   pictures from Openverse, fonts (WOFF2, at a pinned version) from Fontsource
   and icons (SVG) from Iconify, whose sets are kept to licenses a game may use.
   - Fab lets only a signed-in Epic account download, after the account takes
-    the listing under Fab's license: Tibum doesn't sign in or accept that for
+    the listing under Fab's license: OpenStage doesn't sign in or accept that for
     the person. Its search is Fab's own page search (`/i/listings/search`, not
     a documented API, so it may change); `get` says to download on the page,
     and `get --file` brings the person's file in, credited. The person decides
     whether Fab's license fits their game: it forbids sharing the files as
     assets on their own.
   - Sketchfab gives files only to a signed-in account, so each person uses
-    their own API token, kept as a secret like provider keys. Tibum holds no
+    their own API token, kept as a secret like provider keys. OpenStage holds no
     shared key.
   - Licenses that forbid changes or sales (NC, ND) are never offered, and
     `get` refuses them. A game is changed and may be sold.
@@ -748,8 +797,35 @@ written in code.
     author, license and page in `.tibum/assets.json`, which the assets panel
     shows. A license that asks for credit (CC BY) also gets a line in the
     game's `CREDITS.md`.
-  - Fab has no public API. Polyfork's license is unverified. Both are left
-    out until that changes.
+  - Fab's search is its site's own listing route, not a public API: its
+    results are found, and only the person downloads them. Polyfork's free
+    meshes are CC BY 4.0 with its credit line, which lets a game ship them.
+- **Agents choose by eye, and each game gets its own look.** Asked for a
+  game, agents brought the same character and props every time: they saw a
+  library's first eight results for a word, by name, always the same page.
+  - More libraries: KayKit (Kay Lousberg's CC0 packs, listed from GitHub once
+    a day; GitHub lets a computer ask 60 times an hour) and Poly Pizza (about
+    10,000 low-poly models, Quaternius's among them, CC0 and CC BY 3.0; its
+    API needs a free key, so it is the person's own, kept like Sketchfab's
+    and checked before it is kept). Smithsonian 3D was tried and left out:
+    its models are Draco-packed museum scans, which OpenStage's model tools
+    can't read and few games want. Kenney has no API.
+  - Polyfork and KayKit are asked for five times the results shown, and each
+    library's results are dealt one kit at a time, so a page holds many kinds
+    of thing. What the person's other games already took (`asset-picks.json`
+    in the engine's home, by asset id) goes last, marked. `--page` shows the
+    next ones.
+  - `omg assets look <id>…` puts the previews side by side and has the vision
+    model that inspects games rank them against what the game needs: what
+    each shows, whether it fits, its style, which way it faces. It ranks and
+    the agent chooses: a small model's ranking is advice. Previews go to it
+    one picture each, which a small model reads better than cells of one
+    sheet; the sheet is for the agent and the person.
+  - `omg assets similar <id>` lists what goes with a model (Polyfork's own
+    matching: kit, subject, palette, scale; KayKit's pack), so a game keeps
+    one visual style rather than one kit.
+  - Every agent is told the same in its instructions (Claude Code, Codex, Pi,
+    ACP agents), the Skill, the search's own text and the compliance hints.
 - **Items hang on sockets.** `omg character attach` puts any .glb under a
   hand, the head, the back or a foot as a child of that bone, so it moves with
   every clip. The items stay listed in `tibumItems`, to move or take off.
@@ -808,9 +884,9 @@ moving platforms are left out, so a level that passes is beatable by a
 player who deals with them.
 
 
-### Tibum checks a game after the agent's turn, not the agent (2026-12-15)
+### OpenStage checks a game after the agent's turn, not the agent (2026-12-15)
 
-Free models followed the Skill's cycle and still called broken games done: a 3D knight that never moved reported "verified", a 2D game stopped silently after a failed playtest. A longer Skill didn't change that. So with `chat.check` on (the default), after a turn that changed a web game (`index.html`; not a turn that changed only notes, `tibum.json`, `.tibum/` or `.agents/`), the engine runs `omg play` itself with steps any game answers to (Enter, a click in the middle, arrows and WASD held, Space), and judges the report by measures that need no model: page errors, failed loads (the missing file named), where the playtest stopped, a `Level:` that isn't beatable, and the `Look:` lines (a canvas that doesn't fill the window, a screen of one colour, a player that stayed put while keys were held). A game that reports no state can't be checked, and that is asked about too, not taken as a pass; a state without a player is listed as not checked. The verdict is a `check` chat item the engine writes, so the agent's own words can't overrule it, with the playtest's folder as evidence. When something blocks the game, Tibum sends the agent a message (a `user` item marked `check`) with only those problems, by kind, and the last screenshot; after each fix it checks again, tells the agent which problems stayed, and at the third fix to find another way instead of repeating one. After three fixes it asks no more and leaves the problems listed. A message the person sends meanwhile goes first and starts the count again. What the check doesn't judge is taste: a game in colours nobody planned passes when it works.
+Free models followed the Skill's cycle and still called broken games done: a 3D knight that never moved reported "verified", a 2D game stopped silently after a failed playtest. A longer Skill didn't change that. So with `chat.check` on (the default), after a turn that changed a web game (`index.html`; not a turn that changed only notes, `tibum.json`, `.tibum/` or `.agents/`), the engine runs `omg play` itself with steps any game answers to (Enter, a click in the middle, arrows and WASD held, Space), and judges the report by measures that need no model: page errors, failed loads (the missing file named), where the playtest stopped, a `Level:` that isn't beatable, and the `Look:` lines (a canvas that doesn't fill the window, a screen of one colour, a player that stayed put while keys were held). A game that reports no state can't be checked, and that is asked about too, not taken as a pass; a state without a player is listed as not checked. The verdict is a `check` chat item the engine writes, so the agent's own words can't overrule it, with the playtest's folder as evidence. When something blocks the game, OpenStage sends the agent a message (a `user` item marked `check`) with only those problems, by kind, and the last screenshot; after each fix it checks again, tells the agent which problems stayed, and at the third fix to find another way instead of repeating one. After three fixes it asks no more and leaves the problems listed. A message the person sends meanwhile goes first and starts the count again. What the check doesn't judge is taste: a game in colours nobody planned passes when it works.
 
 ### The free router waits for a busy model and heeds the limits providers state (2026-12-15)
 
@@ -820,8 +896,547 @@ A fix turn that ends in an error is checked all the same and counts as one of th
 
 ### People connect agents to their own accounts through ACP sign-in (2026-12-15)
 
-Free models come from the person's own provider account, not from keys Tibum pools or from a free router: the person connects an agent (OpenCode, Kilo, Gemini CLI, GitHub Copilot and the other agents in the ACP registry) and its free models run on their account. `omg chat connect <agent>` uses the agent's own ACP sign-in: Tibum reads `authMethods` at `initialize`, calls `authenticate` with the first method the agent handles itself (it opens its OAuth page in the browser), and asks `auth/status` for the state. The tokens stay with the agent; Tibum keeps only the account's label, never its email. Terminal-only methods are not run: the agent's terminal command is shown instead, since running an interactive login needs a terminal the engine doesn't have. Claude Code and Codex keep their own `claude auth login` and `codex login`: a subscription's OAuth is used only through the vendor's own program.
+Free models come from the person's own provider account, not from keys OpenStage pools or from a free router: the person connects an agent (OpenCode, Kilo, Gemini CLI, GitHub Copilot and the other agents in the ACP registry) and its free models run on their account. `omg chat connect <agent>` uses the agent's own ACP sign-in: OpenStage reads `authMethods` at `initialize`, calls `authenticate` with the first method the agent handles itself (it opens its OAuth page in the browser), and asks `auth/status` for the state. The tokens stay with the agent; OpenStage keeps only the account's label, never its email. Terminal-only methods are not run: the agent's terminal command is shown instead, since running an interactive login needs a terminal the engine doesn't have. Claude Code and Codex keep their own `claude auth login` and `codex login`: a subscription's OAuth is used only through the vendor's own program.
 
 ### No free router: free models come from the agent the person connects (2026-12-15)
 
-Tibum Engine, the router that answered `tibum-free` from the person's free keys (Gemini, Groq, OpenRouter, NVIDIA, Z.ai), is gone, and so are the NVIDIA and Z.ai keys it added and the onboarding's free-keys step. Free models now come from the person's own account in an agent they connect (OpenCode's and Kilo's free models, Gemini CLI's free tier), which keeps each provider's limits and terms with the provider's own program instead of Tibum juggling five quotas: the router spent most of its time resting rate-limited providers. The onboarding's second step starts with the person's agent: Claude Code and Codex first, then the open agents, each ready, to connect, to sign in in a terminal, or to install. Pi stays, on a provider's key.
+OpenStage Engine, the router that answered `tibum-free` from the person's free keys (Gemini, Groq, OpenRouter, NVIDIA, Z.ai), is gone, and so are the NVIDIA and Z.ai keys it added and the onboarding's free-keys step. Free models now come from the person's own account in an agent they connect (OpenCode's and Kilo's free models, Gemini CLI's free tier), which keeps each provider's limits and terms with the provider's own program instead of OpenStage juggling five quotas: the router spent most of its time resting rate-limited providers. The onboarding's second step starts with the person's agent: Claude Code and Codex first, then the open agents, each ready, to connect, to sign in in a terminal, or to install. Pi stays, on a provider's key.
+
+## AI comes in three kinds, and one page shows them
+
+Coding agents (Claude Code, Codex, OpenCode and the plugins' ACP agents),
+cloud providers (a key) and model runtimes on this computer (Ollama, LM
+Studio, vLLM, llama.cpp) work differently, so they stay three things rather
+than one generic "model" setting. Agents keep their own sign-in, sessions and
+tools: OpenStage asks the program whether it is signed in and never reads its
+credentials, and signing in to Claude Code or Codex is not an API key for
+their company. Providers stay keys in the system keychain.
+
+Runtimes are found by asking each one's own API on its usual local address
+(`/api/tags` and `/api/show` for Ollama, `/api/v0/models` for LM Studio,
+`/v1/models` and its `owned_by` for vLLM and llama.cpp), never by reading
+their files or model folders, and without the proxy setting, which is for the
+internet. Using one adds it as a custom provider with no key, so nothing new
+carries it to chats: Pi already speaks every OpenAI-compatible service, and an
+agent with models of its own keeps them. A model is said to lack tools or
+vision only when its runtime says so; unknown stays unknown. Models that only
+make embeddings, or that the runtime says take no tool calls, are left out by
+default and the list says why, so nobody finds out in a chat that the model
+can't change a game's files. Size is compared with this computer's memory as
+a warning, not a block. Starting is offered only where the runtime starts
+without naming a model (Ollama's `serve`, LM Studio's `lms server start`).
+
+Settings → AI → Overview gathers the three from the entries that already list
+them (`agents`, `providers`, `local_models`) and keeps no state of its own; a
+provider is tested by listing its models with its key, which costs nothing. A
+new runtime is a row in `providers/local.ts`; a new agent stays a plugin.
+
+## Runtime compliance is read from the code, and the check asks for it
+
+Agents were told everything in their instructions and the OpenStage Skill
+(models from the libraries, no shapes drawn in code, the SDK for networking),
+and the weaker models still built a dog from boxes and spheres: a prompt is
+advice a model may not follow, and nothing looked at how a game was made, only
+whether it played. So the code itself is checked, by `project/compliance.ts`,
+with no model: the same measure for every agent and provider, cheap enough to
+run after every turn, and with nothing to learn beforehand.
+
+Each rule names a substitution that is wrong in OpenStage, not a style: a
+second three.js from a CDN beside the vendored one (models loaded by one don't
+show in the other), models in the project no code loads, characters built from
+primitive shapes while no model is loaded, 2D art drawn as shapes while no
+picture is loaded, networking of the game's own instead of the SDK, and art
+hotlinked from other sites. Each says the OpenStage way and its command, and
+the fix message lists the project's models with their clips, so a model that
+didn't know they were there is told. Floors, walls and effects stay shapes:
+planes are not counted and the thresholds leave a few primitives alone.
+
+Creativity keeps a way out: a choice made on purpose is written in
+`GAME_PLAN.md` as `Deliberate: <rule> — why`, and the rule is skipped, so the
+reason is kept with the game rather than argued again each turn. Findings join
+the existing check after each turn as `compliance` problems, so they get its
+three fixes at most and nothing more; `omg check` runs the same check for an
+agent before it codes. The three.js template says its cube and spheres are
+placeholders, since a model copies the template it starts from. A new rule is
+a row in `RULES`.
+
+## A prompt optimizer turns the first idea into a game spec (2026-12-16)
+
+A game's first message is often a line ("a ninja game"), and the builder then
+spends its turn guessing. With `chat_send --optimize` (on by default in the
+new-game dialog, `Optimize idea`), OpenStage first has the idea worked into a
+game spec: concept, loop, controls, world, progression, look, interface, in
+proportion to the idea, keeping every decision the person made and listing
+the ones it took. The builder gets the person's words with the spec as its main
+reference (their words win where they differ), the spec is written to
+`GAME_SPEC.md` so it stays the reference in later turns, and the chat shows it
+as a `spec` item.
+
+The optimizer is a role, not a model or a service: it runs on the agent and
+model the person chose for the chat, so it costs what a turn costs, works with
+every agent, and needs no key of its own. It runs in a session of its own
+(`Chats.consult`): the drivers take a `brief` that replaces OpenStage's
+instructions, with no OpenStage MCP server, no `omg` allowance and, where the
+agent can, no tools (Claude Code `--tools ""`, Pi `--no-tools`, Codex
+read-only, every confirm answered no), in a folder outside the project. So it
+can't touch the game, and the builder's session never sees its instructions.
+`answerOnce` was not reused: it uses each agent's cheapest model, and the spec
+is worth the person's own.
+
+It asks only when an answer would change the game at its root, at most three
+questions with a recommended option, through the chat's own questions card, so
+they are auto-answered when the person is away; picking the recommended answers
+keeps the draft, other answers have it rewritten once. A failure or an answer
+with no spec sends the words alone and says so; stopping while it writes ends
+the turn before the agent gets anything. `omg spec` runs it on its own for
+other frontends. Slash commands, plan mode, checks and Skill saves never go
+through it.
+
+## Every turn carries a project brief rebuilt from the project (2026-12-16)
+
+What a game is used to live only in the conversation: the first request, the
+spec sent with it, the decisions taken along the way. Agents summarize their
+conversation once it grows (a few heavy turns of reading files and playtests
+do it), a new chat in the same project starts with none of it, and a session
+that can't carry on was told only the latest 30,000 characters. Each loses
+first what was said first, which is what the game is; ACP agents also lost
+OpenStage's own instructions, which go with a session's first message.
+
+So the engine no longer leaves it to the agent's memory. Before each turn
+(`continuity.ts`) it builds a brief from the project itself, each part kept
+apart: the person's first request, verbatim; the spec (`GAME_SPEC.md`), the
+main reference; the decisions that stand (`GAME_PLAN.md`'s `Deliberate:`
+lines and Decisions section); the project now, read from its files (engine,
+newest files, media, models with their clips, rules it breaks); how it got
+here, from every chat's record: each request, what it changed according to
+the files' checkpoints (an undone turn changed nothing that stays; turns gone
+back over are left out), OpenStage's check, and what the agent said, marked as
+its words, not proof; and what still holds (OpenStage's instructions, the
+project's Skills, fitting the request into this same game). The files outrank
+all of it.
+
+It goes whole with every turn, with OpenStage's protocol (`PROTOCOL`: follow
+the OpenStage Skill, check every model with `omg vision model`, play and look
+at what changed, call nothing done that wasn't seen working). It was first
+sent whole only when the session might lack it (new, summarized, spec
+changed, every six turns) and as one line between; the person asked for all
+of it on every request, so nothing depends on guessing what a session still
+holds. The cost stays bounded: requests past the latest twelve are counted,
+not listed, and the spec is capped. Every turn also has an ACP agent say its
+instructions again (`UserMessage.reinstruct`); a `/` command goes without it,
+since what follows one is its arguments. Records are read again only when a
+chat's file changed. A handoff that must cut the conversation keeps the first
+request and cuts the middle.
+
+No agent's own memory feature is used: the brief is plain text after the
+message, so it works the same with every agent and model.
+
+### OpenStage Visual Intelligence: an independent eye that checks frames against the request
+
+OpenStage's check measured whether a game runs, loads and moves, but not
+whether it is what the person asked for: a black dog where a caramel one was
+asked for passed. The check now also has the playtest's frames (the first
+screen, mid-move, mid-jump, the end) looked at by a model that sees, with
+the project's first request, `GAME_SPEC.md`, the turn's request and what the
+runtime measured (errors, failed loads, Look lines, the page's own UI cut
+off by the window or overlapping, the game's state). It answers in JSON:
+each finding has an area (identity, model, animation, interface, render,
+behaviour), what shows it, observed or inferred, severity, confidence and a
+fix. Only observed, not-low findings at 60% or more become `[visual]`
+problems that ask the agent for a fix; the rest are shown to the person.
+Findings carry stable ids, so the next look says which were fixed and the
+"stayed" detection compares them by key, not by wording.
+
+Who looks is chosen, never assumed, and since 2026-12-17 it is first
+OpenStage's own model (next section): a model chosen in `vision.model`
+(`<runtime>/<model>`) when it runs; else OpenStage's own when it is ready;
+else, while it installs or on a computer below the minimum, a vision model
+another runtime runs here (its runtime must list `vision` for it, as
+Ollama's `/api/show` does); else the chat's agent when its driver knows the
+model reads pictures (`AgentDriver.sees`: Claude Code and Codex on their own
+accounts, not a relayed model); else nobody, said plainly with why (still
+installing, the install failed, too little memory). `omg vision status` and
+`omg vision inspect [--expect] [--screenshots]` give the same to any
+frontend and to agents that can't see.
+
+### Visual Intelligence is mandatory: OpenStage installs, checks and runs its own vision model
+
+Every game OpenStage makes is looked at, whatever agent, provider or model
+builds it. It no longer depends on the main model seeing, on Ollama, or on
+the person knowing what to install, so `vision.inspect` and `vision.engine`
+are gone (old stored values are ignored); settings choose only how much it
+may use (`vision.performance`: light, balanced, quality) and which model
+(`vision.model`: one of OpenStage's, or another runtime's).
+
+- Runtime: llama.cpp's official `llama-server` release build for this
+  platform (pinned build, size and SHA-256), unpacked into
+  `<home>/vision/runtime/`, never installed system-wide and never touching
+  the person's Ollama. It listens on 127.0.0.1 on a free port with a random
+  `--api-key` per start, starts when something needs to look and stops after
+  10 idle minutes and with the engine. No new dependency: `extractTarGz`
+  reads its .zip on Windows and keeps its shared libraries' version links
+  (each only to a file beside it).
+- Models: Qwen3-VL GGUFs (Apache-2.0) pinned to a Hugging Face revision with
+  size and SHA-256: 8B from 24 GB of memory with a GPU, 4B from 12 GB with a
+  GPU, 2B from 6 GB, on the GPU or the CPU. Measured on an M1 with 8 GB
+  (llama.cpp b13413, CPU): Qwen3-VL 2B named both test pictures, about 4–5 s
+  a picture, ~1.1 GB resident; SmolVLM2 500M answered "Red." and "Square."
+  for a red circle and a blue square, so it is not offered. Below 6 GB, and
+  on Intel Macs (llama.cpp ships no build), the minimum isn't met: the
+  agent looks when its model sees, and settings say so. `omg vision
+  benchmark` keeps measurements in `<home>/vision/benchmarks.json` to move
+  these thresholds from data rather than guesses.
+- Install: in the background a few seconds after the engine's first start,
+  with progress in `omg vision status` and the settings; the app stays
+  usable. Downloads resume (`Range`) and are checked by size and SHA-256
+  before use; there must be room on the disk first.
+- Ready only when it sees: OpenStage draws two pictures (a red circle, a
+  blue square) and the model must name both. On the GPU first; when that
+  crashes or fails (Metal asserts on this M1 with every build tried) on the
+  CPU, and a model that needs a GPU is swapped for the CPU's. Only then is
+  `<home>/vision/state.json` written; an update keeps the old model until
+  the new one passes, then removes it.
+- Updates: a catalog version or a different plan (performance, model,
+  memory) installs again by itself. `omg vision setup` installs, repairs or
+  updates now; `OMG_VISION_SOURCE` points to a mirror's catalog (networks
+  that can't reach GitHub or Hugging Face, and tests), and `off` turns it
+  off for tests and scripts only, which never download it.
+
+### Every model checked by eye before it is used; more frames, aim and fire, and frame rate in the check
+
+Agents placed library models without looking: a model lying down, facing
+away, centimetres for metres, or simply not the thing asked for. `omg vision
+model <file> --expect` draws a .glb from four sides and in its clips (`omg
+model look`), measures it (`describeModel`: size, whether it stands on the
+ground, an origin off its centre, triangles, materials and colours, clips),
+and has the visual inspector hold the picture against what it must be and the
+project's request. Without anyone to look it still returns the measures and
+the picture. OpenStage's check runs it by itself on every .glb a turn added
+or changed, and again on those a fix was asked for, so a fix that changed
+nothing is told it stayed. `omg assets get` points to it for every model.
+
+The check's playtest now also looks around with the mouse (`move <x> <y>`, a
+new step) and clicks, with a frame as it fires: a floating first-person
+weapon shows there. The frame probe that measured fps and stalls only under
+WebKit runs in every playtest, and its numbers, and the three.js scene's
+node positions, go to the inspector as facts.
+
+### Sketchfab: asked for on the first run and once a game has an idea
+
+Sketchfab's library is far wider than the open ones, and needs the person's
+own token. The first run has a step for it, recommended and skippable; a chat
+whose game has an idea shows the same form until it is set or closed. The
+token goes through `omg assets key sketchfab`, which now checks it with
+Sketchfab's own API (`/v3/me`) before keeping it in the keychain, so a token
+copied wrong fails there and not at the first download. With a token, model
+searches list Sketchfab first.
+
+### The whole asset library, and library keys from the environment
+
+Agents searched and took what came first from whichever library answered, without knowing what else was there.
+`omg assets libraries` lists every library OpenStage searches, what each is best for, its license and whether it
+is on here, and the OpenStage Skill has agents read it at a game's start and bring the best of several libraries
+to `omg assets look` before choosing. A library key can also come from the engine's environment
+(`OMG_ASSETS_POLYPIZZA_KEY`, `OMG_ASSETS_SKETCHFAB_KEY`), which `bun run dev` reads from `.env`, so a developer's
+key works without the settings; one kept with `omg assets key` wins, and `omg assets key` says where a key comes
+from. Tests clear both.
+
+### A desktop app for Mac and Windows; the browser page stays
+
+OpenStage ships as a desktop app (macOS and Windows, the Tauri shell in `apps/desktop`), not as a site people open.
+The work happens on the person's computer: their agents (Claude Code, Codex…) run there with their own accounts, the
+game's files and the vision model live there, and playtests drive a local browser. A page on the web can't start
+those programs or read those files, so "OpenStage in the browser" still needs the engine installed; then the app is
+the simpler way to get it: one download, updates, a tray icon, keys in the system keychain, and one window instead of
+a terminal plus a tab. The engine keeps serving the same web UI on localhost (`omg open`, phones on the LAN, Linux,
+contributors running `bun run dev`), since the shell only shows that page: both come from one build, so the choice
+adds no second product. A hosted OpenStage that runs agents in the cloud would be a separate product with its own
+costs and is not planned.
+
+### Each game at its own address
+
+A shared game played only inside OpenStage: Supabase serves no web pages, so its `playUrl` was a zip. Now each
+published game is at `https://<name>.openstage.space`, for anyone with a browser. One Cloudflare Worker
+(`cloudflare/sites`) on the route `*.openstage.space/*` serves them all, never one per game. Custom Domains take no
+wildcard, but routes do, and a proxied wildcard DNS record makes every name reach it; the zone's Universal SSL covers
+the first-level wildcard. The apex and `www` stay free for a site of their own. The files live in the existing
+private R2 bucket under `sites/<game id>/<version id>/`, with no public address. The Worker reads only the folder of
+the version the database names (`game_site`, a public security-definer function that tells nothing else), so a path
+can't reach another game's files. It writes nothing: the Free plan gives a Worker 10 ms of CPU, too little to unzip a
+game. The cloud function, which already reads the zip, puts each version there with an R2 token scoped to the bucket,
+`index.html` last so a half-written version is never served, and removes the version before. A game's `name` becomes
+its subdomain, made from its title at the first publish (`ninja-run`, `ninja-run-2`…), and an old name redirects.
+Files keep one address across versions, so browsers revalidate (the version id is in the ETag) instead of keeping
+them; which version a name serves is cached for 30 s at the edge, so an update or `omg share site --no-online` shows
+within that. Sharing a static game now also takes the files in `.tibum/media/` its code names (models from the
+libraries live there), which it left behind.
+
+### Home welcomes with OpenStage's voxel world
+
+Home opens on OpenStage's stage: a greeting by the hour, what OpenStage does
+in a line, and a field for the idea (with three ideas to click) that opens the
+new project dialog with the idea already in it (`openNewGame({ text })`). Beside
+it, one fixed composition scaled to fit, back to front: hazy mountains and far
+islands, a spotlight, a stage floor with a pixel grid, the floating island,
+and the mascot and a flag at the front edge. Composed rather than scattered so
+the pieces read as one place. The kinds' pictures (Home's cards and the new
+project dialog's head) are voxel pieces on small pedestals of the same floor.
+With no projects yet, three steps (describe, the agent builds, play and refine)
+take the recent projects' place. The art is transparent WebP, 12–63 KB each,
+in `home-art/`. Only the island and the sparks move, and nothing moves under
+reduced motion. Icons, type and sections are as they were.
+
+### OpenStage's own cloud on Supabase
+
+Sign-in, the community and project sync run on OpenStage's own Supabase project
+(`scripts/openstage-cloud.ts` gives the defaults `bun run dev` and packages use).
+Its schema is in `supabase/migrations`, and the publish v1 API the engine already
+speaks is one Edge Function, `supabase/functions/cloud`. The function and the
+engine call Supabase with the person's own token and the publishable key only:
+no service key ships or runs anywhere, and row level security decides what each
+person reads and writes. The few writes users mustn't make directly (a project's
+head, view counts, a game's publisher) go through `security definer` functions
+and triggers. Tibum's paid model relay and 3D generation aren't part of it: on
+this cloud those say they are unavailable.
+
+### Local-first projects; linking, syncing and publishing are three choices
+
+A project is a folder and needs no account. `omg sync link` makes it the
+signed-in account's (private, its files stay here), `omg sync on` keeps its
+files in the cloud for the person's other computers, and `omg share publish`
+alone puts a game in the community; none of them implies another. What sync
+knows is in the project's `.tibum/sync/`, which exports and sync leave out.
+
+Each sync compares three manifests: the base (last agreed), this computer and
+the cloud's head. One-sided changes move, changes to different files merge,
+and the same file changed differently on both sides is a conflict that waits
+for `omg sync resolve mine|cloud`, with nothing replaced meanwhile. The head
+moves only from where it is (compare-and-set in `push_project_revision`), so
+two computers can't overwrite each other; every revision is kept, and a past one
+comes back as its own folder (`omg sync get <id> --revision <n>`). Resolving
+with the cloud's version copies this computer's to `.tibum/sync/kept/` first.
+Files are stored once by SHA-256 in the person's own folder of a private bucket,
+checked again when downloaded. A link remembers its account: signed out or as
+another account, the project isn't synced and nothing of it goes to that
+account. Signing out, going offline or unlinking never touches a project's files.
+
+### Email sign-in also works from the emailed link
+
+Without custom SMTP Supabase sends its own email template, which has a link and
+no code. `omg account login <email>` now asks for a PKCE link back to this
+engine's `/auth/callback/<id>`, so opening the email on the same computer signs
+in, traded with this engine's verifier; the typed code still works once a
+template with `{{ .Token }}` is set.
+
+### Community games from OpenStage's cloud play from the engine
+
+Supabase Storage serves HTML as text, so a published version is kept as its
+zip and its `playUrl` is that zip. The engine turns it into
+`/community-play/<game>/<version>/index.html`, downloading the public zip once
+into `<home>/cache/community/` and serving its files with a sandbox CSP
+without `allow-same-origin`, so a game can't reach the engine's API as the
+person. Only the configured cloud's public `games` bucket is read, by ids.
+
+## Remixes: an independent copy of a published project, briefed to its agent
+
+A creator chooses, when publishing (`omg share publish --remix on --license …`) or later (`omg share edit --remix`),
+whether others may remix the game; off is the default. With remixes on, each version also uploads the project's own
+files to the private `game-sources` bucket: what `omg export` takes, minus `.tibum/chats/` (the creator's
+conversations stay theirs) and `.tibum/remix.json`, plus a generated `.tibum/remix/HISTORY.md` with each creator's
+requests, newest first. Only signed-in people get a ten-minute link to the current version's files, and only while
+the game is listed with remixes on (`can_read_game_source`, `start_game_remix`).
+
+`omg remix <game>` downloads them, checks size and SHA-256, unpacks into a staging folder beside the target and
+renames it into place, so a failed copy leaves nothing behind and never writes over a folder with something in it.
+The copy drops the original's share and sync state and records its origin in `.tibum/remix.json`. It is the
+person's own project: nothing links it back, so later versions of the original never change it, and the original
+being deleted or unpublished doesn't break it. Pulling upstream changes is left for later, on purpose.
+
+A plain file copy would leave the agent starting from nothing, so the remix is briefed: every turn's project brief
+starts with "This game is a remix" (whose game, the chain of creators, license, `HISTORY.md`, and to build on the
+game rather than restart it, keeping credits). The prompt optimizer, given a project that already has
+`GAME_SPEC.md`, writes the updated spec instead of a new game's.
+
+Lineage lives in the cloud's `games.lineage`, set by a trigger when a remix is published (the origin must be the
+person's own or listed with remixes on, and the version must be that game's) and immutable afterwards; when the
+origin goes, only `remixed_from_game` becomes null, so authorship is still shown. A remix whose origin can't be named
+any more publishes without the link and says so. Licenses are a fixed list (all rights reserved, CC BY, CC BY-SA,
+CC BY-NC, CC0, MIT); assets from libraries keep their own, recorded in `CREDITS.md`.
+
+## The cloud function checks sign-ins itself, against the project's signing keys
+
+Publishing asked to sign in again after every sign-in. The `cloud` function
+asked Auth over HTTP who the caller was (`auth.getUser`), and from inside the
+function that call got an HTML page back, not the user, with the legacy anon
+key and with the publishable one alike; the same call from outside worked.
+The project signs its tokens with an asymmetric key (ES256) whose public half
+is at `/auth/v1/.well-known/jwks.json`, so the function now verifies the token
+there with `jose` (issuer and audience checked), as Supabase advises. A session
+signed out elsewhere stays good until its token expires, an hour at most.
+
+- The function speaks to the database with the publishable key
+  (`OPENSTAGE_PUBLISHABLE_KEY`, a function secret; the runtime's own list,
+  then the legacy anon key, only when it isn't set) and the caller's token,
+  so row level security still decides what each person may do.
+- It is deployed with `verify_jwt` off: it answers its own JSON 401, which the
+  engine reads as "refresh the sign-in". A redeploy through some tools turns
+  `verify_jwt` back on; set it off again.
+- Why a sign-in was refused goes to the function's log, never the token.
+
+## Storage policies name the object's path as `objects.name`
+
+Publishing failed with "new row violates row-level security policy". The
+policies on `storage.objects` for the `games` and `game-sources` buckets
+checked the folder against `public.games` in a subquery that said `name`,
+and `games` has a `name` column of its own: Postgres took the game's name,
+the folder never matched, and every upload was refused. Migration
+`20261218010000_openstage_storage_policy_names.sql` says `objects.name`.
+A policy with a subquery qualifies every column of the outer row.
+
+## Pictures for a local vision model are scaled to fit its context
+
+OpenStage's own vision model runs with an 8192-token context
+(`LOCAL_CONTEXT_TOKENS`), and a few full-size screenshots outgrew it, so
+nobody looked. `askLocal` now keeps 2048 tokens for the answer
+(`max_tokens`), counts the text, and scales each picture down, keeping its
+shape, so that all of it fits (about one token per 28 × 28 pixels, which
+overcounts Qwen3-VL's 32 × 32). The context isn't raised instead: on an
+8 GB computer the larger cache costs memory the game and the agent need.
+
+## Game files are readable through the storage API when the game is listed
+
+Covers never showed in the community. Keeping a cover (`upload` with
+upsert) and finding it (`list`) both read `storage.objects`, and the
+`games` bucket had no policy to read by: a public bucket serves files at
+their URL without one, but its API doesn't. Migration
+`20261218020000_openstage_game_files_readable.sql` lets anyone read a
+listed game's files and a publisher their own, so an unlisted game's id
+isn't given away. The cloud function now keeps the zip's cover whenever the
+version has none yet, so publishing the same zip again repairs it, and logs
+why when keeping it fails.
+
+## A game is finished by a list, not by the agent's feeling
+
+Agents, strong ones too, handed over the first version that ran, or asked
+"is this good enough?" with half the game missing. The Skill's cycle ended at
+a run without errors, which a bare prototype passes, and nothing said what a
+whole game is.
+
+- The Skill now has the agent write `Done when` in `GAME_PLAN.md` before any
+  code, tick a line only with a playtest's proof, and make two polish passes
+  after the last. It may stop early only for what the person alone can decide,
+  for what fails after three different attempts, or when asked for less.
+- The protocol given with every turn says it too (`PROTOCOL`, rule 5), since
+  a long chat loses the Skill first.
+- A change to an existing game is held to that change, so a small request
+  doesn't set off a rebuild.
+- Instructions alone don't hold, so the check after each turn reads the list
+  (`openLines`): once nothing blocks the game, open lines send the agent back,
+  at most six rounds, each with three fixes of its own. It ends sooner when a
+  round closes no line, a turn ends in an error, or the person stops it.
+- It applies only when the work touched `GAME_PLAN.md`, so a small change to a
+  game with old open lines isn't sent off to finish it. A new game made to a
+  spec with no list is asked to write one.
+- `Blocked: <why>` on a line is the way out, kept with the game. The engine
+  believes a tick: it checks that the list is closed, not each line's proof.
+
+## A new game starts empty, and its place shows the work (2026-12-20)
+
+A person asked for their game and first saw another: a web project was made
+from a starter template, so its sample played in the Game tab until the
+agent's first turn ended.
+
+- `--kind web`, which the app makes, starts with no game, as the other kinds
+  did; AGENTS.md tells the agent so. What it needed from a template was only
+  the library: `omg project library phaser|three` puts that in `vendor/` alone.
+- The app no longer offers samples: the "Start with" row, the plugins'
+  template cards and Home's examples are gone. `omg new`, `--template` and
+  `--example` still make them for who asks by name, and a plugin's own page
+  still starts its template.
+- While the first version is made, the Game tab shows a small world that
+  builds itself (`building-world.ts`). What moves it is the chat's own steps
+  (`building-progress.ts`): planning, art, code, testing. Within a stage it
+  slows rather than finish, and no percentage is shown, since nobody knows one.
+- It stays until the turn ends, also after a reload, because a half-written
+  page is worse than none; "See it as it is" shows the page before that.
+- Drawn on a canvas at 40 frames a second with no library. With reduced
+  motion each stage is a still picture.
+- Every word in it is the agent's: what it is doing now, its last four steps
+  (present while running, past once done), and the first line it last said.
+  No "almost there" or timed message, since nothing knows how far it is.
+  A small pixel robot carries each block, on frames swapped like a GIF's.
+
+## The cloud is private and says so; Publish makes a game public (2026-12-20)
+
+"Só aqui" ("Only here") read as a setting with no clear opposite, and people looked in it for a way to make
+a game public.
+
+- The title bar names where the project is: Not in the cloud, Cloud paused, In the cloud, and the states
+  that need something done. The dialog opens on that state, then shows this computer and the account's
+  cloud side by side, then who sees it: private, with a button to Publish, which is what makes a game
+  public. Undoing (history, turning sync off, unlinking) sits quietly on the left of its footer.
+- The title bar's state follows what the dialog reads and does at once, not when it closes.
+
+## Multiplayer is shown as coming (2026-12-20)
+
+The new project dialog lists Multiplayer, for online games with rooms, as a kind marked "Soon" that can't be
+picked. It becomes a kind when its template and room setup are ready; nothing else changes until then.
+
+## The community says what made a game (2026-12-20)
+
+Each chat turn records its agent and model (`usage` items). Publishing reads them from the project's chats,
+each pair once in the order first used, at most eight, and sends them with the version
+(`game_deployments.built_with`). The community shows them as badges, "opencode/big-pickle" or
+"claude/opus-5-5" (the agent, then its model without the agent's name twice), labelled by the engine so every
+frontend says the same. Only agent and model ids leave the computer, never the chats.
+
+## Skills chosen for the game
+
+Games came out with parts done from memory: a first-person gun floating with no hands, characters running
+into walls, cars whose wheels hang in the air. Know-how for each part helps, but one Skill with all of it, or
+every Skill in every chat, costs attention on every step and drowns small models. So the install has a library
+of contextual Skills, one part of a game each, and a Context Analyzer picks the ones a game needs before each
+turn. It is a model, not keywords: "run along walls and jump between roofs" is parkour with no word in common,
+and "tower" is not tower defense. It runs as a separate session of the chat's own agent and model, like the
+prompt optimizer, so it works with whatever provider the person uses and stays apart from the optimizer (one
+writes the spec, the other picks Skills from it). Its JSON is only advice: the engine resolves needs,
+conflicts and the budget (8 given; the rest named, to read on demand), keeps what was picked so a small change
+keeps the pick, and records changes, so a game grows into new Skills without reloading all of them. The
+person's choices win over the analyzer's. When the analysis fails, the pick before stays and the turn goes on.
+Needs the library lacks are looked up in the Skills market and named to the builder, which adds one only if it
+fits (find-skills says how): OpenStage doesn't install third-party Skills on its own, since they become part of
+the project and run with the agent's rights. The Skills claim only what the runtime has: three.js core and the vendored addons, Phaser's Arcade and Matter,
+OpenStage's commands; no physics engine or controls addon is assumed, and what the runtime lacks is said.
+
+## Agents find Skills themselves
+
+The Skills market holds Skills written for making games (genres, art styles, game feel, engines, testing,
+publishing), and a game made with the one for its genre is better than one made from memory. Agents did not
+look: the market was only a page for people. So `omg skill market --query` searches it (best first, by words
+in English, since that is what the Skills say), and OpenStage brings a second built-in Skill, `find-skills`,
+beside its own: every folder under `skills/` in the install is built in. It says when to look (once a game's
+spec is clear, before a big new part, when a style or game is named), to add at most a few and to this
+project only, from the signed market only, and that OpenStage's Skill wins where they disagree. The OpenStage
+Skill's cycle points to it at step 3. A Skill added mid-chat is read with `omg skill show`, since agents get
+the Skills of a chat when it starts.
+
+The market's host, key id and signed text (`skills.ohmygame.ai`, `ohmygame-skills-1`,
+`ohmygame-skill-release:2`) are the market's, not this app's name: the rebrand had renamed them, every
+signature failed and the market looked empty. They stay as the market publishes them.
+
+
+## A playtest checks the physics
+
+Games made by agents walked through walls, fell through floors at a low frame rate and left models half sunk in
+the ground, and nothing measured it: screenshots rarely show it and the game's state only says where the player
+is. So a game lists its collision boxes in `window.__TIBUM_BODIES__` (`{ name, box, moving? }`, 2D or 3D, in its
+own units; `moving` for the player, enemies, falling items and projectiles, the rest solid), and `omg play`
+compares every moving box with every solid one each animation frame, in the page, from load to the last step.
+Going in deeper than a fifth of the body's size, or from one side of a solid to the other between two frames, is
+reported with the names the game gave, how far and when (`Physics:`); a move across the level in one frame
+(four times the two sizes or more) is a respawn, not a tunnel. Problems are `gameplay` problems of the after-turn
+check, and a game whose player has a place but lists no bodies is asked for them, like a game with no state.
+Boxes the game already uses for collision are listed, not new ones, so the check sees what the game does. The
+OpenStage Skill says how to build collision that holds (the engine's colliders, one axis at a time, a fixed
+step, sweeps for fast things, bodies the size of what is seen, models standing by their box's bottom) and how to
+list the boxes in Phaser and three.js.

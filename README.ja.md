@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://tibum.app"><img src="docs/assets/banner.webp" alt="Tibum：AI でゲームを作るためのオープンソーススタジオ" width="100%" /></a>
+<a href="https://tibum.app"><img src="docs/assets/banner.webp" alt="OpenStage：AI でゲームを作るためのオープンソーススタジオ" width="100%" /></a>
 
 <p><b>AI でゲームを作るためのオープンソーススタジオ。</b></p>
 
@@ -21,33 +21,33 @@
   <a href="CHANGELOG.md">変更履歴</a>
 </p>
 
-<p><a href="https://tibum.app"><img src="docs/assets/screenshot.webp" alt="Tibum：左側でエージェントとチャットし、右側でエージェントが作ったゲームが動いている" width="100%" /></a></p>
+<p><a href="https://tibum.app"><img src="docs/assets/screenshot.webp" alt="OpenStage：左側でエージェントとチャットし、右側でエージェントが作ったゲームが動いている" width="100%" /></a></p>
 
 </div>
 
 作りたいゲームを説明すると、エージェントが企画書を書き、アートを作り、コードを書き、実際にプレイして動作を確かめ、誰でも開けるリンクとして公開します。企画書、画像、動画、3D、音声はコードと並んで 1 つのキャンバスに置かれるので、5 つのアプリを行き来する必要はありません。
 
 > [!NOTE]
-> Tibum は現在ベータ版です。粗い部分もあるので、不具合を見つけたらぜひ教えてください。
+> OpenStage は現在ベータ版です。粗い部分もあるので、不具合を見つけたらぜひ教えてください。
 
 ## ダウンロード
 
 | プラットフォーム               | ダウンロード                                                 |
 | ------------------------------ | ------------------------------------------------------------ |
-| macOS（Apple シリコンと Intel） | [Tibum for Mac](https://tibum.app/download/mac)         |
-| Windows（x64）                 | [Tibum for Windows](https://tibum.app/download/windows) |
+| macOS（Apple シリコンと Intel） | [OpenStage for Mac](https://tibum.app/download/mac)         |
+| Windows（x64）                 | [OpenStage for Windows](https://tibum.app/download/windows) |
 
 過去のビルドとリリースノートは [Releases](https://github.com/tibumhq/tibum/releases) にあります。Windows 版はまだコード署名されていないため、初回インストール時に SmartScreen の警告が出ることがあります。
 
-macOS では DMG を開き、Tibum を「アプリケーション」または書き込み可能な APFS 外付けドライブにドラッグします（ターミナルで使うには **Tibum → omg コマンドをインストール…** を選びます）。Linux や macOS のターミナルからインストールすることもできます（macOS では `~/Applications` にアプリが入り、Linux では `omg open` でブラウザに Tibum を開きます）：
+macOS では DMG を開き、OpenStage を「アプリケーション」または書き込み可能な APFS 外付けドライブにドラッグします（ターミナルで使うには **OpenStage → omg コマンドをインストール…** を選びます）。Linux や macOS のターミナルからインストールすることもできます（macOS では `~/Applications` にアプリが入り、Linux では `omg open` でブラウザに OpenStage を開きます）：
 
 ```bash
 curl -fsSL https://github.com/tibumhq/tibum/releases/latest/download/install.sh | sh
 ```
 
-Windows では PowerShell で `irm https://github.com/tibumhq/tibum/releases/latest/download/install.ps1 | iex` を実行します。以前の Tibum を使っていた場合は、その最後のアップデートがプロジェクトと設定を移します。以前のアプリのデータはそのまま残ります。チャットは以前のアプリに残り、それぞれテキストとしてコピーして新しいチャットに貼り付けられます。
+Windows では PowerShell で `irm https://github.com/tibumhq/tibum/releases/latest/download/install.ps1 | iex` を実行します。以前の OpenStage を使っていた場合は、その最後のアップデートがプロジェクトと設定を移します。以前のアプリのデータはそのまま残ります。チャットは以前のアプリに残り、それぞれテキストとしてコピーして新しいチャットに貼り付けられます。
 
-Tibum にはモデルが同梱されていません。初回起動時に、モデルプロバイダーか、すでに使っているコーディングエージェントを接続してください：[初回起動](https://tibum.app/docs/first-run/)。
+OpenStage にはモデルが同梱されていません。初回起動時に、モデルプロバイダーか、すでに使っているコーディングエージェントを接続してください：[初回起動](https://tibum.app/docs/first-run/)。
 
 ## 機能
 
@@ -56,26 +56,26 @@ Tibum にはモデルが同梱されていません。初回起動時に、モ�
 - **リンクとして公開。** 誰でもブラウザでプレイでき、[コミュニティ](https://tibum.app/community/)にも掲載されます。マルチプレイヤーゲームのルーム、プレイヤーのサインイン、セーブデータ、リーダーボードも一緒に公開されます。
 - **プラグインで拡張。** プラグインは、エージェントに新しいスキルやツールを与え、アプリにパネル、エージェント、モデルプロバイダーを追加できます。公式プラグインは Godot、Unity、Unreal Engine、Blender、Aseprite、Tiled、TapTap Maker に対応していて、**Plugins** ページの **Discover** か `omg plugin add godot` で追加できます。[自分で作る](https://tibum.app/docs/plugins/make/)こともできます。
 - **Skill を追加。** Skill は、ピクセルアートの画風や打撃感など、エージェントに一種類の仕事を教えます。**Skills** ページの **Discover** から、または GitHub、フォルダー、ZIP から、すべてのプロジェクト用または一つのプロジェクト用にインストールできます。うまくいった会話を Skill として保存し、[自分の Skill を公開](https://tibum.app/docs/skills/publish/)することもできます。
-- **自分のエージェントを使う。** Tibum は内蔵の Pi エージェントに自分のモデルプロバイダーのキーを設定して動かすことも、Claude Code、Codex、Antigravity、OpenCode で動かすこともできます。実行ごとのクレジットはかかりません。逆方向にも使えます：自分のエージェントから Tibum のキャンバス、メディア生成、プレイテストを利用できます。Claude Code と Codex は `omg setup`、ほかのエージェントは `omg mcp` でつなぎます。[モデル](https://tibum.app/docs/models/) · [エージェント](docs/engine.md#chats-and-agents)
+- **自分のエージェントを使う。** OpenStage は内蔵の Pi エージェントに自分のモデルプロバイダーのキーを設定して動かすことも、Claude Code、Codex、Antigravity、OpenCode で動かすこともできます。実行ごとのクレジットはかかりません。逆方向にも使えます：自分のエージェントから OpenStage のキャンバス、メディア生成、プレイテストを利用できます。Claude Code と Codex は `omg setup`、ほかのエージェントは `omg mcp` でつなぎます。[モデル](https://tibum.app/docs/models/) · [エージェント](docs/engine.md#chats-and-agents)
 - **どこからでも使える。** すべてはローカルの 1 つのエンジンが動かし、デスクトップアプリ、ブラウザ、`omg` コマンド、同じ Wi-Fi のスマートフォンが対等な入り口になります。あなたにできることは、エージェントにもできます。
 
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/engine-dark.ja.svg" />
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/engine-light.ja.svg" />
-    <img alt="Tibum の構成：コンピューター上の 1 つのエンジンに、デスクトップアプリ、ブラウザ、omg コマンド、スマートフォン、自分のエージェントがつながり、エンジンがコーディングエージェント、プラグイン、Skill、ゲーム SDK を動かす" src="docs/assets/engine-light.ja.svg" width="100%" />
+    <img alt="OpenStage の構成：コンピューター上の 1 つのエンジンに、デスクトップアプリ、ブラウザ、omg コマンド、スマートフォン、自分のエージェントがつながり、エンジンがコーディングエージェント、プラグイン、Skill、ゲーム SDK を動かす" src="docs/assets/engine-light.ja.svg" width="100%" />
   </picture>
 </p>
 
 ## 作れるもの
 
-私たちのチームが Tibum で作った 3 つのゲーム：
+私たちのチームが OpenStage で作った 3 つのゲーム：
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/assets/showcase/interactive-film.webp" alt="Tibum で作ったインタラクティブ映画" width="100%" /></td>
-    <td width="33%"><img src="docs/assets/showcase/island-builder.webp" alt="Tibum で作った島づくりゲーム" width="100%" /></td>
-    <td width="33%"><img src="docs/assets/showcase/deckbuilding-roguelike.webp" alt="Tibum で作ったデッキ構築ローグライク" width="100%" /></td>
+    <td width="33%"><img src="docs/assets/showcase/interactive-film.webp" alt="OpenStage で作ったインタラクティブ映画" width="100%" /></td>
+    <td width="33%"><img src="docs/assets/showcase/island-builder.webp" alt="OpenStage で作った島づくりゲーム" width="100%" /></td>
+    <td width="33%"><img src="docs/assets/showcase/deckbuilding-roguelike.webp" alt="OpenStage で作ったデッキ構築ローグライク" width="100%" /></td>
   </tr>
   <tr>
     <td align="center">インタラクティブ映画</td>
@@ -88,7 +88,7 @@ Tibum にはモデルが同梱されていません。初回起動時に、モ�
 
 ## ドキュメント
 
-Tibum の使い方ガイドは **[tibum.app/docs](https://tibum.app/docs/)** にあります：[インストール](https://tibum.app/docs/install/)、[初回起動](https://tibum.app/docs/first-run/)、[モデル](https://tibum.app/docs/models/)、[Skill](https://tibum.app/docs/skills/)、[プラグイン](https://tibum.app/docs/plugins/)。
+OpenStage の使い方ガイドは **[tibum.app/docs](https://tibum.app/docs/)** にあります：[インストール](https://tibum.app/docs/install/)、[初回起動](https://tibum.app/docs/first-run/)、[モデル](https://tibum.app/docs/models/)、[Skill](https://tibum.app/docs/skills/)、[プラグイン](https://tibum.app/docs/plugins/)。
 
 技術リファレンス（英語）はこのリポジトリの [`docs/`](docs/) にあります。たとえば[エンジン](docs/engine.md)（実行、パッケージング、エージェント、プロトコル）、[決定事項](docs/decisions.md)、[ゲーム SDK](sdk/README.md)、[プラグイン仕様](docs/plugins.md)、[Skill](docs/skills.md) などです。
 
@@ -108,7 +108,7 @@ bun run check          # 型チェック、lint、テスト
 
 ## プライバシー
 
-プロジェクトと API キーは手元のマシンに残り、プロンプトは選択したプロバイダーへ直接送られます。アカウントが必要なのは公開するときだけです。Tibum は利用データやクラッシュレポートを送信しません。`omg doctor --bundle report.zip` は、トークンとキーを除いたログを問題報告用にまとめます。
+プロジェクトと API キーは手元のマシンに残り、プロンプトは選択したプロバイダーへ直接送られます。アカウントが必要なのは公開するときだけです。OpenStage は利用データやクラッシュレポートを送信しません。`omg doctor --bundle report.zip` は、トークンとキーを除いたログを問題報告用にまとめます。
 
 ## コントリビュート
 
@@ -132,4 +132,4 @@ Issue とプルリクエストを歓迎します。`dev` からブランチを�
 
 ## ライセンス
 
-[Apache-2.0](LICENSE)。Tibum の名称とロゴはライセンスの対象外です。
+[Apache-2.0](LICENSE)。OpenStage の名称とロゴはライセンスの対象外です。

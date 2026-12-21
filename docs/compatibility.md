@@ -12,7 +12,7 @@ Adapted from the legacy app's [compatibility.md](https://github.com/tibumhq/tibu
 | Stored data | Settings, account, plugin state, and `web.json` under `<home>`; `tibum.json`, `.tibum/`, canvas data, chat files, and file history inside a project | Migrate on read; see below. |
 | Public contracts | Plugin manifests and the `host` API, plugin page components, the HTTP/JSON protocol for third-party clients, exported project archives | Semantic versioning: additive only, no breaking changes; deprecate first and remove only in the next major version. |
 
-Older versions of Tibum ignore unknown manifest fields, so newly added capabilities do not break older builds—they simply are not active. Plugins that rely on a new capability set `minAppVersion` (see [plugins](plugins.md#omg-pluginjson)) so older builds refuse to list or install them instead of installing them and silently misbehaving. Requests sent by plugin pages follow the same rule: unknown request types receive an error reply so the page never hangs waiting.
+Older versions of OpenStage ignore unknown manifest fields, so newly added capabilities do not break older builds—they simply are not active. Plugins that rely on a new capability set `minAppVersion` (see [plugins](plugins.md#omg-pluginjson)) so older builds refuse to list or install them instead of installing them and silently misbehaving. Requests sent by plugin pages follow the same rule: unknown request types receive an error reply so the page never hangs waiting.
 
 `omg` CLI commands, catalog entries, and bundled Skills ship together with the app and are treated as internal code: when renaming one, update the bundled Skills and documentation in the same change.
 

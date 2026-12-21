@@ -1,6 +1,6 @@
-# Contributing to Tibum
+# Contributing to OpenStage
 
-Tibum is in beta. Bug reports, documentation improvements, small fixes,
+OpenStage is in beta. Bug reports, documentation improvements, small fixes,
 plugins, Skills, and feedback from making real games are welcome.
 
 This guide covers the path from choosing work to getting a PR reviewed.
@@ -65,7 +65,7 @@ in `~/.tibum-dev`, kept across restarts and reboots, never in your own
 `~/.tibum`; set `OMG_HOME` for another folder. Engine changes need a new
 run. To call the same engine from another terminal, set `OMG_HOME` to that
 folder and run `bun run omg <command>` (`bun run omg --help` lists every
-command). The community comes from Tibum's cloud; to sign in and share,
+command). The community comes from OpenStage's cloud; to sign in and share,
 copy [`.env.example`](.env.example) to `.env` and fill in the two public
 values it names. Shared games then go to the real community.
 

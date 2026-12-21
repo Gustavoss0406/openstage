@@ -90,7 +90,7 @@ the package by hand.
    [release workflow](../.github/workflows/release.yml) checks that the tag
    matches all four version files, packages macOS DMGs and update archives
    (arm64 and x64), Linux (arm64 and x64), and Windows (x64, plus the NSIS
-   installer `Tibum-<version>-win-x64-setup.exe`), and puts them,
+   installer `OpenStage-<version>-win-x64-setup.exe`), and puts them,
    `macos-update.json`, `install.sh`, `install.ps1`, and `SHA256SUMS` on a draft
    release, and copies them to the mirror's `desktop/omg/v<version>/` on R2.
    Publish the release (not as a pre-release, and as the latest): the workflow

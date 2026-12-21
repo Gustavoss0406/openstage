@@ -1,6 +1,6 @@
 # Repository instructions
 
-Tibum is engine-first: the engine is the product, and the CLI, web UI,
+OpenStage is engine-first: the engine is the product, and the CLI, web UI,
 desktop shell, MCP adapter and third-party clients are equal frontends of one
 public command catalog. Before changing an area, read its document:
 [decisions](docs/decisions.md) (why things are as they are),

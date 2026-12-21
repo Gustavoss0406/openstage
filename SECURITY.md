@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Tibum is in beta. Security fixes go into the latest release only.
+OpenStage is in beta. Security fixes go into the latest release only.
 
 ## Reporting a vulnerability
 

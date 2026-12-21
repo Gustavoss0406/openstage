@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://tibum.app"><img src="docs/assets/banner.webp" alt="Tibum — the open-source studio for making games with AI" width="100%" /></a>
+<a href="https://tibum.app"><img src="docs/assets/banner.webp" alt="OpenStage — the open-source studio for making games with AI" width="100%" /></a>
 
 <p><b>The open-source studio for making games with AI.</b></p>
 
@@ -21,7 +21,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-<p><a href="https://tibum.app"><img src="docs/assets/screenshot.webp" alt="Tibum: chat with the agent on the left, the game it built running on the right" width="100%" /></a></p>
+<p><a href="https://tibum.app"><img src="docs/assets/screenshot.webp" alt="OpenStage: chat with the agent on the left, the game it built running on the right" width="100%" /></a></p>
 
 </div>
 
@@ -31,23 +31,23 @@ Design docs, images, video, 3D, and audio live on one canvas next to the code,
 instead of across five different apps.
 
 > [!NOTE]
-> Tibum is in beta. Expect rough edges, and tell us what breaks.
+> OpenStage is in beta. Expect rough edges, and tell us what breaks.
 
 ## Download
 
 | Platform                         | Download                                                   |
 | -------------------------------- | ---------------------------------------------------------- |
-| macOS (Apple silicon and Intel)  | [Tibum for Mac](https://tibum.app/download/mac)       |
-| Windows (x64)                    | [Tibum for Windows](https://tibum.app/download/windows) |
+| macOS (Apple silicon and Intel)  | [OpenStage for Mac](https://tibum.app/download/mac)       |
+| Windows (x64)                    | [OpenStage for Windows](https://tibum.app/download/windows) |
 
 Older builds and release notes are on [Releases](https://github.com/tibumhq/tibum/releases).
 The Windows build isn't code-signed yet, so SmartScreen may warn on first install.
 
-On macOS, open the DMG and drag Tibum to Applications or a writable APFS
-external drive (choose **Tibum → Install omg Command…** to link `omg` and
+On macOS, open the DMG and drag OpenStage to Applications or a writable APFS
+external drive (choose **OpenStage → Install omg Command…** to link `omg` and
 `tibum` for your terminal). On Linux—or from a terminal on macOS—you can also
 install with the script below (on macOS this puts the app in `~/Applications`;
-Linux opens Tibum in the browser with `omg open`):
+Linux opens OpenStage in the browser with `omg open`):
 
 ```bash
 curl -fsSL https://github.com/tibumhq/tibum/releases/latest/download/install.sh | sh
@@ -55,11 +55,11 @@ curl -fsSL https://github.com/tibumhq/tibum/releases/latest/download/install.sh 
 
 On Windows, in PowerShell:
 `irm https://github.com/tibumhq/tibum/releases/latest/download/install.ps1 | iex`.
-Coming from an earlier Tibum? Its last update brings your projects and
+Coming from an earlier OpenStage? Its last update brings your projects and
 settings over and leaves its own data as it was; chats stay there, and each can
 be copied as text into a new chat.
 
-Tibum ships without a model. On first launch, connect a provider or a
+OpenStage ships without a model. On first launch, connect a provider or a
 coding agent you already use: [first run](https://tibum.app/docs/first-run/).
 
 ## Features
@@ -82,7 +82,7 @@ coding agent you already use: [first run](https://tibum.app/docs/first-run/).
   GitHub, a folder, or a ZIP, for every project or for one project. Save one
   from a conversation that went well, and
   [publish your own](https://tibum.app/docs/skills/publish/).
-- **Bring your own agent.** Run Tibum on the built-in Pi agent with
+- **Bring your own agent.** Run OpenStage on the built-in Pi agent with
   your own model providers' keys, or on Claude Code, Codex, Antigravity or
   OpenCode. No per-run credits. It works the other way too: use the
   canvas, media generation, and playtesting from your own agent, with
@@ -97,19 +97,19 @@ coding agent you already use: [first run](https://tibum.app/docs/first-run/).
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/engine-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/engine-light.svg" />
-    <img alt="Tibum's architecture: one engine on your computer, which the desktop app, the browser, the omg command line, a phone and your own agent all reach, running coding agents, plugins, Skills and the game SDK" src="docs/assets/engine-light.svg" width="100%" />
+    <img alt="OpenStage's architecture: one engine on your computer, which the desktop app, the browser, the omg command line, a phone and your own agent all reach, running coding agents, plugins, Skills and the game SDK" src="docs/assets/engine-light.svg" width="100%" />
   </picture>
 </p>
 
 ## What you can make
 
-Three games our team made with Tibum:
+Three games our team made with OpenStage:
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/assets/showcase/interactive-film.webp" alt="An interactive film made with Tibum" width="100%" /></td>
-    <td width="33%"><img src="docs/assets/showcase/island-builder.webp" alt="An island builder made with Tibum" width="100%" /></td>
-    <td width="33%"><img src="docs/assets/showcase/deckbuilding-roguelike.webp" alt="A deckbuilding roguelike made with Tibum" width="100%" /></td>
+    <td width="33%"><img src="docs/assets/showcase/interactive-film.webp" alt="An interactive film made with OpenStage" width="100%" /></td>
+    <td width="33%"><img src="docs/assets/showcase/island-builder.webp" alt="An island builder made with OpenStage" width="100%" /></td>
+    <td width="33%"><img src="docs/assets/showcase/deckbuilding-roguelike.webp" alt="A deckbuilding roguelike made with OpenStage" width="100%" /></td>
   </tr>
   <tr>
     <td align="center">Interactive film</td>
@@ -127,7 +127,7 @@ played online with friends with no server of your own. See
 
 ## Documentation
 
-Guides for using Tibum are at **[tibum.app/docs](https://tibum.app/docs/)**:
+Guides for using OpenStage are at **[tibum.app/docs](https://tibum.app/docs/)**:
 [install](https://tibum.app/docs/install/),
 [first run](https://tibum.app/docs/first-run/),
 [models](https://tibum.app/docs/models/),
@@ -157,7 +157,7 @@ how to work in this repo is in [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Privacy
 
 Your projects and API keys stay on your machine, and prompts go straight to the
-providers you choose. You only need an account to publish. Tibum sends no usage data or crash
+providers you choose. You only need an account to publish. OpenStage sends no usage data or crash
 reports; `omg doctor --bundle report.zip` packs a log for a problem report,
 with tokens and keys taken out.
 
@@ -187,4 +187,4 @@ issue, and report security problems privately through [SECURITY.md](SECURITY.md)
 
 ## License
 
-[Apache-2.0](LICENSE). The Tibum name and logo are not covered by the license.
+[Apache-2.0](LICENSE). The OpenStage name and logo are not covered by the license.
