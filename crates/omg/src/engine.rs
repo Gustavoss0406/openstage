@@ -20,12 +20,15 @@ pub fn wait_stopped(home: &Path) {
     }
 }
 
-/// `OMG_HOME`, or `~/.tibum`.
+/// `OMG_HOME`, or `~/.openstage`.
+/// compat: since 0.0.0-beta.7, remove from 0.1.0 and 2027-06-30. `~/.tibum` while only it exists (the engine's core/home.ts says why).
 pub fn home() -> PathBuf {
     if let Some(home) = env::var_os("OMG_HOME").filter(|value| !value.is_empty()) {
         return PathBuf::from(home);
     }
-    user_dir().unwrap_or_default().join(".tibum")
+    let user = user_dir().unwrap_or_default();
+    let (own, before) = (user.join(".openstage"), user.join(".tibum"));
+    if !own.exists() && before.exists() { before } else { own }
 }
 
 /// The person's own folder: `HOME`, or `USERPROFILE` on Windows.

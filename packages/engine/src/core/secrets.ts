@@ -10,7 +10,9 @@ import path from "node:path";
 import { EngineError } from "./errors.ts";
 import { writeAtomicSync } from "./stored.ts";
 
-const SERVICE = "Tibum";
+const SERVICE = "OpenStage";
+/** compat: since 0.0.0-beta.7, remove from 0.1.0 and 2027-06-30. The service secrets were kept under before the rename to OpenStage; each moves over the first time it is read. */
+const SERVICE_BEFORE = "Tibum";
 const TIMEOUT_MS = 15_000;
 /** `secret-tool` stderr when there is no D-Bus session bus or Secret Service daemon (fall back to the private file). */
 const NO_SECRET_SERVICE = /\bd-?bus\b|(?:session|message) bus|autolaunch|not provided by any \.service files|org\.freedesktop\.DBus\.Error\.(?:ServiceUnknown|NoServer|Spawn)/i;
@@ -74,10 +76,12 @@ class KeychainStore implements Store {
   readonly label = "macOS Keychain";
   readonly #account: string;
   readonly #keychain: string[];
+  readonly #service: string;
 
-  constructor(account: string, keychain?: string) {
+  constructor(account: string, keychain?: string, service = SERVICE) {
     this.#account = account;
     this.#keychain = keychain ? [keychain] : [];
+    this.#service = service;
   }
 
   /** `security` given a keychain file that isn't there writes to the login keychain instead, without a word. */
@@ -87,7 +91,7 @@ class KeychainStore implements Store {
 
   read() {
     this.#check();
-    const result = run("security", ["find-generic-password", "-s", SERVICE, "-a", this.#account, "-w", ...this.#keychain]);
+    const result = run("security", ["find-generic-password", "-s", this.#service, "-a", this.#account, "-w", ...this.#keychain]);
     // 44: no such item; 50: no such keychain (e.g. headless session without a login keychain).
     if (result.status === 44) return undefined;
     if (result.status === 50) throw new Unusable(result.stderr.trim() || "No keychain available.");
@@ -100,14 +104,14 @@ class KeychainStore implements Store {
     const quote = (text: string) => `"${text.replace(/["\\]/g, "\\$&")}"`;
     const encoded = Buffer.from(value, "utf8").toString("base64");
     const keychain = this.#keychain.map(quote).join(" ");
-    run("security", ["-i"], `add-generic-password -U -s ${quote(SERVICE)} -a ${quote(this.#account)} -l ${quote(itemLabel(this.#account))} -w ${encoded} ${keychain}\n`);
+    run("security", ["-i"], `add-generic-password -U -s ${quote(this.#service)} -a ${quote(this.#account)} -l ${quote(itemLabel(this.#account))} -w ${encoded} ${keychain}\n`);
     // `security -i` exits 0 whatever happened: read it back.
     if (this.read() !== value) throw new Unusable("The keychain didn't keep the value.");
   }
 
   delete() {
     this.#check();
-    run("security", ["delete-generic-password", "-s", SERVICE, "-a", this.#account, ...this.#keychain]);
+    run("security", ["delete-generic-password", "-s", this.#service, "-a", this.#account, ...this.#keychain]);
   }
 }
 
@@ -116,8 +120,8 @@ class SecretToolStore implements Store {
   readonly label = "the system keyring";
   readonly #attributes: string[];
 
-  constructor(account: string) {
-    this.#attributes = ["service", SERVICE, "account", account];
+  constructor(account: string, service = SERVICE) {
+    this.#attributes = ["service", service, "account", account];
   }
 
   read() {
@@ -184,14 +188,57 @@ class DpapiStore implements Store {
   }
 }
 
+/** A secret kept under OpenStage's service, moved from the one before the rename the first time it is read there. */
+class RenamedStore implements Store {
+  readonly label: string;
+  readonly #now: Store;
+  readonly #before: Store;
+
+  constructor(now: Store, before: Store) {
+    this.label = now.label;
+    this.#now = now;
+    this.#before = before;
+  }
+
+  read() {
+    const value = this.#now.read();
+    if (value !== undefined) return value;
+    let kept: string | undefined;
+    try {
+      kept = this.#before.read();
+    } catch {
+      return undefined;
+    }
+    if (kept === undefined) return undefined;
+    this.#now.write(kept);
+    this.#before.delete();
+    return kept;
+  }
+
+  write(value: string) {
+    this.#now.write(value);
+  }
+
+  delete() {
+    this.#now.delete();
+    try {
+      this.#before.delete();
+    } catch {
+      // Nothing kept there.
+    }
+  }
+}
+
 function systemStore(account: string, sealedFile: string): Store | undefined {
   const chosen = process.env.OMG_KEYCHAIN;
+  const keychain = (place?: string) => new RenamedStore(new KeychainStore(account, place), new KeychainStore(account, place, SERVICE_BEFORE));
+  const secretTool = () => new RenamedStore(new SecretToolStore(account), new SecretToolStore(account, SERVICE_BEFORE));
   if (chosen === "file") return undefined;
-  if (chosen === "secret-tool") return new SecretToolStore(account);
+  if (chosen === "secret-tool") return secretTool();
   if (chosen === "dpapi") return new DpapiStore(sealedFile);
-  if (chosen) return new KeychainStore(account, chosen);
-  if (process.platform === "darwin") return new KeychainStore(account);
-  if (process.platform === "linux") return new SecretToolStore(account);
+  if (chosen) return keychain(chosen);
+  if (process.platform === "darwin") return keychain();
+  if (process.platform === "linux") return secretTool();
   if (process.platform === "win32") return new DpapiStore(sealedFile);
   return undefined;
 }

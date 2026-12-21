@@ -1,6 +1,6 @@
 # Compatibility
 
-Adapted from the legacy app's [compatibility.md](https://github.com/tibumhq/tibum/blob/2e054723/docs/compatibility.md): what keeps working across versions, where compatibility code goes, and when it is removed.
+Adapted from the legacy app's [compatibility.md](https://github.com/WhiteTowerAI/ohmygame/blob/2e054723/docs/compatibility.md): what keeps working across versions, where compatibility code goes, and when it is removed.
 
 **Effective from 0.0.0-beta.6** (the first release replacing the legacy Electron app). Moving data over from the legacy app is done by the legacy app's own final release; there is no legacy migration code here—see [When to remove it](#when-to-remove-it) below.
 

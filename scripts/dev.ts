@@ -17,7 +17,7 @@ const repo = path.resolve(import.meta.dirname, "..");
 const exe = process.platform === "win32" ? ".exe" : "";
 const omg = path.join(repo, `crates/omg/target/debug/omg${exe}`);
 const configured = process.env.OMG_HOME?.trim();
-const home = path.resolve(configured ? configured.replace(/^~(?=$|[\\/])/, os.homedir()) : path.join(os.homedir(), ".tibum-dev"));
+const home = path.resolve(configured ? configured.replace(/^~(?=$|[\\/])/, os.homedir()) : path.join(os.homedir(), ".openstage-dev"));
 mkdirSync(home, { recursive: true });
 const env = { ...process.env, OMG_HOME: home, OMG_KEYCHAIN: process.env.OMG_KEYCHAIN || "file", OMG_CLOUD_URL: process.env.OMG_CLOUD_URL || OPENSTAGE_CLOUD["cloud.url"],
   OMG_AUTH_URL: process.env.OMG_AUTH_URL || OPENSTAGE_CLOUD["auth.url"],

@@ -260,7 +260,7 @@ mod tests {
         assert_eq!(encode_base64(b"f"), "Zg==");
         assert_eq!(encode_base64(b"fo"), "Zm8=");
         assert_eq!(encode_base64(b"foo"), "Zm9v");
-        assert_eq!(encode_base64(b"Tibum"), "T2hNeUdhbWU=");
+        assert_eq!(encode_base64(b"OpenStage"), "T3BlblN0YWdl");
     }
 
     #[test]

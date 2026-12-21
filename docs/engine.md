@@ -4,7 +4,7 @@ How OpenStage's engine is built, run, packaged and spoken to. The overview is in
 
 ## Running it
 
-The engine keeps its state in `~/.tibum` (or `OMG_HOME`) and stops
+The engine keeps its state in `~/.openstage` (or `OMG_HOME`) and stops
 after 30 idle minutes; `omg stop` stops it now. `omg doctor` checks that this
 computer has what OpenStage needs (an agent, a browser for playtests, the programs
 plugins start, a local network address) and says how to fix what it lacks;
@@ -12,7 +12,7 @@ plugins start, a local network address) and says how to fix what it lacks;
 keys taken out, to send with a problem report.
 
 From a checkout, `bun run dev` starts the engine on the source in a home of
-its own (`~/.tibum-dev`, or `OMG_HOME`) and the web UI's
+its own (`~/.openstage-dev`, or `OMG_HOME`) and the web UI's
 dev server against it (`OMG_ENGINE_URL`), and opens the page signed in, with
 hot reload; `--desktop` opens it in the desktop shell, which shows the dev
 server (`OMG_DESKTOP_DEV_URL`) instead of the engine's page. Ctrl-C stops the
@@ -23,12 +23,12 @@ changing the page.
 
 ## Packaging and installing
 
-On macOS, `bun run package` builds a self-contained `Tibum.app` (with `omg`,
+On macOS, `bun run package` builds a self-contained `OpenStage.app` (with `omg`,
 Node, the bundled engine, web UI, and Pi inside the bundle), a drag-install
 `.dmg`, an `.app.tar.gz` update archive (plus `.sha256` and optional `.sig`),
-and `macos-update.json` in `dist/`. Open the DMG and drag `Tibum.app` to
+and `macos-update.json` in `dist/`. Open the DMG and drag `OpenStage.app` to
 Applications or a writable APFS external drive; choose **OpenStage → Install omg
-Command…** to link `omg` and `tibum` in `~/.local/bin`.
+Command…** to link `omg` and `openstage` in `~/.local/bin`.
 
 On Linux and Windows, `bun run package` builds one folder and a `.tar.gz` of it,
 in `dist/`: `bin/omg`, a copy of Node, the bundled engine and Pi, which need
@@ -44,14 +44,14 @@ The desktop shell (`apps/desktop`, Tauri) runs `omg open` and shows the web UI
 in a window, with a menu bar or tray icon; closing the window keeps the icon,
 and the engine keeps running for agents and phones, while the hidden window's
 pages and game stop rendering. Opening the app again brings back the window
-already running on `~/.tibum` rather than a second one.
+already running on `~/.openstage` rather than a second one.
 
 `install.sh` installs for the current user (macOS and Linux) without admin
-rights: on macOS it installs the self-contained `Tibum.app` into
+rights: on macOS it installs the self-contained `OpenStage.app` into
 `~/Applications` (migrating any older `~/.local/share/omg` install) and links
-`omg` and `tibum` in `~/.local/bin`; on Linux it installs into
-`~/.local/share/omg` and links `omg` and `tibum` in `~/.local/bin`. It checks
-SHA-256 first, and `--uninstall` removes the install while keeping `~/.tibum`.
+`omg` and `openstage` in `~/.local/bin`; on Linux it installs into
+`~/.local/share/omg` and links `omg` and `openstage` in `~/.local/bin`. It checks
+SHA-256 first, and `--uninstall` removes the install while keeping `~/.openstage`.
 To try a local build without replacing your own install, give it folders of its
 own: `OMG_DOWNLOAD_URL=dist OMG_INSTALL_DIR=<temp>/omg OMG_BIN_DIR=<temp>/bin
 OMG_APPS_DIR=<temp>/Applications sh install.sh`.
@@ -60,7 +60,7 @@ On Windows, releases also ship a Tauri v2 NSIS installer
 (`OpenStage-<version>-win-x64-setup.exe`, built by `node scripts/setup.ts` using
 Tauri's built-in NSIS bundler and `apps/desktop/nsis/hooks.nsh`). It installs
 per user (`%LOCALAPPDATA%\OpenStage`, no administrator), bundles
-`tibum-desktop.exe` with `bin\omg.exe`, `bin\tibum.cmd`, and `lib\omg\`,
+`openstage-desktop.exe` with `bin\omg.exe`, `bin\openstage.cmd`, and `lib\omg\`,
 adds `bin` to the user PATH, creates the `OpenStage` Start menu shortcut (and
 optional desktop shortcut), registers in Settings > Apps with a standard
 `uninstall.exe`, and supports silent updates (`/S /UPDATE /NS /D=<dir>`).
@@ -73,10 +73,10 @@ optional desktop shortcut), registers in Settings > Apps with a standard
 `omg update`, the sidebar update pill, **Settings › About**, **Settings ›
 General › Auto-update**, and **OpenStage → Check for Updates…** on macOS all use
 the same engine `update` command (reading the `update.url` setting, or the
-mirror first and GitHub Releases as a fallback). It checks once a day, swaps in
+latest GitHub Release). It checks once a day, swaps in
 the new package once no chat or generation is running, and starts the engine
 again (`--download` only fetches it). On macOS, updates stage and swap
-`Tibum.app` on its own volume (including APFS external drives), verify
+`OpenStage.app` on its own volume (including APFS external drives), verify
 SHA-256, optional minisign signature with signed version binding, and
 `codesign --verify --deep --strict`, then relaunch the app from its original
 path. On Windows installer-managed copies, `omg update` downloads and verifies

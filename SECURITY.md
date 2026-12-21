@@ -9,7 +9,7 @@ OpenStage is in beta. Security fixes go into the latest release only.
 Please do not open a public issue for security problems.
 
 Report it privately through
-[GitHub security advisories](https://github.com/tibumhq/tibum/security/advisories/new).
+[GitHub security advisories](https://github.com/Gustavoss0406/openstage/security/advisories/new).
 <!-- TODO(contact): add a security email as a second channel -->
 
 Include what you found, how to reproduce it, and what an attacker could do

@@ -2353,6 +2353,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
+name = "openstage-desktop"
+version = "0.0.0-beta.6"
+dependencies = [
+ "block2",
+ "objc2",
+ "objc2-web-kit",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-single-instance",
+]
+
+[[package]]
 name = "option-ext"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3590,19 +3603,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
-]
-
-[[package]]
-name = "tibum-desktop"
-version = "0.0.0-beta.6"
-dependencies = [
- "block2",
- "objc2",
- "objc2-web-kit",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-single-instance",
 ]
 
 [[package]]

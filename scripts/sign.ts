@@ -85,7 +85,7 @@ export function signMac(artifact: string, options: { env?: NodeJS.ProcessEnv; ru
     did.push(`signed ${path.basename(artifact)}`);
 
     if (identity && env.OMG_NOTARY_PROFILE) {
-      const submit = app ? path.join(temp, "Tibum.zip") : artifact;
+      const submit = app ? path.join(temp, "OpenStage.zip") : artifact;
       if (app) must("ditto", ["-c", "-k", "--keepParent", artifact, submit]);
       const key = ["--keychain-profile", env.OMG_NOTARY_PROFILE, ...(env.OMG_CODESIGN_KEYCHAIN ? ["--keychain", env.OMG_CODESIGN_KEYCHAIN] : [])];
       const submitted = run("xcrun", ["notarytool", "submit", submit, ...key, "--wait", "--output-format", "json"]);

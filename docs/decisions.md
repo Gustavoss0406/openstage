@@ -4,7 +4,7 @@ Why OpenStage is built the way it is. Grouped by area: each heading states the d
 
 - Keep only decisions that hold today. When a decision changes, update the entry in place with the new date; when overturned, delete it—Git history keeps the record.
 - One decision per entry; detailed usage belongs in the corresponding guide, linked from here.
-- Plans, retrospectives, research, and experiments from the Next rewrite live in merge commit [`5aaea739`](https://github.com/tibumhq/tibum/tree/5aaea739). "Legacy" refers to the earlier Electron app.
+- Plans, retrospectives, research, and experiments from the Next rewrite live in merge commit [`5aaea739`](https://github.com/WhiteTowerAI/ohmygame/tree/5aaea739). "Legacy" refers to the earlier Electron app.
 
 Contents: [Overall](#overall) · [Engine core](#engine-core) · [Chat and agents](#chat-and-agents) · [Generation and models](#generation-and-models) · [Projects and sharing](#projects-and-sharing) · [Canvas](#canvas) · [Plugins and Skills](#plugins-and-skills) · [Web UI](#web-ui) · [Desktop and mobile](#desktop-and-mobile) · [Releasing and updating](#releasing-and-updating) · [Documentation and tests](#documentation-and-tests)
 
@@ -24,7 +24,7 @@ The engine exposes a single public command catalog, and every frontend goes thro
 
 ### Replace the legacy app in place: same name and bundle ID, continuous versioning, data in `~/.tibum` (2026-12-07)
 
-Decided by the maintainers. The Next rewrite merged into `tibumhq/tibum:dev`, keeping commit history from both sides. The app keeps the name `OpenStage` and identifier `app.tibum.desktop` so the OS treats it as the same application (Dock, Start menu, granted permissions). Versioning continues from the legacy `0.0.0-beta.5.14` to `0.0.0-beta.6` under standard semver prerelease ordering. Data is not shared with the legacy Electron directory (whose schemas differ); the legacy app's final release migrates data over (see "Migration from the legacy app is performed by the legacy app"). Linux has no desktop shell—`omg open` opens the web UI in the user's browser.
+Decided by the maintainers. The Next rewrite merged into `WhiteTowerAI/ohmygame:dev`, keeping commit history from both sides. The app keeps the name `OpenStage` and identifier `app.tibum.desktop` so the OS treats it as the same application (Dock, Start menu, granted permissions). Versioning continues from the legacy `0.0.0-beta.5.14` to `0.0.0-beta.6` under standard semver prerelease ordering. Data is not shared with the legacy Electron directory (whose schemas differ); the legacy app's final release migrates data over (see "Migration from the legacy app is performed by the legacy app"). Linux has no desktop shell—`omg open` opens the web UI in the user's browser.
 
 ### Ongoing maintenance delegated to Claude (2026-12-03)
 
@@ -334,7 +334,7 @@ A plugin's project entries already read `host.project`, so letting `place: "proj
 
 ### Plugins grow as a creative-tools platform under five rules (2026-12-09)
 
-Set with the maintainers ([#1537](https://github.com/tibumhq/tibum/issues/1537)) for a fast, approachable, long-lived plugin platform:
+Set with the maintainers ([#1537](https://github.com/WhiteTowerAI/ohmygame/issues/1537)) for a fast, approachable, long-lived plugin platform:
 
 1. **One concept**: plugins contribute catalog entries—pages, agents, CLI, and other plugins all share the same catalog.
 2. **Data before code**: anything expressible in `omg-plugin.json` (page placements, required binaries) stays declarative.
@@ -536,7 +536,7 @@ Keeping line tables only for workspace crates while stripping debuginfo from ~40
 
 ### Keep only live, authoritative documentation (2026-12-07)
 
-Historical plans, retrospectives, and experiments from the Next rewrite were pruned upon merge (archived at [`5aaea739`](https://github.com/tibumhq/tibum/tree/5aaea739)), keeping active helper scripts under `scripts/`. Keep each rule in a single document and link to it from elsewhere; put one-off run counts and benchmark logs in pull requests rather than guides.
+Historical plans, retrospectives, and experiments from the Next rewrite were pruned upon merge (archived at [`5aaea739`](https://github.com/WhiteTowerAI/ohmygame/tree/5aaea739)), keeping active helper scripts under `scripts/`. Keep each rule in a single document and link to it from elsewhere; put one-off run counts and benchmark logs in pull requests rather than guides.
 
 ### Test each behavior once at the layer that proves it best; engine capability changes require a CLI end-to-end test (2026-12-04)
 
@@ -564,14 +564,10 @@ NVIDIA and Z.ai keys also reach Pi directly, as `NVIDIA_API_KEY` and `ZAI_API_KE
 
 ## OpenStage's symbol replaces the gamepad
 
-The name shown everywhere is OpenStage; what identifies an install stays as it
-was until a release can move it with a migration: the bundle `Tibum.app` and its
-identifier, the Windows product name, install folder and setup file name, the
-keychain service that holds saved secrets, `~/.tibum`, the `omg` and `tibum`
-commands, the `tibum.app` domains, and markers already written into people's
-projects (the Unity plugin's `Tibum.WebBuild` code, TapTap Maker's exclude
-header). Renaming any of those would lose secrets or break updates for people
-who already have the app.
+The name shown everywhere is OpenStage. Before the first public release the
+install moved too ("The install is named OpenStage" below); markers already
+written into people's projects stay (the Unity plugin's `Tibum.WebBuild` code,
+TapTap Maker's exclude header).
 
 The mark is three blocks stepping down and back, touching only at their
 corners, drawn once as `MARK_PATH` in `apps/web/src/brand/brand-logo.tsx` on a
@@ -1140,6 +1136,19 @@ to `omg assets look` before choosing. A library key can also come from the engin
 (`OMG_ASSETS_POLYPIZZA_KEY`, `OMG_ASSETS_SKETCHFAB_KEY`), which `bun run dev` reads from `.env`, so a developer's
 key works without the settings; one kept with `omg assets key` wins, and `omg assets key` says where a key comes
 from. Tests clear both.
+
+### The install is named OpenStage
+
+Decided 2026-12-21, before the first public release, while only the maintainer's own computer had the old names: the
+macOS bundle is `OpenStage.app` (identifier `space.openstage.desktop`, from the openstage.space domain), the Windows
+product, install folder and setup file are OpenStage, the second command name is `openstage` (beside `omg`), the
+engine's home is `~/.openstage`, and the keychain service is OpenStage. Each has a `compat:` path from the old name:
+`~/.tibum` stays in use while `~/.openstage` doesn't exist (moving it is `omg stop`, then a rename), a secret under the
+old keychain service moves over the first time it is read, and the installers remove the old app, shortcut and
+`tibum` link of their own. Releases and updates come from this repository's GitHub Releases only: the old mirror on
+`updates.tibum.app` belonged to the project OpenStage forked. Kept on purpose, since changing them breaks games and
+agents already made: the project format (`.tibum/`, `tibum.json`), the game SDK and plugin packages (`@tibum/...`),
+globals games read (`window.__TIBUM_*`), and the MCP server name agents call (`tibum`).
 
 ### A desktop app for Mac and Windows; the browser page stays
 

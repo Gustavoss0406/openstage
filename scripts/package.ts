@@ -20,7 +20,7 @@
 //     lib/omg/engine/node_modules/@silvia-odwyer/photon-node/  what Pi makes large pictures smaller with
 //     lib/omg/engine/node_modules/jiti/  what Pi loads extensions with (OpenStage's confirmations are one)
 //     lib/omg/engine/skills/        OpenStage's Skills: tibum (which the engine gives Pi) and the others beside it
-//     bin/omg-desktop       with --desktop on Windows; on macOS, Tibum.app bundles omg, node and engine inside itself
+//     bin/omg-desktop       with --desktop on Windows; on macOS, OpenStage.app bundles omg, node and engine inside itself
 //
 // On macOS, OMG_CODESIGN_IDENTITY (and OMG_NOTARY_PROFILE) sign and notarize it: scripts/sign.ts.
 //
@@ -134,7 +134,7 @@ writeFileSync(path.join(engine, "defaults.json"), `${JSON.stringify(defaults, nu
 const missing = ["auth.url", "auth.key", "cloud.url"].filter((key) => !(key in defaults));
 if (missing.length) step(`No default for ${missing.join(", ")}, so this package can't sign in, show the community or share until they are set with omg config set. Give OMG_DEFAULT_AUTH_URL, OMG_DEFAULT_AUTH_KEY and OMG_DEFAULT_CLOUD_URL to build one that can.`);
 
-const app = path.join(root, "Tibum.app");
+const app = path.join(root, "OpenStage.app");
 const macos = path.join(app, "Contents/MacOS");
 if (mac || values.desktop) desktop();
 if (mac) {
@@ -147,11 +147,11 @@ const sha256 = (file: string) => createHash("sha256").update(readFileSync(file))
 
 step("Packing");
 if (mac) {
-  const baseName = `Tibum-${version}-${process.arch}`;
+  const baseName = `OpenStage-${version}-${process.arch}`;
   const base = path.join(out, baseName);
   const staging = mkdtempSync(path.join(out, ".dmg-"));
   try {
-    run("ditto", [app, path.join(staging, "Tibum.app")]);
+    run("ditto", [app, path.join(staging, "OpenStage.app")]);
     symlinkSync("/Applications", path.join(staging, "Applications"));
     run("hdiutil", ["create", "-ov", "-format", "UDZO", "-volname", "OpenStage", "-srcfolder", staging, `${base}.dmg`]);
     for (const line of signMac(`${base}.dmg`)) step(`  ${line}`);
@@ -161,7 +161,7 @@ if (mac) {
 
   const archiveName = `${baseName}.app.tar.gz`;
   const archive = path.join(out, archiveName);
-  run("tar", ["-czf", archive, "-C", root, "Tibum.app"], { env: { ...process.env, COPYFILE_DISABLE: "1" } });
+  run("tar", ["-czf", archive, "-C", root, "OpenStage.app"], { env: { ...process.env, COPYFILE_DISABLE: "1" } });
   const archiveSha = sha256(archive);
   writeFileSync(`${archive}.sha256`, `${archiveSha}  ${archiveName}\n`);
   writeFileSync(path.join(out, `${name}.version`), `${version}\n`);
@@ -200,7 +200,7 @@ function desktop() {
   const crate = path.join(repo, "apps/desktop");
   const env = mac ? { ...process.env, TAURI_CONFIG: JSON.stringify({ version }) } : process.env;
   run("cargo", ["build", "-q", "--locked", "--release"], { cwd: crate, env });
-  const binary = path.join(crate, `target/release/tibum-desktop${exe}`);
+  const binary = path.join(crate, `target/release/openstage-desktop${exe}`);
   if (process.platform !== "darwin") {
     copyFileSync(binary, path.join(root, `bin/omg-desktop${exe}`));
     chmodSync(path.join(root, `bin/omg-desktop${exe}`), 0o755);
@@ -208,7 +208,7 @@ function desktop() {
   }
   mkdirSync(path.join(app, "Contents/MacOS"), { recursive: true });
   mkdirSync(path.join(app, "Contents/Resources"));
-  copyFileSync(binary, path.join(app, "Contents/MacOS/tibum-desktop"));
+  copyFileSync(binary, path.join(app, "Contents/MacOS/openstage-desktop"));
   renameSync(path.join(root, "bin/omg"), path.join(macos, "omg"));
   renameSync(path.join(root, "lib/omg/node"), path.join(macos, "node"));
   renameSync(path.join(root, "lib/omg"), path.join(app, "Contents/Resources/omg"));
@@ -217,8 +217,8 @@ function desktop() {
   }
   const { shortVersion, bundleVersion } = macBundleVersion(version);
   const plist = {
-    CFBundleExecutable: "tibum-desktop",
-    CFBundleIdentifier: "app.tibum.desktop",
+    CFBundleExecutable: "openstage-desktop",
+    CFBundleIdentifier: "space.openstage.desktop",
     CFBundleName: "OpenStage",
     CFBundleDisplayName: "OpenStage",
     CFBundleIconFile: "icon",
@@ -284,7 +284,7 @@ async function smoke() {
     TMPDIR: os.tmpdir(),
     // What Windows programs expect to find; Playwright's browsers are under LOCALAPPDATA.
     ...(windows ? { SystemRoot: system, TEMP: os.tmpdir(), TMP: os.tmpdir(), USERPROFILE: home, APPDATA: path.join(home, "AppData", "Roaming"), LOCALAPPDATA: process.env.LOCALAPPDATA } : {}),
-    OMG_HOME: path.join(home, ".tibum"),
+    OMG_HOME: path.join(home, ".openstage"),
     OMG_VISION_SOURCE: "off",
     OMG_KEYCHAIN: "file",
     OMG_LAN_ADDRESS: "127.0.0.1",
@@ -295,7 +295,7 @@ async function smoke() {
   };
   const omg = (args: string[], cwd = path.join(temp, "games")) => run(omgPath, args, { cwd, env });
   // The desktop shell's browser data: WebKit's on macOS, WebView2's on Windows.
-  const webkitData = windows ? (process.env.LOCALAPPDATA ? [path.join(process.env.LOCALAPPDATA, "app.tibum.desktop")] : []) : ["Caches", "WebKit"].map((folder) => path.join(os.homedir(), "Library", folder, "app.tibum.desktop"));
+  const webkitData = windows ? (process.env.LOCALAPPDATA ? [path.join(process.env.LOCALAPPDATA, "space.openstage.desktop")] : []) : ["Caches", "WebKit"].map((folder) => path.join(os.homedir(), "Library", folder, "space.openstage.desktop"));
   const existed = new Set(webkitData.filter((folder) => existsSync(folder)));
   try {
     const status = JSON.parse(omg(["status", "--json"])) as { result: { data: { pid: number } } };
@@ -329,7 +329,7 @@ async function smoke() {
     const chunks = path.join(packagedEngine, "node_modules/@earendil-works/pi-coding-agent/dist/bundle/chunks/x.js");
     run(packagedNode, ["--input-type=module", "-e", `import { createRequire } from "node:module"; import { pathToFileURL } from "node:url"; await import(pathToFileURL(createRequire(${JSON.stringify(chunks)}).resolve("@silvia-odwyer/photon-node")).href);`]);
     step("  Pi: ok");
-    const desktopShell = existsSync(app) ? path.join(app, "Contents/MacOS/tibum-desktop") : path.join(root, `bin/omg-desktop${exe}`);
+    const desktopShell = existsSync(app) ? path.join(app, "Contents/MacOS/openstage-desktop") : path.join(root, `bin/omg-desktop${exe}`);
     if (existsSync(desktopShell)) {
       // Found from inside the package, with nothing on the PATH; WebKit's data for it is removed below.
       const shell = spawnSync(desktopShell, [], { env: { ...env, OMG_DESKTOP_SMOKE: "1" }, encoding: "utf8", timeout: 60_000 });

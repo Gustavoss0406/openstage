@@ -10,14 +10,14 @@ How the engine runs, packages, and talks to its frontends is in
 
 ## Choose something to work on
 
-- Search [existing issues](https://github.com/tibumhq/tibum/issues)
+- Search [existing issues](https://github.com/Gustavoss0406/openstage/issues)
   before reporting a bug. Use the bug report form and include reproduction
   steps, version, platform, and the report `omg doctor --bundle report.zip`
   makes (keys and tokens are taken out).
 - Discuss new features and large changes in an issue before implementation.
   Small fixes and documentation corrections can go straight to a PR.
-- Look for [`good first issue`](https://github.com/tibumhq/tibum/labels/good%20first%20issue)
-  or [`help wanted`](https://github.com/tibumhq/tibum/labels/help%20wanted).
+- Look for [`good first issue`](https://github.com/Gustavoss0406/openstage/labels/good%20first%20issue)
+  or [`help wanted`](https://github.com/Gustavoss0406/openstage/labels/help%20wanted).
   If none fit, describe the contribution you have in mind in an issue.
 - Ask questions and discuss ideas on [Discord](https://discord.gg/TkrgvGQ2Zc).
   Keep decisions and reproduction details in the related issue or PR so others
@@ -33,13 +33,13 @@ by itself mean it is scheduled.
 open PRs against `dev`. `main` is the release branch; maintainers merge
 release PRs from `dev` into `main`.
 
-Fork [the repository](https://github.com/tibumhq/tibum/fork), then
+Fork [the repository](https://github.com/Gustavoss0406/openstage/fork), then
 replace `YOUR_USERNAME` below with your GitHub username:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/tibum.git
-cd tibum
-git remote add upstream https://github.com/tibumhq/tibum.git
+git clone https://github.com/YOUR_USERNAME/openstage.git
+cd openstage
+git remote add upstream https://github.com/Gustavoss0406/openstage.git
 git fetch upstream
 git switch --no-track -c fix/short-description upstream/dev
 ```
@@ -61,8 +61,8 @@ bun run dev --desktop  # the same in the desktop shell
 `bun run dev` builds the `omg` CLI (the first build takes a minute), starts the
 engine on the source and the web UI's dev server against it, and opens the page
 signed in; the page reloads as you edit it, and Ctrl-C stops both. Its data is
-in `~/.tibum-dev`, kept across restarts and reboots, never in your own
-`~/.tibum`; set `OMG_HOME` for another folder. Engine changes need a new
+in `~/.openstage-dev`, kept across restarts and reboots, never in your own
+`~/.openstage`; set `OMG_HOME` for another folder. Engine changes need a new
 run. To call the same engine from another terminal, set `OMG_HOME` to that
 folder and run `bun run omg <command>` (`bun run omg --help` lists every
 command). The community comes from OpenStage's cloud; to sign in and share,
@@ -159,7 +159,7 @@ Commit your change and push your branch to your fork:
 git push --set-upstream origin fix/short-description
 ```
 
-Open a PR against **`tibumhq/tibum:dev`**. Use a Conventional Commit
+Open a PR against **`Gustavoss0406/openstage:dev`**. Use a Conventional Commit
 title, such as `fix(chat): keep the queue after a stop` or
 `docs(contributing): clarify local setup`. Code, comments, and commit messages
 are in English.

@@ -120,13 +120,15 @@ pub struct WindowBounds {
     pub maximized: bool,
 }
 
-/// Default engine data directory (`~/.tibum`).
+/// Default engine data directory: `~/.openstage`.
+/// compat: since 0.0.0-beta.7, remove from 0.1.0 and 2027-06-30. `~/.tibum` while only it exists (as `omg` resolves it).
 pub fn default_home() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).filter(|value| !value.is_empty())?;
-    Some(PathBuf::from(home).join(".tibum"))
+    let home = PathBuf::from(std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).filter(|value| !value.is_empty())?);
+    let (own, before) = (home.join(".openstage"), home.join(".tibum"));
+    Some(if !own.exists() && before.exists() { before } else { own })
 }
 
-/// Engine data directory (`OMG_HOME` or `~/.tibum`), where lightweight desktop window state lives alongside `ui.json`.
+/// Engine data directory (`OMG_HOME` or `~/.openstage`), where lightweight desktop window state lives alongside `ui.json`.
 pub fn omg_home() -> Option<PathBuf> {
     if let Some(custom) = std::env::var_os("OMG_HOME").filter(|value| !value.is_empty()) {
         return Some(PathBuf::from(custom));

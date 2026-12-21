@@ -1,26 +1,25 @@
 #!/bin/sh
-# Installs Tibum's `omg` for you alone, no admin rights, macOS or Linux:
+# Installs OpenStage's `omg` for you alone, no admin rights, macOS or Linux:
 #
 #   curl -fsSL <where this file is>/install.sh | sh
 #   curl -fsSL <where this file is>/install.sh | sh -s -- --uninstall
 #
-# On Linux the package goes to ~/.local/share/omg, with `omg` and `tibum` linked in ~/.local/bin. On macOS the
-# self-contained Tibum.app goes to ~/Applications (or OMG_APPS_DIR), with `omg` and `tibum` linked in ~/.local/bin.
-# Uninstalling removes those and leaves your games and ~/.tibum alone.
+# On Linux the package goes to ~/.local/share/omg, with `omg` and `openstage` linked in ~/.local/bin. On macOS the
+# self-contained OpenStage.app goes to ~/Applications (or OMG_APPS_DIR), with `omg` and `openstage` linked in ~/.local/bin.
+# Uninstalling removes those and leaves your games and ~/.openstage alone.
 #
 # OMG_DOWNLOAD_URL  where the release files are: a URL, or a folder on this computer;
-#                   without it, Tibum's mirror, else the latest GitHub release
+#                   without it, the latest GitHub release
 # OMG_INSTALL_DIR   instead of ~/.local/share/omg (Linux, and legacy macOS cleanup)
 # OMG_BIN_DIR       instead of ~/.local/bin
-# OMG_APPS_DIR      instead of ~/Applications, for Tibum.app on macOS
+# OMG_APPS_DIR      instead of ~/Applications, for OpenStage.app on macOS
 set -eu
 
-MIRROR=https://updates.tibum.app/desktop/omg/latest
-GITHUB=https://github.com/tibumhq/tibum/releases/latest/download
-DOWNLOAD=${OMG_DOWNLOAD_URL:-$MIRROR}
+GITHUB=https://github.com/Gustavoss0406/openstage/releases/latest/download
+DOWNLOAD=${OMG_DOWNLOAD_URL:-$GITHUB}
 DATA=${OMG_INSTALL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/omg}
 BIN=${OMG_BIN_DIR:-$HOME/.local/bin}
-APP="Tibum.app"
+APP="OpenStage.app"
 APPS=${OMG_APPS_DIR:-$HOME/Applications}
 
 say() { printf '%s\n' "$*"; }
@@ -113,15 +112,17 @@ ours() {
   fi
 }
 
-# Only a Tibum app bundle (not an unrelated app of the same name) is ours to replace or remove.
+# Only an OpenStage app bundle (not an unrelated app of the same name) is ours to replace or remove.
 our_app() {
-  [ -d "$1" ] && [ ! -L "$1" ] && [ -f "$1/Contents/Info.plist" ] && grep -q 'app\.tibum\.desktop' "$1/Contents/Info.plist"
+  [ -d "$1" ] && [ ! -L "$1" ] && [ -f "$1/Contents/Info.plist" ] && grep -q 'space\.openstage\.desktop' "$1/Contents/Info.plist"
 }
 
 link_cli() {
   cli=$1
   mkdir -p "$BIN"
-  for link in omg tibum; do
+  # compat: since 0.0.0-beta.7, remove from 0.1.0 and 2027-06-30. `tibum` was the other name before the rename to OpenStage; a link of ours by that name goes.
+  ours "$BIN/tibum" && rm -f "$BIN/tibum"
+  for link in omg openstage; do
     if [ ! -e "$BIN/$link" ] && [ ! -L "$BIN/$link" ] || ours "$BIN/$link"; then
       ln -sf "$cli" "$BIN/$link"
     else
@@ -149,7 +150,7 @@ path_hint() {
 uninstall() {
   removed=0
   stop_engine
-  for name in omg tibum; do
+  for name in omg openstage tibum; do
     if ours "$BIN/$name"; then
       rm -f "$BIN/$name"
       removed=1
@@ -170,7 +171,7 @@ uninstall() {
     say "omg is not installed in $DATA."
     return
   fi
-  say "Removed omg. Your games, and its settings and sign-in in ~/.tibum, are still there."
+  say "Removed omg. Your games, and its settings and sign-in in ~/.openstage, are still there."
 }
 
 fetch_mac_from() {
@@ -188,7 +189,7 @@ fetch_mac_from() {
     FETCH_ERR="Invalid version in $name.version."
     return 1
   fi
-  archive="Tibum-$version-$arch.app.tar.gz"
+  archive="OpenStage-$version-$arch.app.tar.gz"
   if ! try_fetch "$src" "$archive" "$work/archive.tar.gz"; then
     FETCH_ERR=$(fetch_error "$src" "$archive")
     return 1
@@ -210,15 +211,9 @@ install_mac() {
   trap 'rm -rf "$work"' EXIT
   trap 'rm -rf "$work"; exit 1' INT TERM
 
-  say "Downloading Tibum for macOS ($arch)..."
+  say "Downloading OpenStage for macOS ($arch)..."
   if ! fetch_mac_from "$DOWNLOAD" "$arch" "$name" "$work"; then
-    if [ -z "${OMG_DOWNLOAD_URL:-}" ] && [ "$DOWNLOAD" = "$MIRROR" ]; then
-      # Re-fetch version, archive, and checksum together from GitHub so artifacts are never mixed across sources.
-      say "Could not reach $MIRROR; trying GitHub."
-      fetch_mac_from "$GITHUB" "$arch" "$name" "$work" || fail "$FETCH_ERR"
-    else
-      fail "$FETCH_ERR"
-    fi
+    fail "$FETCH_ERR"
   fi
   tar -xzf "$work/archive.tar.gz" -C "$work"
   [ -x "$work/$APP/Contents/MacOS/omg" ] || fail "The download has no $APP/Contents/MacOS/omg. Nothing was changed."
@@ -238,6 +233,10 @@ install_mac() {
   if [ -e "$APPS/$APP" ]; then mv "$APPS/$APP" "$APPS/$APP.old"; fi
   mv "$work/$APP" "$APPS/$APP"
   rm -rf "$APPS/$APP.old"
+  # compat: since 0.0.0-beta.7, remove from 0.1.0 and 2027-06-30. The app before the rename to OpenStage, ours by its bundle identifier.
+  if [ -d "$APPS/Tibum.app" ] && [ ! -L "$APPS/Tibum.app" ] && grep -q 'app\.tibum\.desktop' "$APPS/Tibum.app/Contents/Info.plist" 2>/dev/null; then
+    rm -rf "$APPS/Tibum.app"
+  fi
 
   # Remove any previous archive-layout install migrated into the self-contained app bundle.
   if [ -d "$DATA" ] && [ -x "$DATA/bin/omg" ]; then rm -rf "$DATA"; fi
@@ -276,13 +275,7 @@ install_linux() {
 
   say "Downloading $name..."
   if ! fetch_linux_from "$DOWNLOAD" "$name" "$work"; then
-    if [ -z "${OMG_DOWNLOAD_URL:-}" ] && [ "$DOWNLOAD" = "$MIRROR" ]; then
-      # Re-fetch archive and checksum together from GitHub so artifacts are never mixed across sources.
-      say "Could not reach $MIRROR; trying GitHub."
-      fetch_linux_from "$GITHUB" "$name" "$work" || fail "$FETCH_ERR"
-    else
-      fail "$FETCH_ERR"
-    fi
+    fail "$FETCH_ERR"
   fi
   tar -xzf "$work/$name.tar.gz" -C "$work"
   [ -x "$work/$name/bin/omg" ] || fail "The download has no bin/omg. Nothing was changed."

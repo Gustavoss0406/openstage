@@ -92,13 +92,8 @@ the package by hand.
    (arm64 and x64), Linux (arm64 and x64), and Windows (x64, plus the NSIS
    installer `OpenStage-<version>-win-x64-setup.exe`), and puts them,
    `macos-update.json`, `install.sh`, `install.ps1`, and `SHA256SUMS` on a draft
-   release, and copies them to the mirror's `desktop/omg/v<version>/` on R2.
-   Publish the release (not as a pre-release, and as the latest): the workflow
-   then copies that version to the mirror's `latest/` (archives first, then
-   `*.version` and `macos-update.json`). `install.sh`, `install.ps1`, and
-   `omg update` read the mirror first and GitHub's latest release after it;
-   `https://updates.tibum.app/desktop/omg/latest/install.sh` installs from
-   the mirror alone.
+   release. Publish the release (not as a pre-release, and as the latest):
+   `install.sh`, `install.ps1`, and `omg update` read GitHub's latest release.
 5. Synchronize `main` into `dev`: push a temporary branch at `main`'s commit,
    such as `chore/sync-main-v0.0.0-beta.6`, open a PR from it into `dev`, and
    merge it with a merge commit.

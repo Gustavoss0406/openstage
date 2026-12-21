@@ -94,7 +94,7 @@ export class MultiplayerAuth {
     const local = this.options.localAccountKey && await this.localAccount(token);
     if (local) return local;
     if (!this.issuer || !this.keys)
-      throw new Error("Tibum accounts are not configured on the multiplayer service.");
+      throw new Error("OpenStage accounts are not configured on the multiplayer service.");
     // A game token is signed by the account service for one game; the deployment's gameId is that game.
     try {
       const { payload } = await jwtVerify(token, this.keys, {

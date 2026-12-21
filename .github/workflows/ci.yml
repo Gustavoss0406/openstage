@@ -154,8 +154,8 @@ jobs:
         env:
           OMG_DEFAULT_AUTH_URL: ${{ vars.OMG_DEFAULT_AUTH_URL || vars.VITE_SUPABASE_URL }}
           OMG_DEFAULT_AUTH_KEY: ${{ vars.OMG_DEFAULT_AUTH_KEY || vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
-          OMG_DEFAULT_CLOUD_URL: ${{ vars.OMG_DEFAULT_CLOUD_URL || 'https://cloud.tibum.app' }}
-      # The package to hand to someone trying Tibum on Windows: unzip, double-click install.cmd.
+          OMG_DEFAULT_CLOUD_URL: ${{ vars.OMG_DEFAULT_CLOUD_URL }}
+      # The package to hand to someone trying OpenStage on Windows: unzip, double-click install.cmd.
       - name: Package to hand out
         shell: bash
         run: |
@@ -208,13 +208,13 @@ jobs:
         shell: powershell
         run: |
           $env:OMG_HOME = "$env:RUNNER_TEMP\omg-setup-home"
-          $setup = (Get-ChildItem "$env:RUNNER_TEMP\setup\Tibum-*-win-x64-setup.exe").FullName
+          $setup = (Get-ChildItem "$env:RUNNER_TEMP\setup\OpenStage-*-win-x64-setup.exe").FullName
           $version = (Get-Content "$env:RUNNER_TEMP\package\omg-win32-x64\lib\omg\VERSION").Trim()
-          $dir = "$env:LOCALAPPDATA\Tibum"
-          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Tibum"
+          $dir = "$env:LOCALAPPDATA\OpenStage"
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenStage"
           $p = Start-Process -FilePath $setup -ArgumentList "/S /NS /D=$dir" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "installer exited $($p.ExitCode)" }
-          foreach ($rel in @("tibum-desktop.exe", "bin\omg.exe", "bin\tibum.cmd", "lib\omg\node.exe", "uninstall.exe")) {
+          foreach ($rel in @("openstage-desktop.exe", "bin\omg.exe", "bin\openstage.cmd", "lib\omg\node.exe", "uninstall.exe")) {
             if (-not (Test-Path (Join-Path $dir $rel))) { throw "missing $rel" }
           }
           $reg = Get-ItemProperty $key -ErrorAction Stop
@@ -224,8 +224,8 @@ jobs:
           if (($pathVal -split ';') -notcontains $binDir) { throw "User PATH missing $binDir" }
           $out = & (Join-Path $binDir "omg.exe") --version
           if ($out -notmatch [regex]::Escape($version)) { throw "omg --version gave $out" }
-          $aliasOut = & (Join-Path $binDir "tibum.cmd") --version
-          if ($aliasOut -notmatch [regex]::Escape($version)) { throw "tibum.cmd --version gave $aliasOut" }
+          $aliasOut = & (Join-Path $binDir "openstage.cmd") --version
+          if ($aliasOut -notmatch [regex]::Escape($version)) { throw "openstage.cmd --version gave $aliasOut" }
           $u = Start-Process -FilePath (Join-Path $dir "uninstall.exe") -ArgumentList "/S" -Wait -PassThru
           if ($u.ExitCode -ne 0) { throw "uninstaller exited $($u.ExitCode)" }
           # NSIS uninstaller runs a temp copy and returns immediately; wait up to 30s for removal.
@@ -239,8 +239,8 @@ jobs:
         with:
           name: omg-windows-x64-setup
           path: |
-            ${{ runner.temp }}/setup/Tibum-*-win-x64-setup.exe
-            ${{ runner.temp }}/setup/Tibum-*-win-x64-setup.exe.sha256
+            ${{ runner.temp }}/setup/OpenStage-*-win-x64-setup.exe
+            ${{ runner.temp }}/setup/OpenStage-*-win-x64-setup.exe.sha256
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -293,7 +293,7 @@ jobs:
           path: ${{ runner.temp }}/desktop
           if-no-files-found: ignore
 
-  # Mount and copy the DMG so the shell smoke proves Tibum.app is self-contained (arm64 on PRs, dual-arch on main).
+  # Mount and copy the DMG so the shell smoke proves OpenStage.app is self-contained (arm64 on PRs, dual-arch on main).
   install-macos:
     needs: changes
     if: needs.changes.outputs.install-macos == 'true'
@@ -329,14 +329,14 @@ jobs:
           hdiutil attach "$RUNNER_TEMP"/package/*.dmg -readonly -nobrowse -mountpoint "$image"
           trap 'hdiutil detach "$image"' EXIT
           test "$(readlink "$image/Applications")" = "/Applications"
-          ditto "$image/Tibum.app" "$target/Tibum.app"
+          ditto "$image/OpenStage.app" "$target/OpenStage.app"
           hdiutil detach "$image"
           trap - EXIT
-          app="$target/Tibum.app"
+          app="$target/OpenStage.app"
           codesign --verify --deep --strict "$app"
           export OMG_HOME="$RUNNER_TEMP/mac-install-home" OMG_KEYCHAIN=file OMG_LAN_ADDRESS=127.0.0.1 OMG_NO_BROWSER=1
           trap '"$app/Contents/MacOS/omg" stop --no-start >/dev/null || true' EXIT
-          output=$(OMG_DESKTOP_SMOKE=1 "$app/Contents/MacOS/tibum-desktop")
+          output=$(OMG_DESKTOP_SMOKE=1 "$app/Contents/MacOS/openstage-desktop")
           grep -q 'loaded http://127.0.0.1:' <<<"$output"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

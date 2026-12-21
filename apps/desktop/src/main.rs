@@ -69,7 +69,7 @@ fn omg() -> PathBuf {
     }
     let folder = std::env::current_exe().ok().and_then(|exe| std::fs::canonicalize(exe).ok()).and_then(|exe| exe.parent().map(Path::to_path_buf));
     let name = format!("omg{}", std::env::consts::EXE_SUFFIX);
-    // Beside this binary first (self-contained Tibum.app/Contents/MacOS/omg or bin/omg.exe), then Windows NSIS (<dir>/bin/omg.exe), then legacy layout.
+    // Beside this binary first (self-contained OpenStage.app/Contents/MacOS/omg or bin/omg.exe), then Windows NSIS (<dir>/bin/omg.exe), then legacy layout.
     let beside = folder.iter().flat_map(|folder| [folder.join(&name), folder.join("bin").join(&name), folder.join("../../../bin/omg")]);
     let installed = if cfg!(windows) {
         std::env::var_os("LOCALAPPDATA").map(|data| Path::new(&data).join("omg").join("bin").join(&name))
@@ -658,7 +658,7 @@ fn loopback(url: &Url) -> bool {
 
 /// A game in OpenStage's community, which its page plays in a frame (`/community/<id>`).
 fn community_game(url: &Url) -> bool {
-    url.scheme() == "https" && url.host_str().is_some_and(|host| host.ends_with(".tibum.zone"))
+    url.scheme() == "https" && url.host_str().is_some_and(|host| host.ends_with(".openstage.space"))
 }
 
 /// A community game in a window of its own, from its page's button (`/community/<id>`): one window a game, which comes
@@ -1027,13 +1027,13 @@ fn new_window<'a>(app: &'a AppHandle, label: &str, url: WebviewUrl) -> WebviewWi
     current_icon().and_then(|image| make().icon(image).ok()).unwrap_or_else(make)
 }
 
-/// Where WebView2 keeps the pages' data on Windows: %LOCALAPPDATA%\app.tibum.desktop, the folder Tauri picks, said
+/// Where WebView2 keeps the pages' data on Windows: %LOCALAPPDATA%\space.openstage.desktop, the folder Tauri picks, said
 /// outright. When Tauri can't resolve it, WebView2 falls back to a folder beside the program, inside the install
 /// that `omg update` replaces (and the package's own folder when it is tried). Other systems leave it to Tauri.
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn webview_data() -> Option<PathBuf> {
     if cfg!(windows) {
-        std::env::var_os("LOCALAPPDATA").map(|data| PathBuf::from(data).join("app.tibum.desktop"))
+        std::env::var_os("LOCALAPPDATA").map(|data| PathBuf::from(data).join("space.openstage.desktop"))
     } else {
         None
     }
@@ -1430,7 +1430,7 @@ fn spell_home(path: &Path) -> String {
     spell_home_text(&resolved.to_string_lossy(), cfg!(windows))
 }
 
-/// The engine home this shell runs on, when it isn't ~/.tibum: `OMG_HOME`, spelled one way however it was given.
+/// The engine home this shell runs on, when it isn't the default home: `OMG_HOME`, spelled one way however it was given.
 fn own_home() -> Option<String> {
     let home = std::env::var_os("OMG_HOME").filter(|home| !home.is_empty()).map(PathBuf::from)?;
     let spelled = spell_home(&home);
@@ -1443,7 +1443,7 @@ fn instance_id(identifier: &str, home: &str) -> String {
     format!("{identifier}.home{hash:016x}")
 }
 
-/// Listens for a session-local quit event (`Local\TibumDesktopQuit_<pid>`) so the NSIS installer can ask a
+/// Listens for a session-local quit event (`Local\OpenStageDesktopQuit_<pid>`) so the NSIS installer can ask a
 /// hidden-to-tray desktop shell to exit cleanly (flushing window state and removing its tray icon) without a force kill.
 #[cfg(windows)]
 fn watch_quit_event(app: AppHandle) {
@@ -1459,7 +1459,7 @@ fn watch_quit_event(app: AppHandle) {
     const INFINITE: u32 = 0xffff_ffff;
     const WAIT_OBJECT_0: u32 = 0;
 
-    let name: Vec<u16> = std::ffi::OsStr::new(&format!("Local\\TibumDesktopQuit_{}", std::process::id()))
+    let name: Vec<u16> = std::ffi::OsStr::new(&format!("Local\\OpenStageDesktopQuit_{}", std::process::id()))
         .encode_wide()
         .chain(std::iter::once(0))
         .collect();
@@ -1605,12 +1605,12 @@ mod tests {
 
     #[test]
     fn instance_id_is_deterministic_and_dbus_safe() {
-        let a = instance_id("app.tibum.desktop", "/tmp/home-a");
-        let b = instance_id("app.tibum.desktop", "/tmp/home-b");
-        assert_eq!(a, instance_id("app.tibum.desktop", "/tmp/home-a"));
+        let a = instance_id("space.openstage.desktop", "/tmp/home-a");
+        let b = instance_id("space.openstage.desktop", "/tmp/home-b");
+        assert_eq!(a, instance_id("space.openstage.desktop", "/tmp/home-a"));
         assert_ne!(a, b);
-        assert!(a.starts_with("app.tibum.desktop.home"));
-        assert_eq!(a.len(), "app.tibum.desktop.home".len() + 16);
+        assert!(a.starts_with("space.openstage.desktop.home"));
+        assert_eq!(a.len(), "space.openstage.desktop.home".len() + 16);
     }
 
     #[test]
@@ -1654,7 +1654,7 @@ mod tests {
         let engine = Url::parse("http://127.0.0.1:4399/").unwrap();
         let engine_page = Url::parse("http://127.0.0.1:4399/settings").unwrap();
         let preview = Url::parse("http://127.0.0.1:51234/").unwrap();
-        let community = Url::parse("https://demo.tibum.zone/index.html").unwrap();
+        let community = Url::parse("https://demo.openstage.space/index.html").unwrap();
         let external = Url::parse("https://example.com/").unwrap();
 
         assert!(page_navigation_stays(&engine_page, &engine, true));

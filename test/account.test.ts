@@ -240,14 +240,23 @@ describe("account", () => {
       await client().run("account_login", { with: "pat@example.com", code: "123456" });
       expect((await client().run("account_whoami", {})).data).toMatchObject({ signedIn: true, keptIn: "macOS Keychain" });
       expect(existsSync(path.join(home, "account.json"))).toBe(false);
-      const item = spawnSync("security", ["find-generic-password", "-s", "Tibum", "-a", home, "-w", keychain], { encoding: "utf8" });
+      const item = spawnSync("security", ["find-generic-password", "-s", "OpenStage", "-a", home, "-w", keychain], { encoding: "utf8" });
       expect(JSON.parse(Buffer.from(item.stdout.trim(), "base64").toString())).toMatchObject({ accessToken: "access-1", user: { id: "user-1" } });
 
       await engine.close();
       engine = await start();
       expect(await account.accessToken()).toBe("access-1");
       await client().run("account_logout", {});
+      expect(spawnSync("security", ["find-generic-password", "-s", "OpenStage", "-a", home, keychain]).status).toBe(44);
+
+      // A session kept before the rename to OpenStage, under the old service, moves over the first time it is read.
+      const before = Buffer.from(JSON.stringify(JSON.parse(Buffer.from(item.stdout.trim(), "base64").toString()))).toString("base64");
+      spawnSync("security", ["add-generic-password", "-s", "Tibum", "-a", home, "-w", before, keychain]);
+      await engine.close();
+      engine = await start();
+      expect(await account.accessToken()).toBe("access-1");
       expect(spawnSync("security", ["find-generic-password", "-s", "Tibum", "-a", home, keychain]).status).toBe(44);
+      expect(spawnSync("security", ["find-generic-password", "-s", "OpenStage", "-a", home, keychain]).status).toBe(0);
     } finally {
       spawnSync("security", ["delete-keychain", keychain]);
     }
@@ -290,7 +299,7 @@ describe("account", () => {
     expect(JSON.parse(readFileSync(kept, "utf8"))).toMatchObject({ refreshToken: "refresh-1" });
     expect(existsSync(path.join(home, "account.json"))).toBe(false);
     const args = readFileSync(`${kept}.args`, "utf8");
-    expect(args).toContain(`store --label=Tibum sign-in service Tibum account ${home}`);
+    expect(args).toContain(`store --label=OpenStage sign-in service OpenStage account ${home}`);
     expect(args).not.toMatch(/access-\d|refresh-\d/);
     await client().run("account_logout", {});
     expect(existsSync(kept)).toBe(false);

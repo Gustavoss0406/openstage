@@ -58,7 +58,7 @@ namespace Tibum.WebBuild
 }
 `;
 const PACKAGE_FILES = {
-  [`${PACKAGE}/package.json`]: `${JSON.stringify({ name: "app.tibum.webbuild", version: "1.0.0", displayName: "Tibum web build", description: "Lets `omg unity export` build WebGL for the Tibum preview. Safe to delete; the export writes it again.", unity: "2019.4" }, null, 2)}\n`,
+  [`${PACKAGE}/package.json`]: `${JSON.stringify({ name: "app.tibum.webbuild", version: "1.0.0", displayName: "OpenStage web build", description: "Lets `omg unity export` build WebGL for the OpenStage preview. Safe to delete; the export writes it again.", unity: "2019.4" }, null, 2)}\n`,
   [`${PACKAGE}/Editor/Tibum.WebBuild.Editor.asmdef`]: `${JSON.stringify({ name: "Tibum.WebBuild.Editor", includePlatforms: ["Editor"] }, null, 2)}\n`,
   [`${PACKAGE}/Editor/Builder.cs`]: BUILDER,
 };

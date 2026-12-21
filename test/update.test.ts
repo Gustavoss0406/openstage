@@ -170,7 +170,7 @@ describe("applying an update", () => {
   });
 
   test("Windows NSIS update arguments keep /D= last and unquoted and toggle post-update restart", () => {
-    expect(setupName("0.2.0")).toBe("Tibum-0.2.0-win-x64-setup.exe");
+    expect(setupName("0.2.0")).toBe("OpenStage-0.2.0-win-x64-setup.exe");
     const withRestart = setupUpdateArgs("C:\\Users\\demo\\AppData\\Local\\OpenStage", { afterPid: 4242, restart: true });
     expect(withRestart).toEqual([
       "/S",
@@ -396,7 +396,7 @@ describe("self-contained macOS .app bundle updates", () => {
     mkdirSync(path.join(appPath, "Contents/MacOS"), { recursive: true });
     mkdirSync(path.join(appPath, "Contents/Resources/omg/engine"), { recursive: true });
     writeFileSync(path.join(appPath, "Contents/MacOS/omg"), `#!/bin/sh\necho ${version}\n`, { mode: 0o755 });
-    writeFileSync(path.join(appPath, "Contents/MacOS/tibum-desktop"), `#!/bin/sh\necho ${version}\n`, { mode: 0o755 });
+    writeFileSync(path.join(appPath, "Contents/MacOS/openstage-desktop"), `#!/bin/sh\necho ${version}\n`, { mode: 0o755 });
     writeFileSync(path.join(appPath, "Contents/Resources/omg/VERSION"), `${version}\n`);
     if (pubkey) writeFileSync(path.join(appPath, "Contents/Resources/omg/update-pubkey"), `${pubkey}\n`);
   }
@@ -404,11 +404,11 @@ describe("self-contained macOS .app bundle updates", () => {
   function publishMac(version: string, options: { signer?: ReturnType<typeof makeMinisignKey>; signedVersion?: string; omitSig?: boolean; mirrorUrl?: string } = {}) {
     const staging = path.join(temp, "mac-staging");
     rmSync(staging, { recursive: true, force: true, maxRetries: 20 });
-    makeApp(path.join(staging, "Tibum.app"), version, options.signer?.pubkey);
+    makeApp(path.join(staging, "OpenStage.app"), version, options.signer?.pubkey);
     const arch = process.arch === "arm64" ? "arm64" : "x64";
-    const file = `Tibum-${version}-${arch}.app.tar.gz`;
+    const file = `OpenStage-${version}-${arch}.app.tar.gz`;
     const archive = path.join(release, file);
-    execFileSync(TAR, ["-czf", archive, "-C", staging, "Tibum.app"], { env: { ...process.env, COPYFILE_DISABLE: "1" } });
+    execFileSync(TAR, ["-czf", archive, "-C", staging, "OpenStage.app"], { env: { ...process.env, COPYFILE_DISABLE: "1" } });
     const sha = createHash("sha256").update(readFileSync(archive)).digest("hex");
     writeFileSync(`${archive}.sha256`, `${sha}  ${file}\n`);
     const signature =
@@ -429,14 +429,14 @@ describe("self-contained macOS .app bundle updates", () => {
     writeFileSync(path.join(release, "macos-update.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   }
 
-  test("verifies signed version, streams download progress, swaps Tibum.app in place, and relaunches its bundled CLI", async () => {
+  test("verifies signed version, streams download progress, swaps OpenStage.app in place, and relaunches its bundled CLI", async () => {
     const signer = makeMinisignKey();
     const appDir = path.join(temp, "external-volume");
-    const appPath = path.join(appDir, "Tibum.app");
+    const appPath = path.join(appDir, "OpenStage.app");
     makeApp(appPath, "0.1.0", signer.pubkey);
     expect(isMacApp(appPath)).toBe(true);
 
-    // Reject a mismatched signed version (downgrade attempt) without modifying Tibum.app.
+    // Reject a mismatched signed version (downgrade attempt) without modifying OpenStage.app.
     publishMac("0.2.0", { signer, signedVersion: "0.1.5" });
     await expect(applyUpdate(appPath, release, undefined, { verifyCodesign: false })).rejects.toThrow("is for version 0.1.5, not 0.2.0");
     expect(readFileSync(path.join(appPath, "Contents/Resources/omg/VERSION"), "utf8")).toBe("0.1.0\n");
@@ -446,7 +446,7 @@ describe("self-contained macOS .app bundle updates", () => {
     await expect(applyUpdate(appPath, release, undefined, { verifyCodesign: false })).rejects.toThrow("missing its signature");
     expect(readFileSync(path.join(appPath, "Contents/Resources/omg/VERSION"), "utf8")).toBe("0.1.0\n");
 
-    // Reject malformed manifests, invalid URLs, and path-traversal archive names without modifying Tibum.app.
+    // Reject malformed manifests, invalid URLs, and path-traversal archive names without modifying OpenStage.app.
     writeFileSync(path.join(release, "macos-update.json"), "null\n");
     await expect(applyUpdate(appPath, release, undefined, { verifyCodesign: false })).rejects.toThrow("manifest is invalid");
     writeFileSync(path.join(release, "macos-update.json"), JSON.stringify({ version: "0.2.0", platforms: { [macPlatformKey()]: { url: "not-a-url" } } }));
@@ -493,7 +493,7 @@ describe("self-contained macOS .app bundle updates", () => {
       void downloading;
       expect(readFileSync(path.join(appPath, "Contents/Resources/omg/VERSION"), "utf8")).toBe("0.2.0\n");
       expect(engine.relaunch).toBe(path.join(appPath, "Contents/MacOS/omg"));
-      expect(readdirSync(appDir)).toEqual(["Tibum.app"]);
+      expect(readdirSync(appDir)).toEqual(["OpenStage.app"]);
     } finally {
       server.close();
     }

@@ -3,8 +3,8 @@
 // they gave (`clientInfo.name`), when they last called and how many times. `mcp.server` off refuses their calls; a
 // chat's own agents, which use `omg mcp` too, carry their chat and are neither refused nor listed.
 // Kept in <home>/mcp-clients.json.
+import { defaultHome } from "../core/home.ts";
 import { mkdir, writeFile } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { Type } from "typebox";
 import type { Config } from "../core/config.ts";
@@ -80,7 +80,7 @@ export class McpClients {
 /** What an MCP client is given to start OpenStage's server: this engine's omg, and its home when not the default. */
 function connection(home: string) {
   const command = process.env.OMG_CLI || "omg";
-  const usual = path.join(os.homedir(), ".tibum");
+  const usual = defaultHome();
   return { command, args: ["mcp"], env: path.resolve(home) === usual ? {} : { OMG_HOME: path.resolve(home) }, skill: builtinSkill() };
 }
 

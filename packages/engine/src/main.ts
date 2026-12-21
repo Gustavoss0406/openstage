@@ -1,11 +1,11 @@
 // `omg serve` runs this: `node main.ts serve [--home dir] [--port n] [--idle-timeout minutes]`.
+import { defaultHome } from "./core/home.ts";
 import { mcpModule } from "./mcp/module.ts";
 import { browserModule } from "./browser/module.ts";
 import { assetsModule } from "./assets/module.ts";
 import { searchModule } from "./search/module.ts";
 import { spawn } from "node:child_process";
 import { closeSync, mkdirSync, openSync, renameSync, statSync } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { EngineRunningError, type RunningEngine, startEngine } from "./engine.ts";
@@ -44,7 +44,7 @@ if (positionals[0] !== "serve") {
   process.exit(2);
 }
 
-const home = values.home ?? (process.env.OMG_HOME || path.join(os.homedir(), ".tibum"));
+const home = values.home ?? (process.env.OMG_HOME || defaultHome());
 const idleMinutes = Number(values["idle-timeout"] ?? 0);
 
 // No top-level await: a CommonJS bundle (Node's single executables) must be able to run this.
@@ -81,7 +81,7 @@ async function main(): Promise<void> {
       home,
       port: values.port ? Number(values.port) : "last",
       // Everyone's engine on the same address, which the page keeps its choices for; test and dev homes pick their own.
-      ...(path.resolve(home) === path.join(os.homedir(), ".tibum") ? { firstPort: DEFAULT_PORT } : {}),
+      ...(path.resolve(home) === defaultHome() ? { firstPort: DEFAULT_PORT } : {}),
       idleTimeoutMs: idleMinutes > 0 ? idleMinutes * 60_000 : undefined,
       testEntries,
       modules: [projectModule(), previewModule(), imageModule(), sceneModule(), assetsModule(), paramsModule(), characterModule(), shareModule(), canvasModule(), pluginsModule(), skillsModule(), githubModule(), providersModule(), mcpModule(), searchModule(), browserModule(), generateModule(), chatModule({ drivers: { ...(testEntries ? { fake: fakeDriver } : {}), pi: piDriver(), claude: claudeDriver(), codex: codexDriver() }, more: pluginAgents })],

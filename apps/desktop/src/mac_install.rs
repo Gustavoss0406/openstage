@@ -1,4 +1,4 @@
-//! The self-contained macOS app owns its bundled CLI and can link `omg` / `tibum` into `~/.local/bin` or relaunch
+//! The self-contained macOS app owns its bundled CLI and can link `omg` / `openstage` into `~/.local/bin` or relaunch
 //! itself from its own volume after an engine-driven update replaces the bundle.
 use std::fs;
 use std::os::unix::fs::symlink;
@@ -34,7 +34,7 @@ pub fn restart_on_exit(app: &AppHandle) {
 /// Schedules a clean relaunch of the current bundle executable and exits this shell so `restart_on_exit` spawns it.
 pub fn schedule_relaunch(app: &AppHandle) -> Result<(), String> {
     let exe = bundled_cli()
-        .map(|cli| cli.with_file_name("tibum-desktop"))
+        .map(|cli| cli.with_file_name("openstage-desktop"))
         .or_else(|| std::env::current_exe().ok())
         .filter(|path| path.is_file())
         .ok_or_else(|| "Could not find OpenStage to reopen.".to_owned())?;
@@ -43,7 +43,7 @@ pub fn schedule_relaunch(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// The `omg` executable bundled inside `Tibum.app/Contents/MacOS/omg`, when running from a self-contained app.
+/// The `omg` executable bundled inside `OpenStage.app/Contents/MacOS/omg`, when running from a self-contained app.
 pub fn bundled_cli() -> Option<PathBuf> {
     let exe = fs::canonicalize(std::env::current_exe().ok()?).ok()?;
     let bin = exe.parent()?;
@@ -115,7 +115,7 @@ pub fn check_engine() -> Result<(), String> {
 
 /// True when a resolved symlink target clearly belongs to an OpenStage installation (safe to repoint).
 fn is_tibum_link(resolved: &Path) -> bool {
-    resolved.ends_with("Tibum.app/Contents/MacOS/omg") || resolved.ends_with("omg/bin/omg")
+    resolved.ends_with("OpenStage.app/Contents/MacOS/omg") || resolved.ends_with("omg/bin/omg")
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -124,12 +124,12 @@ pub struct InstallCliOutcome {
     pub skipped: Vec<&'static str>,
 }
 
-/// Links both `omg` and `tibum` in `bin_dir` to `cli`, replacing stale OpenStage symlinks without touching unrelated
+/// Links both `omg` and `openstage` in `bin_dir` to `cli`, replacing stale OpenStage symlinks without touching unrelated
 /// commands (`docs/decisions.md`).
 pub fn install_cli_links(bin_dir: &Path, cli: &Path) -> Result<InstallCliOutcome, std::io::Error> {
     fs::create_dir_all(bin_dir)?;
     let mut outcome = InstallCliOutcome::default();
-    for name in ["omg", "tibum"] {
+    for name in ["omg", "openstage"] {
         let link = bin_dir.join(name);
         match fs::symlink_metadata(&link) {
             Ok(meta) if meta.file_type().is_symlink() => {
@@ -171,10 +171,10 @@ pub fn install_cli(app: &AppHandle) {
         .and_then(|home| install_cli_links(&home.join(".local/bin"), &cli));
     let message = match result {
         Ok(outcome) if outcome.skipped.is_empty() && zh => {
-            "已在 ~/.local/bin 安装 omg 和 tibum。请确认终端的 PATH 包含该目录。".to_owned()
+            "已在 ~/.local/bin 安装 omg 和 openstage。请确认终端的 PATH 包含该目录。".to_owned()
         }
         Ok(outcome) if outcome.skipped.is_empty() => {
-            "Installed omg and tibum in ~/.local/bin. Make sure this directory is on your terminal's PATH.".to_owned()
+            "Installed omg and openstage in ~/.local/bin. Make sure this directory is on your terminal's PATH.".to_owned()
         }
         Ok(outcome) if outcome.linked.is_empty() && zh => format!(
             "未修改 ~/.local/bin：{} 已被其他程序占用。",
@@ -214,37 +214,37 @@ mod tests {
     fn install_cli_links_creates_both_aliases_replaces_stale_and_leaves_unrelated() {
         let root = temp_dir("links");
         let bin = root.join("bin");
-        let app_cli = root.join("Tibum.app/Contents/MacOS/omg");
+        let app_cli = root.join("OpenStage.app/Contents/MacOS/omg");
         fs::create_dir_all(app_cli.parent().unwrap()).unwrap();
         fs::write(&app_cli, "#!/bin/sh\n").unwrap();
 
-        // Fresh install links both omg and tibum.
+        // Fresh install links both omg and openstage.
         let fresh = install_cli_links(&bin, &app_cli).unwrap();
-        assert_eq!(fresh, InstallCliOutcome { linked: vec!["omg", "tibum"], skipped: vec![] });
+        assert_eq!(fresh, InstallCliOutcome { linked: vec!["omg", "openstage"], skipped: vec![] });
         assert_eq!(fs::read_link(bin.join("omg")).unwrap(), app_cli);
-        assert_eq!(fs::read_link(bin.join("tibum")).unwrap(), app_cli);
+        assert_eq!(fs::read_link(bin.join("openstage")).unwrap(), app_cli);
 
         // Re-running is idempotent, including through a relative symlink to the same CLI.
         let again = install_cli_links(&bin, &app_cli).unwrap();
-        assert_eq!(again, InstallCliOutcome { linked: vec!["omg", "tibum"], skipped: vec![] });
+        assert_eq!(again, InstallCliOutcome { linked: vec!["omg", "openstage"], skipped: vec![] });
         fs::remove_file(bin.join("omg")).unwrap();
-        symlink(Path::new("../Tibum.app/Contents/MacOS/omg"), bin.join("omg")).unwrap();
+        symlink(Path::new("../OpenStage.app/Contents/MacOS/omg"), bin.join("omg")).unwrap();
         let relative = install_cli_links(&bin, &app_cli).unwrap();
-        assert_eq!(relative, InstallCliOutcome { linked: vec!["omg", "tibum"], skipped: vec![] });
-        assert_eq!(fs::read_link(bin.join("omg")).unwrap(), Path::new("../Tibum.app/Contents/MacOS/omg"));
+        assert_eq!(relative, InstallCliOutcome { linked: vec!["omg", "openstage"], skipped: vec![] });
+        assert_eq!(fs::read_link(bin.join("omg")).unwrap(), Path::new("../OpenStage.app/Contents/MacOS/omg"));
 
-        // Older install.sh symlink or previous Tibum.app symlink is replaced cleanly without EEXIST.
+        // Older install.sh symlink or previous OpenStage.app symlink is replaced cleanly without EEXIST.
         let old_cli = root.join("share/omg/bin/omg");
         fs::create_dir_all(old_cli.parent().unwrap()).unwrap();
         fs::write(&old_cli, "#!/bin/sh\n").unwrap();
         fs::remove_file(bin.join("omg")).unwrap();
-        fs::remove_file(bin.join("tibum")).unwrap();
+        fs::remove_file(bin.join("openstage")).unwrap();
         symlink(&old_cli, bin.join("omg")).unwrap();
-        symlink(root.join("Moved/Tibum.app/Contents/MacOS/omg"), bin.join("tibum")).unwrap();
+        symlink(root.join("Moved/OpenStage.app/Contents/MacOS/omg"), bin.join("openstage")).unwrap();
         let replaced = install_cli_links(&bin, &app_cli).unwrap();
-        assert_eq!(replaced, InstallCliOutcome { linked: vec!["omg", "tibum"], skipped: vec![] });
+        assert_eq!(replaced, InstallCliOutcome { linked: vec!["omg", "openstage"], skipped: vec![] });
         assert_eq!(fs::read_link(bin.join("omg")).unwrap(), app_cli);
-        assert_eq!(fs::read_link(bin.join("tibum")).unwrap(), app_cli);
+        assert_eq!(fs::read_link(bin.join("openstage")).unwrap(), app_cli);
 
         // An unrelated regular file or relative symlink to another tool is never overwritten.
         fs::remove_file(bin.join("omg")).unwrap();
@@ -252,12 +252,12 @@ mod tests {
         let other_dir = root.join("other");
         fs::create_dir_all(&other_dir).unwrap();
         fs::write(other_dir.join("omg"), "other").unwrap();
-        fs::remove_file(bin.join("tibum")).unwrap();
-        symlink(Path::new("../other/omg"), bin.join("tibum")).unwrap();
+        fs::remove_file(bin.join("openstage")).unwrap();
+        symlink(Path::new("../other/omg"), bin.join("openstage")).unwrap();
         let guarded = install_cli_links(&bin, &app_cli).unwrap();
-        assert_eq!(guarded, InstallCliOutcome { linked: vec![], skipped: vec!["omg", "tibum"] });
+        assert_eq!(guarded, InstallCliOutcome { linked: vec![], skipped: vec!["omg", "openstage"] });
         assert_eq!(fs::read_to_string(bin.join("omg")).unwrap(), "other tool");
-        assert_eq!(fs::read_link(bin.join("tibum")).unwrap(), Path::new("../other/omg"));
+        assert_eq!(fs::read_link(bin.join("openstage")).unwrap(), Path::new("../other/omg"));
 
         let _ = fs::remove_dir_all(&root);
     }
@@ -276,7 +276,7 @@ mod tests {
     #[test]
     fn can_auto_stop_engine_allows_idle_replaced_or_orphaned_bundle_and_refuses_busy_or_live_other() {
         let root = temp_dir("auto-stop");
-        let bundled_node = root.join("Tibum.app/Contents/MacOS/node");
+        let bundled_node = root.join("OpenStage.app/Contents/MacOS/node");
         let other_node = root.join("Other.app/Contents/MacOS/node");
         let deleted_node = root.join("Deleted.app/Contents/MacOS/node");
         fs::create_dir_all(bundled_node.parent().unwrap()).unwrap();

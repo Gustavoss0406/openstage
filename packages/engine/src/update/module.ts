@@ -25,7 +25,7 @@ import { verifyMinisignFile } from "./minisign.ts";
 import type { UpdateChangedEvent } from "@omg/protocol";
 
 /** Where packages come from without update.url: OpenStage's mirror, then the latest GitHub release if it can't be reached. */
-export const DEFAULT_DOWNLOADS = ["https://updates.tibum.app/desktop/omg/latest", "https://github.com/tibumhq/tibum/releases/latest/download"];
+export const DEFAULT_DOWNLOADS = ["https://github.com/Gustavoss0406/openstage/releases/latest/download"];
 const EXE = process.platform === "win32" ? ".exe" : "";
 const UPDATE_PREFIX = ".omg-update-";
 /** How often a running engine looks for a newer version. */
@@ -42,7 +42,7 @@ function assertValidVersion(version: string, label: string): string {
   return trimmed;
 }
 
-/** True when `root` is a self-contained macOS `Tibum.app` bundle. */
+/** True when `root` is a self-contained macOS `OpenStage.app` bundle. */
 export function isMacApp(root: string | undefined): root is string {
   return Boolean(root && root.endsWith(".app") && existsSync(path.join(root, "Contents", "MacOS", "omg")) && existsSync(path.join(root, "Contents", "Resources", "omg")));
 }
@@ -86,7 +86,7 @@ export function macUpdatePubkey(root: string | undefined): string | undefined {
 
 export const packageName = () => `omg-${process.platform}-${process.arch === "x64" ? "x64" : process.arch}`;
 /** Windows NSIS installer file name for `version`. */
-export const setupName = (version: string) => `Tibum-${assertValidVersion(version, "The update version")}-win-x64-setup.exe`;
+export const setupName = (version: string) => `OpenStage-${assertValidVersion(version, "The update version")}-win-x64-setup.exe`;
 /** Whether `root` was installed by the Windows installer (has `uninstall.exe`), so updates go through it. */
 export const bySetup = (root: string): boolean => process.platform === "win32" && existsSync(path.join(root, "uninstall.exe"));
 
@@ -346,7 +346,7 @@ export async function newest(sources: string[], signal?: AbortSignal, options: {
 /** A package downloaded, checked and unpacked beside the install, waiting to be put in its place. */
 export interface Staged {
   version: string;
-  /** The work folder beside the install; the package is `folder`/unpacked/<name> (or `Tibum.app`). */
+  /** The work folder beside the install; the package is `folder`/unpacked/<name> (or `OpenStage.app`). */
   folder: string;
   /** The source URL/path it was downloaded from, when recorded. */
   source?: string;
@@ -414,9 +414,9 @@ async function stageFromSource(
       await mkdir(unpacked);
       await untar(archive, unpacked);
       await rm(archive, { force: true });
-      const bundle = path.join(unpacked, "Tibum.app");
-      if (!existsSync(path.join(bundle, "Contents", "MacOS", "omg")) || !existsSync(path.join(bundle, "Contents", "MacOS", "tibum-desktop"))) {
-        throw new EngineError("failed", "The download has no valid Tibum.app bundle. Nothing was changed.");
+      const bundle = path.join(unpacked, "OpenStage.app");
+      if (!existsSync(path.join(bundle, "Contents", "MacOS", "omg")) || !existsSync(path.join(bundle, "Contents", "MacOS", "openstage-desktop"))) {
+        throw new EngineError("failed", "The download has no valid OpenStage.app bundle. Nothing was changed.");
       }
       if (process.platform === "darwin" && options.verifyCodesign !== false) await verifyCodesign(bundle);
     } else {
@@ -473,12 +473,12 @@ export async function stageUpdate(
   throw failure;
 }
 
-const stagedRoot = (root: string, folder: string) => (isMacApp(root) ? path.join(folder, "unpacked", "Tibum.app") : path.join(folder, "unpacked", packageName()));
+const stagedRoot = (root: string, folder: string) => (isMacApp(root) ? path.join(folder, "unpacked", "OpenStage.app") : path.join(folder, "unpacked", packageName()));
 const stagedReady = (root: string, folder: string) =>
   bySetup(root)
     ? existsSync(path.join(folder, "setup.exe"))
     : isMacApp(root)
-      ? existsSync(path.join(stagedRoot(root, folder), "Contents", "MacOS", "omg")) && existsSync(path.join(stagedRoot(root, folder), "Contents", "MacOS", "tibum-desktop"))
+      ? existsSync(path.join(stagedRoot(root, folder), "Contents", "MacOS", "omg")) && existsSync(path.join(stagedRoot(root, folder), "Contents", "MacOS", "openstage-desktop"))
       : existsSync(path.join(stagedRoot(root, folder), "bin", `omg${EXE}`));
 
 /** A whole download an earlier engine left beside `root`, to put in place without downloading it again. */
