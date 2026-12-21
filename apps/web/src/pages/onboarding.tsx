@@ -1,23 +1,31 @@
 // First-run 3-step setup (onboarding.tsx): Step 1 asks the language and how much the person has made games, with
-// the perched Pixel Pup; Step 2 connects AI: the person's own coding agent first (Claude Code and Codex, then the open
-// agents, connected to their own accounts), then a Tibum account or a provider's key; Step 3 picks the studio mode (Simple or Pro, suggested by step 1), which shows or
-// hides the advanced pages. Theme and palette are in Settings › Appearance. Reopening from Settings › About runs in
+// the perched pixel wizard; Step 2 connects AI: the person's own coding agent first (Claude Code and Codex, then the open
+// agents, connected to their own accounts), then an OpenStage account or a provider's key; Step 3 asks, strongly recommended
+// but skippable, for the person's own Sketchfab API token, the widest model library agents can use; Step 4 picks the studio
+// mode (Simple or Pro, suggested by step 1), which shows or hides the advanced pages. Theme and palette are in Settings › Appearance. Reopening from Settings › About runs in
 // replay mode and returns there without resetting the saved completion flag.
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { navigate } from "../app.tsx";
 import { BrandLogo } from "../brand/brand-logo.tsx";
 import { keepChoice, readChoice } from "../choices.ts";
 import { engine, isLocal, onNewEvents } from "../engine.ts";
 import { type Language, language, setLanguage, t } from "../i18n.ts";
-import { ArrowLeft, Check, Globe2, Key, LogIn, Search, Spinner, X } from "../icons.ts";
+import { ArrowLeft, Check, ExternalLink, Key, LogIn, Search, Spinner, X } from "../icons.ts";
 import { applyStudioMode, type StudioMode } from "../sidebar-entries.tsx";
-import { Avatar, Button, IconButton, Input, SegmentedControl } from "../ui/index.ts";
+import { Avatar, Button, Dither, IconButton, Input, SegmentedControl, type DitherGlow } from "../ui/index.ts";
+
+/** The dither's light: brightest in the top-right corner, a fainter one bottom-left, the card's middle dark. */
+const ONBOARDING_GLOWS: DitherGlow[] = [
+  { x: 1, y: 0, reach: 0.75 },
+  { x: 0, y: 1, reach: 0.55, strength: 0.75 },
+];
 import { openSignIn, useUser } from "./account.tsx";
-import { OnboardingPup } from "./onboarding-pup.tsx";
+import { WithCommand } from "./parts.tsx";
+import { SketchfabKeyForm, SketchfabKeySet, useSketchfabKey } from "./sketchfab-key.tsx";
 import { failure, SettingsMark } from "./settings.tsx";
 
-type Step = "profile" | "connect" | "studio";
-const STEPS: readonly Step[] = ["profile", "connect", "studio"];
+type Step = "profile" | "connect" | "models" | "studio";
+const STEPS: readonly Step[] = ["profile", "connect", "models", "studio"];
 /** How much the person has made games, from never to writing code; the first two start in Simple mode. */
 const LEVELS = ["new", "casual", "engine", "dev"] as const;
 type Level = (typeof LEVELS)[number];
@@ -34,7 +42,7 @@ interface AgentRow {
   hidden: boolean;
   needs?: "signIn" | "key";
   install?: { command: string; url: string; signIn: string };
-  /** It signs in from Tibum, with its own sign-in page. */
+  /** It signs in from OpenStage, with its own sign-in page. */
   connects?: boolean;
 }
 
@@ -138,12 +146,12 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
   const agentRow = (agent: AgentRow) => {
     const status = !agent.installed
       ? agent.install
-        ? t("onboarding.agentGet", { command: agent.install.command })
+        ? <WithCommand text="onboarding.agentGet" command={agent.install.command} />
         : t("onboarding.agentMissing")
       : agent.needs === "signIn"
         ? agent.connects
           ? t("onboarding.agentConnectHint")
-          : t("onboarding.agentSignIn", { command: agent.install?.signIn ?? "" })
+          : <WithCommand text="onboarding.agentSignIn" command={agent.install?.signIn ?? ""} />
         : t("onboarding.agentReady");
     return (
       <div key={agent.name} className="onboarding-row">
@@ -156,13 +164,14 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
         </div>
         {!agent.installed ? (
           agent.install ? (
-            <a className="provider-key-link" href={agent.install.url} target="_blank" rel="noreferrer">
+            <a className="onboarding-install" href={agent.install.url} target="_blank" rel="noreferrer">
               {t("onboarding.howToInstall")}
+              <ExternalLink size="xs" aria-hidden="true" />
             </a>
           ) : null
         ) : agent.needs === "signIn" ? (
           agent.connects ? (
-            <Button size="sm" variant="primary" disabled={saving === `connect:${agent.name}`} icon={saving === `connect:${agent.name}` ? <Spinner size="xs" /> : <LogIn size="sm" />} onClick={() => void connectAgent(agent.name)}>
+            <Button size="sm" variant="secondary" disabled={saving === `connect:${agent.name}`} icon={saving === `connect:${agent.name}` ? <Spinner size="xs" /> : <LogIn size="sm" />} onClick={() => void connectAgent(agent.name)}>
               {saving === `connect:${agent.name}` ? t("onboarding.connecting") : t("onboarding.connect")}
             </Button>
           ) : null
@@ -272,31 +281,35 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
 
   return (
     <main className={`onboarding onboarding-${step}`} aria-label={t("onboarding.gettingStarted")}>
+      <Dither className="onboarding-dither" glows={ONBOARDING_GLOWS} />
       {replaying && onClose ? (
         <IconButton size="sm" className="onboarding-close" label={t("common.close")} onClick={onClose}>
           <X size="md" />
         </IconButton>
       ) : null}
 
+      <div className="onboarding-window">
+      <header className="onboarding-bar">
+        <span className="onboarding-bar-brand">
+          <BrandLogo size={20} />
+          <span>OpenStage</span>
+        </span>
+        <span className="onboarding-bar-step">
+          {String(STEPS.indexOf(step) + 1).padStart(2, "0")} / {String(STEPS.length).padStart(2, "0")}
+        </span>
+      </header>
       <div className="onboarding-content">
         {step === "profile" ? (
           <div className="onboarding-stage onboarding-stage-welcome">
             <div className="onboarding-hero">
-              <div className="onboarding-brand" aria-hidden="true">
-                <BrandLogo size={52} />
-              </div>
               <h1 ref={heading} tabIndex={-1}>
                 {t("onboarding.welcome")}
               </h1>
             </div>
 
             <div className="onboarding-card onboarding-welcome-card">
-              <OnboardingPup />
               <div className="onboarding-pref-row">
-                <span className="onboarding-pref-label">
-                  <Globe2 size="md" aria-hidden="true" />
-                  <span>{t("account.language")}</span>
-                </span>
+                <span className="section-label">{t("account.language")}</span>
                 <SegmentedControl<Language>
                   size="sm"
                   label={t("account.language")}
@@ -316,7 +329,7 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
               <div className="onboarding-divider" aria-hidden="true" />
 
               <div className="onboarding-pref-block">
-                <span className="onboarding-pref-block-title">{t("onboarding.whoAreYou")}</span>
+                <span className="section-label">{t("onboarding.whoAreYou")}</span>
                 <div className="onboarding-choice-grid" role="radiogroup" aria-label={t("onboarding.whoAreYou")}>
                   {LEVELS.map((value) => (
                     <button key={value} type="button" role="radio" aria-checked={level === value} className={`onboarding-theme-tile onboarding-choice${level === value ? " is-selected" : ""}`} onClick={() => chooseLevel(value)}>
@@ -328,7 +341,7 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
               </div>
 
               <div className="onboarding-pref-row">
-                <span className="onboarding-pref-label">{t("onboarding.goal")}</span>
+                <span className="section-label">{t("onboarding.goal")}</span>
                 <SegmentedControl<string> size="sm" label={t("onboarding.goal")} value={goal} onChange={(next) => {
                     setGoal(next);
                     keepChoice("tibum:goal", next);
@@ -336,16 +349,14 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
               </div>
             </div>
           </div>
+        ) : step === "models" ? (
+          <ModelsStep heading={heading} />
         ) : step === "studio" ? (
           <div className="onboarding-stage onboarding-stage-welcome">
-            <div className="onboarding-connect-head">
-              <IconButton size="sm" label={t("onboarding.back")} onClick={() => setStep("connect")}>
-                <ArrowLeft size="md" />
-              </IconButton>
+            <div className="onboarding-hero">
               <h1 ref={heading} tabIndex={-1}>
                 {t("onboarding.modeTitle")}
               </h1>
-              <span className="onboarding-head-spacer" aria-hidden="true" />
             </div>
             {error ? (
               <p className="onboarding-error" role="alert">
@@ -365,19 +376,18 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
                 ))}
               </div>
               <div className="onboarding-divider" aria-hidden="true" />
-              <p className="onboarding-card-status">{ready ? t("onboarding.aiReady") : t("onboarding.aiLater")}</p>
+              <p className="onboarding-card-status">
+                {ready ? <Check size="sm" aria-hidden="true" /> : null}
+                {ready ? t("onboarding.aiReady") : t("onboarding.aiLater")}
+              </p>
             </div>
           </div>
         ) : (
           <div className="onboarding-stage onboarding-stage-connect">
-            <div className="onboarding-connect-head">
-              <IconButton size="sm" label={t("onboarding.back")} onClick={() => setStep("profile")}>
-                <ArrowLeft size="md" />
-              </IconButton>
+            <div className="onboarding-hero">
               <h1 ref={heading} tabIndex={-1}>
                 {t("onboarding.chooseProvider")}
               </h1>
-              <span className="onboarding-head-spacer" aria-hidden="true" />
             </div>
 
             {error ? (
@@ -418,7 +428,7 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
                 )}
               </section>
 
-              {/* 2. Tibum Account */}
+              {/* 2. OpenStage Account */}
               <section className="onboarding-section" aria-label={t("onboarding.accountSection")}>
                 <div className="onboarding-section-head">
                   <span className="onboarding-section-title">{t("onboarding.accountSection")}</span>
@@ -499,12 +509,24 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
       </div>
 
       <footer className="onboarding-footer">
+        <span className="onboarding-footer-start">
+          {STEPS.indexOf(step) > 0 ? (
+            <Button variant="ghost" size="sm" icon={<ArrowLeft size="sm" />} onClick={() => setStep(STEPS[STEPS.indexOf(step) - 1]!)}>
+              {t("onboarding.back")}
+            </Button>
+          ) : null}
+          {!replaying ? (
+            <Button variant="ghost" size="sm" onClick={() => void finish()}>
+              {t("onboarding.skipStep")}
+            </Button>
+          ) : null}
+        </span>
         {step === "studio" ? (
           <Button variant="primary" className="onboarding-cta" disabled={saving === "mode"} onClick={() => void finish()}>
             {t("onboarding.enterStudio")}
           </Button>
         ) : (
-          <Button variant={step === "connect" && !ready ? "secondary" : "primary"} className="onboarding-cta" onClick={() => setStep(step === "profile" ? "connect" : "studio")}>
+          <Button variant={step === "connect" && !ready ? "secondary" : "primary"} className="onboarding-cta" onClick={() => setStep(step === "profile" ? "connect" : step === "connect" ? "models" : "studio")}>
             {t("onboarding.continue")}
           </Button>
         )}
@@ -515,18 +537,46 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
               type="button"
               role="tab"
               aria-selected={step === each}
-              aria-label={t("onboarding.step", { number: index + 1, title: t(each === "profile" ? "onboarding.welcomeStep" : each === "connect" ? "onboarding.providerStep" : "onboarding.studioStep") })}
+              aria-label={t("onboarding.step", { number: index + 1, title: t(each === "profile" ? "onboarding.welcomeStep" : each === "connect" ? "onboarding.providerStep" : each === "models" ? "onboarding.modelsStep" : "onboarding.studioStep") })}
               className={step === each ? "is-current" : undefined}
               onClick={() => setStep(each)}
             />
           ))}
         </div>
-        {!replaying ? (
-          <Button variant="ghost" size="sm" onClick={() => void finish()}>
-            {t("onboarding.skipStep")}
-          </Button>
-        ) : null}
       </footer>
+      </div>
     </main>
+  );
+}
+
+/** Step 3: the person's own Sketchfab token, recommended; Continue goes on without it, as things are. */
+function ModelsStep({ heading }: { heading: RefObject<HTMLHeadingElement | null> }) {
+  const [set, reload] = useSketchfabKey();
+  const [account, setAccount] = useState<string>();
+  return (
+    <div className="onboarding-stage onboarding-stage-welcome">
+      <div className="onboarding-hero">
+        <h1 ref={heading} tabIndex={-1}>
+          {t("onboarding.modelsTitle")}
+          <span className="onboarding-ready-tag">{t("onboarding.recommended")}</span>
+        </h1>
+      </div>
+      <div className="onboarding-card onboarding-welcome-card onboarding-models-card">
+        <p className="onboarding-models-lead">{t("onboarding.modelsLead")}</p>
+        {set ? (
+          <SketchfabKeySet {...(account ? { account } : {})} />
+        ) : (
+          <SketchfabKeyForm
+            onSaved={(name) => {
+              setAccount(name);
+              reload();
+            }}
+          />
+        )}
+        <p className="onboarding-models-note">
+          <WithCommand text="onboarding.modelsLater" command="omg assets key sketchfab" />
+        </p>
+      </div>
+    </div>
   );
 }

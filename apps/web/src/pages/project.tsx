@@ -1,4 +1,4 @@
-// One project, in Tibum's project frame (project-frame.tsx): the rail of projects, the title bar with the
+// One project, in OpenStage's project frame (project-frame.tsx): the rail of projects, the title bar with the
 // project's name and Share, and the panels in four areas that tabs drag between (panels.tsx): the chat on the left,
 // the game, the canvas and whatever else is open in the middle until moved. On a phone the panels share one area,
 // the game first.
@@ -49,6 +49,8 @@ import { ImageDialog } from "../image-viewer.tsx";
 import { useMediaTools } from "../media-tools.ts";
 import { openCommandMenu, useCommands } from "../command-menu.tsx";
 import { AccountMenu } from "./account.tsx";
+import { SyncButton } from "./sync.tsx";
+import { RemixOrigin } from "./remix.tsx";
 import { ChatActions, ChatInput, ChatPane, chatTitle, MAX_PICKS, type PickedElement, useChat } from "./chat.tsx";
 import { waitsForAnswer } from "./chat-thread.tsx";
 import type { CanvasFocus } from "./canvas.tsx";
@@ -399,7 +401,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
       return updated;
     });
   }, [ownPlugin, ownPages, ownPageIds, pluginProject, project.root, firstOpen, openChatOnLoad]);
-  // One area filling the body for a while, as Tibum's Maximize; the others stay mounted out of sight.
+  // One area filling the body for a while, as OpenStage's Maximize; the others stay mounted out of sight.
   const [maximized, setMaximized] = useState<AreaId>();
   // Where panels open when they aren't in the layout, as the registry has it (plugin pages say so themselves).
   const homes = useRef(new Map<PanelId, AreaId>());
@@ -552,7 +554,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
   };
 
   // The canvas board open and what is selected on it, which the chat sends with a message while the canvas is in
-  // sight (as Tibum's). On a phone the chat takes the place of what was shown: the canvas just left still counts.
+  // sight (as OpenStage's). On a phone the chat takes the place of what was shown: the canvas just left still counts.
   const [canvasFocus, setCanvasFocus] = useState<CanvasFocus>();
   const phoneBeside = useRef<PanelId>(phoneActive);
   if (phoneActive !== "chat") phoneBeside.current = phoneActive;
@@ -591,7 +593,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
   });
   const makerPage = pluginPages?.find((page) => page.plugin === "taptap-maker");
 
-  // Picking an element in the game, as Tibum's: the preview's bridge (preview/bridge.ts) says it is there, takes
+  // Picking an element in the game, as OpenStage's: the preview's bridge (preview/bridge.ts) says it is there, takes
   // the next click as a pick while asked to, and posts it back. Only a pick asked of the game shown here is taken;
   // picks go with the next message.
   const gameFrame = useRef<HTMLIFrameElement>(null);
@@ -666,7 +668,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
     setPicking(false);
     setGameErrors([]);
   }, [preview, reloads]);
-  // The Design panel, as Tibum's: a document the next message carries whole, text picked in it quoted into the box,
+  // The Design panel, as OpenStage's: a document the next message carries whole, text picked in it quoted into the box,
   // and "Save style as Skill" asked from the canvas, which the box puts on the next message.
   const toast = useToast();
   const sceneFailed = useCallback((message: string) => toast({ title: t("scene.problem"), description: message, tone: "danger" }), [toast]);
@@ -754,6 +756,32 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
     prefillChat(`${what === "start" ? "The game didn't start in the preview:" : "The game threw this error while I played it:"}\n\n\`\`\`\n${error}\n\`\`\`\n\nFind the cause and fix it.`);
   const chatAttention = chat.items.some(waitsForAnswer);
   const chatRunning = chat.status === "working" || chat.status === "waiting";
+  // The game's first version is being made: there was no page when the agent began. Its work shows in the game's place
+  // until the turn ends, also after a reload, when a half-written page is already there; `peek` shows that page.
+  const buildingKey = `omg:building:${project.root}`;
+  const [building, setBuilding] = useState(() => sessionStorage.getItem(buildingKey) === "1");
+  // The chat whose status has been read: until then a reloaded page's chat says "off" for a moment, which isn't a
+  // turn that ended.
+  const chatRead = useRef<{ loading?: string; read?: string }>({});
+  useEffect(() => {
+    if (chat.loadingChat) chatRead.current = { loading: chat.current };
+    else if (chatRead.current.loading === chat.current) chatRead.current = { read: chat.current };
+  }, [chat.current, chat.loadingChat]);
+  useEffect(() => {
+    if (chatRunning && noPage === "empty") {
+      sessionStorage.setItem(buildingKey, "1");
+      setBuilding(true);
+    } else if (!chatRunning && chat.current && chatRead.current.read === chat.current) {
+      sessionStorage.removeItem(buildingKey);
+      setBuilding(false);
+    }
+  }, [buildingKey, chatRunning, noPage, chat.current, chat.loadingChat]);
+  const peek = () => {
+    sessionStorage.removeItem(buildingKey);
+    setBuilding(false);
+    setNoPage(false);
+    void loadPreview();
+  };
   const chatInputNode = (
     <ChatInput
       state={chat}
@@ -790,6 +818,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
         frame={gameFrame}
         picking={picking}
         side={sceneEditor.side ?? gameParams.side}
+        building={building && chatRunning ? { items: chat.items, waiting: chatAttention, root: project.root, assets, ...(knownFiles?.has("index.html") ? { onPeek: peek } : {}) } : undefined}
         {...(makerPage ? { onMaker: () => show(`plugin:${makerPage.plugin}:${makerPage.id}`) } : {})}
       />
     ),
@@ -865,7 +894,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
         <AssetLibrary root={project.root} open={libraryOpen} onClose={() => setLibraryOpen(false)} onAdded={loadAssets} />
       </div>
     ),
-    // As Tibum's code panel: the file opens in its default app, an editor or its folder on this computer; a page
+    // As OpenStage's code panel: the file opens in its default app, an editor or its folder on this computer; a page
     // anywhere can open it in a tab of its own.
     ...(codeFile && files?.some((file) => file.path === codeFile)
       ? {
@@ -911,7 +940,7 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
         <DropdownMenu
           placement="bottom-end"
           items={[
-            // As Tibum's: recording in the More menu, once the game's page can record (its bridge said so).
+            // As OpenStage's: recording in the More menu, once the game's page can record (its bridge said so).
             ...(pickable && preview && !noPage && recording.status === "idle" ? [{ label: t("gameRecording.start"), icon: <Circle size="md" />, onSelect: recording.start }] : []),
             ...(preview && !noPage ? [{ label: t("game.openInBrowser"), icon: <ExternalLink size="md" />, onSelect: () => void open(preview, "_blank", "noreferrer") }] : []),
             ...(preview && !noPage && previewLan ? [{ label: t("game.playOnPhone"), icon: <Smartphone size="sm" />, onSelect: () => setPhoneQrOpen(true) }] : []),
@@ -1124,6 +1153,13 @@ function Workspace({ project, projects, paid }: { project: ProjectInfo; projects
                 </a>
               </span>
             )}
+            <RemixOrigin client={client} root={project.root} />
+            <SyncButton
+              client={client}
+              root={project.root}
+              // Public is Publish's: the dialog that says the cloud is private leads there.
+              {...(pluginProject || noPage === "taptap-maker" ? {} : { onPublish: () => document.querySelector<HTMLButtonElement>(".share-menu button")?.click() })}
+            />
             {/* A plugin project publishes its plugin from the Plugin panel, a TapTap Maker game on Maker: there is no web game to share. */}
             {pluginProject || noPage === "taptap-maker" ? null : (
               <Suspense
@@ -1270,7 +1306,7 @@ function Rail({ current, projects, chatContext }: { current: ProjectInfo; projec
   );
 }
 
-/** Tibum's game panel: the preview filling the panel. */
+/** OpenStage's game panel: the preview filling the panel. */
 /** A picked element as the bridge sent it, if it is one: a page can post anything. */
 function pickedElement(value: unknown): PickedElement | undefined {
   if (!value || typeof value !== "object") return undefined;

@@ -1,4 +1,4 @@
-// Logos from LobeHub's icon set (MIT), as Tibum's provider-icons.ts has them; one-colour ones follow the theme.
+// Logos from LobeHub's icon set (MIT), as OpenStage's provider-icons.ts has them; one-colour ones follow the theme.
 // Settings › Providers and the model picker show them; the agents' own (Claude Code, Codex) head their models.
 import anthropic from "./anthropic.svg";
 import antigravity from "./antigravity-color.svg";

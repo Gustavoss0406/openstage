@@ -1,4 +1,4 @@
-// Settings › Account: signed-in identity (avatar + inline display-name edit), sign-in methods link, Tibum
+// Settings › Account: signed-in identity (avatar + inline display-name edit), sign-in methods link, OpenStage
 // subscription (plan, monthly included quota, Stripe Checkout / Portal), 30-day usage history, daily free 3D quotas,
 // and GitHub publishing account status.
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
@@ -11,6 +11,7 @@ import { Check, Copy, ExternalLink, Pencil, RefreshCw, Spinner, User, X } from "
 import { Alert, Avatar, Badge, Button, Dialog, IconButton, Input, Loading } from "../ui/index.ts";
 import { GitHubIcon, openSignIn, renameAccount, signOut, useUser } from "./account.tsx";
 import { failure, Group, Row } from "./settings.tsx";
+import { CloudProjects } from "./sync.tsx";
 
 const DEFAULT_ACCOUNT_URL = "https://account.tibum.app";
 const FOCUS_COOLDOWN_MS = 30_000;
@@ -1096,6 +1097,7 @@ export function Account() {
         </Group>
       ) : null}
       {user ? <SubscriptionAndUsage key={user.id} onDashboardUrl={setDashboardUrl} /> : null}
+      <CloudProjects />
       <GitHubPublishing />
     </>
   );

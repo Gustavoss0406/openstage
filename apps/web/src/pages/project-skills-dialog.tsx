@@ -85,7 +85,7 @@ export function useProjectSkillsPanel(project: Project, onClose: () => void, act
       : skill.scope === "plugin"
         ? `${skill.plugin}${skill.off === "unstarred" ? ` · ${t("projectSkills.unstarredPlugin")}` : ""}${skill.description ? ` · ${skill.description}` : ""}`
         : skill.scope === "builtin"
-          ? `Tibum${skill.description ? ` · ${skill.description}` : ""}`
+          ? `OpenStage${skill.description ? ` · ${skill.description}` : ""}`
           : skill.description || t("skills.noDescription");
     return (
       <div key={`${skill.scope}:${skill.plugin ?? ""}:${skill.name}`} className="project-skill-row">

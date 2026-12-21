@@ -1,6 +1,6 @@
 // The little Markdown agents write in chat replies: paragraphs, lists, headings, code blocks, `code`, **bold**
 // and links: http(s) ones open in a tab (right-click: in the project's Browser panel, or copy it), a project file's
-// (`[ship](assets/ship.png)`) opens the file, as Tibum's replies open workspace files, and a project picture
+// (`[ship](assets/ship.png)`) opens the file, as OpenStage's replies open workspace files, and a project picture
 // (`![hero](assets/hero.png)`) shows. Built as React elements, never as HTML, so a reply can't put markup in the page.
 // Anything else stays as the text it is. Half-written replies (streaming) render as far as they go.
 import { createContext, Fragment, memo, type ReactNode, useContext } from "react";
@@ -284,7 +284,7 @@ export const Markdown = memo(function Markdown({
 }) {
   const files: Files = { root, baseDir, knownFiles, open: onFile };
   return (
-    // Tibum's markdown-content styles the plain elements.
+    // OpenStage's markdown-content styles the plain elements.
     <div className="markdown-content">
       {blocks(text).map((block, index) =>
         block.kind === "code" ? (

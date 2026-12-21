@@ -1,4 +1,4 @@
-// A plugin project's Plugin panel, as Tibum's Plugin Builder overview (plugin-builder.tsx): the plugin its agent
+// A plugin project's Plugin panel, as OpenStage's Plugin Builder overview (plugin-builder.tsx): the plugin its agent
 // writes in plugin/, with Check (`omg plugin check`), Use (`omg plugin dev`: linked, it loads again on every save)
 // and Publish (`omg plugin publish`, from the person's GitHub). Once in use its commands can be tried with a form made
 // from their input schema, and its pages show as they will in the app. What it asks for is listed beside them.

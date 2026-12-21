@@ -1,4 +1,4 @@
-// Settings › Web search, as Tibum's (web-search-settings.tsx): on or off, who answers (Auto, Exa, Parallel or a
+// Settings › Web search, as OpenStage's (web-search-settings.tsx): on or off, who answers (Auto, Exa, Parallel or a
 // custom MCP server), asking the other when one fails, and the keys, which are optional. The settings are `search.*`
 // (`omg config`); keys go through `omg search-key` and are never shown. Keys and addresses change on this computer only.
 import { useCallback, useEffect, useState } from "react";

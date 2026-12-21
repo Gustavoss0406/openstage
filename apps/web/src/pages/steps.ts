@@ -1,4 +1,4 @@
-// A tool call's line in the chat, worded as Tibum's timeline words its own (tool-presentation.ts, work-items.ts):
+// A tool call's line in the chat, worded as OpenStage's timeline words its own (tool-presentation.ts, work-items.ts):
 // "Edited game.js", "Generated an image", and for a run of them "Edited files, ran a command". The engine says what a
 // call does (`ChatStep`); the words are the page's, in its language. Chats from before steps keep the engine's title.
 import type { ChatItem, ChatStep } from "@omg/protocol";
@@ -28,7 +28,7 @@ import {
 
 export type Tool = ChatItem & { kind: "tool" };
 
-/** Tibum's own entries (and older names agents still use), with their texts under `steps.tools`. */
+/** OpenStage's own entries (and older names agents still use), with their texts under `steps.tools`. */
 const ENTRIES: Record<string, { key: string; icon: IconComponent }> = {
   gen_image: { key: "generateImage", icon: WandSparkles },
   codex_image: { key: "generateImage", icon: WandSparkles },
@@ -109,7 +109,7 @@ export interface StepDisplay {
   parts?: StepParts;
 }
 
-/** The entry a step stands for: a Tibum tool, or `omg` run in the shell. */
+/** The entry a step stands for: an OpenStage tool, or `omg` run in the shell. */
 function entryOf(step: ChatStep): string | undefined {
   // MCP tools are named by their command's words (`share_publish` is `omg share publish`).
   if (step.action === "mcp" && (!step.server || step.server === "tibum") && step.name) {
@@ -141,7 +141,7 @@ function targetedPath(key: string, target: string | undefined): { label: string;
   };
 }
 
-/** One step's icon and line, running or done, as Tibum's toolPresentation and completedToolPresentation. */
+/** One step's icon and line, running or done, as OpenStage's toolPresentation and completedToolPresentation. */
 export function stepLine(tool: Tool): StepDisplay {
   const step = tool.step;
   if (!step) return { icon: titleIcon(tool.title), label: tool.title };
@@ -213,7 +213,7 @@ export function coalesceSteps(steps: Tool[]): { step: Tool; count: number }[] {
   return out;
 }
 
-/** What a finished run of steps did, as Tibum's toolGroupSummary: "Edited 3 files, ran a command". */
+/** What a finished run of steps did, as OpenStage's toolGroupSummary: "Edited 3 files, ran a command". */
 export function stepsSummary(tools: Tool[]): string {
   if (tools.some((tool) => !tool.step)) return tools.length === 1 ? tools[0]!.title : `${t("chat.steps", { count: tools.length })} · ${tools.at(-1)!.title}`;
   const categories = new Map<string, Tool[]>();

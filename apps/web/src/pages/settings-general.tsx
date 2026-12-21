@@ -32,7 +32,6 @@ import { chime, ensureShellNotifications, notificationsAvailable } from "../run-
 import { keepChoice, readChoice, useChoiceValue } from "../choices.ts";
 import { applyStudioMode, type SidebarEntry, type StudioMode, useSidebarEntries } from "../sidebar-entries.tsx";
 import { SystemThemePreview, ThemePreview } from "./theme-preview.tsx";
-import { OnboardingPup } from "./onboarding-pup.tsx";
 import { FileHistoryAutoClear } from "./file-history.tsx";
 import { useConfig, Group, Row, TextControl, failure } from "./settings.tsx";
 import { checkUpdate, downloadUpdate, installUpdate, retryUpdate, useUpdate } from "../update.tsx";
@@ -138,6 +137,8 @@ export function General() {
       </Group>
       <Group title={t("settings.general.conversation")}>
         <Row title={t("settings.general.sendKey")} description={sending === "enter" ? t("settings.general.sendEnterHint") : t("settings.general.sendModEnterHint", { mod: IS_MAC ? "⌘" : "Ctrl" })}>
+          {/* keys read in the detail face */}
+          <span className="settings-keys">
           <SegmentedControl
             label={t("settings.general.sendKey")}
             value={sending}
@@ -147,6 +148,7 @@ export function General() {
             ]}
             onChange={setSendKey}
           />
+          </span>
         </Row>
       </Group>
       <Group title={t("settings.general.projects")}>
@@ -222,7 +224,7 @@ export function General() {
   );
 }
 
-/** A theme or palette to pick, drawn (Tibum's ThemeTile). */
+/** A theme or palette to pick, drawn (OpenStage's ThemeTile). */
 function ThemeTile({ selected, label, description, onSelect, children }: { selected: boolean; label: string; description?: string; onSelect: () => void; children: ReactNode }) {
   return (
     <button type="button" role="radio" aria-checked={selected} className={`theme-tile${selected ? " is-selected" : ""}`} onClick={onSelect}>
@@ -430,7 +432,7 @@ interface NetworkCheck {
 }
 
 /**
- * Settings › Network, as Tibum's: direct or through a proxy, the proxy's address typed in place, and a check that
+ * Settings › Network, as OpenStage's: direct or through a proxy, the proxy's address typed in place, and a check that
  * the internet answers (`omg network check`), which also offers this computer's own proxy.
  */
 export function Network() {
@@ -550,7 +552,7 @@ export function Network() {
   );
 }
 
-/** Where Tibum lives, as Tibum's About links to it. */
+/** Where OpenStage lives, as OpenStage's About links to it. */
 const REPO_URL = "https://github.com/tibumhq/tibum";
 const LINKS = [
   { href: "https://tibum.app", title: () => t("settings.about.website"), icon: <Globe2 size="md" /> },
@@ -563,10 +565,9 @@ const CREDITS = [
   { href: "https://github.com/Nieobie/game-icon-pack", title: () => t("settings.about.gameIcons"), licence: "CC0 1.0" },
 ];
 
-/** About, as Tibum's: the version with its links and update, what this computer has (`omg doctor`), and credits. */
+/** About, as OpenStage's: the version with its links and update, what this computer has (`omg doctor`), and credits. */
 export function About() {
   const [version, setVersion] = useState<string>();
-  const [starHover, setStarHover] = useState(false);
   const update = useUpdate();
   const local = isLocal();
   const [checking, setChecking] = useState<"checking" | { failed: string }>();
@@ -624,15 +625,14 @@ export function About() {
             : undefined;
   return (
     <>
-      <div className="settings-about-hero">
-        <OnboardingPup excited={starHover} starHref={REPO_URL} />
+      <div>
         <Group label={t("settings.nav.about")}>
           <div className="settings-identity">
             <span className="settings-about-logo">
               <BrandLogo size={44} />
             </span>
             <div className="settings-identity-text">
-              <strong>Tibum</strong>
+              <strong>OpenStage</strong>
               {version ? <span className="settings-mono">v{version}</span> : null}
             </div>
             <nav className="settings-about-links" aria-label={t("settings.about.links")}>
@@ -642,10 +642,6 @@ export function About() {
                   href={REPO_URL}
                   target="_blank"
                   rel="noreferrer"
-                  onMouseEnter={() => setStarHover(true)}
-                  onMouseLeave={() => setStarHover(false)}
-                  onFocus={() => setStarHover(true)}
-                  onBlur={() => setStarHover(false)}
                 >
                   <GitHubIcon />
                   <span>{t("settings.about.star")}</span>

@@ -1,4 +1,4 @@
-// "Publish to Discover" on a Skill's page, as Tibum's: the person's own Skills go to a public repository of their
+// "Publish to Discover" on a Skill's page, as OpenStage's: the person's own Skills go to a public repository of their
 // GitHub account (`skill_publish`), one as itself or several as a collection. Signing in is `github_login`.
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { copyText } from "../clipboard.ts";

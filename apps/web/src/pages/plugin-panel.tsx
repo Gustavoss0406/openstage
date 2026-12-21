@@ -15,7 +15,7 @@
 // Edit › Undo and Redo in the desktop shell reach a focused frame as `{ omg: "edit", command }`, which the script that
 // goes in with the tokens carries out in it.
 // The page's colours, fonts and radii go in as the same CSS variables, so a panel can look like the rest, and the language as `<html lang>`. A page that
-// links Tibum's page stylesheet or components, at the addresses Tibum's pages use, gets them inlined here.
+// links OpenStage's page stylesheet or components, at the addresses OpenStage's pages use, gets them inlined here.
 import { ConfirmRequired, type EngineClient } from "@omg/client";
 import { type JobState, PLUGIN_EVENTS, type PluginEvent, type PluginEventData } from "@omg/protocol";
 import { useEffect, useRef, useState } from "react";
@@ -82,7 +82,7 @@ function tokens(): string {
 }
 
 /**
- * Tibum's page stylesheet and components in place of the tags that load them. The stylesheet goes in a layer, so
+ * OpenStage's page stylesheet and components in place of the tags that load them. The stylesheet goes in a layer, so
  * the tokens above and the page's own styles win over it.
  */
 const KIT_CSS = /<link\b[^>]*href=["']\/_tibum\/plugin-ui\.css["'][^>]*>/gi;
@@ -245,8 +245,8 @@ export function PluginPanel({ client, root, plugin, page: pageId, reloadKey = 0,
         }
         return;
       }
-      // One a later Tibum answers: refused, so the page doesn't wait for good (docs/compatibility.md).
-      if (message.omg !== "call") return answer({ omg: "error", message: `This Tibum doesn't answer ${message.omg} from plugin pages; a newer one may` });
+      // One a later OpenStage answers: refused, so the page doesn't wait for good (docs/compatibility.md).
+      if (message.omg !== "call") return answer({ omg: "error", message: `This OpenStage doesn't answer ${message.omg} from plugin pages; a newer one may` });
       const entry = String(message.entry);
       const input = message.input ?? {};
       setCalls((count) => count + 1);

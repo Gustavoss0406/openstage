@@ -13,19 +13,29 @@
 
 :root,
 [data-appearance] {
-  /* primitives · dark, neutral: plain greys with no blue cast, as in the
-     current app and Codex. Steps are close together; surfaces are told apart
-     by fill, not by outlines. */
-  --gray-0: #141414;
-  --gray-1: #181818;
-  --gray-2: #1c1c1c;
-  --gray-3: #242424;
-  --gray-4: #2a2a2a;
-  --gray-5: #303030;
-  --gray-6: #3b3b3b;
-  --gray-8: #808080;
-  --gray-9: #aeaeae;
-  --gray-12: #ececec;
+  /* OpenStage's brand colours, the same in both appearances. Azure is the
+     logo's colour and the one accent; Coral is for the rare alert. The
+     grounds are neutral (no cast), after the 2026-12-17 visual refresh.
+     Components read the semantic roles below, not these, except the logo. */
+  --brand-azure: #5b8cff;
+  --brand-graphite: #0b0e14;
+  --brand-cyan: #23e6d9;
+  --brand-coral: #ff6b6b;
+  --brand-stone: #ede9e4;
+
+  /* primitives · dark: a neutral near-black with no cast. Steps are close
+     together; surfaces are told apart by 1px borders more than by fill. */
+  --gray-0: #0b0b0c;
+  --gray-1: #101012;
+  --gray-2: #141416;
+  --gray-3: #1a1a1d;
+  --gray-4: #212124;
+  --gray-5: #2c2c30;
+  --gray-6: #3a3a3f;
+  /* tertiary text: ≥ 4.5:1 on every surface up to hover */
+  --gray-8: #8a8a8f;
+  --gray-9: #a9a9ad;
+  --gray-12: #ededef;
 
   /* Category hues, desaturated so they mark a type without competing with the work. */
   --hue-doc: #8fa3d6;
@@ -37,12 +47,12 @@
   --hue-code: #7fb0c2;
   --hue-data: #c8ac6a;
   --hue-success: #6fb68f;
-  --hue-danger: #e57b72;
+  --hue-danger: var(--brand-coral);
   --hue-warning: #d6ad66;
 
   /* semantic */
   /* the window behind the project's cards, a step below the app */
-  --color-canvas: color-mix(in srgb, var(--gray-0) 60%, black);
+  --color-canvas: color-mix(in srgb, var(--gray-0) 55%, black);
   --color-app: var(--gray-0);
   --color-stage: var(--gray-1);
   --color-surface: var(--gray-2);
@@ -52,7 +62,7 @@
   --color-selected: var(--gray-5);
   --color-border: var(--gray-5);
   --color-border-strong: var(--gray-6);
-  --color-hairline: rgb(255 255 255 / 7%);
+  --color-hairline: rgb(255 255 255 / 8%);
   /* a chosen segment, lifted off its track */
   --color-segment: var(--gray-6);
   --shadow-segment: 0 1px 2px rgb(0 0 0 / 30%);
@@ -63,17 +73,23 @@
   --color-on-ink: var(--gray-0);
   /* ink under the pointer: the solid button's hover */
   --color-ink-hover: #ffffff;
-  --color-grid-dot: #333333;
+  --color-grid-dot: #26262a;
   /* the keyboard focus ring: neutral, so it reads as "here", not as a state */
   --color-focus: color-mix(in srgb, var(--gray-12) 70%, transparent);
   --color-control-thumb: var(--gray-12);
-  /* Tibum's Água: controls that are on (switch, checkbox, radio, slider) and what is selected on the canvas */
-  --color-accent: #1fd6c4;
+  /* a switch's track while off: quiet, held by its ring (3:1 boundary) */
+  --color-control-off: var(--gray-6);
+  /* OpenStage's Azure: controls that are on (switch, checkbox, radio, slider) and what is selected on the canvas */
+  --color-accent: var(--brand-azure);
   --color-accent-soft: color-mix(in srgb, var(--color-accent) 14%, transparent);
-  --color-on-accent: #0b1016;
-  /* Text links on dark surfaces: Água itself is light enough for WCAG AA there. */
-  --color-link: #1fd6c4;
-  --color-pup-shadow: rgb(0 0 0 / 36%);
+  /* near-black on Azure: 6.3:1 */
+  --color-on-accent: var(--gray-0);
+  /* Text links on dark surfaces: Azure a step lighter, at least 6:1 on every surface. */
+  --color-link: #7aa2ff;
+  /* what used to be Cyan's moments (a game taking shape) read in the accent now */
+  --color-highlight: var(--color-accent);
+  --color-highlight-soft: color-mix(in srgb, var(--color-highlight) 16%, transparent);
+  --color-mascot-shadow: rgb(0 0 0 / 36%);
   --color-success: var(--hue-success);
   --color-danger: var(--hue-danger);
   --color-warning: var(--hue-warning);
@@ -102,10 +118,10 @@
   /* a card's own edge, inside it: settings' groups */
   --shadow-edge: inset 0 0 0 0.5px var(--color-border);
   --shadow-card: none;
-  --shadow-surface: 0 0 0 0.5px rgb(255 255 255 / 7%), 0 1px 2px rgb(0 0 0 / 28%), 0 8px 24px -6px rgb(0 0 0 / 36%);
-  --shadow-ring: rgb(255 255 255 / 12%);
-  --shadow-drop: rgb(0 0 0 / 30%);
-  --shadow-lit: rgb(255 255 255 / 6%);
+  --shadow-surface: 0 0 0 1px var(--color-border), 0 1px 2px rgb(0 0 0 / 24%);
+  --shadow-ring: rgb(255 255 255 / 9%);
+  --shadow-drop: rgb(0 0 0 / 28%);
+  --shadow-lit: rgb(255 255 255 / 4%);
   --shadow-raised: 0 -0.5px 0 var(--shadow-lit), 0 0 0 0.5px var(--shadow-ring), 0 1px 2px -1px var(--shadow-drop), 0 2px 4px var(--shadow-drop);
   --shadow-float: 0 -0.5px 0 rgb(255 255 255 / 6%), 0 0 0 0.5px rgb(255 255 255 / 12%), 0 2px 4px -2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 30%);
   --shadow-overlay: 0 -0.5px 0 var(--shadow-lit), 0 0 0 0.5px var(--shadow-ring), 0 4px 8px -4px var(--shadow-drop), 0 16px 48px var(--shadow-drop);
@@ -121,6 +137,9 @@
   --font-chat: var(--font-sans);
   --font-mono:
     ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  /* detail text (section labels, counts, numbers, shortcuts, ids, status) reads in the mono face */
+  --font-detail: var(--font-mono);
+  --tracking-label: 0.06em;
   --text-xs: 11px;
   --text-sm: 12px;
   --text-md: 13px;
@@ -138,8 +157,8 @@
   /* shape and space (4px grid) */
   --radius-sm: 6px;
   --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 18px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
   --radius-pill: 999px;
   --space-1: 4px;
   --space-2: 8px;
@@ -219,28 +238,28 @@
   color-scheme: dark;
 }
 
-/* Light, after opencode-rune: white cards on a near-white canvas, set apart by
-   a ring and faint drops rather than a grey frame; fills a step down (#f2f2f2),
-   and hover and lines as washes of black, so they read on any surface. */
+/* Light: white cards on a neutral pale-grey ground, set apart by 1px lines;
+   hover and lines as washes of near-black, so they read on any surface.
+   Azure darkens so white text on it and links still meet WCAG AA. */
 [data-appearance="light"] {
-  --gray-0: #f2f2f2;
-  --gray-1: #fafafa;
+  --gray-0: #f3f3f4;
+  --gray-1: #f8f8f9;
   --gray-2: #ffffff;
-  --gray-3: #f2f2f2;
-  --gray-4: #ebebeb;
-  --gray-5: #e5e5e5;
-  --gray-6: #d4d4d4;
-  --gray-8: #808080;
-  --gray-9: #5c5c5c;
-  --gray-12: #161616;
+  --gray-3: #f0f0f1;
+  --gray-4: #e8e8ea;
+  --gray-5: #dedee1;
+  --gray-6: #c9c9cd;
+  --gray-8: #66666d;
+  --gray-9: #46464a;
+  --gray-12: #0b0b0c;
 
   --color-canvas: var(--gray-1);
-  --color-hover: rgb(0 0 0 / 4%);
-  --color-selected: rgb(0 0 0 / 6%);
-  --color-border: rgb(0 0 0 / 10%);
-  --color-border-strong: rgb(0 0 0 / 16%);
-  --color-hairline: rgb(0 0 0 / 7%);
-  --color-pup-shadow: rgb(0 0 0 / 12%);
+  --color-hover: rgb(11 11 12 / 5%);
+  --color-selected: rgb(11 11 12 / 7%);
+  --color-border: rgb(11 11 12 / 12%);
+  --color-border-strong: rgb(11 11 12 / 18%);
+  --color-hairline: rgb(11 11 12 / 8%);
+  --color-mascot-shadow: rgb(11 11 12 / 14%);
 
   --hue-doc: #5b74b8;
   --hue-text: #6b7a2c;
@@ -251,25 +270,29 @@
   --hue-code: #3f879f;
   --hue-data: #9c7c2c;
   --hue-success: #3a8f63;
-  --hue-danger: #c4473f;
-  --hue-warning: #a8771f;
+  --hue-danger: #c93a3a;
+  --hue-warning: #8a6116;
 
-  --color-grid-dot: #dedede;
+  --color-grid-dot: #d6d6da;
   --color-focus: color-mix(in srgb, var(--gray-12) 70%, transparent);
   --color-control-thumb: #ffffff;
-  --color-ink-hover: #111111;
-  /* On light surfaces Água darkens: the fill for controls, and further for text to meet WCAG AA. */
-  --color-accent: #0c9e92;
+  --color-control-off: var(--gray-5);
+  --color-ink-hover: #26262a;
+  /* On light surfaces Azure darkens: the fill for controls (white on it 5.1:1), and further for text (5.3:1 on Stone). */
+  --color-accent: #3366e0;
   --color-on-accent: #ffffff;
-  --color-link: #0a7a71;
+  --color-link: #2a56c6;
+  --color-highlight: var(--color-accent);
   --color-segment: var(--gray-2);
   --shadow-segment: 0 1px 2px rgb(0 0 0 / 8%), 0 0 0 0.5px rgb(0 0 0 / 6%);
   --shadow-ring: rgb(0 0 0 / 12%);
   --shadow-drop: rgb(0 0 0 / 6%);
   --shadow-lit: transparent;
-  --shadow-surface: 0 0 0 0.5px rgb(0 0 0 / 4%), 0 1px 2px rgb(0 0 0 / 4%), 0 6px 20px -4px rgb(0 0 0 / 6%);
+  --shadow-surface: 0 0 0 1px var(--color-border), 0 1px 2px rgb(0 0 0 / 4%);
   --shadow-float: 0 0 0 0.5px rgb(0 0 0 / 12%), 0 2px 4px -2px rgb(0 0 0 / 6%), 0 8px 24px rgb(0 0 0 / 6%);
   --color-scrim: rgb(0 0 0 / 38%);
+  /* structure from lines, not drops: a raised card is its border */
+  --shadow-raised: 0 0 0 1px var(--color-border);
 
   color-scheme: light;
 }

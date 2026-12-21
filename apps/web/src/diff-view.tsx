@@ -1,4 +1,4 @@
-// A file's change line by line, as Tibum's shared diff view: a turn's changes in the chat and the code panel's
+// A file's change line by line, as OpenStage's shared diff view: a turn's changes in the chat and the code panel's
 // Git changes show it the same way.
 import { Fragment } from "react";
 

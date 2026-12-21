@@ -1,4 +1,4 @@
-// The model picker, as Tibum's (model-selector.tsx): the composer's button shows the model's mark, its name and how
+// The model picker, as OpenStage's (model-selector.tsx): the composer's button shows the model's mark, its name and how
 // hard it thinks; it opens a small card (thinking, the last few models used) that becomes every model, grouped by
 // where it comes from, when you browse or type. Claude Code's and Codex's models are each one group under the agent's
 // logo; Pi's are grouped by the company in their id (`openai/gpt-…`). Choosing a model of another agent changes the
@@ -39,7 +39,7 @@ export interface PickerAgent {
   /** What it needs before its models answer: signing in to its program, or a language model's key (Pi). */
   needs?: "signIn" | "key";
   install?: { command: string; url: string; signIn: string };
-  /** It signs in from Tibum, with its own sign-in page. */
+  /** It signs in from OpenStage, with its own sign-in page. */
   connects?: boolean;
 }
 
@@ -59,7 +59,7 @@ const COMPANIES: Record<string, string> = {
   mistral: "Mistral",
   groq: "Groq",
   moonshot: "Moonshot",
-  tibum: "Tibum",
+  tibum: "OpenStage",
 };
 
 /** An agent's models as the picker lists them. */

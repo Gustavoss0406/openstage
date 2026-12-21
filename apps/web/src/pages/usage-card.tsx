@@ -282,7 +282,7 @@ function Header({ colors, identity, x, y, size }: { colors: Palette; identity?: 
       <>
         <Logo x={x} y={top} size={mark} />
         <text x={x + mark + 12} y={top + mark * 0.72} fontSize={mark * 0.56} fontWeight="650" fill={colors.text}>
-          Tibum
+          OpenStage
         </text>
       </>
     );
@@ -457,7 +457,7 @@ function Footer({ colors, identity, x, y, width }: { colors: Palette; identity?:
           <Logo x={x} y={y - 17} size={22} />
           <text x={x + 30} y={y} fontSize="17" fill={colors.faint}>
             <tspan fontWeight="650" fill={colors.secondary}>
-              Tibum
+              OpenStage
             </tspan>
             {" · tibum.app"}
           </text>

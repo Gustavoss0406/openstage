@@ -54,7 +54,7 @@ export interface AgentRow {
   install?: { command: string; url: string; signIn: string };
   /** What it needs before its own models answer: its program signed in, or (Pi) a language model's key. */
   needs?: "signIn" | "key";
-  /** Sign-in state and account label when reported by the agent's CLI (or Tibum for Pi). */
+  /** Sign-in state and account label when reported by the agent's CLI (or OpenStage for Pi). */
   signedIn?: boolean;
   account?: string;
   authDetail?: string;
@@ -65,7 +65,7 @@ export interface AgentRow {
   identifyAsTibum?: boolean;
 }
 
-/** "2.1.337 (Claude Code)" or "codex-cli 0.172.0" as Tibum shows them: v2.1.337. */
+/** "2.1.337 (Claude Code)" or "codex-cli 0.172.0" as OpenStage shows them: v2.1.337. */
 const shortVersion = (version?: string) => {
   const number = version?.match(/\d+(?:\.\d+)+/)?.[0];
   return number ? `v${number}` : version;
@@ -144,7 +144,7 @@ export function Agents({ detail }: { detail?: string }) {
       setToggling(undefined);
     }
   };
-  // Only the agents on this computer (or pointed to in Settings), as Tibum's; one not installed is a plugin's or a
+  // Only the agents on this computer (or pointed to in Settings), as OpenStage's; one not installed is a plugin's or a
   // program to install, which the chat says how to when no agent is here; the last row says where they come from.
   const here = agents.filter((agent) => agent.installed || agent.programSet);
   return (
@@ -168,7 +168,7 @@ export function Agents({ detail }: { detail?: string }) {
                 {agent.title}
                 {agent.default ? <Badge tone="outline">{t("settings.agentDefault")}</Badge> : null}
                 {agent.hidden ? <Badge tone="outline">{t("settings.agentHidden")}</Badge> : null}
-                {agent.installed && agent.needs === "signIn" ? <Badge tone="danger">{t("settings.agentSignedOut")}</Badge> : null}
+                {agent.installed && agent.needs === "signIn" ? <Badge tone="outline">{t("settings.agentSignedOut")}</Badge> : null}
               </>
             }
             description={agent.installed ? agentStateOf(agent) : t("settings.agentNotFound")}
@@ -234,7 +234,105 @@ function ChatSettings() {
       <Row title={t("settings.autoContinue")} description={t("settings.autoContinueHint")}>
         <Switch checked={config.value("chat.autoContinue") === "on"} label={t("settings.autoContinue")} onChange={(on) => void config.change("chat.autoContinue", on ? "on" : "")} />
       </Row>
+      <VisionRows />
     </Group>
+  );
+}
+
+interface VisionStatus {
+  own: { status: "missing" | "installing" | "ready" | "failed" | "unsupported" | "off"; tier?: string; accel?: "gpu" | "cpu"; progress?: { step: string; done?: number; total?: number }; error?: string; planned: string | null; why: string; outdated: boolean };
+  tiers: { id: string; title: string }[];
+  local: { id: string }[];
+  performance: "light" | "balanced" | "quality";
+  model: string | null;
+}
+
+/**
+ * OpenStage Visual Intelligence: its own vision model, which it installs and checks by itself. It can't be turned off:
+ * the person sees how it is doing, can set it up again, and chooses how much it may use and which model.
+ */
+function VisionRows() {
+  const config = useConfig();
+  const [vision, setVision] = useState<VisionStatus>();
+  const [working, setWorking] = useState<string>();
+  const [failed, setFailed] = useState<string>();
+  const read = useCallback(async () => {
+    try {
+      setVision((await engine.run("vision_status", {})).data as VisionStatus);
+    } catch {
+      // The rows below still change the settings; the status comes back on the next read.
+    }
+  }, []);
+  useEffect(() => {
+    void read();
+  }, [read, config.value("vision.performance"), config.value("vision.model")]);
+  // While it installs in the background, follow its progress.
+  useEffect(() => {
+    if (vision?.own.status !== "installing" || working) return;
+    const timer = setInterval(() => void read(), 2_000);
+    return () => clearInterval(timer);
+  }, [vision?.own.status, working, read]);
+  const setUp = async () => {
+    setFailed(undefined);
+    setWorking(t("settings.visionStarting"));
+    try {
+      await engine.run("vision_setup", {}, { wait: 0, onProgress: (job) => setWorking(job.progress?.message ?? t("settings.visionStarting")) });
+    } catch (error) {
+      setFailed(failure(error));
+    } finally {
+      setWorking(undefined);
+      void read();
+    }
+  };
+  const own = vision?.own;
+  const percent = own?.progress?.total ? Math.floor(((own.progress.done ?? 0) / own.progress.total) * 100) : undefined;
+  const state = !own
+    ? null
+    : own.status === "ready"
+      ? <Badge tone="success">{t("settings.visionReady", { model: vision.tiers.find((tier) => tier.id === own.tier)?.title ?? own.tier ?? "", accel: own.accel === "gpu" ? "GPU" : "CPU" })}</Badge>
+      : own.status === "installing"
+        ? <Badge>{percent === undefined ? t("settings.visionInstalling") : t("settings.visionInstallingPercent", { percent })}</Badge>
+        : own.status === "failed"
+          ? <Badge tone="danger">{t("settings.visionFailed")}</Badge>
+          : own.status === "unsupported"
+            ? <Badge tone="outline">{t("settings.visionUnsupported")}</Badge>
+            : own.status === "off"
+              ? <Badge tone="outline">{t("settings.visionOff")}</Badge>
+              : <Badge>{t("settings.visionMissing")}</Badge>;
+  const action = own && !working && own.status !== "installing" && own.status !== "unsupported" && own.status !== "off" && (own.status !== "ready" || own.outdated)
+    ? own.status === "ready" ? t("settings.visionUpdate") : own.status === "failed" ? t("settings.visionRepair") : t("settings.visionSetUp")
+    : undefined;
+  const models = [{ value: "", label: t("settings.visionModelAuto") }, ...(vision?.tiers ?? []).map((tier) => ({ value: tier.id, label: tier.title })), ...(vision?.local ?? []).map((each) => ({ value: each.id, label: each.id }))];
+  return (
+    <>
+      <Row title={t("settings.visionTitle")} description={working ?? (own?.status === "installing" && own.progress ? own.progress.step : t("settings.visionHint"))}>
+        {state}
+        {action ? (
+          <Button size="sm" variant="ghost" onClick={() => void setUp()}>
+            {action}
+          </Button>
+        ) : null}
+      </Row>
+      {own?.status === "failed" && own.error ? <Alert tone="danger" title={t("settings.visionFailed")}>{own.error}</Alert> : null}
+      {own?.status === "unsupported" ? <Alert title={t("settings.visionUnsupported")}>{t("settings.visionUnsupportedHint", { why: own.why })}</Alert> : null}
+      {failed ? <Alert tone="danger" title={t("settings.visionFailed")}>{failed}</Alert> : null}
+      <Row title={t("settings.visionPerformance")} description={t("settings.visionPerformanceHint")}>
+        <Select
+          size="sm"
+          label={t("settings.visionPerformance")}
+          value={config.value("vision.performance") ?? "balanced"}
+          onChange={(value) => void config.change("vision.performance", value === "balanced" ? "" : value)}
+          options={[
+            { value: "light", label: t("settings.visionPerformanceLight") },
+            { value: "balanced", label: t("settings.visionPerformanceBalanced") },
+            { value: "quality", label: t("settings.visionPerformanceQuality") },
+          ]}
+        />
+      </Row>
+      <Row title={t("settings.visionModel")} description={t("settings.visionModelHint")}>
+        <Select size="sm" label={t("settings.visionModel")} value={config.value("vision.model") ?? ""} onChange={(value) => void config.change("vision.model", value)} options={models} />
+      </Row>
+    </>
   );
 }
 
@@ -349,7 +447,7 @@ function AgentPage({ agent, agents, limits, state }: { agent: AgentRow; agents: 
 /** At most this many characters, as the engine's chat.instructions check. */
 const INSTRUCTIONS_MAX = 4000;
 
-/** Settings › Agents: the person's own instructions, which every chat's agent gets after Tibum's (`chat.instructions`). */
+/** Settings › Agents: the person's own instructions, which every chat's agent gets after OpenStage's (`chat.instructions`). */
 function AgentInstructions() {
   const config = useConfig();
   const saved = config.value("chat.instructions") ?? "";
@@ -397,7 +495,7 @@ function AgentInstructions() {
   );
 }
 
-/** What this computer has for Tibum (`omg doctor`), checked again on asking, and the bundle for a problem report: in About. */
+/** What this computer has for OpenStage (`omg doctor`), checked again on asking, and the bundle for a problem report: in About. */
 export function Diagnostics() {
   const local = isLocal();
   const [checks, setChecks] = useState<Check[]>();

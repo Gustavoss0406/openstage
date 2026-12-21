@@ -1,4 +1,4 @@
-// The account, at the foot of the sidebar as in Tibum: who is signed in, or a way to sign in. The engine holds
+// The account, at the foot of the sidebar as in OpenStage: who is signed in, or a way to sign in. The engine holds
 // the sign-in (H7); this only asks it. On a paired phone only the emailed code works: a browser sign-in comes back
 // to the computer's 127.0.0.1.
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -157,7 +157,7 @@ export function AccountMenu({ avatarSize }: { avatarSize: number }) {
       </span>
     </>
   );
-  // As Tibum's account menu: signed out it leads with signing in; signing out is on the Account page. My games is
+  // As OpenStage's account menu: signed out it leads with signing in; signing out is on the Account page. My games is
   // the account's community page, where its games are edited and unpublished.
   const settings: MenuEntry = { label: t("account.settings"), icon: <Settings size="md" />, shortcut: shortcut(","), onSelect: () => navigate("/settings") };
   const about: MenuEntry = { label: t("sidebar.about"), icon: <InfoCircle size="md" />, onSelect: () => navigate("/settings/about") };
@@ -183,7 +183,7 @@ export function AccountMenu({ avatarSize }: { avatarSize: number }) {
   );
 }
 
-/** Tibum's sign-in dialog (sign-in-dialog.tsx), asking the engine instead of the app. */
+/** OpenStage's sign-in dialog (sign-in-dialog.tsx), asking the engine instead of the app. */
 function SignInDialog({ onClose }: { onClose: () => void }) {
   // As every dialog: focus goes in, Tab stays inside, Escape closes, and focus goes back to what opened it.
   const panel = useModal(true, onClose);
@@ -215,7 +215,8 @@ function SignInDialog({ onClose }: { onClose: () => void }) {
 /** Supabase lets an email address ask for a new code once a minute by default. */
 const EMAIL_RESEND_SECONDS = 60;
 
-export function SignInForm() {
+/** `description`: why signing in is asked for here (by default, to publish). */
+export function SignInForm({ description }: { description?: string } = {}) {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string>();
   const [code, setCode] = useState("");
@@ -330,7 +331,7 @@ export function SignInForm() {
   );
   return (
     <div className="sign-in-body">
-      <p className="sign-in-description">{t("signIn.description")}</p>
+      <p className="sign-in-description">{description ?? t("signIn.description")}</p>
       {isLocal() && (
         <>
           <div className="sign-in-actions">
@@ -397,7 +398,7 @@ export function SignInForm() {
   );
 }
 
-// Tibum's provider marks (sign-in-dialog.tsx).
+// OpenStage's provider marks (sign-in-dialog.tsx).
 function GoogleIcon() {
   return (
     <svg aria-hidden="true" width="16" height="16" viewBox="0 0 18 18">

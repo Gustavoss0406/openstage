@@ -1,4 +1,4 @@
-// A project's file history, as Tibum's (project-file-history.tsx): the turns whose file changes can be undone, how
+// A project's file history, as OpenStage's (project-file-history.tsx): the turns whose file changes can be undone, how
 // much disk they take, and clearing the older part after saying what it takes (`omg file history`,
 // `omg file history-clear`). Settings › General's automatic clearing (`files.historyDays`) asks before it starts or
 // shortens.

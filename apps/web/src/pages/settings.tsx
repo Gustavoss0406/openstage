@@ -1,8 +1,8 @@
-// Settings (/settings/<section>), as Tibum's (settings-page.tsx, settings-sections.ts): a page of its own, its
+// Settings (/settings/<section>), as OpenStage's (settings-page.tsx, settings-sections.ts): a page of its own, its
 // sections in the side column under the way back, one section at a time. This app has fewer settings than the old one, so fewer sections:
 // General (the language, where the app opens, the send key and a run's notification and sound, kept in the browser;
 // where new projects go and keeping a Mac awake, `projects.folder` and `power.keepAwake`), Appearance (theme and
-// palette, Tibum's tiles; the chat's font), Agents (which chats use), Providers (the default model for each kind of
+// palette, OpenStage's tiles; the chat's font), Agents (which chats use), Providers (the default model for each kind of
 // media, `gen.<media>`, Codex Image's switch, and the providers' keys, as on their plugin page), Network (the proxy), Account (who is signed
 // in and their credits; the games they shared are on their community page), Usage (what agents used), This computer (`omg doctor`, the diagnostics
 // zip) and About (the version and a newer one, when the engine found
@@ -16,7 +16,7 @@ import { engine } from "../engine.ts";
 import { framelessWindow } from "../appearance.ts";
 import { t } from "../i18n.ts";
 import { follow, useSidebarLayout } from "../shell.tsx";
-import { ArrowLeft, Chart, ChevronLeft, Cpu, InfoCircle, Key, Palette as PaletteIcon, Plug, Routing, Search, Server, SettingsMinimal, User, type IconComponent } from "../icons.ts";
+import { ArrowLeft, Chart, ChevronLeft, Cpu, InfoCircle, Key, LayoutGrid, Monitor, Palette as PaletteIcon, Plug, Routing, Search, Server, SettingsMinimal, User, type IconComponent } from "../icons.ts";
 import { Button, Empty, IconButton, Input } from "../ui/index.ts";
 import { PluginPageIcon, pluginSection, usePluginPages } from "../plugin-pages.tsx";
 import { PluginPanel } from "./plugin-panel.tsx";
@@ -27,12 +27,13 @@ import { McpServer } from "./mcp-server-settings.tsx";
 import { WebSearch } from "./search-settings.tsx";
 import { General, Appearance, Network, About } from "./settings-general.tsx";
 import { Agents } from "./settings-agents.tsx";
+import { AiOverview, LocalModels } from "./settings-hub.tsx";
 import { Account } from "./settings-account.tsx";
 import { TokenUsage } from "./usage.tsx";
 
 export const failure = (cause: unknown) => (cause as { body?: { message?: string } }).body?.message ?? (cause instanceof Error ? cause.message : String(cause));
 
-/** One setting: what it is on the left, its control on the right (Tibum's SettingsRow), maybe after a mark; `onClick` opens a page. */
+/** One setting: what it is on the left, its control on the right (OpenStage's SettingsRow), maybe after a mark; `onClick` opens a page. */
 export function Row({ title, description, icon, compact = false, className = "", onClick, children }: { title: ReactNode; description?: ReactNode; icon?: ReactNode; compact?: boolean; className?: string; onClick?: () => void; children?: ReactNode }) {
   return (
     <div className={`settings-row${compact ? " is-compact" : ""}${onClick ? " is-link" : ""}${className ? ` ${className}` : ""}`} onClick={onClick}>
@@ -46,7 +47,7 @@ export function Row({ title, description, icon, compact = false, className = "",
   );
 }
 
-/** A card of rows, maybe titled (Tibum's SettingsGroup); `bare` has no card, for what lays itself out. */
+/** A card of rows, maybe titled (OpenStage's SettingsGroup); `bare` has no card, for what lays itself out. */
 export function Group({ title, description, actions, bare = false, label, children }: { title?: string; description?: ReactNode; actions?: ReactNode; bare?: boolean; label?: string; children: ReactNode }) {
   return (
     <section className="settings-group" aria-label={label ?? title}>
@@ -64,7 +65,7 @@ export function Group({ title, description, actions, bare = false, label, childr
   );
 }
 
-/** A provider's or agent's logo in a settings row, as Tibum's settings-mark; its initial when there is none. */
+/** A provider's or agent's logo in a settings row, as OpenStage's settings-mark; its initial when there is none. */
 export function SettingsMark({ id, name }: { id: string; name: string }) {
   const icon = PROVIDER_ICONS[id];
   return (
@@ -74,11 +75,11 @@ export function SettingsMark({ id, name }: { id: string; name: string }) {
   );
 }
 
-export type SettingsSection = "general" | "appearance" | "agents" | "providers" | "search" | "mcp" | "mcpServer" | "network" | "account" | "usage" | "about";
+export type SettingsSection = "general" | "appearance" | "overview" | "agents" | "local" | "providers" | "search" | "mcp" | "mcpServer" | "network" | "account" | "usage" | "about";
 
 export const SETTINGS_NAV: { heading?: () => string; items: { section: SettingsSection; icon: IconComponent }[] }[] = [
   { items: [{ section: "general", icon: SettingsMinimal }, { section: "appearance", icon: PaletteIcon }] },
-  { heading: () => t("settings.nav.ai"), items: [{ section: "agents", icon: Cpu }, { section: "providers", icon: Key }, { section: "search", icon: Search }] },
+  { heading: () => t("settings.nav.ai"), items: [{ section: "overview", icon: LayoutGrid }, { section: "agents", icon: Cpu }, { section: "providers", icon: Key }, { section: "local", icon: Monitor }, { section: "search", icon: Search }] },
   { heading: () => t("settings.nav.connections"), items: [{ section: "mcp", icon: Plug }, { section: "mcpServer", icon: Server }, { section: "network", icon: Routing }] },
   { heading: () => t("settings.nav.accountGroup"), items: [{ section: "account", icon: User }, { section: "usage", icon: Chart }, { section: "about", icon: InfoCircle }] },
 ];
@@ -145,7 +146,7 @@ export function Settings({ section, detail }: { section?: SettingsSection | Plug
         </aside>
         {shown ? (
           <main className="settings-scroll">
-            {/* In the desktop shell, the page's top edge drags the window, as Tibum's. */}
+            {/* In the desktop shell, the page's top edge drags the window, as OpenStage's. */}
             {framelessWindow() ? <div className="window-drag-region" aria-hidden="true" data-tauri-drag-region /> : null}
             <div className="settings-body">
 {/* A page one step in has its own head, with the way back. */}
@@ -161,7 +162,9 @@ export function Settings({ section, detail }: { section?: SettingsSection | Plug
               )}
               {shown === "general" ? <General /> : null}
               {shown === "appearance" ? <Appearance /> : null}
+              {shown === "overview" ? <AiOverview /> : null}
               {shown === "agents" ? <Agents detail={detail} /> : null}
+              {shown === "local" ? <LocalModels /> : null}
               {shown === "providers" ? <Providers detail={detail} /> : null}
               {shown === "search" ? <WebSearch /> : null}
               {shown === "mcp" ? <McpConnections /> : null}

@@ -1,4 +1,4 @@
-// The chat's thread: turns folded as Tibum shows them, what changed in each, the steps a turn took, and the
+// The chat's thread: turns folded as OpenStage shows them, what changed in each, the steps a turn took, and the
 // agent's questions as cards anyone can answer (chat.tsx holds the chat's state).
 import { isComposing } from "../keys.ts";
 import { sendsMessage } from "../preferences.ts";
@@ -10,7 +10,7 @@ import { fileUrl, isLocal, projectClient, useNow } from "../engine.ts";
 import { useCopied } from "../clipboard.ts";
 import { ChangeCounts, DiffHunks, type FileDiff } from "../diff-view.tsx";
 import { language, t } from "../i18n.ts";
-import { ArrowLeft, ArrowLeftRight, ArrowRight, Box, ChatSquare, Check, ChevronRight, ClipboardList, Copy, DangerCircle, ExternalLink, FilePlus, FileText, Film, GitBranch, type IconComponent, InfoCircle, Layers3, Music2, Pause, Skill as SkillMark, MousePointer2, Pencil, Play, RefreshCw, Spinner, Terminal, Trash2, X } from "../icons.ts";
+import { ArrowLeft, ArrowLeftRight, ArrowRight, Box, ChatSquare, Check, ChevronRight, ClipboardList, Copy, DangerCircle, ExternalLink, FilePlus, FileText, Film, GitBranch, type IconComponent, InfoCircle, Layers3, Music2, Pause, Skill as SkillMark, MousePointer2, Pencil, Play, RefreshCw, Spinner, Terminal, Trash2, WandSparkles, X } from "../icons.ts";
 import { coalesceSteps, stepLine, type StepParts, stepsSummary, type Tool, words } from "./steps.ts";
 import { Markdown } from "../markdown.tsx";
 import { ModelStill, viewable } from "./model-view.tsx";
@@ -75,7 +75,7 @@ export function Thread({ state, onOpenFile }: { state: ChatState; onOpenFile?: (
   // The latest message the person sent: a turn after it that ended on an error can send it again.
   const latestUser = turns.at(-1)?.user?.id;
   // The running turn goes quiet: no step running and no reply being written (a reply still for a second). The agent is
-  // thinking, as Tibum says under its last step.
+  // thinking, as OpenStage says under its last step.
   const running = busy ? turns.at(-1) : undefined;
   const lastEntry = running?.entries.at(-1);
   // Wait a full second after any new prose or finished tool before flipping to "Thinking", so fast tools (e.g. 30ms reads/edits) stay visible as they tick past.
@@ -122,7 +122,7 @@ export function Thread({ state, onOpenFile }: { state: ChatState; onOpenFile?: (
   const changedAfter = (id: string) => items.some((item) => item.kind === "changes" && !item.undone && Number(item.id) > Number(id) && !folded.has(item.id));
   const userMessage = (item: ChatItem & { kind: "user" }) =>
     item.check ? (
-      // Tibum's own message asking for fixes: what its check found is shown above, so its words stay folded.
+      // OpenStage's own message asking for fixes: what its check found is shown above, so its words stay folded.
       <details key={item.id} className="chat-check-asked">
         <summary>{t("chat.check.asked")}</summary>
         <Markdown text={item.text} root={state.root} />
@@ -325,6 +325,10 @@ export function Thread({ state, onOpenFile }: { state: ChatState; onOpenFile?: (
       <SkillSaved key={item.id} item={item} root={state.root} />
     ) : item.kind === "check" ? (
       <CheckResult key={item.id} item={item} root={state.root} onOpenFile={onOpenFile} />
+    ) : item.kind === "spec" ? (
+      <GameSpec key={item.id} item={item} root={state.root} onOpenFile={onOpenFile} />
+    ) : item.kind === "skills" ? (
+      <GameSkills key={item.id} item={item} />
     ) : null;
 
   return (
@@ -386,7 +390,7 @@ export function Thread({ state, onOpenFile }: { state: ChatState; onOpenFile?: (
               return (
                 <article key={key} className="agent-turn">
                   {turn.user && userMessage(turn.user)}
-                  {/* No answer at the end (stopped, failed): the work is what there is, open, as Tibum's. */}
+                  {/* No answer at the end (stopped, failed): the work is what there is, open, as OpenStage's. */}
                   {stopped && work.every((each) => !Array.isArray(each) && each.kind === "note") ? (
                     <div className="stopped-work-note">{t("chat.stoppedBefore")}</div>
                   ) : work.length > 0 && !final.length ? (
@@ -448,13 +452,13 @@ function Earlier({ rewound, items, root }: { rewound: ChatItem & { kind: "rewoun
   );
 }
 
-/** What a turn's agent read and wrote, for its time's tip: kept off the transcript, as Tibum shows none. */
+/** What a turn's agent read and wrote, for its time's tip: kept off the transcript, as OpenStage shows none. */
 function turnUsage(entries: Entry[]): string | undefined {
   const usage = entries.find((entry): entry is ChatItem & { kind: "usage" } => !Array.isArray(entry) && entry.kind === "usage")?.usage;
   return usage && t("chat.usageTurn", { input: tokenCount(usage.input + usage.cacheRead + usage.cacheWrite), output: tokenCount(usage.output) });
 }
 
-/** The answer a turn ended with, its changes, and Tibum's footer: copy it, branch from it, and when it came. */
+/** The answer a turn ended with, its changes, and OpenStage's footer: copy it, branch from it, and when it came. */
 /** `other` draws what isn't a reply: the plan a turn proposed. The chat's latest answer keeps its buttons in sight. */
 function FinalResponse({ items, latest, usage, other, root, onFile, onBranch, children }: { items: (ChatItem & { kind: "agent" | "plan" })[]; latest: boolean; usage?: string; other: (item: ChatItem) => ReactNode; root: string; onFile?: (file: string) => void; onBranch?: () => void; children: ReactNode }) {
   const { copied, copy } = useCopied();
@@ -507,7 +511,7 @@ function turnsOf(entries: Entry[]): ChatTurn[] {
   return turns;
 }
 
-/** As Tibum's turn: the work (steps, words on the way, questions), the answer it ended with (and its plan), then its changes, saved skills, and usage. */
+/** As OpenStage's turn: the work (steps, words on the way, questions), the answer it ended with (and its plan), then its changes, saved skills, and usage. */
 function splitTurn(entries: Entry[]): { work: Entry[]; final: Entry[]; footer: Entry[] } {
   let end = entries.length;
   while (end > 0 && !Array.isArray(entries[end - 1]) && ["changes", "usage", "skill"].includes((entries[end - 1] as ChatItem).kind)) end--;
@@ -525,7 +529,7 @@ const lastAt = (entries: Entry[]) => {
 };
 
 /** "12 秒", "1 分 3 秒": from `since` to `until`, or to now. */
-function duration(since: string | undefined, until?: string | number): string {
+export function duration(since: string | undefined, until?: string | number): string {
   const end = typeof until === "number" ? until : until ? Date.parse(until) : Date.now();
   const seconds = since ? Math.max(0, Math.round((end - Date.parse(since)) / 1000)) : 0;
   return seconds < 60 ? t("chat.seconds", { seconds }) : t("chat.minutes", { minutes: Math.floor(seconds / 60), seconds: seconds % 60 });
@@ -546,12 +550,77 @@ export function Event({ icon: Icon, text, muted = false, error = false, wrap = f
   );
 }
 
+/**
+ * The game spec OpenStage's prompt optimizer made of the person's idea before the agent got it: folded to its title,
+ * opened to read it whole. While it is written, and when there is none, one line says so.
+ */
+function GameSpec({ item, root, onOpenFile }: { item: ChatItem & { kind: "spec" }; root: string; onOpenFile?: (file: string) => void }) {
+  if (item.status === "running") return <Event icon={Spinner} text={t("gameSpec.writing")} />;
+  if (item.status === "failed" || !item.text) return <Event icon={WandSparkles} muted wrap text={t(item.error === "Stopped." ? "gameSpec.stopped" : "gameSpec.failed")} />;
+  const title = /^# (.+)/.exec(item.text)?.[1]?.trim();
+  const body = title ? item.text.replace(/^# .+\n*/, "") : item.text;
+  return (
+    <details className="proposed-plan game-spec">
+      <summary>
+        <span className="chat-card-kind">
+          <WandSparkles size="xs" aria-hidden="true" />
+          {t("gameSpec.label")}
+        </span>
+        {title ? <strong className="game-spec-title">{title}</strong> : null}
+        <ChevronRight size="xs" className="game-spec-chevron" aria-hidden="true" />
+      </summary>
+      <Markdown text={body} root={root} onFile={onOpenFile} />
+      {item.file ? <p className="game-spec-note">{t("gameSpec.note", { file: item.file })}</p> : null}
+    </details>
+  );
+}
+
+/** The Skills OpenStage's Context Analyzer picked for the game before the turn: folded to what changed, each with its level and why. */
+function GameSkills({ item }: { item: ChatItem & { kind: "skills" } }) {
+  if (item.status === "running") return <Event icon={Spinner} text={t("gameSkills.picking")} />;
+  if (item.status === "failed") return <Event icon={SkillMark} muted wrap text={t(item.error === "Stopped." ? "gameSkills.stopped" : "gameSkills.failed")} />;
+  const skills = item.skills ?? [];
+  const added = item.added ?? [];
+  const removed = item.removed ?? [];
+  // A game with no Skill picked and nothing new to say (a vague idea, nothing in the library for it) shows nothing.
+  if (!skills.length && !removed.length && !item.open?.length && !item.missing?.length) return null;
+  const summary = added.length || removed.length ? [...added.map((name) => `+ ${name}`), ...removed.map((name) => `− ${name}`)].join("  ") : t("gameSkills.unchanged", { count: skills.length });
+  return (
+    <details className="proposed-plan game-spec game-skills">
+      <summary>
+        <span className="chat-card-kind">
+          <SkillMark size="xs" aria-hidden="true" />
+          {t("gameSkills.label")}
+        </span>
+        <span className="game-spec-title game-skills-changed">{summary}</span>
+        <ChevronRight size="xs" className="game-spec-chevron" aria-hidden="true" />
+      </summary>
+      {skills.length ? (
+        <ul className="game-skills-list">
+          {skills.map((skill) => (
+            <li key={skill.name} className={added.includes(skill.name) ? "is-new" : undefined}>
+              <code>{skill.name}</code>
+              <span className={`game-skills-level is-${skill.level}`}>{t(`gameSkills.level.${skill.level}`)}</span>
+              {skill.why ? <span className="game-skills-why">{skill.why}</span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="game-spec-note">{t("gameSkills.none")}</p>
+      )}
+      {item.open?.length ? <p className="game-spec-note">{t("gameSkills.open", { needs: item.open.join("; ") })}</p> : null}
+      {item.market?.length ? <p className="game-spec-note">{t("gameSkills.market", { skills: item.market.map((hint) => `${hint.id} (${hint.need})`).join(", ") })}</p> : null}
+      <p className="game-spec-note">{t("gameSkills.note")}</p>
+    </details>
+  );
+}
+
 /** "Saved the Skill level-tips": the Skill a turn asked to save one wrote; View opens it, and it can go to every project. */
-/** Tibum's check of the game after a turn: its verdict, what blocks the game or couldn't be checked, and its last screenshot. */
+/** OpenStage's check of the game after a turn: its verdict, what blocks the game or couldn't be checked, and its last screenshot. */
 function CheckResult({ item, root, onOpenFile }: { item: ChatItem & { kind: "check" }; root: string; onOpenFile?: (file: string) => void }) {
   const title =
-    item.status === "passed" ? t("chat.check.passed") : item.status === "failed" ? t(item.problems.length === 1 ? "chat.check.failedOne" : "chat.check.failed", { count: item.problems.length }) : t("chat.check.unverified");
-  const Icon = item.status === "passed" ? Check : item.status === "failed" ? DangerCircle : InfoCircle;
+    item.status !== "failed" && item.open ? t(item.open.length === 1 ? "chat.check.openOne" : "chat.check.open", { count: item.open.length }) : item.status === "passed" ? t("chat.check.passed") : item.status === "failed" ? t(item.problems.length === 1 ? "chat.check.failedOne" : "chat.check.failed", { count: item.problems.length }) : t("chat.check.unverified");
+  const Icon = item.status === "passed" && !item.open ? Check : item.status === "failed" ? DangerCircle : InfoCircle;
   return (
     <div className={`chat-check chat-check-${item.status}`}>
       <div className="chat-check-head">
@@ -559,8 +628,8 @@ function CheckResult({ item, root, onOpenFile }: { item: ChatItem & { kind: "che
         <div className="chat-check-copy">
           <span className="chat-check-title">{title}</span>
           <span className="chat-check-when">
-            {item.attempt ? t("chat.check.afterFix", { fix: item.attempt, of: 3 }) : t("chat.check.afterTurn")}
-            {item.final && item.status !== "passed" ? ` · ${t("chat.check.stopped")}` : ""}
+            {item.attempt ? t("chat.check.afterFix", { fix: item.attempt, of: 3 }) : item.round ? t("chat.check.afterRound", { round: item.round, of: 6 }) : t("chat.check.afterTurn")}
+            {item.final && item.status !== "passed" ? ` · ${t("chat.check.stopped")}` : item.final && item.open ? ` · ${t("chat.check.openStopped")}` : ""}
           </span>
         </div>
         {item.screenshot ? (
@@ -573,11 +642,16 @@ function CheckResult({ item, root, onOpenFile }: { item: ChatItem & { kind: "che
           )
         ) : null}
       </div>
-      {item.problems.length || item.unverified.length ? (
+      {item.problems.length || item.open || item.unverified.length || item.vision || item.unseen ? (
         <ul className="chat-check-list">
           {item.problems.map((problem) => (
             <li key={problem.text}>
               <span className="chat-check-kind">{t(`chat.check.kind.${problem.kind}`)}</span> {problem.text}
+            </li>
+          ))}
+          {item.open?.map((line) => (
+            <li key={line}>
+              <span className="chat-check-kind">{t("chat.check.kind.open")}</span> {line}
             </li>
           ))}
           {item.unverified.map((line) => (
@@ -585,6 +659,23 @@ function CheckResult({ item, root, onOpenFile }: { item: ChatItem & { kind: "che
               <span className="chat-check-kind">{t("chat.check.kind.unverified")}</span> {line}
             </li>
           ))}
+          {item.vision ? (
+            <li className="chat-check-unverified">
+              <span className="chat-check-kind">{t("chat.check.kind.looked")}</span> {t("chat.check.looked", { by: item.vision.by, verdict: t(`chat.check.verdict.${item.vision.verdict}`) })}
+              {item.vision.summary ? ` ${item.vision.summary}` : ""}
+              {item.vision.resolved.length ? ` ${t("chat.check.resolved", { ids: item.vision.resolved.join(", ") })}` : ""}
+            </li>
+          ) : null}
+          {item.vision?.notes.map((line) => (
+            <li key={line} className="chat-check-unverified">
+              <span className="chat-check-kind">{t("chat.check.kind.note")}</span> {line}
+            </li>
+          ))}
+          {item.unseen ? (
+            <li className="chat-check-unverified">
+              <span className="chat-check-kind">{t("chat.check.kind.unseen")}</span> {item.unseen}
+            </li>
+          ) : null}
         </ul>
       ) : null}
     </div>
@@ -643,7 +734,7 @@ function revealAboveComposer(element: Element | null | undefined) {
   if (hidden > 0) body.scrollTop += hidden;
 }
 
-/** What a turn changed in the project's files, under its answer, with Undo and Reapply (Tibum's turn changes). */
+/** What a turn changed in the project's files, under its answer, with Undo and Reapply (OpenStage's turn changes). */
 function TurnChanges({ item, root, busy, onUndo, onDiff, onOpenFile }: { item: Changes; root: string; busy: boolean; onUndo: ChatState["undo"]; onDiff: ChatState["diff"]; onOpenFile?: (file: string) => void }) {
   const [open, setOpen] = useState(false);
   const [working, setWorking] = useState(false);
@@ -794,7 +885,7 @@ function MediaDiffPreview({ root, checkpoint, path, diff, kind }: { root: string
   );
 }
 
-/** A file the turn changed; opening it shows what the turn did to it, line by line, as Tibum's. */
+/** A file the turn changed; opening it shows what the turn did to it, line by line, as OpenStage's. */
 function ChangedFile({ item, checkpoint, root, file, load, onOpenFile }: { item: string; checkpoint: string; root: string; file: ChangeEntry; load: ChatState["diff"]; onOpenFile?: (file: string) => void }) {
   const { path, change, from } = file;
   const [open, setOpen] = useState(false);
@@ -1141,7 +1232,7 @@ const ENDED = {
 } as const;
 
 /**
- * A turn that ended on an error, as Tibum shows one: what happened and what to do; the agent's own words behind
+ * A turn that ended on an error, as OpenStage shows one: what happened and what to do; the agent's own words behind
  * Details. The latest turn's can send its message again, and one at a usage limit go on once it resets.
  */
 function TurnError({ item, retry, state }: { item: ChatItem & { kind: "note" }; retry?: () => void; state: ChatState }) {
@@ -1326,7 +1417,7 @@ const MAX_DRAFTS = 100;
 const drafts = new Map<string, { index: number; picked: ChatQuestionAnswers; own: Record<string, string>; writing: Record<string, boolean> }>();
 
 /**
- * The agent's questions with choices, as Tibum's questionnaire card: one at a time with previous and next, options
+ * The agent's questions with choices, as OpenStage's questionnaire card: one at a time with previous and next, options
  * to pick (several where it takes them), "Answer manually" where it takes the person's own words, Skip and Submit.
  */
 export function Questions({ chatId, item, onAnswer, onHold }: { chatId: string; item: ChatItem & { kind: "questions" }; onAnswer: (item: string, answers: ChatQuestionAnswers | undefined) => Promise<boolean>; onHold?: (item: string) => void }) {
@@ -1529,7 +1620,7 @@ function AnswersAt({ at }: { at: string }) {
   return <span className="questionnaire-hint">{t("questionnaire.autoIn", { time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` })}</span>;
 }
 
-/** Questions answered or skipped, in the chat: folded, opening to each question and its answer, as Tibum's. */
+/** Questions answered or skipped, in the chat: folded, opening to each question and its answer, as OpenStage's. */
 function QuestionsOutcome({ item }: { item: ChatItem & { kind: "questions" } }) {
   return (
     <details className="questionnaire-outcome">
@@ -1554,7 +1645,7 @@ function confirmIcon(item: ChatItem & { kind: "confirm" }): IconComponent {
   return item.step ? stepLine({ ...item, kind: "tool", status: "done", step: item.step }).icon : Terminal;
 }
 
-/** What Tibum's approval card says for a question: a command, files or a tool, from its step; the engine's own words otherwise. */
+/** What OpenStage's approval card says for a question: a command, files or a tool, from its step; the engine's own words otherwise. */
 function approvalOf(item: ChatItem & { kind: "confirm" }, agent: string): { title: string; code?: string; path?: string } {
   const step = item.step;
   if (step?.action === "command") return { title: t("chat.asksCommand", { agent }), code: step.target ?? item.title };
@@ -1566,7 +1657,7 @@ function approvalOf(item: ChatItem & { kind: "confirm" }, agent: string): { titl
   return { title: t("chat.asks", { agent }), code: item.title };
 }
 
-/** Tibum's turn summary while the agent works: "Thinking" until it does something, then "Working for 12s". */
+/** OpenStage's turn summary while the agent works: "Thinking" until it does something, then "Working for 12s". */
 function Working({ since, started }: { since?: string; started: boolean }) {
   const now = useNow(started);
   return (
@@ -1580,7 +1671,7 @@ function Working({ since, started }: { since?: string; started: boolean }) {
   );
 }
 
-/** Text with Tibum's sheen passing over it while it is live: the agent thinking, a step running. */
+/** Text with OpenStage's sheen passing over it while it is live: the agent thinking, a step running. */
 function Shimmer({ text, active = true, className, title, role }: { text: string; active?: boolean; className?: string; title?: string; role?: "status" }) {
   return (
     <span className={[className, active ? "activity-shimmer" : undefined].filter(Boolean).join(" ") || undefined} title={title} role={role}>

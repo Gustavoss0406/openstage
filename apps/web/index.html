@@ -3,17 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Tibum</title>
+    <title>OpenStage</title>
+    <link rel="icon" type="image/svg+xml" href="/src/brand/favicon.svg" />
     <script>
       // Before first paint, so the page never flashes the other appearance: the one picked in Settings
-      // (src/appearance.ts), else the system's.
+      // (src/appearance.ts): dark unless light or the system's was picked.
       var kept = null;
       var palette = null;
       try {
         kept = localStorage.getItem("omg.appearance");
         palette = localStorage.getItem("omg.palette");
       } catch (error) {}
-      var dark = kept === "dark" || (kept !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+      var dark = kept !== "light" && (kept !== "system" || matchMedia("(prefers-color-scheme: dark)").matches);
       document.documentElement.dataset.appearance = dark ? "dark" : "light";
       if (palette === "warm" || palette === "contrast") document.documentElement.dataset.palette = palette;
     </script>

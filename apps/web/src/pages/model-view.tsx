@@ -1,4 +1,4 @@
-// A .glb or .gltf to turn and play, as Tibum's model preview: drag to turn, the wheel to zoom, and under it Play
+// A .glb or .gltf to turn and play, as OpenStage's model preview: drag to turn, the wheel to zoom, and under it Play
 // and the clip when the model has animations. three.js loads only when a model is on screen (model-scene.ts).
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { fileUrl } from "../engine.ts";

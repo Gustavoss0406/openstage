@@ -1,4 +1,4 @@
-// "Publish" in the project's title bar, as Tibum's: a menu, then its publish dialog: the cover, name, description,
+// "Publish" in the project's title bar, as OpenStage's: a menu, then its publish dialog: the cover, name, description,
 // and publish contents size breakdown, then `share` puts the game in the community; once it is there, its link (whose
 // page name can change), a QR code for phones, View in Community, and Publish update. It reaches other people, so the
 // engine previews it first (a public entry); the dialog's button is the confirmation.
@@ -11,7 +11,7 @@ import { copyText } from "../clipboard.ts";
 import { language, t } from "../i18n.ts";
 import { isComposing } from "../keys.ts";
 import { Check, ChevronRight, Copy, ExternalLink, Image, Pencil, Share2, Spinner, Upload, UsersGroupRounded, X } from "../icons.ts";
-import { Button, Dialog, DropdownMenu, Field, IconButton, Input, Switch, Textarea } from "../ui/index.ts";
+import { Button, Dialog, DropdownMenu, Field, IconButton, Input, Select, Switch, Textarea } from "../ui/index.ts";
 import { SignInForm, useUser } from "./account.tsx";
 import { invalidateCommunityCache } from "./community.tsx";
 import { intoProject, MediaPicker } from "./media-picker.tsx";
@@ -39,7 +39,17 @@ interface Preview {
   coverFrom?: "chosen" | "playtest";
   /** Rooms set up on this computer, which go online with it. */
   multiplayer?: { mode: string; maxClients: number };
+  /** Whether others may remix it, and under which license, as last published. */
+  remix?: "off" | "remix";
+  license?: License;
+  /** This project is a remix of that game. */
+  remixedFrom?: { gameId: string; title: string; author: string };
 }
+
+const LICENSES = ["all-rights-reserved", "CC-BY-4.0", "CC-BY-SA-4.0", "CC-BY-NC-4.0", "CC0-1.0", "MIT"] as const;
+export type License = (typeof LICENSES)[number];
+const licenseKey = (license: License) => `share.license.${license.replace(/[.-]/g, "")}` as const;
+export const licenseName = (license: string) => (LICENSES.includes(license as License) ? t(`${licenseKey(license as License)}.name`) : license);
 
 export interface PublishedGameUpdate {
   gameId?: string;
@@ -74,7 +84,7 @@ export function ShareButton({ onClick }: { onClick?: () => void }) {
 }
 
 /**
- * Publish's menu, as Tibum's: to the community (the dialog, which signs in first; signed out, the menu says so), or
+ * Publish's menu, as OpenStage's: to the community (the dialog, which signs in first; signed out, the menu says so), or
  * the web build to host anywhere (`omg export --web`, downloaded). `openAtFirst`: clicked before this had loaded.
  */
 export function Share({ client, root, openAtFirst = false }: { client: EngineClient; root: string; openAtFirst?: boolean }) {
@@ -136,6 +146,9 @@ export function PublishDialog({
   const [preview, setPreview] = useState<Preview>();
   const [title, setTitle] = useState(initialTitle ?? "");
   const [description, setDescription] = useState(initialDescription ?? "");
+  const [remix, setRemix] = useState(false);
+  const [license, setLicense] = useState<License>("all-rights-reserved");
+  const [notes, setNotes] = useState("");
   // Changing a published game's details before publishing it again.
   const [editing, setEditing] = useState(initialEditing);
   const [published, setPublished] = useState(false);
@@ -164,6 +177,8 @@ export function PublishDialog({
       if (!data) return;
       if (initialTitle === undefined) setTitle(data.title);
       if (initialDescription === undefined) setDescription(data.description ?? "");
+      setRemix(data.remix === "remix");
+      setLicense(data.license ?? "all-rights-reserved");
     });
   }, [user, look]);
 
@@ -174,7 +189,7 @@ export function PublishDialog({
     setBusy(t("share.sharing"));
     setFailed(undefined);
     try {
-      const { data } = await client.run("share", { title: typed, description: description.trim() }, { yes: true, wait: 0, onProgress: (job) => setBusy(job.progress?.message ?? t("share.sharing")) });
+      const { data } = await client.run("share", { title: typed, description: description.trim(), remix: remix ? "on" : "off", license, ...(notes.trim() ? { notes: notes.trim() } : {}) }, { yes: true, wait: 0, onProgress: (job) => setBusy(job.progress?.message ?? t("share.sharing")) });
       const result = data as { gameId?: string; title: string; description: string; name?: string; url: string; playUrl?: string };
       invalidateCommunityCache();
       setPreview((current) => current && { ...current, ...(result.gameId ? { gameId: result.gameId } : {}), title: result.title, description: result.description, ...(result.name ? { name: result.name } : {}), url: result.url, sharedAt: new Date().toISOString() });
@@ -265,6 +280,12 @@ export function PublishDialog({
         <Field label={t("share.description")}>
           {(props) => <Textarea {...props} value={description} maxLength={2000} disabled={!!busy} rows={4} placeholder={t("share.descriptionPlaceholder")} onChange={(event) => setDescription(event.target.value)} />}
         </Field>
+        {preview.url && (
+          <Field label={t("share.notes")}>
+            {(props) => <Textarea {...props} value={notes} maxLength={2000} disabled={!!busy} rows={2} placeholder={t("share.notesPlaceholder")} onChange={(event) => setNotes(event.target.value)} />}
+          </Field>
+        )}
+        <RemixChoice remix={remix} license={license} remixedFrom={preview.remixedFrom} disabled={!!busy} onRemix={setRemix} onLicense={setLicense} />
         <PublishContentsReport preview={preview} />
         {!preview.url ? <p className="publish-cover-status">{t("share.explain")}</p> : null}
         {preview.multiplayer && <p className="publish-cover-status">{t("share.rooms", { count: preview.multiplayer.maxClients })}</p>}
@@ -275,6 +296,35 @@ export function PublishDialog({
         )}
       </form>
     </Dialog>
+  );
+}
+
+/** Whether others may remix the game, under which license, and what that shares: the creator decides. */
+function RemixChoice({ remix, license, remixedFrom, disabled, onRemix, onLicense }: { remix: boolean; license: License; remixedFrom?: Preview["remixedFrom"]; disabled: boolean; onRemix: (on: boolean) => void; onLicense: (license: License) => void }) {
+  const hint = useId();
+  return (
+    <div className="publish-remix">
+      {remixedFrom && <p className="publish-remix-origin">{t("share.remixOf", { title: remixedFrom.title, author: remixedFrom.author })}</p>}
+      <div className="publish-remix-row">
+        <div>
+          <span className="publish-cover-label">{t("share.allowRemix")}</span>
+          <p id={hint} className="publish-cover-status">
+            {remix ? t("share.remixOn") : t("share.remixOff")}
+          </p>
+        </div>
+        <Switch label={t("share.allowRemix")} checked={remix} disabled={disabled} aria-describedby={hint} onChange={onRemix} />
+      </div>
+      {remix && (
+        <Select<License>
+          label={t("share.licenseLabel")}
+          value={license}
+          disabled={disabled}
+          onChange={onLicense}
+          options={LICENSES.map((value) => ({ value, label: t(`${licenseKey(value)}.name`), description: t(`${licenseKey(value)}.hint`) }))}
+        />
+      )}
+      {remix && <p className="publish-cover-status">{t("share.remixAssets")}</p>}
+    </div>
   );
 }
 
@@ -357,7 +407,7 @@ function PublishContentsReport({ preview }: { preview: Preview }) {
 /** The pictures a cover can be. */
 const COVER_FILE = /\.(png|jpe?g|webp)$/i;
 
-/** As Tibum's: the cover with Replace, and Automatic for the latest playtest's last screenshot. */
+/** As OpenStage's: the cover with Replace, and Automatic for the latest playtest's last screenshot. */
 function CoverField({ client, root, preview, disabled, onChanged, onFailed }: { client: EngineClient; root: string; preview: Preview; disabled: boolean; onChanged: () => void; onFailed: (cause: unknown) => void }) {
   const [choosing, setChoosing] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -416,7 +466,7 @@ function CoverField({ client, root, preview, disabled, onChanged, onFailed }: { 
   );
 }
 
-/** A published game, as Tibum's: its cover and when, its link (whose page name can change), View in Community, and Publish update. */
+/** A published game, as OpenStage's: its cover and when, its link (whose page name can change), View in Community, and Publish update. */
 function Publication({
   client,
   root,
@@ -525,7 +575,7 @@ function LinkField({ url, onRename }: { url: string; onRename?: () => void }) {
 
 type NameCheck = { name: string; status: "checking" | "available" | "taken" | "reserved" | "invalid" | "error" };
 
-/** The end of the page's address, as Tibum's: checked as typing pauses (`omg share rename` without yes), saved on ✓. */
+/** The end of the page's address, as OpenStage's: checked as typing pauses (`omg share rename` without yes), saved on ✓. */
 function PageName({ client, url, name: current, onCancel, onRenamed }: { client: EngineClient; url: string; name: string; onCancel: () => void; onRenamed: (renamed: { name: string; url: string }) => void }) {
   const id = useId();
   const statusId = useId();

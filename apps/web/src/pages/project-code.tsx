@@ -44,7 +44,7 @@ export const MEDIA: Record<string, "image" | "audio" | "video"> = { png: "image"
 /** What the viewer reads at most; more shows "(truncated)". */
 const TEXT_LIMIT = 512 * 1024;
 
-/** A file's icon from its extension, tinted with the kind of file it is, as Tibum's code panel. Whole class names: the
+/** A file's icon from its extension, tinted with the kind of file it is, as OpenStage's code panel. Whole class names: the
  * style copy keeps the classes the code names. */
 function fileIcon(name: string): { icon: IconComponent; tone: string } {
   const extension = extensionOf(name);
@@ -59,7 +59,7 @@ function fileIcon(name: string): { icon: IconComponent; tone: string } {
 }
 
 /**
- * The project's files, as Tibum's code panel: a folding tree with a filter on the left, the picked file on the right
+ * The project's files, as OpenStage's code panel: a folding tree with a filter on the left, the picked file on the right
  * (code with line numbers, Markdown read, media played, models turned). On a phone the file takes the panel, with a way back.
  */
 export function CodePanel({
@@ -95,7 +95,7 @@ export function CodePanel({
 }) {
   const ownKnownFiles = useMemo(() => (knownFiles || !files ? undefined : new Set(files.map((item) => item.path))), [knownFiles, files]);
   const [filter, setFilter] = useState("");
-  // As Tibum's: in a Git repository, the files or what changed since the last commit.
+  // As OpenStage's: in a Git repository, the files or what changed since the last commit.
   const [view, setView] = useState<"files" | "changes">("files");
   const [changePath, setChangePath] = useState<string>();
   const changes = git && "available" in git && git.available ? git.changes : undefined;
@@ -373,8 +373,8 @@ function treeRows(top: FolderNode, term: string, open: Set<string>): { depth: nu
   return rows;
 }
 
-/** One file as Tibum's code panel shows it. */
-/** A video in the code panel, as Tibum's: it plays and trims in place; the kept part is saved beside it and opened. */
+/** One file as OpenStage's code panel shows it. */
+/** A video in the code panel, as OpenStage's: it plays and trims in place; the kept part is saved beside it and opened. */
 function FileVideo({ root, path, onSaved }: { root: string; path: string; onSaved: (path: string) => void }) {
   const url = fileUrl(root, path);
   const load = useCallback(() => videoFile(url, path), [url, path]);
@@ -473,7 +473,7 @@ interface GitChange {
 /** `omg file changes`, or why it couldn't be read. */
 export type GitState = { available: false } | { available: true; head?: string; changes: GitChange[]; truncated?: true } | { failed: string };
 
-/** One file against the last commit, as Tibum's Changes view: its path, counts and base, then the lines. */
+/** One file against the last commit, as OpenStage's Changes view: its path, counts and base, then the lines. */
 function GitDiff({ root, path, first, reload, narrow, onBack }: { root: string; path: string; first: boolean; reload: unknown; narrow: boolean; onBack: () => void }) {
   const [diff, setDiff] = useState<FileDiff | { failed: string }>();
   useEffect(() => {

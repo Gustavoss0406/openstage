@@ -1,4 +1,4 @@
-// The canvas's board menu, as Tibum's: pick a board, make one, and from each board's "…" rename, move or
+// The canvas's board menu, as OpenStage's: pick a board, make one, and from each board's "…" rename, move or
 // delete it (`omg canvas boards`). The board list comes back by `canvas.changed`, as every canvas change does.
 import type { EngineClient } from "@omg/client";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
@@ -12,7 +12,7 @@ export interface BoardOption {
   name: string;
 }
 
-/** A board's name as people read it: Tibum names a new board "Untitled" in its files. */
+/** A board's name as people read it: OpenStage names a new board "Untitled" in its files. */
 export const boardName = (name: string) => (name === "Untitled" ? t("canvas.untitledBoard") : name);
 
 const failure = (cause: unknown) => (cause as { body?: { message?: string } }).body?.message ?? (cause instanceof Error ? cause.message : String(cause));

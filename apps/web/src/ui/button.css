@@ -45,13 +45,15 @@
   opacity: 0.8;
 }
 
-/* Filled, no outline: a step up from the surface it sits on. */
+/* A raised fill with a hairline edge, as the references' secondary buttons. */
 .ui-button-secondary {
-  background: var(--color-hover);
+  background: var(--color-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--color-border);
 }
 
 .ui-button-secondary:not(:disabled):hover {
-  background: var(--color-selected);
+  background: var(--color-hover);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
 }
 
 .ui-button-secondary:not(:disabled):active {

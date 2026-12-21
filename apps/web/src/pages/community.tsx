@@ -1,7 +1,7 @@
-// Community (/community): the games people published to Tibum, as Tibum's Community pages list them
+// Community (/community): the games people published to OpenStage, as OpenStage's Community pages list them
 // (games.tsx, community-filters.tsx, community-game-card.tsx, community-profile.tsx, community-comments.tsx): the sort
 // chips, the time and the search over cover cards with the maker and likes, over `omg community` (every listed game,
-// filtered and sorted here as Tibum's are, revealed incrementally). A card opens the game's page (/community/<id>,
+// filtered and sorted here as OpenStage's are, revealed incrementally). A card opens the game's page (/community/<id>,
 // `omg community <id>`), where it plays, with its views, likes (`omg like`), comments (`omg comment`), F fullscreen,
 // Share dialog (link + QR), and More games; a maker's name opens their page (/community/creators/<id>, `omg creator <id>`),
 // and My games is the account's own, unlisted ones too.
@@ -13,7 +13,7 @@ import { isComposing } from "../keys.ts";
 import { engine, projectClient } from "../engine.ts";
 import { GameIcon } from "../game-icon.tsx";
 import { language, t } from "../i18n.ts";
-import { ArrowLeft, Check, CircleStop, Copy, ExternalLink, Eye, FolderOpen, Gamepad2, Heart, Maximize, MessageCircle, MoreHorizontal, Pencil, Play, RefreshCw, Search, Share2, Spinner, Trash2, Upload } from "../icons.ts";
+import { ArrowLeft, Check, CircleStop, Copy, ExternalLink, Eye, FolderOpen, Gamepad2, GitBranch, Globe2, Heart, Maximize, MessageCircle, MoreHorizontal, Pencil, Play, RefreshCw, Search, Share2, Spinner, Trash2, Upload } from "../icons.ts";
 import { keep, kept } from "../kept.ts";
 import { nativeGame, useNativeGame } from "../native-game.tsx";
 import { pathName } from "../paths.ts";
@@ -21,6 +21,8 @@ import { follow, PageFrame, projectPath } from "../shell.tsx";
 import { Badge, Button, Dialog, DropdownMenu, Empty, Field, FilterChips, IconButton, Input, type MenuEntry, SearchInput, Select, Skeleton, Textarea, useConfirm, useToast } from "../ui/index.ts";
 import { openSignIn, useUser } from "./account.tsx";
 import { GameLoader } from "./community-loader.tsx";
+import { RemixDialog } from "./remix.tsx";
+import { licenseName } from "./share.tsx";
 
 const LazyPublishDialog = lazy(() => import("./share.tsx").then((mod) => ({ default: mod.PublishDialog })));
 const LazyQr = lazy(() => import("./share.tsx").then((mod) => ({ default: mod.Qr })));
@@ -45,6 +47,43 @@ interface Game {
   listed?: boolean;
   /** On one's own page: the local project folder it was shared from, if on this computer. */
   project?: string;
+  /** Whether anyone signed in can remix it now, under which license, and how often it was. */
+  remixable?: boolean;
+  license?: string;
+  remixes?: number;
+  remixStarts?: number;
+  /** Where it was remixed from (nearest first); `available`: that game is still in the cloud. */
+  remixedFrom?: Ancestor & { available?: boolean };
+  lineage?: Ancestor[];
+  versionNotes?: string;
+  /** The agents and models its version was made with, in the order first used. */
+  /** `label`: as every frontend shows it, "opencode/big-pickle". */
+  builtWith?: { agent: string; model?: string; label: string }[];
+}
+
+/** What it was made with, a badge each; `most`: how many before "+N". */
+function BuiltWith({ game, most }: { game: Game; most?: number }) {
+  const all = game.builtWith ?? [];
+  if (!all.length) return null;
+  const shown = most ? all.slice(0, most) : all;
+  return (
+    <span className="community-built" aria-label={t("community.builtWith", { models: all.map((each) => each.label).join(", ") })}>
+      {most ? null : <span className="community-built-label">{t("community.builtWithLabel")}</span>}
+      {shown.map((each) => (
+        <span key={each.label} className="community-built-badge" title={each.label}>
+          {each.label}
+        </span>
+      ))}
+      {all.length > shown.length ? <span className="community-built-badge is-more">+{all.length - shown.length}</span> : null}
+    </span>
+  );
+}
+
+interface Ancestor {
+  gameId: string;
+  title: string;
+  authorId: string;
+  authorName: string;
 }
 
 interface Creator {
@@ -90,7 +129,7 @@ const day = (value: string) => new Date(value).toLocaleDateString(language(), { 
 const creatorPath = (id: string) => `/community/creators/${encodeURIComponent(id)}`;
 const readable = (url: string) => url.replace(/^https?:\/\//, "");
 
-/** Tibum's filterCommunityGames: words in the title, description or maker; first listed in the period; sorted. */
+/** OpenStage's filterCommunityGames: words in the title, description or maker; first listed in the period; sorted. */
 function filtered(games: Game[], filters: Filters, now = Date.now()): Game[] {
   const query = filters.search.trim().toLocaleLowerCase();
   const since = filters.period === "all" ? -Infinity : now - (filters.period === "week" ? 7 : 30) * 86_400_000;
@@ -212,7 +251,7 @@ function goneEverywhere(account: string, game: Game) {
   keptAt.delete(`community-game:${account}:${game.id}`);
 }
 
-// The list's filters and scroll stay while the app is open, as Tibum's.
+// The list's filters and scroll stay while the app is open, as OpenStage's.
 let lastFilters = DEFAULT_FILTERS;
 let lastScroll = 0;
 // The games playing in a window of their own (by address), so coming back to one's page doesn't start a second copy;
@@ -300,6 +339,8 @@ export function Community() {
           {failed && !games ? (
             <State
               tone={failed.unavailable ? undefined : "error"}
+              icon={failed.unavailable ? <Globe2 size="md" /> : undefined}
+              description={failed.unavailable ? t("community.unavailableHint") : undefined}
               action={failed.unavailable ? undefined : <Button onClick={() => setAttempt((value) => value + 1)}>{t("common.retry")}</Button>}
             >
               {failed.message}
@@ -361,11 +402,11 @@ function GridSkeleton({ count: cards }: { count: number }) {
   );
 }
 
-/** Empty and error states, centered where the grid would be, as Tibum's CommunityState. */
-function State({ children, tone, art, icon, action }: { children: ReactNode; tone?: "error"; art?: ReactNode; icon?: ReactNode; action?: ReactNode }) {
+/** Empty and error states, centered where the grid would be, as OpenStage's CommunityState. */
+function State({ children, tone, art, icon, description, action }: { children: ReactNode; tone?: "error"; art?: ReactNode; icon?: ReactNode; description?: ReactNode; action?: ReactNode }) {
   return (
     <div className="community-state">
-      <Empty fill tone={tone} art={art} icon={icon} title={children} action={action} />
+      <Empty fill tone={tone} art={art} icon={icon} title={children} description={description} action={action} />
     </div>
   );
 }
@@ -403,6 +444,7 @@ function GameCard({ game, onChange, maker = true, menu }: { game: Game; onChange
           {game.title}
         </a>
       </h2>
+      <BuiltWith game={game} most={3} />
       <div className="community-card-meta">
         {maker ? <CreatorLink game={game} /> : game.listed === false ? <Badge tone="outline">{t("community.unlisted")}</Badge> : <span>{day(game.firstListedAt ?? game.publishedAt)}</span>}
         <span className="community-card-end">
@@ -610,7 +652,7 @@ function useSharedProjects(on: boolean, account: string | undefined): Map<string
 }
 
 /**
- * One's own game's menu, on its page and its card, as Tibum's (community-game-actions.tsx): edit its title and
+ * One's own game's menu, on its page and its card, as OpenStage's (community-game-actions.tsx): edit its title and
  * description (`omg share edit`), open the project it came from, publish an update from it, and unpublish it (`omg share remove`).
  */
 function OwnerMenu({ game, project, onChange, onGone }: { game: Game; project?: string; onChange: (game: Game) => void; onGone: () => void }) {
@@ -781,7 +823,7 @@ function NativePlayer({ url, title }: { url: string; title: string }) {
 
 /**
  * A game's page (/community/<id>): it plays here, under its title, maker, views and likes, then its comments and More
- * games, as on Tibum's. F toggles fullscreen; Share opens link + QR; the play button gives it a window of its own.
+ * games, as on OpenStage's. F toggles fullscreen; Share opens link + QR; the play button gives it a window of its own.
  */
 export function CommunityGame({ id }: { id: string }) {
   const account = useAccount();
@@ -802,7 +844,9 @@ export function CommunityGame({ id }: { id: string }) {
   const { value: read, failed, set } = useKeptRead<Game>(
     key,
     async () => {
-      const fresh = ((await engine.run("community", { id })).data as { game: Game }).game;
+      const answer = (await engine.run("community", { id })).data as { game: Game; remixes?: Game[] };
+      const fresh = answer.game;
+      setRemixes(answer.remixes ?? []);
       if (account !== undefined) changedEverywhere(account, fresh);
       return fresh;
     },
@@ -817,6 +861,9 @@ export function CommunityGame({ id }: { id: string }) {
   const [away, setAway] = useState(() => !!game && poppedOut.has(game.playUrl));
   const [windowFailed, setWindowFailed] = useState<string>();
   const [sharing, setSharing] = useState(false);
+  const [remixing, setRemixing] = useState(false);
+  const [remixes, setRemixes] = useState<Game[]>([]);
+  const user = useUser();
 
   useEffect(() => {
     const heard = (event: Event) => setLoaded((event as CustomEvent<{ url: string }>).detail.url);
@@ -972,7 +1019,7 @@ export function CommunityGame({ id }: { id: string }) {
                     src={game.playUrl}
                     title={game.title}
                     onLoad={() => setLoaded(game.playUrl)}
-                    // A published game may open the Tibum sign-in popup, and save and copy what players make.
+                    // A published game may open the OpenStage sign-in popup, and save and copy what players make.
                     sandbox="allow-downloads allow-forms allow-modals allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts"
                     allow="autoplay; fullscreen; gamepad; clipboard-write"
                   />
@@ -997,6 +1044,11 @@ export function CommunityGame({ id }: { id: string }) {
                     </span>
                   ) : null}
                   <Like game={game} onChange={changed} />
+                  {game.remixable && !mine ? (
+                    <Button size="sm" icon={<GitBranch size="sm" />} onClick={() => (user ? setRemixing(true) : openSignIn())}>
+                      {t("remix.button")}
+                    </Button>
+                  ) : null}
                   <IconButton label={t("community.share")} aria-haspopup="dialog" onClick={openShare}>
                     <Share2 size="sm" />
                   </IconButton>
@@ -1031,8 +1083,11 @@ export function CommunityGame({ id }: { id: string }) {
               </div>
             )}
             {windowFailed ? <p role="alert">{windowFailed}</p> : null}
+            {game?.builtWith?.length ? <BuiltWith game={game} /> : null}
             {game?.description ? <p className="community-game-description">{game.description}</p> : null}
+            {game ? <RemixInfo game={game} remixes={remixes} onChange={changedRelated} /> : null}
             {game && sharing ? <GameShareDialog game={game} onClose={() => setSharing(false)} /> : null}
+            {game && remixing ? <RemixDialog game={{ id: game.id, title: game.title, author: game.author, ...(game.license ? { license: game.license } : {}), ...(game.lineage ? { lineage: game.lineage } : {}) }} onClose={() => setRemixing(false)} /> : null}
             {/* Only listed games take comments. */}
             {game && game.listed !== false ? <Comments key={game.id} game={game} onCount={(comments) => changed({ ...game, comments })} /> : null}
             {related.length ? (
@@ -1049,6 +1104,54 @@ export function CommunityGame({ id }: { id: string }) {
         )}
       </div>
     </PageFrame>
+  );
+}
+
+/** A game's remix side: its license, where it came from (each ancestor, linked while it is in the community), and its remixes. */
+function RemixInfo({ game, remixes, onChange }: { game: Game; remixes: Game[]; onChange: (game: Game) => void }) {
+  const link = (each: Ancestor, available = true) => {
+    const href = `/community/${encodeURIComponent(each.gameId)}`;
+    const name = t("remix.by", { title: each.title, author: each.authorName || t("remix.someone") });
+    return available ? (
+      <a href={href} onClick={(event) => follow(event, href)}>
+        {name}
+      </a>
+    ) : (
+      <span>{name}</span>
+    );
+  };
+  const facts = [
+    game.license ? t("community.license", { license: licenseName(game.license) }) : "",
+    game.remixable ? t("community.remixable") : "",
+    game.remixes ? t("community.remixCount", { count: game.remixes }) : "",
+  ].filter(Boolean);
+  if (!facts.length && !game.lineage?.length && !remixes.length && !game.versionNotes) return null;
+  return (
+    <section className="community-remix" aria-label={t("community.remixSection")}>
+      {facts.length ? <p className="community-remix-facts">{facts.join(" · ")}</p> : null}
+      {game.versionNotes ? <p className="community-remix-notes">{t("community.versionNotes", { notes: game.versionNotes })}</p> : null}
+      {game.lineage?.length ? (
+        <div className="community-remix-lineage">
+          <span>{t("community.remixOf")}</span>
+          <ol aria-label={t("remix.lineage")}>
+            {game.lineage.map((each, index) => (
+              <li key={`${each.gameId}-${index}`}>{link(each, index > 0 || game.remixedFrom?.available !== false)}</li>
+            ))}
+          </ol>
+          {game.remixedFrom?.available === false ? <p className="publish-cover-status">{t("community.originGone")}</p> : null}
+        </div>
+      ) : null}
+      {remixes.length ? (
+        <div className="community-section">
+          <h2>{t("community.remixesTitle")}</h2>
+          <div className="community-grid">
+            {remixes.map((each) => (
+              <GameCard key={each.id} game={each} onChange={onChange} />
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -1117,7 +1220,7 @@ function GameShareDialog({ game, onClose }: { game: Game; onClose: () => void })
   );
 }
 
-/** "5 minutes ago" for the last week, then the date, as Tibum's commentTime. */
+/** "5 minutes ago" for the last week, then the date, as OpenStage's commentTime. */
 function commentTime(value: string, now = Date.now()): string {
   const seconds = Math.round((Date.parse(value) - now) / 1000);
   const relative = new Intl.RelativeTimeFormat(language(), { numeric: "auto" });

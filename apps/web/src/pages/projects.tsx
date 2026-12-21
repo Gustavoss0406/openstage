@@ -1,4 +1,4 @@
-// The project list, as Tibum's Projects page (projects.tsx, project-card.tsx): a search, the sort, grid or list,
+// The project list, as OpenStage's Projects page (projects.tsx, project-card.tsx): a search, the sort, grid or list,
 // batch selection (export / remove from list), live agent working indicators, and "New project" above cards (or rows)
 // with the latest playtest's picture. Projects have no type here, so there is no type filter or column.
 import { type DragEvent, type FormEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import { Archive, Check, Download, FilePlus, FolderOpen, Import, LayoutGrid, Lis
 import { follow, PageFrame, PageHeader, ProjectCover, projectPath, refreshProjects, useProjectsState } from "../shell.tsx";
 import { openSignIn } from "./account.tsx";
 import { useProjectMenu } from "./project-menu.tsx";
+import { ProjectSyncTag } from "./sync.tsx";
 import { Alert, Button, Checkbox, ContextMenu, Dialog, DropdownMenu, Empty, Field, IconButton, Input, Loading, SearchInput, SegmentedControl, Select, Tooltip, useToast } from "../ui/index.ts";
 import { openNewGame } from "./new-game.tsx";
 import { filesInEntry, filesInPicked } from "../pick.ts";
@@ -18,7 +19,6 @@ import { type PickedFile, zipFiles } from "../zip.ts";
 import { Generating } from "./parts.tsx";
 
 import type { Check as DoctorCheck } from "./settings-agents.tsx";
-import { GameIcon } from "../game-icon.tsx";
 import { keepChoice, useChoice } from "../choices.ts";
 import { useProjectAlerts } from "../run-alerts.ts";
 
@@ -67,7 +67,7 @@ export function Projects({ paid }: { paid: Set<string> }) {
   const selection = useProjectsSelection(shown ?? []);
   return (
     <PageFrame active="projects">
-      {/* As Tibum's: a folder or ZIP dropped anywhere on the page opens the from-file dialog with it. */}
+      {/* As OpenStage's: a folder or ZIP dropped anywhere on the page opens the from-file dialog with it. */}
       <div
         className="projects-import-region page-wide"
         onDragEnter={(event) => {
@@ -95,13 +95,12 @@ export function Projects({ paid }: { paid: Set<string> }) {
       >
         <PageHeader
           title={t("sidebar.projects")}
-          lead={
-            <div className="projects-search">
-              <SearchInput value={query} onChange={setQuery} label={t("projects.search")} placeholder={t("projects.search")} />
-            </div>
-          }
+          lead={projects?.length ? <span className="section-label page-count">{t("projects.count", { count: projects.filter((project) => !project.plugin).length })}</span> : undefined}
           actions={
             <div className="projects-controls">
+              <div className="projects-search">
+                <SearchInput value={query} onChange={setQuery} label={t("projects.search")} placeholder={t("projects.search")} />
+              </div>
               <Generating paid={paid} />
               <Select<Sort>
                 label={t("projects.sort")}
@@ -157,7 +156,17 @@ export function Projects({ paid }: { paid: Set<string> }) {
             <Loading />
           )
         ) : projects.filter((project) => !project.plugin).length === 0 ? (
-          <Empty fill art={<GameIcon name="controller" tone="neutral" size={40} />} title={t("projects.empty")} />
+          <Empty
+            fill
+            icon={<FolderOpen size="md" />}
+            title={t("projects.empty")}
+            description={t("projects.emptyHint")}
+            action={
+              <Button icon={<Plus size="sm" />} onClick={() => openNewGame()}>
+                {t("sidebar.newProject")}
+              </Button>
+            }
+          />
         ) : shown!.length === 0 ? (
           <Empty fill icon={<Search size="md" />} title={t("projects.noMatch", { query: query.trim() })} />
         ) : layout === "grid" ? (
@@ -415,6 +424,7 @@ export function ProjectCard({ project, working = false, waiting = false, selecti
             ) : (
               <span className="project-card-time">{project.missing ? t("projects.missing") : ago(project.lastUsedAt)}</span>
             )}
+            {!project.missing && <ProjectSyncTag root={project.root} />}
           </span>
         </span>
       </span>
@@ -429,7 +439,7 @@ export function ProjectCard({ project, working = false, waiting = false, selecti
     }
     follow(event, projectPath(project));
   };
-  // One menu, from the "…" that shows on hover and from a right-click, as Tibum's cards.
+  // One menu, from the "…" that shows on hover and from a right-click, as OpenStage's cards.
   return (
     <>
       <ContextMenu items={menu}>
@@ -482,7 +492,7 @@ function LayoutIcon({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-/** A project as a row of the list layout (Tibum's ProjectRow), without the type column. */
+/** A project as a row of the list layout (OpenStage's ProjectRow), without the type column. */
 function ProjectRow({ project, working = false, waiting = false, selection }: { project: Project; working?: boolean; waiting?: boolean; selection?: ProjectSelection }) {
   const display = projectDisplayName(project);
   const { menu, dialogs } = useProjectMenu(project, () => navigate(projectPath(project)));
@@ -653,7 +663,7 @@ function sourceDetail(item: Source): string {
 
 /**
  * One or more projects from game ZIPs or folders (`omg new --from`, or `omg init` in place for desktop-picked local folders),
- * as Tibum's 选择项目; new games start from Home's kinds.
+ * as OpenStage's 选择项目; new games start from Home's kinds.
  */
 export function NewProject({ projects, suggested, dropped, onClose }: { projects: Project[]; suggested: string; dropped?: Source[]; onClose: () => void }) {
   const parentDefault = pathParent(suggested);
@@ -1013,7 +1023,7 @@ export function useChecks(): DoctorCheck[] | undefined {
         .catch(() => {});
     check();
     addEventListener("focus", check);
-    // Signed in, Tibum's models arrive a moment later.
+    // Signed in, OpenStage's models arrive a moment later.
     const stop = onNewEvents((event) => event.type === "providers.changed" && check());
     return () => {
       removeEventListener("focus", check);

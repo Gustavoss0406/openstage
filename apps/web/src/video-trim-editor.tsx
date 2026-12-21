@@ -1,4 +1,4 @@
-// The trim timeline, as Tibum's (video-trim-editor.tsx): the video, a strip of its frames with two handles for the
+// The trim timeline, as OpenStage's (video-trim-editor.tsx): the video, a strip of its frames with two handles for the
 // part to keep, play and the playhead. Saving is the caller's (video-trimmer.tsx).
 import {
   useEffect,

@@ -1,11 +1,11 @@
 // A .glb as a character, under its viewer: what `omg character check` says it is, and the one next step that makes
-// it a character a game can use (rig, prepare, Tibum's clips, into the scene). Every step is a catalog command.
+// it a character a game can use (rig, prepare, OpenStage's clips, into the scene). Every step is a catalog command.
 import { useCallback, useEffect, useState } from "react";
 import { projectClient } from "../engine.ts";
 import { t } from "../i18n.ts";
 import { Alert, Badge, Button, Spinner, useToast } from "../ui/index.ts";
 
-/** The clips Tibum makes (engine `character/motion.ts`). */
+/** The clips OpenStage makes (engine `character/motion.ts`). */
 const TIBUM_CLIPS = ["idle", "walk", "run", "jump", "wave", "victory"];
 
 interface Card {

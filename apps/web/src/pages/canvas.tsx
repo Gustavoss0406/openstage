@@ -1,4 +1,4 @@
-// The project's canvas: Tibum's boards drawn with React Flow. Everything it
+// The project's canvas: OpenStage's boards drawn with React Flow. Everything it
 // shows comes from `canvas_board` and is read again on `canvas.changed`; every change goes through the same
 // entries agents use (`canvas edit`, `canvas gen`), so the agent and the person see each other's work.
 import "@xyflow/react/dist/base.css";
@@ -46,7 +46,7 @@ function reads(node: CanvasNode): string[] {
   return [...new Set(references.flatMap((reference) => (reference?.type === "node" && typeof reference.nodeId === "string" ? [reference.nodeId] : [])))];
 }
 
-/** Space held over the canvas pans it, as in Tibum and most canvases; not while typing. */
+/** Space held over the canvas pans it, as in OpenStage and most canvases; not while typing. */
 function useSpacePan(target: React.RefObject<HTMLElement | null>): boolean {
   const [held, setHeld] = useState(false);
   useEffect(() => {
@@ -88,7 +88,7 @@ function readsOn(data: CanvasNode["data"], to: (id: string) => string | undefine
   return walk(data) as CanvasNode["data"];
 }
 
-/** The lines a board shows, as Tibum draws them: what each node reads, and the board's own lines. */
+/** The lines a board shows, as OpenStage draws them: what each node reads, and the board's own lines. */
 function lines(board: CanvasBoardData["board"], before: Edge[] = []): Edge[] {
   if (!board) return [];
   const kept = new Map(before.map((edge) => [edge.id, edge]));
@@ -599,7 +599,7 @@ function Board({ client, root, phone, files, knownFiles, onFocus, onSaveStyle, o
     const anchor = from && flow.getNode(from.node);
     let position: { x: number; y: number };
     if (anchor) {
-      // As Tibum's: what reads the node to its right, what it reads to its left, moved down past nodes in the way.
+      // As OpenStage's: what reads the node to its right, what it reads to its left, moved down past nodes in the way.
       const x = from.port === "source" ? anchor.position.x + (anchor.measured?.width ?? WIDTH) + 120 : anchor.position.x - width - 120;
       const taken = flow.getNodes().filter((node) => node.parentId === anchor.parentId);
       let y = anchor.position.y;
@@ -647,7 +647,7 @@ function Board({ client, root, phone, files, knownFiles, onFocus, onSaveStyle, o
       onSelect: () => void add(type, at, from),
     }));
   };
-  // As Tibum's: a double-click on the empty board offers a node there; a click on a node's port, one connected to it.
+  // As OpenStage's: a double-click on the empty board offers a node there; a click on a node's port, one connected to it.
   const [addMenu, setAddMenu] = useState<{ x: number; y: number; at: { x: number; y: number } }>();
   const [portMenu, setPortMenu] = useState<PortMenu>();
 
@@ -655,7 +655,7 @@ function Board({ client, root, phone, files, knownFiles, onFocus, onSaveStyle, o
   // their nodes from where they were dropped. Undo takes the nodes off; the files stay in the project.
   const [importing, setImporting] = useState(false);
   const [dropping, setDropping] = useState(false);
-  // As Tibum's canvas: Select drags nodes and draws a selection box, Pan drags the board; holding Space pans too.
+  // As OpenStage's canvas: Select drags nodes and draws a selection box, Pan drags the board; holding Space pans too.
   const [mode, setMode] = useState<"pointer" | "pan">("pointer");
   const spacePanning = useSpacePan(surface);
   const panning = mode === "pan" || spacePanning;
@@ -697,7 +697,7 @@ function Board({ client, root, phone, files, knownFiles, onFocus, onSaveStyle, o
   };
   const carriesFiles = (event: React.DragEvent) => !phone && event.dataTransfer.types.includes("Files");
 
-  // As Tibum's: the kept part of a video becomes a node of its own to the right of the one it came from.
+  // As OpenStage's: the kept part of a video becomes a node of its own to the right of the one it came from.
   const placeBeside = useCallback(
     async (from: string, paths: string[]) => {
       const node = flow.getNode(from);
@@ -822,7 +822,7 @@ function Board({ client, root, phone, files, knownFiles, onFocus, onSaveStyle, o
     }),
     [hoveredEdge, enterEdge, leaveEdge, markerPrefix],
   );
-  // As Tibum's: right-click on the board offers what Add does and Undo; on a node, what can be done with the selected
+  // As OpenStage's: right-click on the board offers what Add does and Undo; on a node, what can be done with the selected
   // ones (a picture's style saved as a Skill among them); on an edge, Disconnect.
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; at?: { x: number; y: number }; node?: Shown; edge?: Edge }>();
   // The board as its file has it.
@@ -1023,7 +1023,7 @@ function Board({ client, root, phone, files, knownFiles, onFocus, onSaveStyle, o
   };
   const empty = data && !data.board?.nodes.length;
   const board = data?.boards.find((option) => option.id === current);
-  // What the chat tells the agent: the board and, as Tibum's, the nodes selected on it.
+  // What the chat tells the agent: the board and, as OpenStage's, the nodes selected on it.
   const selection = nodes.filter((node) => node.selected).map((node) => node.id).join("\n");
   const named = board ? boardName(board.name) : undefined;
   // Clicking a node says the focus again, even when it was selected already: the chat may have taken it off.
@@ -1199,7 +1199,7 @@ function Board({ client, root, phone, files, knownFiles, onFocus, onSaveStyle, o
               </marker>
             </defs>
           </svg>
-          <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="var(--canvas-grid)" />
+          <Background variant={BackgroundVariant.Dots} gap={24} size={1.6} color="var(--canvas-grid)" />
           <ZoomVariable target={surface} />
           {empty && (
             <div className="canvas-flow-empty" role="note">
@@ -1251,7 +1251,7 @@ function Board({ client, root, phone, files, knownFiles, onFocus, onSaveStyle, o
           </Panel>
           <FirstFit key={data?.board?.id} />
         </ReactFlow>
-        {/* Always there, as Tibum's: it names the board even when there is one. */}
+        {/* Always there, as OpenStage's: it names the board even when there is one. */}
         {data && board && current && (
           <div className="canvas-board-picker">
             <BoardMenu client={client} boards={data.boards} current={current} onPick={setBoardId} onFailed={say} />
@@ -1435,14 +1435,14 @@ function ZoomVariable({ target }: { target: React.RefObject<HTMLDivElement | nul
   return null;
 }
 
-/** Tibum's fits leave a fifth of the view around the nodes (`padding: 0.2` in React Flow 12); 13 counts a number in pixels. */
+/** OpenStage's fits leave a fifth of the view around the nodes (`padding: 0.2` in React Flow 12); 13 counts a number in pixels. */
 const FIT_PADDING = "10%";
 const FIT_SETTLE_MS = 600;
 const FIT_LIMIT_MS = 5000;
 const sameView = (a: Viewport, b: Viewport) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.zoom - b.zoom) < 0.001;
 
 /**
- * As Tibum's InitialCanvasView: fits a board when it is shown. Pictures and text size their nodes as they load,
+ * As OpenStage's InitialCanvasView: fits a board when it is shown. Pictures and text size their nodes as they load,
  * so it fits again each time a node's size changes, until the sizes settle, the person moves the view, or a few
  * seconds pass. Keyed by the board, so another board fits too.
  */

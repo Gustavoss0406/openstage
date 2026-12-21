@@ -1,12 +1,12 @@
-// Settings › MCP connections, as Tibum's: MCP servers every project's agents get (`omg mcp-server`), each an
+// Settings › MCP connections, as OpenStage's: MCP servers every project's agents get (`omg mcp-server`), each an
 // address or a command, on or off. Added by address, by command, or by pasting another app's `mcpServers`. Values of
 // headers and variables are secrets: they're never shown again, and a name alone keeps the saved value. The
 // commands run on this computer, so a paired phone sees the list, but doesn't add, change, or toggle them.
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { engine, isLocal } from "../engine.ts";
 import { t } from "../i18n.ts";
-import { ExternalLink, Pencil, Trash2 } from "../icons.ts";
-import { Alert, Badge, Button, Dialog, Field, IconButton, Input, SegmentedControl, Switch, Textarea, useConfirm, useToast } from "../ui/index.ts";
+import { ExternalLink, Pencil, Plug, Trash2 } from "../icons.ts";
+import { Alert, Badge, Button, Dialog, Empty, Field, IconButton, Input, SegmentedControl, Switch, Textarea, useConfirm, useToast } from "../ui/index.ts";
 import { failure, Group, Row } from "./settings.tsx";
 
 interface McpServer {
@@ -157,10 +157,8 @@ export function McpConnections() {
           </div>
         ) : null}
         {servers && !servers.length ? (
-          <div className="settings-row">
-            <span className="settings-row-text">
-              <span>{t("settings.mcp.empty")}</span>
-            </span>
+          <div className="settings-empty">
+            <Empty icon={<Plug size="md" />} title={t("settings.mcp.empty")} description={t("settings.mcp.emptyHint")} />
           </div>
         ) : null}
         {servers?.map((server) => {

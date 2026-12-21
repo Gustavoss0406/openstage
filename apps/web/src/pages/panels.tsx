@@ -1,4 +1,4 @@
-// The panels a project can show and where they are, as Tibum's panel layout (panel-layout.tsx,
+// The panels a project can show and where they are, as OpenStage's panel layout (panel-layout.tsx,
 // workspace-layout.ts). Built-in and plugin panels are in one registry; the layout
 // puts them in four areas (left, center, right, bottom), each a group of tabs. Tabs drag to another area, or to a
 // side with nothing in it yet; the layout is plain data, kept for each project. On a phone the panels share one area.
@@ -96,7 +96,7 @@ const SIZES: Record<AreaId, number> = { left: 380, center: 0, right: 280, bottom
 const MIN_SIZE = 200;
 const SIDE_MIN = 160;
 const CENTER_MIN = 320;
-/** The gap between areas, --dock-gap in Tibum's panel-layout.css. */
+/** The gap between areas, --dock-gap in OpenStage's panel-layout.css. */
 const GAP = 8;
 
 /** Where a panel opens when it isn't in the layout: the chat on the left, the rest in the middle. */
@@ -679,7 +679,7 @@ export function Dock({
               onPick={(id) => add(id, area)}
             />
           ) : null}
-          {/* There even when empty: it takes the room, so Maximize stays at the end, as Tibum's. */}
+          {/* There even when empty: it takes the room, so Maximize stays at the end, as OpenStage's. */}
           <div className="dock-toolbar">{toolbar ? <div className="dock-view-toolbar">{toolbar}</div> : null}</div>
           {canMax ? (
             <IconButton size="sm" className="dock-maximize" label={t(max ? "panels.restore" : "panels.maximize")} onClick={toggleMax}>

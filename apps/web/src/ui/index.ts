@@ -23,6 +23,8 @@ export {
 } from "./form.js";
 export type { InputProps, SelectOption } from "./form.js";
 export { MediaTile, PIXEL_ART } from "./media.js";
+export { Dither } from "./dither.js";
+export type { DitherGlow } from "./dither.js";
 export {
   CommandMenu,
   ContextMenu,

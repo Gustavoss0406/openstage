@@ -277,8 +277,9 @@
   padding: 0;
   border: 0;
   border-radius: var(--radius-pill);
-  /* Dark enough that the thumb and the track both stand out when off (3:1). */
-  background: var(--color-text-tertiary);
+  /* Off: a quiet track held by a ring, so the boundary still meets 3:1. */
+  background: var(--color-control-off);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
   cursor: pointer;
   transition: background var(--duration-fast);
 }
@@ -296,6 +297,7 @@
 
 .ui-switch.is-on {
   background: var(--color-accent);
+  box-shadow: none;
 }
 
 .ui-switch:disabled {
@@ -321,7 +323,7 @@
 }
 
 .ui-switch.is-on .ui-switch-thumb {
-  background: var(--color-on-accent);
+  background: #fff;
   transform: translateX(
     calc(100cqw - var(--ui-switch-thumb) - 4px - var(--ui-switch-stretch))
   );

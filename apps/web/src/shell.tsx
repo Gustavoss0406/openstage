@@ -1,4 +1,4 @@
-// The frame of every page outside a project, as Tibum's (app-sidebar.tsx, page-frame.tsx, sidebar-page.tsx):
+// The frame of every page outside a project, as OpenStage's (app-sidebar.tsx, page-frame.tsx, sidebar-page.tsx):
 // the sidebar with the brand, the sections, the projects and the account, then one sheet holding the page.
 // Narrow windows (a phone) always get the collapsed column, as there.
 import { framelessWindow, macWindow, shellInvoke, windowsWindow } from "./appearance.ts";
@@ -54,7 +54,7 @@ import { keepChoice, readChoice, subscribeChoice, useChoice } from "./choices.ts
 const NARROW = "(max-width: 720px)";
 const COLLAPSED_KEY = "tibum:sidebar-collapsed";
 const WIDTH_KEY = "tibum:sidebar-width";
-// Quick access, as Tibum's: its heading folds it, its menu picks how many projects it lists.
+// Quick access, as OpenStage's: its heading folds it, its menu picks how many projects it lists.
 const QUICK_FOLDED_KEY = "tibum:quick-access-folded";
 const QUICK_COUNT_KEY = "tibum:quick-access-count";
 const QUICK_COUNTS = [5, 8, 12] as const;
@@ -79,7 +79,7 @@ function subscribeLayout(changed: () => void): () => void {
   };
 }
 
-/** Collapsed by choice, or because the window is narrow; expanded, as wide as it was dragged (as Tibum's). */
+/** Collapsed by choice, or because the window is narrow; expanded, as wide as it was dragged (as OpenStage's). */
 export function useSidebarLayout(): { collapsed: boolean; narrow: boolean; width: number } {
   const narrow = useSyncExternalStore(subscribeLayout, () => matchMedia(NARROW).matches);
   const chosen = useChoice(COLLAPSED_KEY) === "1";
@@ -101,7 +101,7 @@ function setWidth(width: number, keep = true): void {
   for (const listener of dragListeners) listener();
 }
 
-/** The expanded sidebar's right edge, as Tibum's: drag or use the arrow keys to resize, double-click to go back. */
+/** The expanded sidebar's right edge, as OpenStage's: drag or use the arrow keys to resize, double-click to go back. */
 function SidebarResizer({ width }: { width: number }) {
   const stop = () => {
     if (!document.documentElement.classList.contains("is-resizing-sidebar")) return;
@@ -294,7 +294,7 @@ export function PageFrame({ active, bare = false, children }: { active: "home" |
   return (
     <div className={`page-frame${collapsed ? " is-sidebar-collapsed" : ""}`} style={collapsed ? undefined : ({ "--sidebar-width": `${width}px` } as CSSProperties)}>
       <nav className="sidebar" aria-label={t("sidebar.mainNavigation")}>
-        {/* On macOS the top row is the title bar, as Tibum's: the window's controls, then the sidebar toggle at its
+        {/* On macOS the top row is the title bar, as OpenStage's: the window's controls, then the sidebar toggle at its
             right end; collapsed, it spans the window. It drags the window, except at the toggle. */}
         {mac ? (
           <div className="sidebar-titlebar" data-tauri-drag-region="deep">
@@ -310,7 +310,7 @@ export function PageFrame({ active, bare = false, children }: { active: "home" |
           <a href="/" className="sidebar-brand" aria-label={t("sidebar.brandHome")} onClick={(event) => follow(event, "/")}>
             {/* Collapsed, the logo stands alone above the project icons, at their size. */}
             <BrandLogo size={collapsed ? 32 : 22} />
-            <span>Tibum</span>
+            <span>OpenStage</span>
           </a>
           {/* Expanded, search is an icon at the brand row's end; collapsed, it heads the icons. */}
           {collapsed ? null : (
@@ -466,7 +466,7 @@ export function PageHeader({ title, lead, actions }: { title: string; lead?: Rea
   );
 }
 
-/** The default icon library (`PROJECT_SYMBOLS`), by the names tibum.json saves, as Tibum's. */
+/** The default icon library (`PROJECT_SYMBOLS`), by the names tibum.json saves, as OpenStage's. */
 export const SYMBOL_ICONS: Record<ProjectSymbol, IconComponent> = {
   planet: Planet,
   leaf: Leaf,
@@ -494,7 +494,7 @@ export const SYMBOL_ICONS: Record<ProjectSymbol, IconComponent> = {
   fire: Fire,
 };
 
-/** A library icon on its background, as Tibum's default template. */
+/** A library icon on its background, as OpenStage's default template. */
 export function SymbolTile({ symbol, iconSize }: { symbol: { icon: ProjectSymbol; tone: number }; iconSize: number }) {
   const Symbol = SYMBOL_ICONS[symbol.icon];
   return (
@@ -506,7 +506,7 @@ export function SymbolTile({ symbol, iconSize }: { symbol: { icon: ProjectSymbol
 
 /**
  * The project's cover, or, without one, its library icon (`omg project icon --symbol`, else one picked from its name)
- * as Tibum's placeholder. `mark` is for the sidebar: the project's own icon comes first there, as Tibum's logo,
+ * as OpenStage's placeholder. `mark` is for the sidebar: the project's own icon comes first there, as OpenStage's logo,
  * then a library icon it chose.
  */
 export function ProjectCover({ project, className, iconSize, mark = false }: { project: Project; className: string; iconSize: number; mark?: boolean }) {
@@ -534,7 +534,7 @@ export function ProjectCover({ project, className, iconSize, mark = false }: { p
 }
 
 /**
- * The window's controls on Windows, as Tibum's: over the page's top right corner, taking no space, so each page's
+ * The window's controls on Windows, as OpenStage's: over the page's top right corner, taking no space, so each page's
  * top row reaches the window's edge (the shell's window has no title bar there). Closing the main window hides it.
  */
 export function WindowControls() {

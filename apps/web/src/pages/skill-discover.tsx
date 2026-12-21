@@ -1,4 +1,4 @@
-// Discover on the Skills page: Tibum's (skill-discover.tsx) over `omg skill market`, and Add (skill-add-dialog.tsx)
+// Discover on the Skills page: OpenStage's (skill-discover.tsx) over `omg skill market`, and Add (skill-add-dialog.tsx)
 // over `omg skill add`. The market's Skills and collections are one grid of cover cards, by category; a card opens over
 // the grid with Install, for every project or one of them. A collection installs all its Skills; a Skill brings the
 // ones it links to. One of the same name there already is replaced only after asking.
@@ -72,6 +72,7 @@ export function SkillDiscover({ market, failed, query, projects, onRetry, onInst
     return (
       <Empty
         fill
+        icon={<SkillMark size="md" />}
         title={t("skillDiscover.unavailable")}
         description={t("skillDiscover.unavailableHint")}
         details={failed}

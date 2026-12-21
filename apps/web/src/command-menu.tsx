@@ -1,4 +1,4 @@
-// The command menu, as Tibum's (command-menu.tsx): ⌘K (Ctrl+K elsewhere) or the sidebar's Search lists the
+// The command menu, as OpenStage's (command-menu.tsx): ⌘K (Ctrl+K elsewhere) or the sidebar's Search lists the
 // open project's panels, pages, projects, settings sections (including installed plugin pages) and a few actions;
 // ⌘, opens Settings; ⌘N opens the new project dialog; ⌘[ / ⌘] navigate history Back / Forward.
 import { useEffect, useRef, useState } from "react";

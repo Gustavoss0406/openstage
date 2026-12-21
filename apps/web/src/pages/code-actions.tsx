@@ -1,6 +1,6 @@
-// The project's file actions, as Tibum's code panel's: new file and folder, rename, copy the path, delete, and on
+// The project's file actions, as OpenStage's code panel's: new file and folder, rename, copy the path, delete, and on
 // the computer running the engine opening in the default app, the folder or an editor; the assets panel takes some.
-// Deleting can be undone: the engine keeps 7 days of recently deleted (Tibum deleted for good).
+// Deleting can be undone: the engine keeps 7 days of recently deleted (OpenStage deleted for good).
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { copyText } from "../clipboard.ts";
 import { isComposing } from "../keys.ts";
@@ -155,7 +155,7 @@ export function useFileActions(root: string, { selected, onSelect, onChanged, on
   return { menu, fileItems, deleteItem, openItems, dialogs, local };
 }
 
-/** A name for a new file or folder, or a new name: as Tibum's, the name alone and why it couldn't be used. */
+/** A name for a new file or folder, or a new name: as OpenStage's, the name alone and why it couldn't be used. */
 function NameDialog({ title, initial, onClose, onSave }: { title: string; initial: string; onClose: () => void; onSave: (name: string) => Promise<void> }) {
   const [name, setName] = useState(initial);
   const [busy, setBusy] = useState(false);

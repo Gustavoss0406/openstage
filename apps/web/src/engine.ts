@@ -404,7 +404,7 @@ export function useNow(on: boolean): number {
   return now;
 }
 
-/** "4m ago", "Just now", or the date after a week: as Tibum's project cards say it (project-card.tsx projectTime). */
+/** "4m ago", "Just now", or the date after a week: as OpenStage's project cards say it (project-card.tsx projectTime). */
 export function ago(value: string, now = new Date()): string {
   const at = new Date(value);
   const elapsed = now.getTime() - at.getTime();

@@ -17,6 +17,7 @@ import {
   TriangleAlert,
 } from "../icons.js";
 import { IconButton } from "./button.js";
+import { Dither, type DitherGlow } from "./dither.js";
 import { t } from "../i18n.js";
 import "./display.css";
 
@@ -225,6 +226,9 @@ export function Skeleton({
   );
 }
 
+/** A large empty state sits on the references' dither: one eased ring around the message, quiet where its words are. */
+const EMPTY_GLOWS: DitherGlow[] = [{ x: 0.5, y: 0.48, reach: 0.9, strength: 0.75 }];
+
 /**
  * What a panel or page shows when it has nothing, is loading, or failed: a
  * tile, a title, a line, and its actions in a row. `art` is a tile of its
@@ -254,6 +258,7 @@ export function Empty({
 }) {
   return (
     <div className={`ui-empty${fill ? " is-fill" : ""}${tone ? ` is-${tone}` : ""}`} role={tone === "error" ? "alert" : undefined}>
+      {fill ? <Dither className="ui-empty-dither" glows={EMPTY_GLOWS} /> : null}
       {art ?? (icon || tone === "error" ? <span className="ui-empty-icon" aria-hidden="true">{icon ?? <TriangleAlert size="md" />}</span> : null)}
       <strong className="ui-empty-title">{title}</strong>
       {description ? <div className="ui-empty-description">{description}</div> : null}

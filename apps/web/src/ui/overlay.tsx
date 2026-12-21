@@ -762,15 +762,34 @@ export function CommandMenu({
                 onClick={() => run(command)}
               >
                 <span className="ui-command-icon" aria-hidden="true">{command.icon}</span>
-                <span className="ui-command-label">{command.label}</span>
-                {command.shortcut ? <kbd>{command.shortcut}</kbd> : null}
+                <span className="ui-command-label">{highlight(command.label, query)}</span>
+                {command.shortcut ? <Kbd>{command.shortcut}</Kbd> : null}
               </div>
             </Fragment>
           )) : <p className="ui-command-empty">{t("commandMenu.empty", { query: query.trim() })}</p>}
         </div>
+        <div className="ui-command-footer" aria-hidden="true">
+          <span><Kbd>↑↓</Kbd>{t("commandMenu.navigate")}</span>
+          <span><Kbd>↵</Kbd>{t("commandMenu.open")}</span>
+          <span><Kbd>Esc</Kbd>{t("commandMenu.close")}</span>
+        </div>
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** The part of a command's name that matches what was typed, marked. */
+function highlight(label: string, query: string): ReactNode {
+  const needle = query.trim().toLowerCase();
+  const at = needle ? label.toLowerCase().indexOf(needle) : -1;
+  if (at < 0) return label;
+  return (
+    <>
+      {label.slice(0, at)}
+      <mark className="ui-command-match">{label.slice(at, at + needle.length)}</mark>
+      {label.slice(at + needle.length)}
+    </>
   );
 }
 

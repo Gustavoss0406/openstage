@@ -10,7 +10,7 @@ import { keepPermissionChoice, readPermissionChoice } from "../preferences.ts";
 import { isHistoricalEvent, onEvents, onNewEvents } from "../engine.ts";
 import { type FileDiff } from "../diff-view.tsx";
 import { t, type Words, wordsIn } from "../i18n.ts";
-import { ArrowDown, DangerCircle, ExternalLink, MessageSquarePlus } from "../icons.ts";
+import { ArrowDown, DangerCircle, ExternalLink, MessageCircle, MessageSquarePlus } from "../icons.ts";
 import { CopyCommand } from "./parts.tsx";
 import { openSignIn } from "./account.tsx";
 import { Alert, Button, Empty, IconButton, Loading } from "../ui/index.ts";
@@ -19,6 +19,7 @@ import type { CanvasFocus } from "./canvas.tsx";
 import { ChatHistory } from "./chat-history.tsx";
 import { lastModel, pickerModels, useAgentModels, validSpeed, type PickerModel } from "./model-picker.tsx";
 import { Event, Thread, Question, Questions } from "./chat-thread.tsx";
+import { SketchfabNudge } from "./sketchfab-key.tsx";
 import { useTextPick } from "./text-pick.tsx";
 import { type Picks, type Asks, Composer } from "./chat-composer.tsx";
 
@@ -38,13 +39,13 @@ interface Agent {
   needs?: "signIn" | "key";
   /** Left out of the pickers (Settings › Agent, chat.hidden); a chat already on it keeps it. */
   hidden?: boolean;
-  /** It signs in to the person's account from Tibum (`chat_connect`), with its own sign-in page. */
+  /** It signs in to the person's account from OpenStage (`chat_connect`), with its own sign-in page. */
   connects?: boolean;
 }
 
 export type ChatState = ReturnType<typeof useChat>;
 
-/** `chat_instructions`' data: Tibum's instructions for the agent, the person's own, and what else it gets. */
+/** `chat_instructions`' data: OpenStage's instructions for the agent, the person's own, and what else it gets. */
 export interface ChatInstructions {
   agent: string;
   instructions?: string;
@@ -124,7 +125,7 @@ export function useChat(client: EngineClient, root: string, { fresh = false, ini
   const [later, setLater] = useState<ChatLater[]>([]);
   const [failed, setFailed] = useState<string>();
   const [stopping, setStopping] = useState(false);
-  /** Plan mode, as Tibum's composer: on until turned off, for an agent that has one. */
+  /** Plan mode, as OpenStage's composer: on until turned off, for an agent that has one. */
   const [planning, setPlanning] = useState(false);
   const [defaultPermission, setDefaultPermission] = useState<ChatPermissionMode>("accept-edits");
   const rememberedPermission = useChoiceValue(readPermissionChoice);
@@ -661,7 +662,7 @@ export function useChat(client: EngineClient, root: string, { fresh = false, ini
     restore: (id: string) => client.run("chat_archive", { chat: id, restore: true }).then(() => undefined),
     /** For good: asked first in the menu. */
     remove: (id: string) => client.run("chat_delete", { chat: id }, { yes: true }).then(() => undefined),
-    /** What Tibum tells the chat's agent (`omg chat instructions`). */
+    /** What OpenStage tells the chat's agent (`omg chat instructions`). */
     instructions: (id: string) => client.run("chat_instructions", { chat: id }).then((result) => result.data as ChatInstructions),
     /** A new chat with the conversation through the turn `item` is in; it is shown. */
     branch: (item: string) =>
@@ -682,11 +683,11 @@ export function chatTitle(state: ChatState): string {
   return state.chat?.title || t("chat.newConversation");
 }
 
-/** The chat panel's toolbar, as Tibum's: the history and a new conversation. */
+/** The chat panel's toolbar, as OpenStage's: the history and a new conversation. */
 export function ChatActions({ state }: { state: ChatState }) {
   return (
     <div className="chat-header-actions">
-      {/* As Tibum's: history is always there, empty while there is none. */}
+      {/* As OpenStage's: history is always there, empty while there is none. */}
       {state.chats && <ChatHistory state={state} />}
       <IconButton size="sm" label={t("chat.newConversation")} onClick={state.startNew} disabled={!state.current}>
         <MessageSquarePlus size="md" />
@@ -695,7 +696,7 @@ export function ChatActions({ state }: { state: ChatState }) {
   );
 }
 
-/** The chat panel, as Tibum's agent pane: the timeline, then a question waiting for an answer, then the composer. */
+/** The chat panel, as OpenStage's agent pane: the timeline, then a question waiting for an answer, then the composer. */
 export function ChatPane({ state, input, onOpenFile }: { state: ChatState; input: ReactNode; onOpenFile?: (file: string) => void }) {
   const { chats, agents, items, failed } = state;
   const body = useRef<HTMLDivElement>(null);
@@ -782,10 +783,17 @@ export function ChatPane({ state, input, onOpenFile }: { state: ChatState; input
         <div ref={timeline} className="timeline" aria-live="polite" onMouseUp={pick.onMouseUp}>
           {pick.button}
           {items.length ? (
-            <Thread state={state} onOpenFile={onOpenFile} />
+            <>
+              <Thread state={state} onOpenFile={onOpenFile} />
+              <SketchfabNudge items={items} busy={state.status === "working" || state.status === "waiting"} />
+            </>
           ) : state.loadingChat ? (
             <div className="chat-empty-loading">
               <Loading />
+            </div>
+          ) : !failed ? (
+            <div className="chat-empty">
+              <Empty icon={<MessageCircle size="md" />} title={t("chat.emptyTitle")} description={t("chat.emptyHint")} />
             </div>
           ) : null}
           {failed && <Event icon={DangerCircle} error wrap text={failed} />}
@@ -821,7 +829,7 @@ export function ChatInput({ state, autoFocus, focus, picks, asks }: { state: Cha
   const open = isWaiting ? items.filter((item): item is ChatItem & { kind: "confirm" } => item.kind === "confirm" && !item.answer) : [];
   const waiting = open[0];
   const asking = isWaiting ? items.find((item): item is ChatItem & { kind: "questions" } => item.kind === "questions" && !item.answers && !item.skipped) : undefined;
-  // Tibum's models run without the agent's own sign-in.
+  // OpenStage's models run without the agent's own sign-in.
   const agent = state.agents.find((candidate) => candidate.name === state.agent);
   const needs = agent?.needs === "key" || (agent?.needs === "signIn" && !state.model?.startsWith("tibum/")) ? agent.needs : undefined;
   return (
@@ -875,7 +883,7 @@ function AgentSetup({ agent, needs, onCheck }: { agent: Agent; needs: "signIn" |
   );
 }
 
-/** Tibum's approval card, above the composer while it waits. */
+/** OpenStage's approval card, above the composer while it waits. */
 /** Neither Claude Code nor Codex is on this computer: how to get one, from their own install commands. */
 function NoAgent({ agents, onCheck }: { agents: Agent[]; onCheck: () => void }) {
   return (

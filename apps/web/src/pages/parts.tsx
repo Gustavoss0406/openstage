@@ -5,7 +5,7 @@ import { useGenerating } from "../engine.ts";
 import { useCopied } from "../clipboard.ts";
 import { t } from "../i18n.ts";
 import { Check, Copy } from "../icons.ts";
-import { Empty, IconButton, Spinner } from "../ui/index.ts";
+import { Dither, type DitherGlow, IconButton, Spinner } from "../ui/index.ts";
 
 /** "2 generating", while paid jobs run anywhere. */
 export function Generating({ paid }: { paid: Set<string> }) {
@@ -32,10 +32,29 @@ export function WithCommand({ text, command }: { text: string; command: string }
 }
 
 /** A page of its own before the app: signing in, pairing. The mark, what is going on, and what to do. */
+const GATE_GLOWS: DitherGlow[] = [
+  { x: 1, y: 0, reach: 0.75 },
+  { x: 0, y: 1, reach: 0.55, strength: 0.75 },
+];
+
+/** Signing in and pairing: one framed window on the dither, as the onboarding. */
 export function Gate({ title, description, action }: { title: string; description?: ReactNode; action?: ReactNode }) {
   return (
     <main className="gate-page">
-      <Empty fill art={<BrandLogo size={40} />} title={title} description={description} action={action} />
+      <Dither className="onboarding-dither" glows={GATE_GLOWS} />
+      <section className="onboarding-window gate-window" aria-labelledby="gate-title">
+        <header className="onboarding-bar">
+          <span className="onboarding-bar-brand">
+            <BrandLogo size={20} />
+            <span>OpenStage</span>
+          </span>
+        </header>
+        <div className="gate-body">
+          <h1 id="gate-title">{title}</h1>
+          {description ? <div className="gate-description">{description}</div> : null}
+          {action ? <div className="gate-action">{action}</div> : null}
+        </div>
+      </section>
     </main>
   );
 }

@@ -1,4 +1,4 @@
-// The media picker, as Tibum's (media-picker.tsx): one dialog for a project's pictures, sounds, videos and models,
+// The media picker, as OpenStage's (media-picker.tsx): one dialog for a project's pictures, sounds, videos and models,
 // narrowed by kind and a search, with the other projects a choice away (what is picked there is copied in) and Upload
 // for a file from this computer. The publish cover, the project icon, the canvas's "From assets" and the chat's
 // pictures all pick through it.

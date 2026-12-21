@@ -1,6 +1,5 @@
-// The new project dialog, as Tibum's (new-game.tsx): every way to start a game opens it — Home's kind and plugin
-// template cards and its +, the Projects page, the project rail's +, the command menu and ⌘N. The kind's picture heads
-// it; under the kinds, the first message with its model, @ mentions, image drop/paste, and AI-backed random ideas.
+// The new project dialog, as OpenStage's (new-game.tsx): every way to start a game opens it — Home's kind cards and its +, the Projects page, the project rail's +, the command menu and ⌘N. The kind's layout heads
+// it (a miniature of what the kind makes, StartLayout); under the kinds, the first message with its model, @ mentions, image drop/paste, and AI-backed random ideas.
 // Sending makes the project (`omg new --auto-name`, which keeps a stable numbered folder and seeds tibum.json with
 // "Untitled Project" for the agent to replace in place), starts a chat there with the message, and opens it. Start
 // blank makes the project without a message; Choose project starts from a game's ZIP or folder. What was typed stays
@@ -10,12 +9,10 @@ import { EngineCallError } from "@omg/client";
 import type { ChatSummary } from "@omg/protocol";
 import { navigate } from "../app.tsx";
 import { handlePasteFiles } from "../clipboard.ts";
-import { engine, onNewEvents, projectClient, type Project } from "../engine.ts";
-import { language, t, type Words, wordsIn } from "../i18n.ts";
-import { ArrowUp, FilePlus, FolderOpen, GalleryWide, Gamepad2, Globe2, Lightbulb, Plus, Spinner, X } from "../icons.ts";
+import { engine, projectClient, type Project } from "../engine.ts";
+import { language, t } from "../i18n.ts";
+import { ArrowUp, Box, Code, FilePlus, Film, FolderOpen, GalleryWide, Gamepad2, Globe2, Headphones, Image, Lightbulb, Play, Plus, Spinner, UsersGroupRounded, WandSparkles, X } from "../icons.ts";
 import { isComposing } from "../keys.ts";
-import { keep, kept } from "../kept.ts";
-import { PluginTile } from "../plugin-tile.tsx";
 import { readPermissionChoice, sendsMessage } from "../preferences.ts";
 import { pathName } from "../paths.ts";
 import { projectPath, refreshProjects, useProjectsState } from "../shell.tsx";
@@ -24,137 +21,88 @@ import { fetchMentions, type Mention } from "./chat.tsx";
 import { ComposerMenu, PromptMentionMirror, mentionMenuRows } from "./chat-composer.tsx";
 import { lastModel, ModelPicker, pickerModels, useAgentModels, validSpeed, type PickerModel } from "./model-picker.tsx";
 import { NewProject, readProjectsFolder, suggestFolder, useProjectsFolder } from "./projects.tsx";
-import webGame from "../project-types/web-game.webp";
-import general from "../project-types/general.webp";
-import assetCanvas from "../project-types/asset-canvas.webp";
-import pluginArt from "../project-types/plugin.webp";
 import { keepChoice } from "../choices.ts";
 
 /** What a project starts as. The kind does its work when the project is made (`omg new --kind`): the project doesn't remember it. */
 export type Kind = "web" | "general" | "assets" | "plugin";
-/** A template contributed by an installed plugin (`omg templates`). */
-export interface PluginTemplate {
-  name: string;
-  plugin: string;
-  title: Words;
-  description: Words;
-  icon?: string;
-}
-/** Built-in kind or an installed plugin's template name (`<plugin>/<template>`). */
-export type StartChoice = { kind: Kind } | { template: string };
-
-/** Tibum's names for them, which their words are kept under. */
+/** OpenStage's names for them, which their words are kept under. */
 const WORDS: Record<Kind, string> = { web: "web-game", general: "general", assets: "asset-canvas", plugin: "plugin" };
 /** The kinds a game starts as; plugins are made from Plugins › Mine. */
-export const KINDS: { kind: Kind; picture: string; icon: typeof Globe2 }[] = [
-  { kind: "web", picture: webGame, icon: Globe2 },
-  { kind: "general", picture: general, icon: Gamepad2 },
-  { kind: "assets", picture: assetCanvas, icon: GalleryWide },
+export const KINDS: { kind: Kind; icon: typeof Globe2 }[] = [
+  { kind: "web", icon: Globe2 },
+  { kind: "general", icon: Gamepad2 },
+  { kind: "assets", icon: GalleryWide },
 ];
-export const PLUGIN_ART = pluginArt;
+
+/** The miniature's tiles per kind, after the references' layout previews: the main one first (it takes the big cell). */
+const LAYOUT_TILES: Record<Kind, (typeof Globe2)[]> = {
+  web: [Globe2, Code, Play],
+  general: [Gamepad2, Box, Image],
+  assets: [Image, Box, Film, Headphones],
+  plugin: [Code, Play],
+};
+
+/**
+ * What a kind makes, drawn as a layout miniature: grey tiles with a glyph each (Home's cards).
+ */
+export function StartLayout({ kind }: { kind: Kind }) {
+  const tiles = LAYOUT_TILES[kind];
+  return (
+    <span className={`start-layout start-layout-${kind}`} aria-hidden="true">
+      {tiles.map((Glyph, index) => (
+        <span key={index} className="start-layout-tile">
+          <Glyph size="md" />
+        </span>
+      ))}
+    </span>
+  );
+}
 export const kindName = (kind: Kind) => t(`projectType.${WORDS[kind]}`);
 export const kindHint = (kind: Kind) => t(`projectTypeDescription.${WORDS[kind]}`);
 /** What the chat's box asks for in a project just made of this kind. */
 const kindPlaceholder = (kind: Kind) => t(`newGame.placeholder.${WORDS[kind]}`);
 export const isKind = (value: string | null): value is Kind => value === "web" || value === "general" || value === "assets" || value === "plugin";
 
-let loadingTemplates: Promise<PluginTemplate[]> | undefined;
-let templatesSeq = 0;
-let reloadTemplates = false;
-let watchingTemplates = false;
-const templateListeners = new Set<(list: PluginTemplate[]) => void>();
-
-function loadPluginTemplates(force = false): Promise<PluginTemplate[]> {
-  if (loadingTemplates && !force) return loadingTemplates;
-  if (loadingTemplates && force) {
-    reloadTemplates = true;
-    return loadingTemplates;
-  }
-  const seq = ++templatesSeq;
-  const run = engine
-    .run("project_templates", {})
-    .then((result) => {
-      const list = ((result.data as { templates: (PluginTemplate & { plugin?: string })[] }).templates ?? []).filter((each): each is PluginTemplate => Boolean(each.plugin));
-      if (seq === templatesSeq) {
-        keep("plugin-templates", list);
-        for (const listener of templateListeners) listener(list);
-      }
-      return list;
-    })
-    .finally(() => {
-      if (loadingTemplates === run) loadingTemplates = undefined;
-      if (reloadTemplates) {
-        reloadTemplates = false;
-        void loadPluginTemplates(true).catch(() => {});
-      }
-    });
-  loadingTemplates = run;
-  return run;
-}
-
-/** Installed plugins' templates (`omg templates`), cached across page switches and refreshed when plugins change. */
-export function usePluginTemplates(): PluginTemplate[] {
-  const [templates, setTemplates] = useState<PluginTemplate[]>(() => kept<PluginTemplate[]>("plugin-templates") ?? []);
-  useEffect(() => {
-    templateListeners.add(setTemplates);
-    void loadPluginTemplates().catch(() => {});
-    if (!watchingTemplates) {
-      watchingTemplates = true;
-      onNewEvents((event) => {
-        if (event.type === "catalog.changed" || event.type === "plugin.changed") void loadPluginTemplates(true).catch(() => {});
-      });
-    }
-    return () => {
-      templateListeners.delete(setTemplates);
-    };
-  }, []);
-  return templates;
-}
-
 const OPEN_EVENT = "tibum:new-game";
 const KIND_KEY = "tibum:new-game-kind";
+/** Whether the first message goes through the prompt optimizer (`chat_send --optimize`): on unless turned off. */
+export const OPTIMIZE_KEY = "tibum:new-game-optimize";
 
 export interface NewGameRequest {
   kind?: Kind;
-  template?: string;
   /** The card opened from, so the dialog grows out of it. */
   from?: Element | null;
   start?: "import";
+  /** What to put in the message, such as an idea typed on Home. */
+  text?: string;
 }
 
 interface OpenDetail {
   kind?: Kind;
-  template?: string;
   from?: DOMRect;
   start?: "import";
 }
 
-/** Opens the dialog on `kind` or `template`, else the one used last; `start: "import"` goes straight to choosing a game. */
+/** Opens the dialog on `kind`, else the one used last; `start: "import"` goes straight to choosing a game. */
 export function openNewGame(request: NewGameRequest = {}): void {
   const from = request.from?.getBoundingClientRect();
-  dispatchEvent(new CustomEvent<OpenDetail>(OPEN_EVENT, { detail: { kind: request.kind, template: request.template, from, start: request.start } }));
+  if (request.text !== undefined) draft = request.text;
+  dispatchEvent(new CustomEvent<OpenDetail>(OPEN_EVENT, { detail: { kind: request.kind, from, start: request.start } }));
 }
 
-function rememberedChoice(templates: PluginTemplate[]): StartChoice {
+function rememberedKind(): Kind {
   try {
-    const saved = localStorage.getItem(KIND_KEY);
-    if (saved?.startsWith("template:")) {
-      const name = saved.slice("template:".length);
-      if (templates.some((each) => each.name === name)) return { template: name };
-    }
-    const kind = KINDS.find((each) => each.kind === saved)?.kind;
-    return { kind: kind ?? "web" };
+    return KINDS.find((each) => each.kind === localStorage.getItem(KIND_KEY))?.kind ?? "web";
   } catch {
-    return { kind: "web" };
+    return "web";
   }
 }
 
-/** Ideas the bulb fills in when no model is available or AI generation fails, by kind or plugin family. */
-const IDEAS: Record<Kind | "godot", string[]> = {
+/** Ideas the bulb fills in when no model is available or AI generation fails, by kind. */
+const IDEAS: Record<Kind, string[]> = {
   web: ["home.ideas.web.dungeon", "home.ideas.web.merge", "home.ideas.web.racing"],
   general: ["home.ideas.general.platformer", "home.ideas.general.puzzle", "home.ideas.general.towerDefense", "home.ideas.general.cards"],
   assets: ["home.ideas.assets.knight", "home.ideas.assets.forest", "home.ideas.assets.effects"],
-  godot: ["home.ideas.godot.thirdPerson", "home.ideas.godot.shooter", "home.ideas.godot.physics"],
   plugin: [],
 };
 
@@ -173,7 +121,7 @@ interface AgentRow {
 }
 
 /** Every ready agent's models, as a new chat's picker lists them; asked once the picker opens. */
-function useNewChatModel() {
+export function useNewChatModel() {
   const [agents, setAgents] = useState<AgentRow[]>();
   const { models, load: loadLists } = useAgentModels(engine);
   const [chosen, setPicked] = useState<{ agent: string; model: string; effort?: string; speed?: string }>();
@@ -243,21 +191,16 @@ function useNewChatModel() {
   };
 }
 
-/** Makes a project of `choice` (built-in kind or plugin template): plugin projects live in `<home>/plugin-projects`, games beside the others. */
-async function makeProject(choice: StartChoice, projects: Project[]): Promise<{ root: string; path: string }> {
-  const input =
-    "template" in choice
-      ? { folder: suggestFolder(projects, await readProjectsFolder()), template: choice.template, autoName: true }
-      : choice.kind === "plugin"
-        ? { kind: choice.kind, autoName: true }
-        : { folder: suggestFolder(projects, await readProjectsFolder()), kind: choice.kind, autoName: true };
+/** Makes a project: plugin projects live in `<home>/plugin-projects`, games beside the others. */
+async function makeProject(start: { kind: Kind } | { template: string }, projects: Project[]): Promise<{ root: string; path: string }> {
+  const input = "kind" in start && start.kind === "plugin" ? { ...start, autoName: true } : { folder: suggestFolder(projects, await readProjectsFolder()), ...start, autoName: true };
   const made = (await engine.run("project_new", input)).data as { root: string };
   await refreshProjects();
   const base = projectPath({ name: pathName(made.root) });
-  return { root: made.root, path: "template" in choice ? base : `${base}?kind=${choice.kind}` };
+  return { root: made.root, path: "kind" in start ? `${base}?kind=${start.kind}` : base };
 }
 
-/** Makes a new game project from a named template (e.g. a plugin's template) and opens it. */
+/** Makes a project from a plugin's own template, asked for on the plugin's page, and opens it. */
 export async function startFromTemplate(template: string, projects: Project[]): Promise<void> {
   const made = await makeProject({ template }, projects);
   navigate(made.path);
@@ -273,14 +216,13 @@ export async function startProject(kind: Kind, projects: Project[], query?: Reco
 }
 
 export function NewGameHost() {
-  const [open, setOpen] = useState<{ choice?: StartChoice; from?: DOMRect }>();
+  const [open, setOpen] = useState<{ kind?: Kind; from?: DOMRect }>();
   const [importing, setImporting] = useState(false);
   useEffect(() => {
     const show = (event: Event) => {
       const detail = (event as CustomEvent<OpenDetail>).detail;
       if (detail.start === "import") return setImporting(true);
-      const choice: StartChoice | undefined = detail.template ? { template: detail.template } : detail.kind ? { kind: detail.kind } : undefined;
-      setOpen({ choice, from: detail.from });
+      setOpen({ kind: detail.kind, from: detail.from });
     };
     // Leaving for another page (Settings from the model picker, say) closes it; what was typed stays.
     const close = () => setOpen(undefined);
@@ -296,13 +238,13 @@ export function NewGameHost() {
     <NewGameHostActive
       open={open}
       importing={importing}
-      onChoice={(next) => {
+      onKind={(kind) => {
         try {
-          keepChoice(KIND_KEY, "template" in next ? `template:${next.template}` : next.kind);
+          keepChoice(KIND_KEY, kind);
         } catch {
           // The choice still applies to this dialog.
         }
-        setOpen((current) => current && { ...current, choice: next });
+        setOpen((current) => current && { ...current, kind });
       }}
       onCloseOpen={() => setOpen(undefined)}
       onImport={() => {
@@ -317,32 +259,30 @@ export function NewGameHost() {
 function NewGameHostActive({
   open,
   importing,
-  onChoice,
+  onKind,
   onCloseOpen,
   onImport,
   onCloseImport,
 }: {
-  open?: { choice?: StartChoice; from?: DOMRect };
+  open?: { kind?: Kind; from?: DOMRect };
   importing: boolean;
-  onChoice: (next: StartChoice) => void;
+  onKind: (kind: Kind) => void;
   onCloseOpen: () => void;
   onImport: () => void;
   onCloseImport: () => void;
 }) {
   const { projects, error: projectsError, retry: retryProjects } = useProjectsState();
   const projectsFolder = useProjectsFolder();
-  const pluginTemplates = usePluginTemplates();
   return (
     <>
       {open ? (
         <NewGameDialog
-          choice={open.choice ?? rememberedChoice(pluginTemplates)}
+          kind={open.kind ?? rememberedKind()}
           from={open.from}
-          pluginTemplates={pluginTemplates}
           projects={projects}
           projectsError={projectsError}
           onRetryProjects={retryProjects}
-          onChoice={onChoice}
+          onKind={onKind}
           onClose={onCloseOpen}
           onImport={onImport}
         />
@@ -386,32 +326,37 @@ function useGrowFrom(from?: DOMRect): void {
   }, []);
 }
 
-function choiceKey(choice: StartChoice): string {
-  return "template" in choice ? `template:${choice.template}` : `kind:${choice.kind}`;
-}
-
 function NewGameDialog({
-  choice: startChoice,
+  kind,
   from,
-  pluginTemplates,
   projects,
   projectsError,
   onRetryProjects,
-  onChoice,
+  onKind,
   onClose,
   onImport,
 }: {
-  choice: StartChoice;
+  kind: Kind;
   from?: DOMRect;
-  pluginTemplates: PluginTemplate[];
   projects: Project[] | undefined;
   projectsError?: string;
   onRetryProjects: () => void;
-  onChoice: (choice: StartChoice) => void;
+  onKind: (kind: Kind) => void;
   onClose: () => void;
   onImport: () => void;
 }) {
   useGrowFrom(from);
+  const [optimize, setOptimize] = useState(() => {
+    try {
+      return localStorage.getItem(OPTIMIZE_KEY) !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const toggleOptimize = () => {
+    setOptimize(!optimize);
+    keepChoice(OPTIMIZE_KEY, optimize ? "off" : "on");
+  };
   const [text, setText] = useState(draft);
   const [caret, setCaret] = useState(draft.length);
   const [pictures, setPictures] = useState<{ id: string; url: string; bytes: number }[]>([]);
@@ -426,14 +371,9 @@ function NewGameDialog({
   const picker = useRef<HTMLInputElement>(null);
   const model = useNewChatModel();
 
-  const template = "template" in startChoice ? pluginTemplates.find((each) => each.name === startChoice.template) : undefined;
-  const effective: StartChoice = "template" in startChoice && !template ? { kind: "web" } : startChoice;
-  const title = "template" in effective ? wordsIn(template!.title) : kindName(effective.kind);
-  const description = "template" in effective ? wordsIn(template!.description) : kindHint(effective.kind);
-  const placeholder = "template" in effective
-    ? effective.template.startsWith("godot/") ? t("newGame.placeholder.godot-game") : t("home.placeholder")
-    : kindPlaceholder(effective.kind);
-  const picture = "template" in effective ? PLUGIN_ART : KINDS.find((each) => each.kind === effective.kind)?.picture;
+  const title = kindName(kind);
+  const description = kindHint(kind);
+  const placeholder = kindPlaceholder(kind);
 
   // `@` mentions for installed plugins with commands and enabled Skills, loaded when first typed.
   const [mentions, setMentions] = useState<Mention[] | "loading" | "failed">();
@@ -471,13 +411,12 @@ function NewGameDialog({
   useEffect(() => {
     draft = text;
   }, [text]);
-  const key = choiceKey(effective);
   useEffect(() => {
     ideaRequest.current += 1;
     setIdeaLoading(false);
     const frame = requestAnimationFrame(() => field.current?.focus());
     return () => cancelAnimationFrame(frame);
-  }, [key]);
+  }, [kind]);
 
   const fail = (cause: unknown) => {
     setError(cause instanceof Error ? cause.message : String(cause));
@@ -492,12 +431,12 @@ function NewGameDialog({
     setError(undefined);
     let made: { root: string; path: string } | undefined;
     try {
-      made = await makeProject(effective, projects);
+      made = await makeProject({ kind }, projects);
       const client = projectClient(made.root);
       const mode = readPermissionChoice();
       const chat = (await client.run("chat_start", { ...(model.agent ? { agent: model.agent } : {}), ...(model.model ? { model: model.model } : {}), ...(mode ? { mode } : {}) })).data as ChatSummary;
       // Its reply comes through the event stream once the project is open; the first message names the folder.
-      const response = await client.call("chat_send", { text: message, chat: chat.id, ...(pictures.length ? { images: pictures.map((each) => each.url) } : {}), ...(model.effort ? { effort: model.effort } : {}), ...(model.speed ? { speed: model.speed } : {}) }, { wait: 0 });
+      const response = await client.call("chat_send", { text: message, chat: chat.id, ...(pictures.length ? { images: pictures.map((each) => each.url) } : {}), ...(model.effort ? { effort: model.effort } : {}), ...(model.speed ? { speed: model.speed } : {}), ...(optimize ? { optimize: true } : {}) }, { wait: 0 });
       if (!response.ok) {
         if ("error" in response) throw new EngineCallError(response.error);
         throw new Error("Could not send the message.");
@@ -519,7 +458,7 @@ function NewGameDialog({
     setBusy("blank");
     setError(undefined);
     try {
-      const made = await makeProject(effective, projects);
+      const made = await makeProject({ kind }, projects);
       onClose();
       navigate(made.path);
     } catch (cause) {
@@ -528,12 +467,11 @@ function NewGameDialog({
   };
 
   const presetIdea = (current: string) => {
-    const bucket: keyof typeof IDEAS = "template" in effective ? (effective.template.startsWith("godot/") ? "godot" : "general") : effective.kind;
-    const ideas = IDEAS[bucket].map((k) => t(k)).filter((each) => each !== current.trim());
+    const ideas = IDEAS[kind].map((k) => t(k)).filter((each) => each !== current.trim());
     return ideas[Math.floor(Math.random() * ideas.length)] ?? t(IDEAS.general[0]!);
   };
 
-  /** Asks the user's agent for a fresh game idea matching this kind/template; falls back to preset ideas offline. */
+  /** Asks the user's agent for a fresh game idea matching this kind; falls back to preset ideas offline. */
   const idea = async () => {
     if (busy || ideaLoading) return;
     const request = ++ideaRequest.current;
@@ -543,7 +481,7 @@ function NewGameDialog({
     if (!model.none && model.agent) {
       setIdeaLoading(true);
       const lang = { en: "English", "pt-BR": "Brazilian Portuguese", "zh-CN": "Simplified Chinese" }[language()];
-      const about = "template" in effective ? `${wordsIn(template!.title)} (${wordsIn(template!.description)})` : `${title} (${description})`;
+      const about = `${title} (${description})`;
       const prompt = [
         `Give one concrete, fun, single-sentence starting prompt for a ${about} project in ${lang}.`,
         "Write it as a direct instruction to an AI game creator (15 to 35 words). Plain text only, no quotes, no bullet points, no preamble.",
@@ -636,11 +574,6 @@ function NewGameDialog({
       onClose={() => !busy && onClose()}
       title={title}
       description={description}
-      media={
-        <span className="new-game-art" aria-hidden="true">
-          {picture ? <img src={picture} alt="" draggable={false} /> : null}
-        </span>
-      }
       footer={
         <>
           <Button variant="ghost" size="sm" icon={busy === "blank" ? <Spinner size="sm" /> : <FilePlus size="sm" />} disabled={!!busy || !projects} onClick={() => void blank()}>
@@ -652,23 +585,24 @@ function NewGameDialog({
         </>
       }
     >
+      <span className="section-label new-game-row-label">{t("newGame.types")}</span>
       <div className="new-game-types" role="radiogroup" aria-label={t("newGame.types")}>
         {KINDS.map((each) => (
-          <button key={each.kind} type="button" role="radio" aria-checked={"kind" in effective && effective.kind === each.kind} className="new-game-type" disabled={!!busy} onClick={() => onChoice({ kind: each.kind })}>
+          <button key={each.kind} type="button" role="radio" aria-checked={kind === each.kind} className="new-game-type" disabled={!!busy} onClick={() => onKind(each.kind)}>
             <span className="new-game-glyph">
               <each.icon size="sm" />
             </span>
             <span>{kindName(each.kind)}</span>
           </button>
         ))}
-        {pluginTemplates.map((each) => (
-          <button key={each.name} type="button" role="radio" aria-checked={"template" in effective && effective.template === each.name} className="new-game-type" disabled={!!busy} onClick={() => onChoice({ template: each.name })}>
-            <span className="new-game-glyph">
-              <PluginTile size="xs" slug={each.plugin} name={wordsIn(each.title)} icon={each.icon} />
-            </span>
-            <span>{wordsIn(each.title)}</span>
-          </button>
-        ))}
+        {/* Online games with rooms get a kind of their own; until then it is shown, not offered. */}
+        <button type="button" role="radio" aria-checked={false} aria-disabled="true" className="new-game-type is-soon" title={t("newGame.multiplayerHint")} onClick={(event) => event.preventDefault()}>
+          <span className="new-game-glyph">
+            <UsersGroupRounded size="sm" />
+          </span>
+          <span>{t("newGame.multiplayer")}</span>
+          <span className="new-game-soon">{t("newGame.soon")}</span>
+        </button>
       </div>
       <form
         ref={formRef}
@@ -749,6 +683,10 @@ function NewGameDialog({
             </button>
             <button className="icon-button composer-attach-button creator-idea-button" type="button" disabled={!!busy || ideaLoading} aria-busy={ideaLoading || undefined} aria-label={t("home.randomIdea")} title={t("home.randomIdea")} onClick={() => void idea()}>
               {ideaLoading ? <Spinner size="md" /> : <Lightbulb size="md" />}
+            </button>
+            <button className="creator-optimize" type="button" aria-pressed={optimize} disabled={!!busy} title={t(optimize ? "newGame.optimizeOn" : "newGame.optimizeOff")} onClick={toggleOptimize}>
+              <WandSparkles size="sm" aria-hidden="true" />
+              {t("newGame.optimize")}
             </button>
             <input
               ref={picker}

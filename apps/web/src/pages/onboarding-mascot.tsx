@@ -1,105 +1,28 @@
-// Quiet pixel Shiba pup perched on the Onboarding card and Settings › About card rim: rests calmly, wags when the
-// pointer approaches, naps when idle, and hops + barks when petted. Respects prefers-reduced-motion.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+// The pixel wizard (brand/mascot.tsx) perched on the Onboarding card and Settings › About card rim: rests calmly, sits
+// up with a spark of magic when the pointer approaches, naps when idle, and hops + says hello when poked. In the
+// place and manner of the Shiba pup that came before. Respects prefers-reduced-motion.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { MascotSprite } from "../brand/mascot.tsx";
 import { t } from "../i18n.ts";
 
-const DOG = {
-  sit: [
-    "..........e..e..",
-    "..........ee.ee.",
-    ".........bbbbbb.",
-    ".........bbbkbbb",
-    ".........bbbbbbn",
-    "........wwwwbbb.",
-    ".......bbwwww...",
-    "t.....bbbbbww...",
-    "tt...bbbbbbww...",
-    ".tbbbbbbbbbwb...",
-    "..wwwbbbb.ww.w..",
-  ],
-  sitWag: [
-    "..........e..e..",
-    "..........ee.ee.",
-    ".........bbbbbb.",
-    ".........bbbkbbb",
-    ".........bbbbbbn",
-    "t.......wwwwbbb.",
-    "t......bbwwww...",
-    ".t....bbbbbww...",
-    "..b..bbbbbbww...",
-    "..bbbbbbbbbwb...",
-    "..wwwbbbb.ww.w..",
-  ],
-  stand: [
-    "..........e..e..",
-    "..........ee.ee.",
-    ".........bbbbbb.",
-    ".........bbbkbbb",
-    "t........bbbbbbn",
-    "tt.......wwwbbb.",
-    ".tbbbbbbbbwww...",
-    "..bbbbbbbbbbb...",
-    "..bbbbbbbbbbb...",
-    "..wb.wb..wb.wb..",
-    "..ww.ww..ww.ww..",
-  ],
-  standWag: [
-    "..........e..e..",
-    "..........ee.ee.",
-    "t........bbbbbb.",
-    "t........bbbkbbb",
-    ".t.......bbbbbbn",
-    "..b......wwwbbb.",
-    "..bbbbbbbbwww...",
-    "..bbbbbbbbbbb...",
-    "..bbbbbbbbbbb...",
-    "..wb.wb..wb.wb..",
-    "..ww.ww..ww.ww..",
-  ],
-  sleep: [
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    ".........ee.ee..",
-    "t.......bbbbbb..",
-    "tbbbbbbbbbccbbbn",
-    ".bbbbbbbbbbbbbb.",
-    ".wwbbbbbbbbwwww.",
-    "................",
-  ],
-} as const;
-
-type Pose = keyof typeof DOG;
 type Mood = "sit" | "alert" | "sleep";
-
-const SHIBA_COLORS: Readonly<Record<string, string>> = {
-  b: "#e9a867",
-  t: "#e9a867",
-  w: "#fff4e6",
-  e: "#c9783c",
-  k: "#2b2420",
-  n: "#2b2420",
-  c: "#c9783c",
-};
 
 const NEAR_DISTANCE = 150;
 const SLEEP_AFTER_MS = 18_000;
 
-export function OnboardingPup({ className, excited = false, starHref }: { className?: string; excited?: boolean; starHref?: string }) {
+export function OnboardingMascot({ className, excited = false, starHref }: { className?: string; excited?: boolean; starHref?: string }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [mood, setMood] = useState<Mood>("sit");
   const [flip, setFlip] = useState(false);
   const [blink, setBlink] = useState(false);
-  const [wag, setWag] = useState(false);
+  const [glow, setGlow] = useState(false);
   const [hopId, setHopId] = useState<number>();
-  const [barkId, setBarkId] = useState<number>();
+  const [helloId, setHelloId] = useState<number>();
 
   const moodRef = useRef<Mood>("sit");
   moodRef.current = mood;
   const sleepTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const barkTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const helloTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const petSeq = useRef(0);
 
   const scheduleSleep = useCallback(() => {
@@ -137,7 +60,7 @@ export function OnboardingPup({ className, excited = false, starHref }: { classN
     return () => {
       window.removeEventListener("pointermove", onMove);
       clearTimeout(sleepTimer.current);
-      clearTimeout(barkTimer.current);
+      clearTimeout(helloTimer.current);
       cancelAnimationFrame(frame);
     };
   }, [scheduleSleep]);
@@ -162,10 +85,10 @@ export function OnboardingPup({ className, excited = false, starHref }: { classN
 
   useEffect(() => {
     if (effectiveMood !== "alert" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      setWag(false);
+      setGlow(false);
       return;
     }
-    const interval = setInterval(() => setWag((value) => !value), excited ? 180 : 260);
+    const interval = setInterval(() => setGlow((value) => !value), excited ? 220 : 420);
     return () => clearInterval(interval);
   }, [effectiveMood, excited]);
 
@@ -173,56 +96,37 @@ export function OnboardingPup({ className, excited = false, starHref }: { classN
     const seq = ++petSeq.current;
     setMood("alert");
     setHopId(seq);
-    setBarkId(seq);
+    setHelloId(seq);
     scheduleSleep();
-    clearTimeout(barkTimer.current);
-    barkTimer.current = setTimeout(() => {
-      if (petSeq.current === seq) setBarkId(undefined);
+    clearTimeout(helloTimer.current);
+    helloTimer.current = setTimeout(() => {
+      if (petSeq.current === seq) setHelloId(undefined);
     }, starHref ? 2800 : 1100);
   };
 
-  const pose: Pose = effectiveMood === "sleep" ? "sleep" : effectiveMood === "alert" ? (wag ? "standWag" : "stand") : wag ? "sitWag" : "sit";
-
-  const paths = useMemo(() => {
-    const grouped: Record<string, string> = {};
-    DOG[pose].forEach((row, y) => {
-      [...row].forEach((ch, x) => {
-        if (ch === ".") return;
-        const fill = SHIBA_COLORS[blink && ch === "k" ? "c" : ch];
-        if (!fill) return;
-        grouped[fill] = `${grouped[fill] ?? ""}M${x} ${y}h1v1h-1z`;
-      });
-    });
-    return Object.entries(grouped);
-  }, [pose, blink]);
-
   return (
-    <div ref={rootRef} className={`onboarding-pup${className ? ` ${className}` : ""}`}>
-      <button type="button" className="onboarding-pup-trigger" aria-label={t("onboarding.petPup")} onClick={pet}>
-        <span className="onboarding-pup-shadow" aria-hidden="true" />
-        <span key={hopId ? `hop-${hopId}` : "hop"} className={`onboarding-pup-hop${hopId ? " is-hopping" : ""}`}>
-          <span className={`onboarding-pup-sprite${flip && !excited ? " is-flipped" : ""}`} aria-hidden="true">
-            <svg width={48} height={33} viewBox="0 0 16 11" shapeRendering="crispEdges">
-              {paths.map(([fill, d]) => (
-                <path key={fill} d={d} fill={fill} />
-              ))}
-            </svg>
+    <div ref={rootRef} className={`onboarding-mascot${className ? ` ${className}` : ""}`}>
+      <button type="button" className="onboarding-mascot-trigger" aria-label={t("onboarding.pokeMascot")} onClick={pet}>
+        <span className="onboarding-mascot-shadow" aria-hidden="true" />
+        <span key={hopId ? `hop-${hopId}` : "hop"} className={`onboarding-mascot-hop${hopId ? " is-hopping" : ""}`}>
+          <span className={`onboarding-mascot-sprite${flip && !excited ? " is-flipped" : ""}`} aria-hidden="true">
+            <MascotSprite pose={effectiveMood === "alert" ? "alert" : "sit"} eyes={blink || effectiveMood === "sleep" ? "closed" : "open"} glow={glow} />
           </span>
         </span>
         {effectiveMood === "sleep" ? (
-          <span className="onboarding-pup-sleep" aria-hidden="true">
+          <span className="onboarding-mascot-sleep" aria-hidden="true">
             z
           </span>
         ) : null}
       </button>
-      {barkId ? (
+      {helloId ? (
         starHref ? (
-          <a key={`bark-${barkId}`} className="onboarding-pup-bubble is-link" href={starHref} target="_blank" rel="noreferrer">
-            {t("settings.about.pupStar")}
+          <a key={`hello-${helloId}`} className="onboarding-mascot-bubble is-link" href={starHref} target="_blank" rel="noreferrer">
+            {t("settings.about.mascotStar")}
           </a>
         ) : (
-          <span key={`bark-${barkId}`} className="onboarding-pup-bubble" aria-hidden="true">
-            {t("onboarding.pupBark")}
+          <span key={`hello-${helloId}`} className="onboarding-mascot-bubble" aria-hidden="true">
+            {t("onboarding.mascotHello")}
           </span>
         )
       ) : null}

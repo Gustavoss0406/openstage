@@ -1,0 +1,5 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- The browser tab's icon: brand-logo.tsx's Graphite tile with the Azure symbol. -->
+  <rect width="64" height="64" rx="14" fill="#0B0E14"/>
+  <path transform="translate(15.2 14.85) scale(0.33)" fill="#5B8CFF" d="M5 0H61A5 5 0 0 1 66 5V33H5A5 5 0 0 1 0 28V5A5 5 0 0 1 5 0ZM66 33H97A5 5 0 0 1 102 38V64A5 5 0 0 1 97 69H66ZM33 69H66V99A5 5 0 0 1 61 104H33A5 5 0 0 1 28 99V74A5 5 0 0 1 33 69Z"/>
+</svg>

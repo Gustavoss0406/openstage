@@ -17,6 +17,7 @@ import { ModelStill, viewable } from "./model-view.tsx";
 import { type Playtest, type Asset, useOpenFile } from "./project.tsx";
 import { size } from "./project-code.tsx";
 import { GameIcon } from "../game-icon.tsx";
+import { GameBuilding, type GameBuildingProps } from "../game-building.tsx";
 import { filesInEntry } from "../pick.ts";
 
 /** Sizes to try the game at, as a tablet or a phone sees it, in CSS pixels; "fit" fills the panel. */
@@ -47,6 +48,7 @@ export function GamePanel({
   picking,
   side,
   onMaker,
+  building,
 }: {
   title: string;
   preview?: string;
@@ -64,8 +66,18 @@ export function GamePanel({
   /** Beside the game, inside the panel (the scene editor's): the desktop's game view keeps clear of it. */
   side?: ReactNode;
   onMaker?: () => void;
+  /** The agent is making the game's first version: the work shows here until there is a game to show. */
+  building?: GameBuildingProps;
 }) {
-  // As Tibum's empty preview: where the game will be, and how to get one. A TapTap Maker game runs in Maker's own
+  if (building)
+    return (
+      <section className="viewer-pane coding-workspace" aria-label={t("panels.game")}>
+        <div className="coding-workspace-preview-panel">
+          <GameBuilding {...building} />
+        </div>
+      </section>
+    );
+  // As OpenStage's empty preview: where the game will be, and how to get one. A TapTap Maker game runs in Maker's own
   // window, from the TapTap Maker plugin's panel; without the plugin, the Plugins page adds it.
   if (empty && !error)
     return (
@@ -79,7 +91,7 @@ export function GamePanel({
               action={onMaker ? <Button onClick={onMaker}>{t("game.makerOpen")}</Button> : <Button onClick={() => navigate("/plugins")}>{t("game.makerPlugins")}</Button>}
             />
           ) : (
-            <Empty fill art={<GameIcon name="controller" tone="neutral" size={40} />} title={t("game.emptyTitle")} />
+            <Empty fill icon={<Play size="md" />} title={t("game.emptyTitle")} />
           )}
         </div>
       </section>

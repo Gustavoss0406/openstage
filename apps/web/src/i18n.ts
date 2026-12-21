@@ -1,4 +1,4 @@
-// `t` as Tibum's components call it, so src/ui/ stays a copy of Tibum's src/renderer/ui/. The language follows
+// `t` as OpenStage's components call it, so src/ui/ stays a copy of OpenStage's src/renderer/ui/. The language follows
 // the browser's unless the account menu sets one; the choice is kept for this computer's pages (choices.ts). Text from the engine and for
 // agents stays English.
 import en from "./locales/en.ts";
