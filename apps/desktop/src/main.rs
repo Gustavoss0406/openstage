@@ -1,4 +1,4 @@
-//! Tibum's desktop shell (H8): starts the engine through `omg`, shows the engine's web UI in a window, and
+//! OpenStage's desktop shell (H8): starts the engine through `omg`, shows the engine's web UI in a window, and
 //! keeps an icon in the menu bar. Everything else belongs to the engine; the shell holds only what the OS gives.
 //!
 //! `omg` is found from `OMG_BIN`, the package this app sits in, `~/.local/bin` (where install.sh links it; apps
@@ -45,13 +45,13 @@ impl Drop for ClearFlag {
 pub(crate) fn require_page(webview: &tauri::Webview) -> Result<(), String> {
     let label = webview.label();
     if label != MAIN && !label.starts_with("page-") {
-        return Err("Only Tibum's page may use this.".to_owned());
+        return Err("Only OpenStage's page may use this.".to_owned());
     }
     let current = webview.url().map_err(|cause| cause.to_string())?;
     let expected = ENGINE_ORIGIN.lock().ok().and_then(|guard| guard.clone());
     if let Some(engine) = expected {
         if !same_origin(&current, &engine) {
-            return Err("Only Tibum's page may use this.".to_owned());
+            return Err("Only OpenStage's page may use this.".to_owned());
         }
     }
     Ok(())
@@ -566,14 +566,14 @@ fn publish_badge(app: &AppHandle, count: u32) {
         }
     }
     if let Some(tray) = app.tray_by_id("tibum") {
-        let tip = if count == 0 { "Tibum".to_owned() } else { format!("Tibum ({count})") };
+        let tip = if count == 0 { "OpenStage".to_owned() } else { format!("OpenStage ({count})") };
         let _ = tray.set_tooltip(Some(tip));
     }
 }
 
 #[cfg(windows)]
 fn windows_badge_dot() -> Image<'static> {
-    // 16x16 anti-aliased Tibum blue dot (#2563eb) with a subtle white rim for Windows taskbar overlay.
+    // 16x16 anti-aliased OpenStage blue dot (#2563eb) with a subtle white rim for Windows taskbar overlay.
     const SIZE: usize = 16;
     let mut rgba = vec![0u8; SIZE * SIZE * 4];
     let center = 7.5_f32;
@@ -656,7 +656,7 @@ fn loopback(url: &Url) -> bool {
     matches!(url.scheme(), "http" | "https") && matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"))
 }
 
-/// A game in Tibum's community, which its page plays in a frame (`/community/<id>`).
+/// A game in OpenStage's community, which its page plays in a frame (`/community/<id>`).
 fn community_game(url: &Url) -> bool {
     url.scheme() == "https" && url.host_str().is_some_and(|host| host.ends_with(".tibum.zone"))
 }
@@ -670,7 +670,7 @@ async fn community_window(webview: tauri::Webview, url: String, title: String, c
     require_page(&webview)?;
     let address = Url::parse(&url).map_err(|cause| cause.to_string())?;
     if !community_game(&address) {
-        return Err("Only a game in Tibum's community opens in a window of its own.".to_owned());
+        return Err("Only a game in OpenStage's community opens in a window of its own.".to_owned());
     }
     let host = address.host_str().unwrap_or_default();
     let label = format!("play-{}", host.split('.').next().unwrap_or_default().chars().filter(|each| each.is_ascii_alphanumeric() || *each == '-').collect::<String>());
@@ -828,7 +828,7 @@ fn make_main(app: &AppHandle, address: Result<Url, String>) -> tauri::Result<()>
     let bounds = window_state::resolve_initial_bounds(app, smoke());
     let (theme, bg) = window_state::initial_appearance();
     let mut builder = page_window(app, MAIN, url, engine.clone())
-        .title("Tibum")
+        .title("OpenStage")
         .visible(false)
         .min_inner_size(720.0, 480.0)
         .background_color(bg);
@@ -928,7 +928,7 @@ fn page_window<'a>(app: &'a AppHandle, label: &str, url: WebviewUrl, engine: Opt
                 let label = format!("page-{}", WINDOWS.fetch_add(1, Ordering::Relaxed));
                 match page_window(&opener, &label, WebviewUrl::External(url.clone()), Some(engine.clone()))
                     .window_features(features)
-                    .title("Tibum")
+                    .title("OpenStage")
                     .build()
                 {
                     Ok(window) => NewWindowResponse::Create { window },
@@ -991,7 +991,7 @@ fn page_window<'a>(app: &'a AppHandle, label: &str, url: WebviewUrl, engine: Opt
     title_bar(builder, label)
 }
 
-/// On macOS, as Tibum's window: no title bar of its own; the page's top row (42px) is it, with the window's controls
+/// On macOS, as OpenStage's window: no title bar of its own; the page's top row (42px) is it, with the window's controls
 /// over its left end, centred on the row as the sidebar toggle is. Electron's `trafficLightPosition: { x: 13, y: 13 }`
 /// puts the buttons' top at 13; tao's y makes the buttons' strip y taller than a button and leaves each 6px up from its
 /// foot (AppKit's 16px button at y 6), so its 19 puts their middle at 21, where Electron's 13 does. The position goes on
@@ -1012,7 +1012,7 @@ fn new_window<'a>(app: &'a AppHandle, label: &str, url: WebviewUrl) -> WebviewWi
     WebviewWindowBuilder::from_config(app, &config).unwrap_or_else(|_| WebviewWindowBuilder::new(app, label, url))
 }
 
-/// On Windows the main window, as Tibum's: no title bar of its own; the page's top row is it, with the window's
+/// On Windows the main window, as OpenStage's: no title bar of its own; the page's top row is it, with the window's
 /// controls drawn by the page at its right end (WindowControls in shell.tsx) and the menu bar hidden (see
 /// `frameless`). More windows keep the system's: they may hold a file, not the page, so nothing would draw them.
 #[cfg(not(target_os = "macos"))]
@@ -1064,9 +1064,9 @@ fn frameless(window: &tauri::WebviewWindow) {
 }
 
 fn tray(app: &AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", say("Open Tibum", "打开 Tibum"), true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", say("Open OpenStage", "打开 OpenStage"), true, None::<&str>)?;
     let browser = MenuItem::with_id(app, "browser", say("Open in Browser", "在浏览器中打开"), true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", say("Quit Tibum", "退出 Tibum"), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", say("Quit OpenStage", "退出 OpenStage"), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &browser, &PredefinedMenuItem::separator(app)?, &quit])?;
     // macOS draws the template icon in the menu bar's colours; elsewhere the app's own icon.
     let builder = TrayIconBuilder::with_id("tibum");
@@ -1076,7 +1076,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
         builder.icon(Image::from_bytes(icon_bytes(APP_ICON.load(Ordering::Relaxed)))?)
     };
     builder
-        .tooltip("Tibum")
+        .tooltip("OpenStage")
         .menu(&menu)
         .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_tray_icon_event(|tray, event| {
@@ -1106,7 +1106,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// The page zoom the View menu and Settings › Appearance set, in percent, as Tibum's (Electron's) steps.
+/// The page zoom the View menu and Settings › Appearance set, in percent, as OpenStage's (Electron's) steps.
 static ZOOM: AtomicU32 = AtomicU32::new(100);
 const ZOOMS: [u32; 13] = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300];
 
@@ -1176,7 +1176,7 @@ fn portuguese(en: &'static str) -> &'static str {
     match en {
         "&File" => "&Arquivo",
         "&View" => "E&xibir",
-        "About Tibum" => "Sobre o Tibum",
+        "About OpenStage" => "Sobre o OpenStage",
         "Actual Size" => "Tamanho real",
         "Cancel" => "Cancelar",
         "Check for Updates…" => "Verificar atualizações…",
@@ -1187,14 +1187,14 @@ fn portuguese(en: &'static str) -> &'static str {
         "File" => "Arquivo",
         "Force Reload" => "Forçar recarregamento",
         "Hide Others" => "Ocultar outros",
-        "Hide Tibum" => "Ocultar o Tibum",
+        "Hide OpenStage" => "Ocultar o OpenStage",
         "Install omg Command…" => "Instalar o comando omg…",
         "Minimize" => "Minimizar",
         "OK" => "OK",
-        "Open Tibum" => "Abrir o Tibum",
+        "Open OpenStage" => "Abrir o OpenStage",
         "Open in Browser" => "Abrir no navegador",
         "Paste" => "Colar",
-        "Quit Tibum" => "Sair do Tibum",
+        "Quit OpenStage" => "Sair do OpenStage",
         "Redo" => "Refazer",
         "Reload" => "Recarregar",
         "Select All" => "Selecionar tudo",
@@ -1213,7 +1213,7 @@ fn portuguese(en: &'static str) -> &'static str {
     }
 }
 
-/// Tibum's application menu: the usual App, File, Edit and Window, and View with Reload (⌘R), the developer
+/// OpenStage's application menu: the usual App, File, Edit and Window, and View with Reload (⌘R), the developer
 /// tools, zoom and full screen. On Windows, in the window: File with Settings, Close Window and Quit, and View; the page edits text as it is.
 fn app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, en: &'static str, cn: &'static str, keys: &str| MenuItem::with_id(app, id, say(en, cn), true, Some(keys));
@@ -1227,7 +1227,7 @@ fn app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
                 &item("settings", "Settings…", "设置…", "Ctrl+,")?,
                 &separator()?,
                 &item("close-window", "Close Window", "关闭窗口", "Ctrl+W")?,
-                &item("quit", "Quit Tibum", "退出 Tibum", "Ctrl+Q")?,
+                &item("quit", "Quit OpenStage", "退出 OpenStage", "Ctrl+Q")?,
             ],
         )?;
         let view = Submenu::with_items(
@@ -1250,10 +1250,10 @@ fn app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     }
     let application = Submenu::with_items(
         app,
-        "Tibum",
+        "OpenStage",
         true,
         &[
-            &PredefinedMenuItem::about(app, Some(say("About Tibum", "关于 Tibum")), None)?,
+            &PredefinedMenuItem::about(app, Some(say("About OpenStage", "关于 OpenStage")), None)?,
             #[cfg(target_os = "macos")]
             &MenuItem::with_id(app, "check-updates", say("Check for Updates…", "检查更新…"), true, None::<&str>)?,
             #[cfg(target_os = "macos")]
@@ -1263,11 +1263,11 @@ fn app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &separator()?,
             &PredefinedMenuItem::services(app, Some(say("Services", "服务")))?,
             &separator()?,
-            &PredefinedMenuItem::hide(app, Some(say("Hide Tibum", "隐藏 Tibum")))?,
+            &PredefinedMenuItem::hide(app, Some(say("Hide OpenStage", "隐藏 OpenStage")))?,
             &PredefinedMenuItem::hide_others(app, Some(say("Hide Others", "隐藏其他")))?,
             &PredefinedMenuItem::show_all(app, Some(say("Show All", "全部显示")))?,
             &separator()?,
-            &PredefinedMenuItem::quit(app, Some(say("Quit Tibum", "退出 Tibum")))?,
+            &PredefinedMenuItem::quit(app, Some(say("Quit OpenStage", "退出 OpenStage")))?,
         ],
     )?;
     let file = Submenu::with_items(app, say("File", "文件"), true, &[&PredefinedMenuItem::close_window(app, Some(say("Close Window", "关闭窗口")))?])?;

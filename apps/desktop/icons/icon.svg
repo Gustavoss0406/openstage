@@ -1,24 +1,14 @@
 <svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- icon.png is this at 1024px, and icon-blue.png with the blue tile; scripts/icons.ts renders them, the .ico files and
-       tray.png. The symbol's shapes are apps/web/src/brand/brand-logo.tsx's, in its 64-unit square. -->
+  <!-- icon.png is this at 1024px, and icon-blue.png with the Azure tile and the symbol in Stone; scripts/icons.ts
+       renders them, the .ico files and tray.png. The symbol is apps/web/src/brand/brand-logo.tsx's, on its 64-unit tile. -->
   <defs>
     <filter id="shadow" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse">
       <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000000" flood-opacity="0.3"/>
     </filter>
   </defs>
-  <rect x="100" y="100" width="824" height="824" rx="185.4" fill="#0B1016" filter="url(#shadow)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185.4" fill="#0B0E14" filter="url(#shadow)"/>
   <rect x="104" y="104" width="816" height="816" rx="181.4" stroke="rgba(255,255,255,0.10)" stroke-width="8"/>
   <g transform="translate(100 100) scale(12.875)">
-    <g transform="rotate(-12 32 23)">
-      <polygon points="32,8 45,15.5 32,23 19,15.5" fill="#1FD6C4"/>
-      <polygon points="19,15.5 32,23 32,38 19,30.5" fill="#0F8A86"/>
-      <polygon points="45,15.5 45,30.5 32,38 32,23" fill="#17B3A5"/>
-    </g>
-    <g stroke="#1FD6C4" stroke-width="3" stroke-linecap="round">
-      <path d="M8 48A24 6 0 0 0 56 48M8 48A24 6 0 0 1 25 42.26M56 48A24 6 0 0 0 39 42.26"/>
-      <path d="M18 48A14 3.5 0 0 0 46 48M18 48A14 3.5 0 0 1 25 44.97M46 48A14 3.5 0 0 0 39 44.97" opacity="0.6"/>
-    </g>
-    <circle cx="13" cy="38" r="2.6" fill="#FFC542"/>
-    <circle cx="52" cy="35" r="2.2" fill="#FFC542"/>
+    <path transform="translate(15.2 14.85) scale(0.33)" fill="#5B8CFF" d="M5 0H61A5 5 0 0 1 66 5V33H5A5 5 0 0 1 0 28V5A5 5 0 0 1 5 0ZM66 33H97A5 5 0 0 1 102 38V64A5 5 0 0 1 97 69H66ZM33 69H66V99A5 5 0 0 1 61 104H33A5 5 0 0 1 28 99V74A5 5 0 0 1 33 69Z"/>
   </g>
 </svg>

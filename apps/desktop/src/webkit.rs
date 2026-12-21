@@ -2,7 +2,7 @@
 //! the delegate allows it (so a game can't capture the mouse to turn its camera), coalesced mouse deltas (`movementX`
 //! and `movementY`), which WebKit's `WebPageProxy` forgets to sum when throttling `mousemove` to one per frame (so
 //! pointer-lock cameras lose most mouse motion), and `alert`, `confirm` and `prompt`, which it drops without a delegate
-//! to show them (`confirm` answers false at once). Chrome does all three itself, so WebView2 on Windows and Tibum's
+//! to show them (`confirm` answers false at once). Chrome does all three itself, so WebView2 on Windows and OpenStage's
 //! Electron app need nothing. Every view gets them as it is made: the window's page, the game's own view and a
 //! community game's window. A game's popup (its sign-in) also closes when its page asks (`window.close()`), which only
 //! a popup may: a game's own view would close the app's window. And a navigation's handler (`on_navigation`) can tell

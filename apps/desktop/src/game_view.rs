@@ -1,4 +1,4 @@
-//! The game's own view, as Tibum's (its WebContentsView, src/desktop/web-game-player.ts): in the desktop shell the
+//! The game's own view, as OpenStage's (its WebContentsView, src/desktop/web-game-player.ts): in the desktop shell the
 //! game panel is a native WebView the shell places over the panel, not a frame in the page. WebKit holds a frame from
 //! another origin (the preview is another port) to 30 frames a second until it is clicked or keyed, and again after
 //! every reload, and runs it on the page's thread, so the game stutters whenever the page is busy (a reply streaming
@@ -233,7 +233,7 @@ fn allow_new_window_popup(url: &Url) -> bool {
 }
 
 /// Where a game's page may go: its frames anywhere on the web (except the engine's own origin), as in a browser's tab;
-/// the page itself stays on its game's site (`home`), and another site opens in the browser, as in Tibum's Electron
+/// the page itself stays on its game's site (`home`), and another site opens in the browser, as in OpenStage's Electron
 /// app. A popup (no `home`) stays on non-loopback HTTPS sign-in sites only. Another kind of address (`mailto:`, an app's
 /// link) is the system's.
 pub fn navigates(url: &Url, home: Option<&Url>) -> bool {
@@ -274,7 +274,7 @@ pub fn new_window<R: Runtime>(app: &AppHandle<R>, url: Url, features: NewWindowF
     let blank = Url::parse("about:blank").expect("about:blank is an address");
     let built = WebviewWindowBuilder::new(app, label, WebviewUrl::External(blank))
         .window_features(features)
-        .title("Tibum")
+        .title("OpenStage")
         .on_navigation(|url| navigates(url, None))
         .on_new_window(|url, _features| {
             if !is_engine_origin(&url) {
@@ -668,7 +668,7 @@ mod mac {
     static ORIGINAL: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
 
     /// WebKit hides the pointer until the mouse moves whenever a page takes a key (preventDefault), as games do with
-    /// every key, so the pointer blinks out while the person plays; Chrome and Tibum's Electron keep it. While a
+    /// every key, so the pointer blinks out while the person plays; Chrome and OpenStage's Electron keep it. While a
     /// game's view has the keys the pointer stays; typing in the page's own fields still hides it, as everywhere on a Mac.
     pub fn keep_pointer() {
         unsafe {

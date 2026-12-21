@@ -27,7 +27,7 @@ pub fn restart_on_exit(app: &AppHandle) {
         .stderr(Stdio::null())
         .spawn()
     {
-        eprintln!("Could not reopen Tibum: {err}");
+        eprintln!("Could not reopen OpenStage: {err}");
     }
 }
 
@@ -37,7 +37,7 @@ pub fn schedule_relaunch(app: &AppHandle) -> Result<(), String> {
         .map(|cli| cli.with_file_name("tibum-desktop"))
         .or_else(|| std::env::current_exe().ok())
         .filter(|path| path.is_file())
-        .ok_or_else(|| "Could not find Tibum to reopen.".to_owned())?;
+        .ok_or_else(|| "Could not find OpenStage to reopen.".to_owned())?;
     *RESTART.lock().expect("restart lock") = Some(exe);
     app.exit(0);
     Ok(())
@@ -92,7 +92,7 @@ pub fn check_engine() -> Result<(), String> {
         .parent()
         .and_then(|macos| macos.parent())
         .map(|contents| contents.join("Resources/omg/VERSION"))
-        .ok_or_else(|| "Could not locate Tibum's bundled version.".to_owned())?;
+        .ok_or_else(|| "Could not locate OpenStage's bundled version.".to_owned())?;
     let version = fs::read_to_string(version_path).map_err(|err| err.to_string())?;
     let bundled_version = version.trim();
     if status["desktopRuntime"]
@@ -106,14 +106,14 @@ pub fn check_engine() -> Result<(), String> {
         return Ok(());
     }
     Err(if super::chinese() {
-        "另一个 Tibum 正在使用这个数据目录。请在旧版退出应用，运行旧版 omg stop，再重新打开此应用。"
+        "另一个 OpenStage 正在使用这个数据目录。请在旧版退出应用，运行旧版 omg stop，再重新打开此应用。"
     } else {
-        "Another Tibum is using these settings. Quit the other app, run its omg stop command, then reopen this app."
+        "Another OpenStage is using these settings. Quit the other app, run its omg stop command, then reopen this app."
     }
     .to_owned())
 }
 
-/// True when a resolved symlink target clearly belongs to a Tibum installation (safe to repoint).
+/// True when a resolved symlink target clearly belongs to an OpenStage installation (safe to repoint).
 fn is_tibum_link(resolved: &Path) -> bool {
     resolved.ends_with("Tibum.app/Contents/MacOS/omg") || resolved.ends_with("omg/bin/omg")
 }
@@ -124,7 +124,7 @@ pub struct InstallCliOutcome {
     pub skipped: Vec<&'static str>,
 }
 
-/// Links both `omg` and `tibum` in `bin_dir` to `cli`, replacing stale Tibum symlinks without touching unrelated
+/// Links both `omg` and `tibum` in `bin_dir` to `cli`, replacing stale OpenStage symlinks without touching unrelated
 /// commands (`docs/decisions.md`).
 pub fn install_cli_links(bin_dir: &Path, cli: &Path) -> Result<InstallCliOutcome, std::io::Error> {
     fs::create_dir_all(bin_dir)?;
@@ -195,7 +195,7 @@ pub fn install_cli(app: &AppHandle) {
         Err(err) if zh => format!("无法安装 omg 到 ~/.local/bin。请检查权限或处理已有的 omg 命令。\n{err}"),
         Err(err) => format!("Could not install omg in ~/.local/bin. Check permissions or resolve the existing omg command.\n{err}"),
     };
-    super::webkit::alert_message("Tibum", &message);
+    super::webkit::alert_message("OpenStage", &message);
 }
 
 #[cfg(test)]
