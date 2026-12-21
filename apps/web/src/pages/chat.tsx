@@ -829,9 +829,8 @@ export function ChatInput({ state, autoFocus, focus, picks, asks }: { state: Cha
   const open = isWaiting ? items.filter((item): item is ChatItem & { kind: "confirm" } => item.kind === "confirm" && !item.answer) : [];
   const waiting = open[0];
   const asking = isWaiting ? items.find((item): item is ChatItem & { kind: "questions" } => item.kind === "questions" && !item.answers && !item.skipped) : undefined;
-  // OpenStage's models run without the agent's own sign-in.
   const agent = state.agents.find((candidate) => candidate.name === state.agent);
-  const needs = agent?.needs === "key" || (agent?.needs === "signIn" && !state.model?.startsWith("tibum/")) ? agent.needs : undefined;
+  const needs = agent?.needs === "key" || agent?.needs === "signIn" ? agent.needs : undefined;
   return (
     <>
       {waiting ? <Question item={waiting} agentTitle={agentTitle} more={open.length - 1} onAnswer={state.answer} /> : asking ? <Questions key={`${state.current ?? ""}:${asking.id}`} chatId={state.current ?? ""} item={asking} onAnswer={state.answerQuestions} onHold={state.holdQuestions} /> : null}

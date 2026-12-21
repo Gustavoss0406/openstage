@@ -158,18 +158,10 @@ describe("before the engine runs", () => {
       expect(await runAsync({ home: other, cwd: moon, env }, ["share", "edit", "--title", "Moon Base", "--description", " Hop between craters. ", "--yes"])).toMatchObject({ code: 0, stdout: '"Moon Base" is updated in the community: https://tibum.example/g/moon-base' });
       expect([...cloud.games.values()].map((game) => [game.title, game.description, game.deployments.length])).toEqual([["Moon Base", "Hop between craters.", 1]]);
       expect(JSON.parse(readFileSync(path.join(moon, ".tibum", "share.json"), "utf8"))).toMatchObject({ title: "Moon Base", description: "Hop between craters." });
-      // Account display-name rename persists in the engine's session, accepts emoji ZWJ, and rejects reserved names; usage includes daily free quotas.
+      // Account display-name rename persists in the engine's session, accepts emoji ZWJ, and rejects reserved names.
       expect(await runAsync({ home: other, env }, ["account", "rename", "Captain Pat 🧑‍🚀"])).toMatchObject({ code: 0, stdout: "Display name updated to Captain Pat 🧑‍🚀." });
       expect(JSON.parse((await runAsync({ home: other, env }, ["account", "status", "--json"])).stdout).result.data.user).toMatchObject({ id: FAKE_USER.id, name: "Captain Pat 🧑‍🚀" });
       expect(await runAsync({ home: other, env }, ["account", "rename", "Official Bot"])).toMatchObject({ stderr: expect.stringContaining("reserved") });
-      const usageData = JSON.parse((await runAsync({ home: other, env }, ["account", "usage", "--json"])).stdout).result.data;
-      expect(usageData.subscription).toMatchObject({ current: { plan_name: "Plus" }, quota: { total: 30, used: 4.5 } });
-      expect(usageData.quotas).toEqual([expect.objectContaining({ provider: "cloud-hyper3d", capability: "3d", personal: expect.objectContaining({ limit: 20, remaining: 20 }) })]);
-      // Subscription, plans, checkout, and billing portal entries end-to-end through the Rust CLI.
-      expect(await runAsync({ home: other, env }, ["account", "subscription"])).toMatchObject({ code: 0, stdout: expect.stringContaining("Plus · $25.50 of $30.00 left") });
-      expect(await runAsync({ home: other, env }, ["account", "plans"])).toMatchObject({ code: 0, stdout: expect.stringContaining("Plus") });
-      expect(await runAsync({ home: other, env }, ["account", "checkout", "7", "--no-browser"])).toMatchObject({ code: 0, stdout: "https://checkout.stripe.com/c/pay/cs_test_7" });
-      expect(await runAsync({ home: other, env }, ["account", "billing", "--no-browser"])).toMatchObject({ code: 0, stdout: "https://billing.stripe.com/p/session/bps_test_123" });
     } finally {
       run({ home: other }, ["stop", "--no-start"]);
       await cloud.close();
@@ -177,56 +169,18 @@ describe("before the engine runs", () => {
     }
   }, 60_000);
 
-  test("omg claude and omg codex run the agent on OpenStage's models through the engine's gateway", async () => {
+  test("agents aren't commands: omg claude is unknown, and Codex Image is a model of omg gen image", () => {
     const other = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-cli-agents-")));
-    const cloud = await fakeCloud();
     try {
-      const out = path.join(other, "agent.json");
-      const fake = path.join(other, "fake-agent");
-      writeProgram(fake, path.join(root, "test/fixtures/fake-terminal-agent.ts"));
-      const env = { OMG_CLOUD_URL: cloud.url, OMG_AUTH_URL: "http://auth.invalid", OMG_AUTH_KEY: "key", OMG_CLAUDE: fake, OMG_CODEX: fake, FAKE_AGENT_OUT: out, ANTHROPIC_API_KEY: "sk-ant-mine" };
-      // Signed out: it says so, and runs nothing.
-      const signedOut = await runAsync({ home: other, env }, ["claude"]);
-      expect(signedOut.code).not.toBe(0);
-      expect(signedOut.stderr).toContain("Using OpenStage's models needs you signed in to OpenStage.");
-      expect(signedOut.stderr).toContain("omg account login");
-      expect(existsSync(out)).toBe(false);
-
-      run({ home: other }, ["stop", "--no-start"]);
-      const account = { version: 1, service: "http://auth.invalid", accessToken: "access-1", refreshToken: "refresh-1", expiresAt: Math.floor(Date.now() / 1000) + 3600, user: { id: FAKE_USER.id, name: FAKE_USER.name } };
-      writeFileSync(path.join(other, "account.json"), JSON.stringify(account), { mode: 0o600 });
-      const endpoint = () => JSON.parse(readFileSync(path.join(other, "run/endpoint.json"), "utf8")) as { url: string; token: string };
-      // Claude Code: the gateway, the engine's token and the first Claude model in its environment, not its own key;
-      // its arguments go through as they are, and its exit code comes back.
-      const claude = await runAsync({ home: other, env }, ["claude", "-p", "--help"]);
-      expect(claude).toMatchObject({ code: 3, stdout: expect.stringContaining('200 {"id":"msg-1"'), stderr: "Claude Code on OpenStage's claude-sonnet-4-5, paid from your OpenStage account." });
-      const { url, token } = endpoint();
-      expect(JSON.parse(readFileSync(out, "utf8"))).toEqual({
-        args: ["-p", "--help"],
-        env: { ANTHROPIC_BASE_URL: `${url}/gateway`, ANTHROPIC_AUTH_TOKEN: token, ANTHROPIC_MODEL: "claude-sonnet-4-5", ANTHROPIC_DEFAULT_OPUS_MODEL: "claude-sonnet-4-5", ANTHROPIC_DEFAULT_SONNET_MODEL: "claude-sonnet-4-5", ANTHROPIC_DEFAULT_HAIKU_MODEL: "claude-sonnet-4-5", ANTHROPIC_SMALL_FAST_MODEL: "claude-sonnet-4-5" },
-      });
-      // Codex: a provider for this run only, before its own arguments; the key in the environment.
-      expect(await runAsync({ home: other, env }, ["codex", "--model", "tibum/gpt-5.1", "exec", "hi"])).toMatchObject({ code: 3, stdout: expect.stringContaining('200 {"id":"resp-1"') });
-      expect(JSON.parse(readFileSync(out, "utf8"))).toEqual({
-        args: ["-c", `model_providers.tibum={ name = "OpenStage", base_url = "${url}/gateway/v1", env_key = "OMG_GATEWAY_KEY", wire_api = "responses" }`, "-c", 'model_provider="tibum"', "-c", 'model="gpt-5.1"', "exec", "hi"],
-        env: { OMG_GATEWAY_KEY: token, ANTHROPIC_API_KEY: "sk-ant-mine" },
-      });
-      // The relay saw the account's key for both, never the engine's token.
-      const asked = cloud.relay.seen.filter((seen) => seen.path === "/messages" || seen.path === "/responses");
-      expect(asked.map((seen) => [seen.path, seen.key, seen.body?.model])).toEqual([["/messages", "sk-relay-1", "claude-sonnet-4-5"], ["/responses", "sk-relay-1", "gpt-5.1"]]);
-      expect(JSON.stringify(cloud.relay.seen)).not.toContain(token);
-      // A model the account doesn't have, or of the other kind.
-      expect(await runAsync({ home: other, env }, ["claude", "--model", "gpt-5.1"])).toMatchObject({ code: 2, stderr: expect.stringContaining("gpt-5.1 isn't one of OpenStage's models for Claude Code: claude-sonnet-4-5") });
-      expect(run({ home: other }, ["help"]).stdout).toContain("claude|codex [--model <id>] [args]");
-      // Models aren't commands, so `omg codex …` is always Codex: Codex Image is a model of `omg gen image`.
+      expect(run({ home: other }, ["claude"])).toMatchObject({ code: 2, stderr: expect.stringContaining("Unknown command claude") });
       const help = run({ home: other }, ["help"]).stdout;
+      expect(help).not.toContain("claude|codex [--model");
       expect(help).toMatch(/^ {2}gen <command> +3d, audio, image, video$/m);
       expect(help).not.toContain("codex image");
       expect(run({ home: other }, ["__complete", "codex", ""]).stdout).toBe("");
       expect(run({ home: other }, ["call", "codex_image", "--help"]).code).not.toBe(2);
     } finally {
       run({ home: other }, ["stop", "--no-start"]);
-      await cloud.close();
       rmSync(other, { recursive: true, force: true, maxRetries: 20 });
     }
   }, 60_000);

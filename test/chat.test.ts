@@ -693,12 +693,6 @@ describe("chats", () => {
     expect(afterNetErr.items.findLast((item) => item.kind === "note")).toMatchObject({ text: "Connection reset by peer (502).", about: "error" });
     expect(afterNetErr.later.some((item) => item.afterLimit)).toBe(false);
 
-    // On an OpenStage relay model, an agent's own exhausted subscription window never classifies turns as `about: "limit"` or schedules autoContinue.
-    await client.run("chat_send", { text: "exhausted", model: "tibum/claude-sonnet" }).catch(() => undefined);
-    const afterOwnErr = await shown();
-    expect(afterOwnErr.items.findLast((item) => item.kind === "note")).toMatchObject({ text: "You've hit your usage limit.", about: "error" });
-    expect(afterOwnErr.later.some((item) => item.afterLimit)).toBe(false);
-
     // With autoContinue on and the agent's own model, hitting a limit schedules continuation, which switching model/sending cancels.
     await client.run("chat_send", { text: "exhausted", model: "big" }).catch(() => undefined);
     expect((await shown()).later.some((item) => item.afterLimit)).toBe(true);

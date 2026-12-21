@@ -122,6 +122,8 @@ Decided by the maintainers (#1526): the Plugins page lists all plugins, while Se
 
 ### Subscription routes through the engine's loopback gateway to the cloud relay; agents never see the relay key (2026-12-06, updated 12-11)
 
+Superseded on 2026-12-21: see "No paid model relay".
+
 The cloud relay (`api.tibum.app`) exchanges the user's account token for a subscription-only relay key (`POST /api/credential`), along with the matching `dashboard_url` for billing links so no separate account-dashboard URL setting is needed. The engine exposes `/gateway/v1/*` on loopback, authenticates the engine's per-boot token, and injects the relay key upstream; Pi, Claude Code, and Codex point at the loopback gateway only while using subscription quota without altering user config files (`omg claude` and `omg codex` wrap terminal runs because the loopback port can change across engine boots). Relay models are cached in `<home>/relay-models.json` (decoupled from Pi's `models.json`) and classified by the relay's `supported_endpoint_types` (`anthropic`, `openai-response`, `image-generation`) rather than model-ID prefixes alone. Catalog entries `account_subscription`, `account_plans`, `account_checkout`, and `account_billing` proxy the cloud's `/api/billing/*` routes so Settings › Account and the CLI can inspect monthly plan quota, open Stripe Checkout or the Stripe Billing Portal directly without a second sign-in, and refresh relay models automatically once a subscription activates; `omg account usage` also reads `/v1/me/quotas` on page 1 for daily free 3D quota (degrading silently on failure). For Claude Code, all model-tier defaults map to the selected model since the relay may not serve Claude Code's implicit sub-agent default models. Subscription `403` denials (`subscription_required`, `subscription_model_unavailable`, `insufficient_user_quota`) are rewritten by the gateway into distinct, actionable messages pointing at the current dashboard URL and surfaced verbatim by all three agents.
 
 ### One confirmation mechanism: `confirm` on the event stream, answered via `chat_answer`, first answer wins (2026-12-04)
@@ -1505,4 +1507,24 @@ which don't exist. What each became:
 - OpenStage's own cloud is Supabase (`scripts/openstage-cloud.ts`): sign-in,
   sync, publishing and the community. Its tables all have row level security,
   so the publishable key in the app lets a person act only as themselves.
+
+## No paid model relay (2026-12-21)
+
+The engine's gateway (`/gateway/v1`), the `tibum/` chat and media models, Pi's
+OpenStage provider, `omg claude` and `omg codex`, and Settings' plans, checkout,
+billing, usage and daily 3D quota pages were upstream's paid service: they
+traded the sign-in for a relay key at `api.tibum.app`, which OpenStage doesn't
+run, so they never worked and their pages showed errors. They are removed, not
+kept dormant: an open-source studio runs on the person's own agent sign-in and
+provider keys. The OpenStage account stays for sync, publishing and the
+community. A relay of our own would come back as a provider plugin, not engine
+code.
+
+## Sign-in emails through our own SMTP (2026-12-21)
+
+Supabase's built-in mailer sends two emails an hour for the whole project, so
+sign-in by email stopped at the third person. The project sends through Resend's
+SMTP from `no-reply@openstage.space` (DKIM and SPF on the domain), at 30 emails
+an hour. The templates, kept in `supabase/templates/`, put the code first: the
+app signs in with the code, and the link only works on the computer that asked.
 

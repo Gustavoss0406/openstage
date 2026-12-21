@@ -2,8 +2,7 @@
 // says and does on the event stream, so the web UI, a phone and `omg chat` all follow the same chat and any of them
 // can answer the agent's questions. One agent process per chat, started when the chat is, stopped after a while
 // with nothing to do; the next message resumes the agent's own session.
-import { isOwnModel } from "../gateway/module.ts";
-import { TIBUM_PROVIDER, readDisabledProviders, readHiddenModels } from "../providers/custom.ts";
+import { readHiddenModels } from "../providers/custom.ts";
 import { randomBytes } from "node:crypto";
 import { readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -306,9 +305,8 @@ export class Chats {
 
   /** A provider key changed: agents that read them list their models again, and their processes start over (now, or after the turn). */
   #keysChanged(id: string): void {
-    // OpenStage's models are in every agent's list.
     const drivers = this.#drivers;
-    for (const [agent, driver] of Object.entries(drivers)) if (driver.providerKeys || id === TIBUM_PROVIDER) this.#models.delete(agent);
+    for (const [agent, driver] of Object.entries(drivers)) if (driver.providerKeys) this.#models.delete(agent);
     this.#restartAgents((agent) => drivers[agent]?.providerKeys === true);
     if (id === "pi-catalog") this.#context.publish("providers.changed", { provider: "pi-catalog" });
   }
@@ -844,8 +842,6 @@ export class Chats {
     if (signal.aborted) throw new EngineError("failed", "Cancelled before it was sent.");
     const switched = message.agent && message.agent !== chat.meta.agent ? await this.#switchAgent(chat, message.agent) : undefined;
     if (message.model && message.model !== chat.meta.model) {
-      // From the person's own sign-in to OpenStage's models or back: the agent starts again, set up for the other.
-      if (chat.agent && !chat.turn && !this.#drivers[chat.meta.agent]?.providerKeys && isOwnModel(message.model) !== isOwnModel(chat.meta.model ?? undefined)) this.#letGo(chat);
       chat.meta.model = message.model;
       appendMeta(chat.project, chat.meta.id, { model: message.model });
       // Another model has levels and speed tiers of its own: it starts at its own unless the message says otherwise.
@@ -854,10 +850,7 @@ export class Chats {
     }
     if (chat.meta.model?.includes("/")) {
       const owner = chat.meta.model.slice(0, chat.meta.model.indexOf("/"));
-      if (
-        (this.#drivers[chat.meta.agent]?.providerKeys && disabledProviderOwners(this.#context.home, "pi").has(owner)) ||
-        (owner === TIBUM_PROVIDER && readDisabledProviders(this.#context.home).has(TIBUM_PROVIDER))
-      ) {
+      if (this.#drivers[chat.meta.agent]?.providerKeys && disabledProviderOwners(this.#context.home, "pi").has(owner)) {
         throw new EngineError("invalid_input", `Provider ${owner} is disabled in Settings › Providers. Enable it or choose another model.`);
       }
     }
@@ -1873,10 +1866,10 @@ export class Chats {
           this.#closeQuestions(chat);
           this.#finishRunningTools(chat, outcome.stopped || outcome.error ? "failed" : "done");
           if (outcome.stopped && !chat.closing) this.#add(chat, { kind: "note", text: "Stopped.", about: "stopped" });
-          // At a usage limit only on the agent's own subscription (never OpenStage relay models) and when the turn itself
+          // At a usage limit only when the turn itself
           // hit a limit (or reported a limit-related error), so stale cached 100% windows never misclassify network/403 errors.
           const limitResets =
-            outcome.error && !outcome.signedOut && !isOwnModel(chat.meta.model ?? undefined) && (chat.turn?.limitHit || LIMIT_ERROR.test(outcome.error))
+            outcome.error && !outcome.signedOut && (chat.turn?.limitHit || LIMIT_ERROR.test(outcome.error))
               ? this.limitAt(chat.meta.agent)
               : undefined;
           if (outcome.error) {

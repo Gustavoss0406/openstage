@@ -18,7 +18,6 @@ const BUILTINS: &str = "Built in:
   job wait|get|cancel <id>...  Wait for, show or cancel jobs (one shared wait)
   serve                  Run the engine in this terminal
   setup [claude|codex|agy|opencode|pi]  Teach an agent to use omg (installs a Skill; Codex also gets MCP)
-  claude|codex [--model <id>] [args]  Run the agent here on OpenStage's models, paid from your account
   mcp [--all]            Serve the commands agents use as MCP tools over stdio (for Codex); --all: every one
   completion zsh|bash|fish
   help [command]";

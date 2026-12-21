@@ -15,7 +15,6 @@ import type { EventLog } from "./events.ts";
 import type { UiChoices } from "./ui.ts";
 import type { Jobs } from "./jobs.ts";
 import { CALLBACK_PATH, type Account } from "../account/module.ts";
-import type { Gateway } from "../gateway/module.ts";
 import { deviceCookie, type Lan } from "../lan/module.ts";
 import { browserMayAsk, serveApp, sessionCookie, type WebAccess } from "./web.ts";
 
@@ -69,8 +68,6 @@ export interface ServerOptions {
   pageCalls?: PageCalls;
   /** Takes the browser back from signing in, at /auth/callback/<id>; this computer's listener only. */
   account?: Account;
-  /** OpenStage's model relay for agents, at /gateway/v1/; this computer's listener only. */
-  gateway?: Gateway;
 }
 
 export function createEngineServer(options: ServerOptions): Server {
@@ -95,13 +92,6 @@ export function createEngineServer(options: ServerOptions): Server {
     // Only known hosts: a page on another name that resolves here (DNS rebinding) gets nothing.
     if (options.lan ? request.headers.host !== options.lan.host : !isLoopbackHost(request.headers.host))
       return fail(response, new EngineError("not_found", "Unknown host"));
-    if (parts[0] === "gateway" && options.gateway) {
-      options.onActivity?.();
-      // A model's answer can stream for minutes: the engine isn't idle meanwhile.
-      const busy = setInterval(() => options.onActivity?.(), HEARTBEAT_MS);
-      response.on("close", () => clearInterval(busy));
-      return options.gateway.handle(request, response, url);
-    }
     const files = request.method === "GET" && parts[0] ? options.files?.get(parts[0]) : undefined;
     if (files) {
       options.onActivity?.();

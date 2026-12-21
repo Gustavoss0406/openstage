@@ -4,18 +4,15 @@
 // A model service's plugin page shows the same page as its Settings.
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useState } from "react";
 import { navigate } from "../app.tsx";
-import { BrandLogo } from "../brand/brand-logo.tsx";
 import { engine, isLocal, onNewEvents, pluginTitle } from "../engine.ts";
 import { t, type Words, wordsIn } from "../i18n.ts";
 import { isComposing } from "../keys.ts";
 import { Ban, ChevronLeft, CirclePlus, ExternalLink, Pencil, Plus, RefreshCw, Search, SettingsMinimal, SlidersHorizontal } from "../icons.ts";
 import { Alert, Badge, Button, Checkbox, Dialog, Empty, Field, IconButton, Input, Loading, SearchInput, Select, Switch, Tabs, useToast } from "../ui/index.ts";
-import { openSignIn, useUser } from "./account.tsx";
 import { failure, Group, KeyControl, Row, SettingsMark, TextControl, useConfig } from "./settings.tsx";
 import { type AgentRow, agentStateOf, setAgentShown } from "./settings-agents.tsx";
 import { PluginTile } from "../plugin-tile.tsx";
 import { effortLabel, ProviderMark } from "./model-picker.tsx";
-import { type AccountSubscription, money } from "./settings-account.tsx";
 
 const MEDIA = ["image", "video", "3d", "audio"] as const;
 const KINDS = ["language", "image", "video", "3d", "audio"] as const;
@@ -131,10 +128,8 @@ function ProviderList() {
   const [kind, setKind] = useState<"all" | "added" | Kind>("all");
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
-  const [own, setOwn] = useState<OwnModels>();
   // Whether Codex Image is on; undefined without Codex.
   const [codexImage, setCodexImage] = useState<boolean>();
-  const user = useUser();
   const load = useCallback(async () => {
     try {
       const [listed, offered, loadedAgents] = await Promise.all([
@@ -146,24 +141,22 @@ function ProviderList() {
       setModels(Object.fromEntries(lists.media.map((list) => [list.media, list.models])));
       setCodexImage(lists.codexImage);
       setProviders((offered.data as { providers: ModelProvider[] }).providers);
-      setOwn((offered.data as { tibum?: OwnModels }).tibum);
       if (loadedAgents) setAgents((loadedAgents.data as { agents: AgentRow[] }).agents);
       setFailed(undefined);
     } catch (cause) {
       setFailed(failure(cause));
     }
   }, []);
-  // Signing in or out changes OpenStage's models; the engine says when it has them.
-  useEffect(() => void load(), [load, user?.id]);
+  useEffect(() => void load(), [load]);
   useEffect(() => onNewEvents((event) => (event.type === "providers.changed" || event.type === "plugin.changed") && void load()), [load]);
   const error = failed ?? config.failed;
-  // Defaults matter once some model can be picked: from a provider, the OpenStage app, or one set before.
+  // Defaults matter once some model can be picked: from a provider, or one set before.
   const hasModels = MEDIA.some((media) => models?.[media]?.length || config.value(`gen.${media}`));
   // A custom provider is added whether or not it has a key (a model on this computer needs none).
   const added = providers?.filter((provider) => provider.set || provider.custom) ?? [];
   const installedAgents = agents.filter((agent) => agent.installed);
   const readyAgents = installedAgents.filter((agent) => !agent.hidden && !agent.needs);
-  const addedCount = added.length + readyAgents.length + (own?.signedIn ? 1 : 0) + (codexImage ? 1 : 0);
+  const addedCount = added.length + readyAgents.length + (codexImage ? 1 : 0);
   // Added goes with the last provider in it.
   const shown = kind === "added" && !addedCount ? "all" : kind;
   const words = query.trim().toLowerCase();
@@ -220,14 +213,12 @@ function ProviderList() {
       setFailed(failure(cause));
     }
   };
-  // What OpenStage brings without a key: the account's models, and Codex Image with Codex.
-  const ownRow = own && (shown === "all" || shown === "language" || (shown === "added" && own.signedIn)) && found("OpenStage");
+  // What OpenStage brings without a key: Codex Image with Codex.
   const codexRow = codexImage !== undefined && (shown === "all" || shown === "image" || (shown === "added" && codexImage)) && found("Codex Image");
   const builtIn =
-    ownRow || codexRow ? (
+    codexRow ? (
       <section className="settings-group" aria-label="OpenStage">
         <div className="settings-card">
-          {ownRow ? <OwnModelsRow own={own} userId={user?.id} onToggle={local && own.signedIn ? (on) => void toggleProvider("tibum", on) : undefined} /> : null}
           {codexRow ? (
             <CodexImageRow
               on={codexImage}
@@ -271,7 +262,7 @@ function ProviderList() {
         <section className="settings-catalogue" aria-label={t("settings.providers")}>
           <header className="settings-catalogue-head">
             <div>
-              <h2>{addedCount || own?.models.length ? t("settings.providers") : t("settings.providersStart")}</h2>
+              <h2>{addedCount ? t("settings.providers") : t("settings.providersStart")}</h2>
             </div>
             {local ? (
               <Button size="sm" variant="ghost" icon={<CirclePlus size="sm" />} onClick={() => setAdding(true)}>
@@ -328,80 +319,6 @@ function ProviderList() {
         </section>
       )}
     </>
-  );
-}
-
-/** OpenStage's own models, from the account signed in: no key, only signing in. */
-interface OwnModels {
-  signedIn: boolean;
-  enabled?: boolean;
-  models: string[];
-}
-
-function OwnModelsRow({ own, userId, onToggle }: { own: OwnModels; userId?: string; onToggle?: (enabled: boolean) => void }) {
-  // The account's subscription plan and remaining included usage, when the cloud reports it.
-  const [sub, setSub] = useState<AccountSubscription>();
-  useEffect(() => {
-    setSub(undefined);
-    if (!own.signedIn || !userId) return;
-    let live = true;
-    engine.run("account_subscription", {}).then(
-      (result) => live && setSub(result.data as AccountSubscription),
-      () => live && setSub(undefined),
-    );
-    return () => {
-      live = false;
-    };
-  }, [own.signedIn, userId]);
-  const enabled = own.enabled !== false;
-  const remaining = sub?.current && sub.quota ? Math.max(sub.quota.total - sub.quota.used, 0) : typeof sub?.wallet_credits === "number" ? sub.wallet_credits : undefined;
-  const baseMeta = !own.signedIn
-    ? t("settings.ownSignIn")
-    : sub?.current
-      ? [sub.current.plan_name, ...(own.models.length ? [t("settings.ownModels", { count: own.models.length })] : []), ...(remaining !== undefined ? [t("settings.ownBalance", { amount: money(remaining) })] : [])].join(" · ")
-      : sub?.activation
-        ? t("settings.account.activating", { plan: sub.activation.plan_name })
-        : sub?.payment_issue
-          ? t("settings.account.paymentIssue", { status: sub.payment_issue.status })
-          : own.models.length
-            ? t("settings.ownModels", { count: own.models.length })
-            : t("settings.ownModelsNone");
-  const meta = own.signedIn && !enabled ? [baseMeta, t("settings.providerDisabled")].join(" · ") : baseMeta;
-  const hasSubscription = Boolean(sub?.current || sub?.activation || sub?.payment_issue);
-  return (
-    <div className={`settings-row settings-provider-row${own.signedIn && !enabled ? " is-disabled" : ""}`}>
-      <span className="settings-row-icon">
-        <span className="settings-mark is-color" aria-hidden="true">
-          <BrandLogo size={20} />
-        </span>
-      </span>
-      <div className="settings-row-text">
-        <strong>
-          <span className="settings-provider-name">OpenStage</span>
-        </strong>
-        <span className="settings-meta">{meta}</span>
-      </div>
-      <div className="settings-row-control">
-        {own.signedIn ? (
-          <>
-            {onToggle ? <Switch checked={enabled} label={t("settings.providerEnableName", { name: "OpenStage" })} onChange={onToggle} /> : null}
-            {hasSubscription || own.models.length ? (
-              <Button size="sm" variant="ghost" onClick={() => navigate("/settings/account")}>
-                {t("settings.account.manage")}
-              </Button>
-            ) : (
-              <Button size="sm" variant="secondary" onClick={() => navigate("/settings/account")}>
-                {t("settings.account.viewPlans")}
-              </Button>
-            )}
-          </>
-        ) : (
-          <Button size="sm" onClick={openSignIn}>
-            {t("sidebar.signIn")}
-          </Button>
-        )}
-      </div>
-    </div>
   );
 }
 

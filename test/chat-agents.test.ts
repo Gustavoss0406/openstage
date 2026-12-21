@@ -328,58 +328,6 @@ describe.each(AGENTS)("$title", (agent) => {
     expect(refused).toMatchObject({ code: "invalid_input", message: expect.stringContaining("isn't a PNG, JPEG, WebP or GIF picture") });
   });
 
-  test("signed in to OpenStage, lists the account's models too, and one of them runs through the engine's gateway", async () => {
-    const cloud = await fakeCloud();
-    const previous = { cloud: process.env.OMG_CLOUD_URL, auth: process.env.OMG_AUTH_URL, key: process.env.OMG_AUTH_KEY };
-    try {
-      await engine.close();
-      Object.assign(process.env, { OMG_CLOUD_URL: cloud.url, OMG_AUTH_URL: "http://auth.invalid", OMG_AUTH_KEY: "key" });
-      const account = { version: 1, service: "http://auth.invalid", accessToken: "access-1", refreshToken: "refresh-1", expiresAt: Math.floor(Date.now() / 1000) + 3600, user: { id: FAKE_USER.id, name: FAKE_USER.name } };
-      mkdirSync(path.join(temp, "home"), { recursive: true });
-      writeFileSync(path.join(temp, "home/account.json"), JSON.stringify(account), { mode: 0o600 });
-      await start();
-      // Claude Code gets the relay's Claude models (Messages), Codex the others (Responses), after its own.
-      const own = agent.name === "claude" ? "claude-sonnet-4-5" : "gpt-5.1";
-      let ids: string[] = [];
-      for (let tries = 0; !ids.includes(`tibum/${own}`) && tries < 100; tries++) {
-        ids = ((await client.run("chat_models", { agent: agent.name })).data as { models: ChatModel[] }).models.map((model) => model.id);
-        if (!ids.includes(`tibum/${own}`)) await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-      expect(ids).toEqual([...agent.models, `tibum/${own}`]);
-
-      await client.run("chat_start", { agent: agent.name, model: `tibum/${own}` });
-      expect(texts((await send("which model")).items).at(-1)).toBe(`agent:Model: ${own}`);
-      const args = JSON.parse(readFileSync(argsFile, "utf8")) as string[];
-      const env = JSON.parse(readFileSync(`${argsFile}.env`, "utf8")) as Record<string, string>;
-      if (agent.name === "claude") {
-        expect(args).toEqual(expect.arrayContaining(["--model", own]));
-        // The engine's gateway with its token; no key of the person's.
-        expect(env).toEqual({ ANTHROPIC_BASE_URL: `${engine.url}/gateway`, ANTHROPIC_AUTH_TOKEN: engine.token, ANTHROPIC_DEFAULT_OPUS_MODEL: own, ANTHROPIC_DEFAULT_SONNET_MODEL: own, ANTHROPIC_DEFAULT_HAIKU_MODEL: own, ANTHROPIC_SMALL_FAST_MODEL: own, CLAUDE_CODE_ENTRYPOINT: "tibum", CLAUDE_CODE_DISABLE_ARTIFACT: "1" });
-      } else {
-        // A provider for this process only, its key in the environment, not in the arguments.
-        expect(args).toEqual(expect.arrayContaining([`model_providers.tibum={ name = "OpenStage", base_url = "${engine.url}/gateway/v1", env_key = "OMG_GATEWAY_KEY", wire_api = "responses" }`, 'model_provider="tibum"']));
-        expect(env).toEqual({ OMG_GATEWAY_KEY: engine.token });
-      }
-      expect(args.join(" ")).not.toContain(engine.token);
-
-      // Back to the person's own: the agent starts again, on their own sign-in.
-      const switched = (await client.run("chat_send", { text: "which model now", model: agent.models[0] })).data as Turn;
-      expect(texts(switched.items).at(-1)).toBe(`agent:Model: ${agent.models[0]}`);
-      expect(readFileSync(`${argsFile}.env`, "utf8")).not.toContain(engine.token);
-      // Off the gateway: neither its address nor its models (a checkout's path may well say "tibum/").
-      const ownArgs = readFileSync(argsFile, "utf8");
-      expect(ownArgs).not.toContain(`${engine.url}/gateway`);
-      expect(ownArgs).not.toContain("model_providers.tibum");
-      expect(ownArgs).not.toMatch(/["= ]tibum\//);
-      expect(readFileSync(argsFile, "utf8")).not.toContain("model_providers");
-    } finally {
-      for (const [name, value] of [["OMG_CLOUD_URL", previous.cloud], ["OMG_AUTH_URL", previous.auth], ["OMG_AUTH_KEY", previous.key]] as const)
-        if (value === undefined) delete process.env[name];
-        else process.env[name] = value;
-      await cloud.close();
-    }
-  });
-
   test("lists its / commands, and a message starting with one runs it", async () => {
     const listed = await client.run("chat_commands", { agent: agent.name });
     expect((listed.data as { commands: unknown[] }).commands).toEqual(agent.commands);
@@ -992,54 +940,6 @@ describe("Pi", () => {
     writeFileSync(file, Buffer.from(PNG_1PX, "base64"));
     const sent = (await client.run("chat_send", { text: "look at these", images: [file, file] })).data as Turn;
     expect(texts(sent.items).at(-1)).toMatch(/^agent:You said: look at these\n\n\(2 pictures are attached, saved in the project at .+\.\) \(pictures: 2\)$/);
-  });
-
-  test("signed in to OpenStage with no key, Pi chats on the account's models through the engine's gateway", async () => {
-    const cloud = await fakeCloud();
-    cloud.relay.model = model.url;
-    const previous = { cloud: process.env.OMG_CLOUD_URL, auth: process.env.OMG_AUTH_URL, key: process.env.OMG_AUTH_KEY };
-    try {
-      await engine.close();
-      Object.assign(process.env, { OMG_CLOUD_URL: cloud.url, OMG_AUTH_URL: "http://auth.invalid", OMG_AUTH_KEY: "key" });
-      const settings = path.join(temp, "home/pi");
-      writeFileSync(path.join(settings, "models.json"), JSON.stringify({ providers: {} }));
-      writeFileSync(path.join(settings, "settings.json"), "{}");
-      const account = { version: 1, service: "http://auth.invalid", accessToken: "access-1", refreshToken: "refresh-1", expiresAt: Math.floor(Date.now() / 1000) + 3600, user: { id: FAKE_USER.id, name: FAKE_USER.name } };
-      writeFileSync(path.join(temp, "home/account.json"), JSON.stringify(account), { mode: 0o600 });
-      await start();
-      // The engine writes Pi's OpenStage provider once it has the account's models: the chat ones, at its gateway.
-      const provider = async () => (JSON.parse(readFileSync(path.join(settings, "models.json"), "utf8")) as { providers: Record<string, any> }).providers.tibum;
-      for (let tries = 0; !(await provider()) && tries < 100; tries++) await new Promise((resolve) => setTimeout(resolve, 50));
-      expect(await provider()).toEqual({ name: "OpenStage", baseUrl: `${engine.url}/gateway/v1`, api: "openai-completions", apiKey: "$OMG_GATEWAY_KEY", models: [{ id: "gpt-5.1" }, { id: "claude-sonnet-4-5" }] });
-      expect((await client.run("providers", {})).data).toMatchObject({ tibum: { signedIn: true, models: ["gpt-5.1", "claude-sonnet-4-5"] } });
-
-      const { models } = (await client.run("chat_models", { agent: "pi" })).data as { models: ChatModel[] };
-      // With no other key and nothing chosen, Pi starts on the first of them.
-      expect(models.map((each) => [each.id, each.default ?? false])).toEqual([["tibum/gpt-5.1", true], ["tibum/claude-sonnet-4-5", false]]);
-      await client.run("chat_start", { agent: "pi", model: "tibum/gpt-5.1" });
-      expect(texts((await send("hello")).items)).toEqual(["user:hello", "agent:You said: hello"]);
-      // Pi sent the engine's token to the gateway; the relay got the account's key, never the token.
-      const chats = cloud.relay.seen.filter((seen) => seen.path === "/chat/completions");
-      expect(chats.length).toBeGreaterThan(0);
-      expect(chats.every((seen) => seen.key === "sk-relay-1" && seen.body?.model === "gpt-5.1")).toBe(true);
-      expect(JSON.stringify(cloud.relay.seen)).not.toContain(engine.token);
-      expect(readFileSync(path.join(settings, "models.json"), "utf8")).not.toContain(engine.token);
-      // The monthly subscription quota runs out: the chat says so, and where to manage the plan.
-      cloud.relay.broke = true;
-      const broke = await client.run("chat_send", { text: "hello again" }).catch((cause: EngineCallError) => cause.body);
-      expect(broke).toMatchObject({ code: "failed", message: expect.stringContaining("Your OpenStage subscription quota has run out. Manage your plan at https://account.tibum.app/billing.") });
-      cloud.relay.broke = false;
-
-      // Signed out: the provider goes.
-      await client.run("account_logout", {});
-      for (let tries = 0; (await provider()) && tries < 100; tries++) await new Promise((resolve) => setTimeout(resolve, 50));
-      expect(await provider()).toBeUndefined();
-    } finally {
-      for (const [name, value] of [["OMG_CLOUD_URL", previous.cloud], ["OMG_AUTH_URL", previous.auth], ["OMG_AUTH_KEY", previous.key]] as const)
-        if (value === undefined) delete process.env[name];
-        else process.env[name] = value;
-      await cloud.close();
-    }
   });
 
   test("gets the person's own instructions after OpenStage's in its system prompt; a change starts it again", async () => {
@@ -1995,7 +1895,7 @@ test("Codex and Claude Code recognize custom provider and API key configurations
   }
 });
 
-test("Pi auth respects a disabled tibum provider, and explicit Pi catalog refresh propagates offline errors", async () => {
+test("Pi needs a key even signed in to OpenStage, and explicit Pi catalog refresh propagates offline errors", async () => {
   const temp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-pi-auth-refresh-")));
   const home = path.join(temp, "home");
   const game = path.join(temp, "game");
@@ -2018,35 +1918,10 @@ test("Pi auth respects a disabled tibum provider, and explicit Pi catalog refres
   let running: RunningEngine | undefined;
   try {
     running = await startEngine({ home, modules: [projectModule(), providersModule(), chatModule({ drivers: { pi: piDriver() } })] });
-    // Wait for initial gateway `syncPi` so `pi/models.json` reflects the signed-in account's models.
-    await fetch(`${running.url}/v1/catalog?settle=3000`, { headers: { authorization: `Bearer ${running.token}` } });
     const client = new EngineClient({ url: running.url, token: running.token, cwd: game });
-    const before = ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents[0]!;
-    expect(before).toMatchObject({ name: "pi", signedIn: true, authDetail: "OpenStage" });
-    expect(before.needs).toBeUndefined();
-
-    // Signed-in OpenStage account with no active subscription (relay exposes 0 models) must NOT mark Pi ready.
-    cloud.relay.models = [];
-    await client.run("account_subscription", { refresh: true });
-    const freeTier = ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents[0]!;
-    expect(freeTier).toMatchObject({ name: "pi", signedIn: false, needs: "key" });
-
-    // An empty `tibum: { models: [] }` entry in pi/models.json must not falsely pass `piHasKey()` as "API key".
-    writeFileSync(path.join(piFolder(home), "models.json"), JSON.stringify({ providers: { tibum: { models: [] } } }));
-    expect(piHasKey(home)).toBe(false);
-    const emptyTibum = ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents[0]!;
-    expect(emptyTibum).toMatchObject({ name: "pi", signedIn: false, needs: "key" });
-
-    // Restoring subscription models marks Pi ready again; disabling OpenStage provider falls back to piHasKey().
-    cloud.relay.models = undefined;
-    await client.run("account_subscription", { refresh: true });
-    const restored = ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents[0]!;
-    expect(restored).toMatchObject({ name: "pi", signedIn: true, authDetail: "OpenStage" });
-
-    // Disabling the OpenStage provider makes Pi fall through to piHasKey() instead of claiming OpenStage sign-in.
-    await client.run("provider_enable", { provider: "tibum", enabled: false });
-    const disabled = ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; authDetail?: string; needs?: string }[] }).agents[0]!;
-    expect(disabled).toMatchObject({ name: "pi", signedIn: false, needs: "key" });
+    // Signed in to OpenStage, Pi still needs a key: the account brings no models.
+    const signedIn = ((await client.run("agents", {})).data as { agents: { name: string; signedIn?: boolean; needs?: string }[] }).agents[0]!;
+    expect(signedIn).toMatchObject({ name: "pi", signedIn: false, needs: "key" });
 
     // Adding an API key for another provider marks Pi ready via API key.
     await client.run("provider_key", { provider: "openai", value: "sk-test-key" });

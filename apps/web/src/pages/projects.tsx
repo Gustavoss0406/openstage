@@ -1023,7 +1023,7 @@ export function useChecks(): DoctorCheck[] | undefined {
         .catch(() => {});
     check();
     addEventListener("focus", check);
-    // Signed in, OpenStage's models arrive a moment later.
+    // A key added elsewhere changes what the checks find.
     const stop = onNewEvents((event) => event.type === "providers.changed" && check());
     return () => {
       removeEventListener("focus", check);

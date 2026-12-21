@@ -14,9 +14,7 @@ import { replaceWith } from "../core/stored.ts";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ChatCommand, ChatModel, ChatPermissionMode, ChatStep, ChatUsage } from "@omg/protocol";
-import { TIBUM_PROVIDER, readDisabledProviders } from "../providers/custom.ts";
 import { providerKeys } from "../providers/module.ts";
-import { GATEWAY_KEY_VARIABLE, gatewayAccess } from "../gateway/module.ts";
 import { builtinSkill, PROJECT_SKILLS } from "../skills/library.ts";
 import { describeTool, toolStep } from "./claude.ts";
 import { type AgentDriver, AgentProcess, agentQuestions, attachedNote, type DriverSink, effortsOf, imageType, isFound, programVersion, runOnce, type StartOptions, type UserMessage, sessionInstructions } from "./driver.ts";
@@ -70,20 +68,12 @@ export function piCommand(env: NodeJS.ProcessEnv = process.env): string[] | unde
 /** Pi's settings folder: the engine's, so the person's own Pi isn't touched. */
 export const piFolder = (home: string) => path.join(home, "pi");
 
-/** The running engine's token as GATEWAY_KEY_VARIABLE; cleared when OpenStage's provider is disabled. */
-function gatewayKey(home: string): Record<string, string> {
-  if (readDisabledProviders(home).has(TIBUM_PROVIDER)) return { [GATEWAY_KEY_VARIABLE]: "" };
-  const access = gatewayAccess(home);
-  return access ? { [GATEWAY_KEY_VARIABLE]: access.token } : {};
-}
-
 /** What every Pi we run gets in its environment. */
 function piEnv(env: Record<string, string>): Record<string, string> {
   const home = env.OMG_HOME ?? process.env.OMG_HOME;
   if (!home) throw new Error("Pi needs the engine's folder (OMG_HOME).");
-  // The keys given in Settings, as the variables Pi reads: they never go into Pi's files. The gateway's key (the
-  // engine's token) for OpenStage's models, which Pi's `tibum` provider reads.
-  return { ...env, PI_CODING_AGENT_DIR: piFolder(home), PI_TELEMETRY: "0", PI_SKIP_VERSION_CHECK: "1", ...providerKeys(home).env(), ...gatewayKey(home) };
+  // The keys given in Settings, as the variables Pi reads: they never go into Pi's files.
+  return { ...env, PI_CODING_AGENT_DIR: piFolder(home), PI_TELEMETRY: "0", PI_SKIP_VERSION_CHECK: "1", ...providerKeys(home).env() };
 }
 
 /**

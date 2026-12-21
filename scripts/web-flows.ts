@@ -3596,22 +3596,8 @@ try {
   }
   step("Project menu → Change icon: a default icon and background replace the picture in the sidebar; Reset goes back (dark, light, phone)");
 
-  // Settings › Account: who is signed in, their subscription and usage; what they shared is on their community page.
+  // Settings › Account: who is signed in; what they shared is on their community page.
   await page.goto(new URL("/settings/account", page.url()).href);
-  // The subscription: current plan, included quota left, last 30 days, and latest requests; View plans lists monthly tiers.
-  await page.waitForSelector("section[aria-label=Subscription] .settings-row:has-text('Plus'):has-text('$20 / month')");
-  await page.waitForSelector("section[aria-label=Subscription] .settings-row:has-text('$25.50 of $30.00 left'):has-text('15%')");
-  await page.waitForSelector("section[aria-label='Usage (last 30 days)'] .settings-row:has-text('Last 30 days'):has-text('2 requests'):has-text('$0.04')");
-  await page.waitForSelector("section[aria-label='Usage (last 30 days)'] .settings-row:has-text('gpt-5.1'):has-text('1,200 in, 300 out'):has-text('$0.0042')");
-  await page.click("section[aria-label=Subscription] button:has-text('View plans')");
-  const plansDialog = page.locator(".ui-dialog:has-text('OpenStage plans')");
-  await plansDialog.locator("text=Free").waitFor();
-  await plansDialog.locator("text=Current plan").waitFor();
-  await plansDialog.locator("text=Pro").waitFor();
-  if ((await plansDialog.locator("a:has-text('Open full plans page')").getAttribute("href")) !== "https://account.tibum.app/plans")
-    throw new Error("Plans dialog doesn't link to the account dashboard plans page");
-  await page.keyboard.press("Escape");
-  await plansDialog.waitFor({ state: "detached" });
   await page.locator("section[aria-label='Account']").scrollIntoViewIfNeeded();
   for (const scheme of ["dark", "light"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
@@ -3623,7 +3609,7 @@ try {
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(out, "settings-account-phone.png") });
   await page.setViewportSize({ width: 1440, height: 900 });
-  step("Settings: the account, subscription, plans dialog, and usage (dark, light, phone)");
+  step("Settings: the account (dark, light, phone)");
 
   {
     // Token usage: a turn now, and an older chat's turns over the year, added up in the browser's time zone.
@@ -3666,16 +3652,6 @@ try {
     await page.setViewportSize({ width: 1440, height: 900 });
     step("Settings → Usage: token usage from every project's chats, a year's heatmap with the streak, by model and project; the period changes the totals (dark, light, phone)");
   }
-  // Signed in, OpenStage's models are there for Pi with no key: the relay's chat ones, through the engine's gateway.
-  await page.click(".settings-nav-item:has-text('Providers')");
-  await page.waitForSelector("section[aria-label=OpenStage] .settings-provider-row:has-text('Plus · 2 models · $25.50 left'):has-text('Manage')");
-  for (const scheme of ["dark", "light"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: path.join(out, `providers-tibum-${scheme}.png`) });
-  }
-  if (!omg(["provider", "list"]).startsWith("OpenStage's models from your account: gpt-5.1, claude-sonnet-4-5")) throw new Error(`omg provider list: ${omg(["provider", "list"]).split("\n")[0]}`);
-  step("Settings → Providers: signed in, OpenStage's models are connected with no key (dark, light)");
 
   {
     // Community: the listed games from the cloud, with likes; a card opens the game's page here, where it plays.

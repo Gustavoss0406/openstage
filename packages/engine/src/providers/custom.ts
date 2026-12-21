@@ -445,9 +445,6 @@ export function saveProvidersState(
   });
 }
 
-/** Pi's provider for OpenStage's models, through the engine's gateway (gateway.ts): written by the engine, not a custom one. */
-export const TIBUM_PROVIDER = "tibum";
-
 /** Pi's models.json, or an empty one; throws when it is there but can't be read. */
 export function readPiModels(home: string): { providers?: Record<string, unknown> } {
   const piFile = path.join(home, "pi", "models.json");
@@ -459,35 +456,10 @@ export function readPiModels(home: string): { providers?: Record<string, unknown
   }
 }
 
-/** Pi's provider `id` as it is in models.json, if it is there. */
-export function piProvider(home: string, id: string): Record<string, unknown> | undefined {
-  try {
-    return readPiModels(home).providers?.[id] as Record<string, unknown> | undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Whether Pi's models.json has provider `id` with at least one model. */
-export function piProviderHasModels(home: string, id: string): boolean {
-  const provider = piProvider(home, id);
-  return Array.isArray(provider?.models) && provider.models.length > 0;
-}
-
-/** Puts Pi's provider `id` into models.json as `value`, or takes it out, leaving everything else as it is. */
-export function setPiProvider(home: string, id: string, value: Record<string, unknown> | undefined): void {
-  const models = readPiModels(home);
-  const providers = { ...models.providers };
-  if (value) providers[id] = value;
-  else if (!(id in providers)) return;
-  else delete providers[id];
-  writeStored(path.join(home, "pi", "models.json"), { ...models, providers });
-}
-
 /** An id for `name`, unlike the others and Pi's own providers. */
 export function customId(name: string, taken: (id: string) => boolean): string {
   const base = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").replace(/^(\d)/, "p$1") || "custom";
-  let id = PI_PROVIDERS.has(base) || base === TIBUM_PROVIDER ? `${base}-custom` : base;
+  let id = PI_PROVIDERS.has(base) ? `${base}-custom` : base;
   for (let n = 2; taken(id); n++) id = `${base}-${n}`;
   return id;
 }

@@ -14,12 +14,9 @@ Agreed with the maintainers on 2026-12-05: how the major subsystems are structur
   - Every driver is tested capability by capability before wiring, and the `/` menu lists only commands that genuinely work in chat.
 - **How agents call OpenStage**: Claude Code runs `omg` in Bash (guided by the bundled Skill); Codex and Pi call `omg mcp` or Bash. Calls inside a chat carry the chat id so paid and public operations route back to the chat for user confirmation.
 
-## Subscription
+## Models
 
-- The cloud runs a model relay (like OpenRouter or Zed) so users can call models from multiple providers using their OpenStage account and subscription quota.
-- The relay exposes both OpenAI (Chat Completions, Responses) and Anthropic (Messages) wire formats: Codex speaks only the former, Claude Code only the latter, and Pi speaks both.
-- The local engine runs a lightweight gateway that attaches account credentials before forwarding to the relay, so tokens never appear in agent configs or environment files. Shipped in M29 as `/gateway/v1/*` on the engine's loopback listener only: it accepts the engine's own per-boot token (`Authorization: Bearer` or `x-api-key`, already held by `omg` and agents spawned by the engine) and swaps in the relay key exchanged via `POST /api/credential` on the cloud, stored as an engine secret, refreshed once if rejected, and deleted on sign-out. `omg gateway` prints the gateway URL and available models for the signed-in account. See the [subscription research](https://github.com/WhiteTowerAI/ohmygame/blob/5aaea739/docs/research/subscription.zh-CN.md).
-- Pi gets an "OpenStage" provider pointing at this gateway; Codex and Claude Code point their custom base URLs at it; `omg gen` adds a quota-backed "OpenStage" provider; `omg claude` and `omg codex` launch them from a terminal with per-run environment variables and `-c` flags without touching the user's own config files.
+- OpenStage sells no models and runs no relay: agents use the person's own sign-in (Claude Code, Codex, ACP agents) or a provider's key (Pi), and `omg gen` the providers' keys or Codex Image. See the decision "No paid model relay" in [decisions](decisions.md).
 
 ## Providers
 

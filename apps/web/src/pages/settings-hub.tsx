@@ -129,7 +129,7 @@ function RuntimeAction({ runtime, busy, start }: { runtime: LocalRuntime; busy?:
 /** Settings › AI › Overview: the three kinds of AI and how each stands on this computer. */
 export function AiOverview() {
   const agents = useListed("agents", (data) => (data as { agents: AgentRow[] }).agents);
-  const providers = useListed("providers", (data) => data as { providers: CloudProvider[]; tibum: { signedIn: boolean; enabled: boolean; models: string[] } });
+  const providers = useListed("providers", (data) => data as { providers: CloudProvider[] });
   const local = useRuntimes();
   const user = useUser();
   const loadAll = async () => void (await Promise.all([agents.load(), providers.load(), local.load()]));
@@ -150,7 +150,6 @@ export function AiOverview() {
   const [showAbsent, setShowAbsent] = useState(false);
   const absent = agents.value?.filter((agent) => !agent.installed) ?? [];
   const connected = providers.value?.providers.filter((provider) => provider.set) ?? [];
-  const own = providers.value?.tibum;
   return (
     <>
       <p className="settings-hub-lead">{t("settings.hub.lead")}</p>
@@ -206,21 +205,6 @@ export function AiOverview() {
       <Group title={t("settings.hub.cloud")} description={t("settings.hub.cloudHint")}>
         {providers.failed ? <Alert tone="danger" title={providers.failed} /> : null}
         {!providers.value && !providers.failed ? <Loading /> : null}
-        {own ? (
-          <Row
-            icon={<SettingsMark id="tibum" name="OpenStage" />}
-            title={
-              <>
-                {t("settings.hub.ownModels")}
-                <Badge tone={own.signedIn && own.enabled ? "success" : "outline"}>{own.signedIn ? (own.enabled ? t("settings.hub.connected") : t("settings.hub.disabled")) : t("settings.hub.signInNeeded")}</Badge>
-              </>
-            }
-            description={own.signedIn ? t("settings.hub.models", { count: own.models.length }) : t("settings.hub.ownModelsHint")}
-            onClick={() => navigate("/settings/providers")}
-          >
-            <ChevronRight size="md" />
-          </Row>
-        ) : null}
         {connected.map((provider) => {
           const result = tested[provider.id];
           return (

@@ -98,7 +98,7 @@ Versions, the changelog, tags and signing: [the maintainer guide](maintaining.md
   stores, settings, secrets, and the engine's own entries (`status`, `doctor`).
 - Every other folder is one area, with its entry point in `module.ts`. Most are
   modules (`EngineModule`) listed in `main.ts`. The few that the core or other
-  modules use (the account, the local network, the model gateway, updates, MCP
+  modules use (the account, the local network, updates, MCP
   clients) are made in `engine.ts` and handed on, to modules in `ModuleContext`.
 
 A new area gets its own folder and a module; code that more than one area needs
@@ -127,7 +127,6 @@ Plain HTTP and JSON on 127.0.0.1, with a bearer token from
 | `POST /v1/login` | Trades `omg open`'s one-time code for the web UI's cookie |
 | `POST /v1/pair` | Trades `omg device pair`'s code for a paired device's cookie (network listener only) |
 | `GET /auth/callback/<id>` | Where the browser comes back after `omg account login github` (this computer only) |
-| `/gateway/v1/…` | OpenStage's model relay for agents: takes the engine's token (bearer or `x-api-key`) and sends the request on with the account's relay key (this computer only) |
 
 Signing in and sharing need three settings, the public values OpenStage's
 builds use: `omg config set auth.url …`, `auth.key …` and `cloud.url …`;

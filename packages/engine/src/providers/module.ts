@@ -27,9 +27,6 @@ import {
   keyVariable,
   lookupModelsDev,
   mergeModelConfigs,
-  TIBUM_PROVIDER,
-  piProvider,
-  piProviderHasModels,
   pruneModelConfigs,
   readCustom,
   readDisabledProviders,
@@ -148,14 +145,13 @@ export function providerKeys(home: string): ProviderKeys {
   return keys;
 }
 
-/** Whether Pi has a key for some enabled language model: one given here, one in the engine's own environment, a custom provider, or OpenStage's models for the account signed in. */
+/** Whether Pi has a key for some enabled language model: one given here, one in the engine's own environment, a custom provider. */
 export function piHasKey(home: string): boolean {
   const keys = providerKeys(home).read();
   const disabled = readDisabledProviders(home);
   return (
     PROVIDERS.some((provider) => provider.pi && !disabled.has(provider.id) && (keys[provider.id] || process.env[provider.pi.env])) ||
     readCustom(home).some((provider) => !isImageApi(provider.api) && !disabled.has(provider.id)) ||
-    (!disabled.has(TIBUM_PROVIDER) && piProviderHasModels(home, TIBUM_PROVIDER)) ||
     piHasOwnModels(home, disabled)
   );
 }
@@ -163,7 +159,7 @@ export function piHasKey(home: string): boolean {
 /** Whether Pi's models.json has a non-built-in provider with models of its own (written there by hand): a model Pi can chat with. */
 function piHasOwnModels(home: string, disabled: ReadonlySet<string>): boolean {
   try {
-    const builtInPi = new Set([...PROVIDERS.flatMap((provider) => (provider.pi ? [provider.pi.provider] : [])), TIBUM_PROVIDER]);
+    const builtInPi = new Set(PROVIDERS.flatMap((provider) => (provider.pi ? [provider.pi.provider] : [])));
     return Object.entries(readPiModels(home).providers ?? {}).some(
       ([id, provider]) => !builtInPi.has(id) && !disabled.has(id) && Array.isArray((provider as { models?: unknown }).models) && (provider as { models: unknown[] }).models.length > 0,
     );
@@ -310,7 +306,7 @@ function describeModelConfig(provider: string, model: string, config?: CustomMod
 }
 
 export function providersModule(): EngineModule {
-  return ({ home, catalog, log, account, publish }) => {
+  return ({ home, catalog, log, publish }) => {
     const keys = providerKeys(home);
     const saveState = (next: ReturnType<typeof readProvidersState>, dropped: string[] = [], droppedPiUrls: string[] = [], droppedPiExtras: string[] = []) => {
       const disabled = new Set(next.disabled);
@@ -414,14 +410,7 @@ export function providersModule(): EngineModule {
           const text = providers
             .map((provider) => `${provider.id.padEnd(width)}  ${!provider.enabled ? "disabled" : provider.set ? "set     " : "not set "}  ${provider.title}${provider.custom ? ` (added: ${provider.custom.url})` : provider.baseUrl ? ` (${provider.baseUrl})` : ""}: ${provider.kinds.join(", ")}`)
             .join("\n");
-          // OpenStage's own models, paid from the account: no key, only signing in (gateway.ts keeps Pi's provider).
-          const models = piProvider(home, TIBUM_PROVIDER)?.models;
-          const tibumEnabled = !state.disabled.includes(TIBUM_PROVIDER);
-          const tibum = { signedIn: Boolean(account.user()), enabled: tibumEnabled, models: Array.isArray(models) ? models.map((model: { id: string }) => model.id) : [] };
-          const own = tibum.signedIn
-            ? `OpenStage's models from your account${tibumEnabled ? "" : " (disabled)"}: ${tibum.models.length ? tibum.models.join(", ") : "none yet"}`
-            : "OpenStage's models: sign in to OpenStage to use them (omg account login), no key needed";
-          return { text: `${own}\n${text}`, data: { providers, hiddenModels: state.hiddenModels, keptIn: keys.keptIn, tibum } };
+          return { text, data: { providers, hiddenModels: state.hiddenModels, keptIn: keys.keptIn } };
         },
       }),
       defineEntry({
@@ -973,15 +962,6 @@ export function providersModule(): EngineModule {
           enabled: Type.Boolean({ default: true, description: "Use --no-enabled to disable" }),
         }),
         run: async (input, context) => {
-          if (input.provider === TIBUM_PROVIDER) {
-            const state = readProvidersState(home);
-            const disabled = new Set(state.disabled);
-            if (input.enabled) disabled.delete(TIBUM_PROVIDER);
-            else disabled.add(TIBUM_PROVIDER);
-            saveState({ ...state, disabled: [...disabled] });
-            notify(TIBUM_PROVIDER);
-            return { text: `${input.enabled ? "Enabled" : "Disabled"} OpenStage.`, data: { provider: TIBUM_PROVIDER, enabled: input.enabled } };
-          }
           const found = (await listed(context)).find((each) => each.id === input.provider);
           if (!found) throw new EngineError("not_found", `No provider ${input.provider}.`, { next: "omg provider list" });
           const state = readProvidersState(home);

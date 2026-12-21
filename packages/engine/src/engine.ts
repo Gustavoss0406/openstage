@@ -26,10 +26,6 @@ import type { AskInChat, PageCalls } from "./core/consent.ts";
 import { createEngineServer, type RouteHandler } from "./core/server.ts";
 import { openBrowser, WebAccess, webDirectory, webEntries } from "./core/web.ts";
 import { pluginShotEntry } from "./plugins/shot.ts";
-import { Gateway, gatewayEntries } from "./gateway/module.ts";
-import { syncTibumMedia } from "./generate/tibum.ts";
-import { TIBUM_PROVIDER } from "./providers/custom.ts";
-import { providerKeys } from "./providers/module.ts";
 import { replaceWith } from "./core/stored.ts";
 
 export { ENGINE_VERSION } from "./core/version.ts";
@@ -181,32 +177,10 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
     let pageRules: PageCalls | undefined;
     const pageCalls: PageCalls = (page, entry, input) => (pageRules ? pageRules(page, entry, input) : Promise.reject(new EngineError("invalid_input", "This engine has no plugin pages")));
     const shared = { catalog, jobs, events, home, onActivity: touch, settled, onCall, onMcpClient: (client: string) => mcpClients.called(client), webDirectory: webDirectory(), routes, files, askInChat, pageCalls };
-    const gateway = new Gateway({ home, config, account, token, ...(options.fetch ? { fetch: options.fetch } : {}) });
-    // Pi's OpenStage provider follows the account; its address follows this engine's.
-    // Chats with Pi that wait start again with them, and the pages that list models read them again.
-    const syncPi = () =>
-      gateway
-        .syncPi(home, url)
-        .then((changed) => {
-          if (!changed) return;
-          providerKeys(home).changed(TIBUM_PROVIDER);
-          events.publish("providers.changed", { provider: TIBUM_PROVIDER });
-        })
-        .catch((cause: unknown) => log(`OpenStage's models for Pi: ${cause instanceof Error ? cause.message : String(cause)}`));
-    // `omg gen`'s OpenStage models follow the account too.
-    const syncMedia = () => syncTibumMedia(catalog, gateway).catch((cause: unknown) => log(`OpenStage's media models: ${cause instanceof Error ? cause.message : String(cause)}`));
-    const refreshModels = async () => {
-      await Promise.all([syncPi(), syncMedia()]);
-    };
-    account.onChange.push(({ user, previous, switched }) => {
+    account.onChange.push(({ user }) => {
       events.publish("account.changed", { signedIn: Boolean(user), ...(user ? { user } : {}) });
-      if (!switched) return;
-      // Signed out or switched away from another account: forget the previous account's relay key and models.
-      if (!user || previous) gateway.forget();
-      void refreshModels();
     });
-    catalog.register(...gatewayEntries(gateway, () => url, { openBrowser, refreshModels }));
-    server = createEngineServer({ ...shared, token, web, account, gateway, ui: new UiChoices(home), localRoutes });
+    server = createEngineServer({ ...shared, token, web, account, ui: new UiChoices(home), localRoutes });
     const localLan: Lan = new Lan({
       devices: new Devices(home),
       makeServer: () => createEngineServer({ ...shared, lan: localLan }),
@@ -226,8 +200,6 @@ export async function startEngine(options: EngineOptions): Promise<RunningEngine
       if (steady.keep) web.listening(port);
     } else port = await listenHttp(server, "127.0.0.1", options.port);
     url = `http://127.0.0.1:${port}`;
-    // Track initial model sync in `loading` (bounded so an unreachable cloud never delays `catalog?settle=`).
-    loading(Promise.race([refreshModels(), new Promise((resolve) => setTimeout(resolve, 3_000).unref())]));
     if (account.user()) void account.syncProfile().catch(() => {});
     const writeCatalog = () => writePrivate(path.join(home, CATALOG_FILE), JSON.stringify(catalog.document()));
     // Before a project's folder is renamed or the project forgotten: check every blocker first, then let each module let go.

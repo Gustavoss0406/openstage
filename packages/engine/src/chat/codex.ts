@@ -5,7 +5,6 @@
 // spending and publishing ask in the chat as they do for Claude Code. The person's own Codex settings apply.
 import { spawnProgram, type Message } from "../core/process.ts";
 import type { McpForAgent } from "../mcp/module.ts";
-import { GATEWAY_KEY_VARIABLE, gatewayAccess, isOwnModel, ownModels, relayModel } from "../gateway/module.ts";
 import type { ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -51,20 +50,6 @@ export const codexPath = (env: NodeJS.ProcessEnv = process.env) => findProgram("
 const TOOL_WAIT_S = 540;
 
 /** `-c` settings for this process: the engine as an MCP server that may run its tools without asking Codex's own approval. */
-/**
- * For an `tibum/` model: a model provider of this process only (`-c`, the person's config.toml is untouched) at
- * the engine's gateway, speaking Responses, its key (the engine's token) read from GATEWAY_KEY_VARIABLE.
- */
-export function gatewaySettings(start: Pick<StartOptions, "env" | "model">): { args: string[]; env: Record<string, string> } {
-  if (!isOwnModel(start.model)) return { args: [], env: {} };
-  const access = gatewayAccess(start.env.OMG_HOME ?? "");
-  if (!access) throw new Error("OpenStage's models need the engine running: run `omg`, then try again.");
-  return {
-    args: ["-c", `model_providers.tibum={ name = "OpenStage", base_url = ${JSON.stringify(`${access.url}/v1`)}, env_key = "${GATEWAY_KEY_VARIABLE}", wire_api = "responses" }`, "-c", 'model_provider="tibum"'],
-    env: { [GATEWAY_KEY_VARIABLE]: access.token },
-  };
-}
-
 function mcpSettings(start: StartOptions): string[] {
   const omg = start.env.OMG_CLI ?? process.env.OMG_CLI ?? "omg";
   const env = Object.entries({ OMG_HOME: start.env.OMG_HOME, OMG_CHAT: start.env.OMG_CHAT, OMG_WAIT: String(TOOL_WAIT_S) })
@@ -393,8 +378,8 @@ export function codexDriver(options: CodexOptions = {}): AgentDriver {
     instructions: INSTRUCTIONS,
     forks: "through",
     plans: true,
-    // The GPT models Codex runs on an account read pictures; one OpenStage relays from another provider may not.
-    sees: (model) => (model && isOwnModel(model) ? undefined : true),
+    // The GPT models Codex runs on an account read pictures.
+    sees: () => true,
     steers: true,
     install: CODEX_INSTALL,
     installed: () => Boolean(options.command) || isFound(codexPath()),
@@ -419,8 +404,7 @@ export function codexDriver(options: CodexOptions = {}): AgentDriver {
     },
     async models(start) {
       const [program, ...first] = options.command ?? [codexPath()];
-      // OpenStage's OpenAI models after its own: paid from the OpenStage account, through the engine's gateway.
-      return [...(await listModels(program!, first, start)), ...ownModels(start.env.OMG_HOME, "openai")];
+      return await listModels(program!, first, start);
     },
     commands(start) {
       const [program, ...first] = options.command ?? [codexPath()];
@@ -443,12 +427,11 @@ export function codexDriver(options: CodexOptions = {}): AgentDriver {
     },
     start(start, sink) {
       const [program, ...first] = options.command ?? [codexPath()];
-      const gateway = gatewaySettings(start);
       const mcp = codexMcp(start.mcp ?? []);
       const child = spawnProgram(
         program!,
-        [...first, "app-server", "-c", "features.default_mode_request_user_input=true", ...(start.brief ? [] : mcpSettings(start)), ...mcp.args, ...gateway.args],
-        { cwd: start.cwd, env: { ...process.env, ...start.env, ...mcp.env, ...gateway.env }, stdio: ["pipe", "pipe", "pipe"] },
+        [...first, "app-server", "-c", "features.default_mode_request_user_input=true", ...(start.brief ? [] : mcpSettings(start)), ...mcp.args],
+        { cwd: start.cwd, env: { ...process.env, ...start.env, ...mcp.env }, stdio: ["pipe", "pipe", "pipe"] },
       );
       return new CodexSession(child, program!, start, sink);
     },
@@ -531,7 +514,7 @@ class CodexSession {
     await this.#handshake();
     const { approvalPolicy, sandbox } = codexPermission(this.#permission);
     // A brief's session reads, and only in its own folder: it answers in text.
-    const settings = { cwd: start.cwd, approvalPolicy, sandbox: start.brief ? "read-only" : sandbox, developerInstructions: sessionInstructions(INSTRUCTIONS, start), ...(start.model ? { model: relayModel(start.model) } : {}) };
+    const settings = { cwd: start.cwd, approvalPolicy, sandbox: start.brief ? "read-only" : sandbox, developerInstructions: sessionInstructions(INSTRUCTIONS, start), ...(start.model ? { model: start.model } : {}) };
     let thread: Message | undefined;
     // Going back: a new thread with the old one's turns through the one named; if the source thread is gone, start fresh with handoff.
     if (start.fork) {
@@ -579,8 +562,8 @@ class CodexSession {
         this.#base = this.#total;
         if (message.permission) this.#permission = message.permission;
         // A model given for a turn stays the thread's from then on.
-        const modelChanged = Boolean(message.model && relayModel(message.model) !== this.#model);
-        if (message.model) this.#model = relayModel(message.model);
+        const modelChanged = Boolean(message.model && message.model !== this.#model);
+        if (message.model) this.#model = message.model;
         // Plan mode is Codex's collaboration mode, which stays until changed (or updated when model/effort changes in plan mode).
         const mode = message.plan ? "plan" : "default";
         if (mode !== this.#mode && !this.#model) throw new Error("it didn't say which model the thread uses, which its plan mode needs");
@@ -592,11 +575,11 @@ class CodexSession {
         const permUpdate = turnPermission !== this.#appliedPermission ? codexPermission(turnPermission) : undefined;
         // Per-turn speed tier: "standard" explicitly overrides a configured fast tier back to standard ("default" in Codex);
         // omitted inherits the thread's own tier without modifying the person's config.
-        const serviceTierForTurn = !isOwnModel(message.model ?? this.#start.model) && message.speed ? (message.speed === "standard" ? "default" : message.speed) : undefined;
+        const serviceTierForTurn = message.speed ? (message.speed === "standard" ? "default" : message.speed) : undefined;
         const started = await this.#request("turn/start", {
           threadId,
           input,
-          ...(message.model ? { model: relayModel(message.model) } : {}),
+          ...(message.model ? { model: message.model } : {}),
           ...(effort ? { effort } : {}),
           ...(serviceTierForTurn ? { serviceTierForTurn } : {}),
           ...(permUpdate ? { approvalPolicy: permUpdate.approvalPolicy, sandboxPolicy: permUpdate.sandboxPolicy } : {}),

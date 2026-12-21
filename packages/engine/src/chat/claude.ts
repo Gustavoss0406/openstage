@@ -5,7 +5,6 @@
 // settings, sign-in and Skills apply.
 import { killProgram, spawnProgram, type Message, readRecords } from "../core/process.ts";
 import { type McpForAgent, mcpServersObject, mcpVariables } from "../mcp/module.ts";
-import { gatewayAccess, isOwnModel, ownModels, relayModel } from "../gateway/module.ts";
 import type { ChildProcess } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -284,21 +283,6 @@ function initialize(program: string, first: string[], start: Omit<StartOptions, 
   });
 }
 
-/**
- * Claude Code's environment for an `tibum/` model: the engine's gateway as its Anthropic address, the engine's
- * token as its bearer, and no key of the person's (it would win). Every model tier it picks by itself is the same one:
- * the relay may have no other. Any other model: the environment as it is, on the person's own sign-in.
- */
-export function withGateway(env: NodeJS.ProcessEnv, model: string | undefined): NodeJS.ProcessEnv {
-  if (!isOwnModel(model)) return env;
-  const access = gatewayAccess(env.OMG_HOME ?? "");
-  if (!access) throw new Error("OpenStage's models need the engine running: run `omg`, then try again.");
-  const { ANTHROPIC_API_KEY: _key, ...rest } = env;
-  const id = relayModel(model!);
-  // Every tier it may pick for itself (subagents, background work) is this one: the relay may have no other.
-  return { ...rest, ANTHROPIC_BASE_URL: access.url, ANTHROPIC_AUTH_TOKEN: access.token, ANTHROPIC_DEFAULT_OPUS_MODEL: id, ANTHROPIC_DEFAULT_SONNET_MODEL: id, ANTHROPIC_DEFAULT_HAIKU_MODEL: id, ANTHROPIC_SMALL_FAST_MODEL: id };
-}
-
 const truthyFlag = (value: string | undefined) => /^(?:1|true)$/i.test(value?.trim() ?? "");
 
 function readClaudeSettings(file: string): { env?: Record<string, string>; apiKeyHelper?: string } {
@@ -356,8 +340,8 @@ export function claudeDriver(options: ClaudeOptions = {}): AgentDriver {
     instructions: INSTRUCTIONS,
     forks: "through",
     plans: true,
-    // Every Claude model Claude Code runs reads pictures; one OpenStage relays from another provider may not.
-    sees: (model) => (model && isOwnModel(model) ? undefined : true),
+    // Every Claude model Claude Code runs reads pictures.
+    sees: () => true,
     install: CLAUDE_INSTALL,
     installed: () => Boolean(options.command) || isFound(claudePath()),
     program: () => options.command?.[0] ?? claudePath(),
@@ -402,8 +386,7 @@ export function claudeDriver(options: ClaudeOptions = {}): AgentDriver {
     },
     async models(start) {
       const [program, ...first] = options.command ?? [claudePath()];
-      // OpenStage's Claude models after its own: paid from the OpenStage account, through the engine's gateway.
-      return [...(await listModels(program!, first, start)), ...ownModels(start.env.OMG_HOME, "anthropic")];
+      return await listModels(program!, first, start);
     },
     commands(start) {
       const [program, ...first] = options.command ?? [claudePath()];
@@ -441,12 +424,12 @@ export function claudeDriver(options: ClaudeOptions = {}): AgentDriver {
         "--append-system-prompt", sessionInstructions(INSTRUCTIONS, start),
         // Going back: a new session from the old one, through the message `--resume-session-at` names.
         ...(start.fork ? ["--resume", start.fork.session, "--fork-session", ...(start.fork.through ? ["--resume-session-at", start.fork.through] : [])] : start.resume ? ["--resume", start.resume] : []),
-        ...(start.model ? ["--model", relayModel(start.model)] : []),
+        ...(start.model ? ["--model", start.model] : []),
         ...skillsPlugin(start),
         ...mcpConfig(mcp.servers),
       ];
       const env = { ...process.env, ...start.env, ...mcp.env, ...claudeClientEnvironment(start.identifyAsTibum), OMG_WAIT: String(COMMAND_WAIT_S) };
-      const child = spawnProgram(program!, args, { cwd: start.cwd, env: withGateway(env, start.model), stdio: ["pipe", "pipe", "pipe"] });
+      const child = spawnProgram(program!, args, { cwd: start.cwd, env, stdio: ["pipe", "pipe", "pipe"] });
       return new ClaudeSession(child, program!, start, sink);
     },
   };
@@ -544,7 +527,7 @@ class ClaudeSession {
     // Claude Code takes requests in order, so the turn runs on the new model.
     if (message.model && message.model !== this.#model) {
       this.#model = message.model;
-      this.#process.write({ type: "control_request", request_id: this.#id(), request: { subtype: "set_model", model: relayModel(message.model) } });
+      this.#process.write({ type: "control_request", request_id: this.#id(), request: { subtype: "set_model", model: message.model } });
     }
     if (message.permission) this.#permission = message.permission;
     // Plan mode is Claude Code's own permission mode, for this turn; the next one restores the chat's permission mode.
@@ -557,7 +540,7 @@ class ClaudeSession {
     }
     if (message.speed !== this.#speed) {
       this.#speed = message.speed;
-      flagSettings.fastMode = !isOwnModel(message.model ?? this.#start.model) ? (message.speed === "fast" ? true : message.speed === "standard" ? false : null) : null;
+      flagSettings.fastMode = message.speed === "fast" ? true : message.speed === "standard" ? false : null;
     }
     if (Object.keys(flagSettings).length) {
       this.#process.write({ type: "control_request", request_id: this.#id(), request: { subtype: "apply_flag_settings", settings: flagSettings } });

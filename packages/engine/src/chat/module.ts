@@ -14,8 +14,6 @@ import type { EngineModule } from "../core/module.ts";
 import { projectRoot } from "../project/module.ts";
 import { insideProjectFile } from "../project/edit.ts";
 import { chosenDesign } from "../project/paths.ts";
-import { isOwnModel } from "../gateway/module.ts";
-import { TIBUM_PROVIDER, piProviderHasModels, readDisabledProviders } from "../providers/custom.ts";
 import { piHasKey } from "../providers/module.ts";
 import { checkpointDiff, type FileDiff, history } from "./checkpoints.ts";
 import { unified } from "../core/line-diff.ts";
@@ -458,11 +456,6 @@ export function chatModule(options: ChatOptions): EngineModule {
     const authOf = async (name: string): Promise<AgentAuth | undefined> => {
       if (!chats.installed(name)) return undefined;
       if (chats.drivers[name]?.providerKeys) {
-        const user = context.account.user();
-        if (user && !readDisabledProviders(context.home).has(TIBUM_PROVIDER) && piProviderHasModels(context.home, TIBUM_PROVIDER)) {
-          const account = user.email || user.name;
-          return { signedIn: true, ...(account ? { account } : {}), detail: "OpenStage" };
-        }
         return piHasKey(context.home) ? { signedIn: true, detail: "API key" } : { signedIn: false };
       }
       return chats.auth(name);
@@ -1231,7 +1224,7 @@ export function chatModule(options: ChatOptions): EngineModule {
         async run(input, call) {
           const root = await project(call.cwd);
           const chat = (input.chat === undefined && input.agent !== undefined ? undefined : chats.find(root, input.chat)) ?? chats.start(root, input.agent);
-          const { at, afterLimit } = laterTime(input.when, Date.now(), () => (isOwnModel(chat.meta.model ?? undefined) ? undefined : chats.limitAt(chat.meta.agent)));
+          const { at, afterLimit } = laterTime(input.when, Date.now(), () => chats.limitAt(chat.meta.agent));
           const item = later.add(chat.project, chat.meta.id, input.text?.trim() || CONTINUE, at, afterLimit);
           return { text: `${describeLater(item)} (omg chat unschedule ${item.id} takes it out)`, data: { later: item, chat: chat.summary() } };
         },

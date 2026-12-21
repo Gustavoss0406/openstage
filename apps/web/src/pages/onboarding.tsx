@@ -1,25 +1,23 @@
 // First-run 3-step setup (onboarding.tsx): Step 1 asks the language and how much the person has made games, with
 // the perched pixel wizard; Step 2 connects AI: the person's own coding agent first (Claude Code and Codex, then the open
-// agents, connected to their own accounts), then an OpenStage account or a provider's key; Step 3 asks, strongly recommended
+// agents, connected to their own accounts), then a provider's key; Step 3 asks, strongly recommended
 // but skippable, for the person's own Sketchfab API token, the widest model library agents can use; Step 4 picks the studio
 // mode (Simple or Pro, suggested by step 1), which shows or hides the advanced pages. Theme and palette are in Settings › Appearance. Reopening from Settings › About runs in
 // replay mode and returns there without resetting the saved completion flag.
 import { type FormEvent, type RefObject, useCallback, useEffect, useRef, useState } from "react";
-import { navigate } from "../app.tsx";
 import { BrandLogo } from "../brand/brand-logo.tsx";
 import { keepChoice, readChoice } from "../choices.ts";
 import { engine, isLocal, onNewEvents } from "../engine.ts";
 import { type Language, language, setLanguage, t } from "../i18n.ts";
 import { ArrowLeft, Check, ExternalLink, Key, LogIn, Search, Spinner, X } from "../icons.ts";
 import { applyStudioMode, type StudioMode } from "../sidebar-entries.tsx";
-import { Avatar, Button, Dither, IconButton, Input, SegmentedControl, type DitherGlow } from "../ui/index.ts";
+import { Button, Dither, IconButton, Input, SegmentedControl, type DitherGlow } from "../ui/index.ts";
 
 /** The dither's light: brightest in the top-right corner, a fainter one bottom-left, the card's middle dark. */
 const ONBOARDING_GLOWS: DitherGlow[] = [
   { x: 1, y: 0, reach: 0.75 },
   { x: 0, y: 1, reach: 0.55, strength: 0.75 },
 ];
-import { openSignIn, useUser } from "./account.tsx";
 import { WithCommand } from "./parts.tsx";
 import { SketchfabKeyForm, SketchfabKeySet, useSketchfabKey } from "./sketchfab-key.tsx";
 import { failure, SettingsMark } from "./settings.tsx";
@@ -65,10 +63,8 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
   const [goal, setGoal] = useState<string>(() => readChoice("tibum:goal") ?? "fun");
   const [mode, setMode] = useState<StudioMode>(() => (readChoice("tibum:mode") === "pro" ? "pro" : readChoice("tibum:mode") === "simple" ? "simple" : suggestedMode(level)));
 
-  const user = useUser();
   const [agents, setAgents] = useState<AgentRow[]>();
   const [providers, setProviders] = useState<ProviderRow[]>();
-  const [ownModels, setOwnModels] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [showAllProviders, setShowAllProviders] = useState(false);
   const [editingProvider, setEditingProvider] = useState<string>();
@@ -80,11 +76,10 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
   const loadConnect = useCallback(() => {
     void Promise.all([
       engine.run("agents", {}).then((result) => (result.data as { agents: AgentRow[] }).agents, () => [] as AgentRow[]),
-      engine.run("providers", {}).then((result) => result.data as { providers: ProviderRow[]; tibum?: { signedIn: boolean; models: string[] } }, () => ({ providers: [] as ProviderRow[], tibum: undefined })),
+      engine.run("providers", {}).then((result) => (result.data as { providers: ProviderRow[] }).providers, () => [] as ProviderRow[]),
     ]).then(([loadedAgents, loadedProviders]) => {
       setAgents(loadedAgents);
-      setProviders(loadedProviders.providers);
-      setOwnModels(loadedProviders.tibum?.models ?? []);
+      setProviders(loadedProviders);
     });
   }, []);
 
@@ -92,7 +87,7 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
     if (step !== "connect") return;
     loadConnect();
     addEventListener("focus", loadConnect);
-    const stop = onNewEvents((event) => (event.type === "providers.changed" || event.type === "catalog.changed" || event.type === "account.changed") && loadConnect());
+    const stop = onNewEvents((event) => (event.type === "providers.changed" || event.type === "catalog.changed") && loadConnect());
     return () => {
       removeEventListener("focus", loadConnect);
       stop();
@@ -110,9 +105,7 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
   const leadingAgents = codingAgents.filter((each) => LEADING_AGENTS.includes(each.name));
   const openAgents = codingAgents.filter((each) => !LEADING_AGENTS.includes(each.name)).sort((a, b) => readiness(a) - readiness(b));
   const languageProviders = (providers ?? []).filter((each) => each.kinds.includes("language") && each.enabled !== false);
-  const hasOwnSubscription = Boolean(user && ownModels.length > 0);
   const ready =
-    hasOwnSubscription ||
     installedAgents.some((each) => each.needs !== "signIn") ||
     languageProviders.some((each) => each.set);
 
@@ -428,52 +421,7 @@ export function Onboarding({ replaying = false, onFinish, onClose }: { replaying
                 )}
               </section>
 
-              {/* 2. OpenStage Account */}
-              <section className="onboarding-section" aria-label={t("onboarding.accountSection")}>
-                <div className="onboarding-section-head">
-                  <span className="onboarding-section-title">{t("onboarding.accountSection")}</span>
-                </div>
-                <div className="onboarding-card">
-                  <div className="onboarding-row">
-                    <div className="onboarding-row-main">
-                      {user ? (
-                        <Avatar name={user.name ?? user.email ?? t("account.you")} src={user.avatarUrl} size={28} />
-                      ) : (
-                        <span className="onboarding-row-mark" aria-hidden="true">
-                          <BrandLogo size={24} />
-                        </span>
-                      )}
-                      <span className="onboarding-row-copy">
-                        <strong>{user ? (user.name ?? user.email ?? t("account.you")) : t("onboarding.signInTibum")}</strong>
-                        <small>{hasOwnSubscription ? t("onboarding.accountReady") : user ? t("onboarding.accountNoPlan") : t("onboarding.signInTibumHint")}</small>
-                      </span>
-                    </div>
-                    {hasOwnSubscription ? (
-                      <span className="onboarding-ready-tag">
-                        <Check size="xs" />
-                        {t("onboarding.agentReady")}
-                      </span>
-                    ) : user ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => {
-                          onFinish();
-                          navigate("/settings/account");
-                        }}
-                      >
-                        {t("settings.account.viewPlans")}
-                      </Button>
-                    ) : (
-                      <Button size="sm" variant="primary" icon={<LogIn size="sm" />} onClick={openSignIn}>
-                        {t("sidebar.signIn")}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </section>
-
-              {/* 3. Model Providers for built-in Pi */}
+              {/* 2. Model Providers for built-in Pi */}
               <section className="onboarding-section" aria-label={t("onboarding.providers")}>
                 <div className="onboarding-section-head">
                   <span className="onboarding-section-title">{t("onboarding.providers")}</span>
