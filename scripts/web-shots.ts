@@ -15,7 +15,7 @@ import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wri
 import os from "node:os";
 import path from "node:path";
 import { assertWebBuilt } from "./web-built.ts";
-import { noPluginAgents } from "../test/fakes.ts";
+import { addGame, noPluginAgents } from "../test/fakes.ts";
 import { body } from "../test/humanoid.ts";
 import { startFakeGitHub } from "../test/fixtures/fake-github.ts";
 import { launchBrowser, writePicture } from "../packages/engine/src/index.ts";
@@ -64,6 +64,7 @@ try {
   writeFileSync(path.join(env.OMG_HOME, "ui.json"), `${JSON.stringify({ version: 1, values: { "omg.choicesMoved": "1", "omg.onboarding": "done", "omg.appearance": "system" } })}\n`);
   for (const name of process.env.OMG_SHOTS_EMPTY === "1" ? [] : ["meteor-run", "tiny-farm"]) {
     omg(["new", name]);
+    addGame(path.join(work, name));
     omg(["play", "--step", "hold right 400", "--settle", "300"], path.join(work, name));
   }
   if (process.env.OMG_SHOTS_EMPTY !== "1") {
@@ -76,14 +77,16 @@ try {
     }
     if (process.env.OMG_SHOTS_GODOT === "1") {
       omg(["plugin", "add", path.join(root, "plugins", "godot"), "--yes"]);
-      omg(["new", "space-rocks", "--template", "godot/2d"]);
+      omg(["new", "space-rocks"]);
+      cpSync(path.join(root, "test/fixtures/godot-2d"), path.join(work, "space-rocks"), { recursive: true });
     }
     // With OMG_SHOTS_THREE=1 there is also orbit, a three.js game whose scene can be edited, with a generated model
     // to put in it and a person to make a character of.
     if (process.env.OMG_SHOTS_THREE === "1") {
-      omg(["new", "orbit", "--template", "three"]);
+      omg(["new", "orbit"]);
+      addGame(path.join(work, "orbit"), "three");
       mkdirSync(path.join(work, "orbit/.tibum/media/generated"), { recursive: true });
-      copyFileSync(path.join(root, "plugins/blender/templates/three/models/hero.glb"), path.join(work, "orbit/.tibum/media/generated/hero.glb"));
+      copyFileSync(path.join(root, "test/fixtures/hero.glb"), path.join(work, "orbit/.tibum/media/generated/hero.glb"));
       // A person with no skeleton yet, to make a character of.
       writeFileSync(path.join(work, "orbit/.tibum/media/generated/person.glb"), body({ yawDegrees: 180, armDegrees: 35 }));
       // And parameters to tune, one of each kind.
@@ -239,7 +242,7 @@ function seedCanvas(game: string) {
   const media = path.join(game, ".tibum/media/generated");
   mkdirSync(media, { recursive: true });
   for (const name of ["a-player.png", "a-enemy.png", "a-bg.png"]) copyFileSync(path.join(art, name), path.join(media, name));
-  copyFileSync(path.join(root, "plugins/blender/templates/three/models/hero.glb"), path.join(media, "hero.glb"));
+  copyFileSync(path.join(root, "test/fixtures/hero.glb"), path.join(media, "hero.glb"));
   const image = (id: string, title: string, x: number, prompt: string, assetId?: string) => ({
     id, type: "image", title, position: { x, y: 40 },
     data: { prompt, images: [], model: { provider: "codex-cli", id: "codex-image" }, params: { resolution: "1K", aspectRatio: "1:1" }, ...(assetId ? { assetId } : {}) },

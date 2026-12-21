@@ -21,7 +21,7 @@ import { GameIcon } from "../game-icon.tsx";
 import { PluginTile } from "../plugin-tile.tsx";
 import { PageFrame, PageHeader, ProjectCover, projectPath, useProjects, useSidebarLayout } from "../shell.tsx";
 import type { Project } from "../engine.ts";
-import { startFromTemplate, startProject } from "./new-game.tsx";
+import { startProject } from "./new-game.tsx";
 import { PluginLogsDialog, PluginSkillDialog, PluginSourcesDialog, UninstallPluginDialog } from "./plugin-dialogs.tsx";
 import { ProviderDetail } from "./providers.tsx";
 import { Group, Row, TextControl } from "./settings.tsx";
@@ -60,7 +60,6 @@ interface Installed {
   ai?: true;
   /** Entry names; their commands come from the catalog. */
   entries: string[];
-  templates?: { name: string; title: Words }[];
   keys: Record<string, boolean>;
   keyNotes: Record<string, Words>;
   /** Where each key is sent, and nowhere else. */
@@ -130,7 +129,6 @@ interface Available {
   keyHosts: Record<string, string[]>;
   uses?: Used[];
   programs: { name: string; about: Words; found: boolean }[];
-  templates?: { name: string; title: Words }[];
   pages?: PageFact[];
   skills?: string[];
   try?: Words[];
@@ -174,7 +172,6 @@ interface Preview {
   keyHosts: Record<string, string[]>;
   uses?: Used[];
   code: boolean;
-  templates?: { name: string; title: Words }[];
 }
 
 /** One card on Discover: installed or not. */
@@ -202,7 +199,7 @@ const GROUPS = [
   { id: "engine", sections: [] },
   { id: "agents", sections: [] },
   { id: "models", sections: ["gateway", "image", "video", "audio", "3d"] },
-  { id: "create", sections: ["art", "3d", "audio", "video", "design", "story", "templates"] },
+  { id: "create", sections: ["art", "3d", "audio", "video", "design", "story"] },
   { id: "ship", sections: ["testing", "publishing", "online"] },
   { id: "connect", sections: ["workflow", "integration"] },
   { id: "more", sections: ["theme", "learning"] },
@@ -946,26 +943,20 @@ export function Plugins({ selected }: { selected?: string }) {
   );
 }
 
-/** What a plugin adds, as OpenStage's PluginAddsList: its commands, templates and panel. */
+/** What a plugin adds, as OpenStage's PluginAddsList: its commands and panel. */
 function AddsList({
   entries,
-  templates,
   pages,
   skills,
   agents,
   name,
-  onTemplate,
-  templateBusy,
   onSkill,
 }: {
   entries: Entry[];
-  templates?: { name: string; title: Words }[];
   pages?: PageFact[];
   skills?: string[];
   agents?: string;
   name: string;
-  onTemplate?: (name: string) => void;
-  templateBusy?: string;
   onSkill?: (skill: string) => void;
 }) {
   const allPaid = entries.length > 1 && entries.every((entry) => entry.risk === "paid");
@@ -996,25 +987,6 @@ function AddsList({
               ))}
               {allPaid ? <span className="plugin-mark-quiet">{t("plugins.allPaid")}</span> : null}
             </span>,
-          ] as [string, ReactNode],
-        ]
-      : []),
-    ...(templates?.length
-      ? [
-          [
-            t("plugins.addsTemplate"),
-            templates.map((template) =>
-              onTemplate ? (
-                <div key={template.name} className="plugin-template-row">
-                  <span>{wordsIn(template.title)}</span>
-                  <Button size="sm" variant="ghost" disabled={templateBusy !== undefined} icon={templateBusy === template.name ? <Spinner size="sm" /> : <Play size="sm" />} onClick={() => onTemplate(template.name)}>
-                    {t("plugins.useTemplate")}
-                  </Button>
-                </div>
-              ) : (
-                <div key={template.name}>{wordsIn(template.title)}</div>
-              ),
-            ),
           ] as [string, ReactNode],
         ]
       : []),
@@ -1284,7 +1256,6 @@ function PluginPage({ plugin, entries, projects, stars, local, inDiscover = fals
   const [confirm, confirmDialog] = useConfirm();
   const [failed, setFailed] = useState<string>();
   const [toggling, setToggling] = useState(false);
-  const [templateBusy, setTemplateBusy] = useState<string>();
   const [removing, setRemoving] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
   const [skillPreview, setSkillPreview] = useState<string>();
@@ -1320,16 +1291,7 @@ function PluginPage({ plugin, entries, projects, stars, local, inDiscover = fals
       setFailed(failure(cause));
     }
   };
-  const useTemplate = async (templateName: string) => {
-    setTemplateBusy(templateName);
-    setFailed(undefined);
-    try {
-      await startFromTemplate(templateName, projects);
-    } catch (cause) {
-      setFailed(failure(cause));
-      setTemplateBusy(undefined);
-    }
-  };
+
   // Its keys, as fields; a model service's are on its provider's page, unless it isn't one here.
   const keysSection = keys.length ? (
     <section className="plugins-section">
@@ -1451,13 +1413,10 @@ function PluginPage({ plugin, entries, projects, stars, local, inDiscover = fals
             <TryList tries={tries} onTry={plugin.disabled || plugin.problems.length ? undefined : setTrying} />
             <AddsList
               entries={entries}
-              templates={plugin.templates}
               pages={plugin.pages}
               skills={plugin.skills}
               name={titleOf(plugin)}
               agents={plugin.agents?.length ? titleOf(plugin) : undefined}
-              onTemplate={local && !plugin.disabled ? (name) => void useTemplate(name) : undefined}
-              templateBusy={templateBusy}
               onSkill={!plugin.disabled ? (skill) => setSkillPreview(skill) : undefined}
             />
             <AsksList code={plugin.entries.length > 0} programs={plugin.programs ?? []} uses={usedCommands(plugin.uses)} ai={usesAi(plugin.uses)} official={isOfficial(plugin.source, plugin.name, plugin.builtIn)} />
@@ -1719,7 +1678,7 @@ function AvailableDialog({ plugin, local, hasNav, onPrev, onNext, onClose, onAdd
                 <p className="plugins-note">{t("plugins.enableToTry")}</p>
               </>
             ) : null}
-            <AddsList entries={[]} templates={plugin.templates} pages={plugin.pages} skills={plugin.skills} name={titleOf(plugin)} />
+            <AddsList entries={[]} pages={plugin.pages} skills={plugin.skills} name={titleOf(plugin)} />
             <AsksList code={plugin.code ?? true} programs={plugin.programs.map((program) => program.name)} uses={usedCommands(plugin.uses)} ai={usesAi(plugin.uses)} official={isOfficial(plugin.source, plugin.name)} />
             {Object.keys(plugin.keyNotes).length ? (
               <section className="plugins-section" aria-label={t("plugins.keys")}>
@@ -1960,12 +1919,6 @@ function AddPlugin({ onClose, onAdded }: { onClose: () => void; onAdded: (name: 
             ) : null}
             <dt>{t("plugins.keys")}</dt>
             <dd>{keys.length ? keys.map((key) => <div key={key}><span className="plugins-mono">{key}</span> · {keyNote(preview, key)}</div>) : t("plugins.noKeys")}</dd>
-            {preview.templates?.length ? (
-              <>
-                <dt>{t("plugins.templates")}</dt>
-                <dd>{preview.templates.map((template) => wordsIn(template.title)).join(", ")}</dd>
-              </>
-            ) : null}
           </dl>
           <p className="plugins-note">{chosen.dev ? t("plugins.devModeNotice") : preview.code ? t("plugins.codeWarning") : t("plugins.noCode")}</p>
           {failed ? <Alert tone="danger" title={failed} /> : null}

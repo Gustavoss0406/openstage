@@ -32,8 +32,6 @@ export interface Manifest {
   entries?: string;
   /** Its pages: self-contained HTML files, each shown in one place of the web UI. */
   pages?: Page[];
-  /** A folder of templates for `omg new`, one folder each, as the engine's own (docs/plugins.md). */
-  templates?: string;
   /** A folder of Skills, one folder each with a SKILL.md, which every chat's agent gets while the plugin is installed. */
   skills?: string;
   /** Other entries (the engine's, another plugin's) its code and pages call, by name, such as "canvas_gen". */
@@ -145,7 +143,7 @@ export function words(value: unknown, max: number): Words | undefined {
 export const wordsIn = (value: Words, language = "en"): string => (typeof value === "string" ? value : (value[language] ?? value.en!));
 
 /** OpenStage's plugin categories, the same words its plugins use; others are left out, so newer ones don't break a plugin. */
-export const CATEGORIES = ["engine", "gateway", "art", "3d", "audio", "video", "design", "story", "templates", "testing", "publishing", "online", "workflow", "integration", "agent", "theme", "learning"];
+export const CATEGORIES = ["engine", "gateway", "art", "3d", "audio", "video", "design", "story", "testing", "publishing", "online", "workflow", "integration", "agent", "theme", "learning"];
 
 export interface Program {
   /** What it is and where to get it. */
@@ -245,11 +243,6 @@ export async function readManifest(folder: string): Promise<Manifest> {
     if (typeof raw.skills !== "string" || !path.resolve(folder, raw.skills).startsWith(path.resolve(folder) + path.sep)) throw bad(`${MANIFEST} "skills" must be a folder inside the plugin's folder`);
     skills = raw.skills;
   }
-  let templates: string | undefined;
-  if (raw.templates !== undefined) {
-    if (typeof raw.templates !== "string" || !path.resolve(folder, raw.templates).startsWith(path.resolve(folder) + path.sep)) throw bad(`${MANIFEST} "templates" must be a folder inside the plugin's folder`);
-    templates = raw.templates;
-  }
   const programs = (raw.programs ?? {}) as Record<string, Partial<Program>>;
   if (typeof programs !== "object" || Array.isArray(programs)) throw bad(`${MANIFEST} "programs" must map names to { about, find }`);
   for (const [key, value] of Object.entries(programs))
@@ -273,7 +266,7 @@ export async function readManifest(folder: string): Promise<Manifest> {
   const tries = raw.try === undefined ? [] : Array.isArray(raw.try) && raw.try.length <= MAX_TRIES ? raw.try.map((each) => words(each, 200)) : [undefined];
   if (tries.some((each) => !each)) throw bad(`${MANIFEST} "try" must list up to ${MAX_TRIES} requests to try it with, each up to 200 characters, or language → text with "en"`);
   const agents = readAgents(raw.agents);
-  return { name, ...(displayName ? { displayName } : {}), version: text("version"), ...(typeof raw.minAppVersion === "string" ? { minAppVersion: raw.minAppVersion } : {}), programs: Object.fromEntries(Object.entries(programs).map(([key, value]) => [key, { about: words(value.about, 400)!, find: value.find! }])), ...(web ? { web } : {}), description, secrets, ...(entries ? { entries } : {}), ...(uses.length ? { uses: uses as string[] } : {}), ...(pages.length ? { pages: (pages as Page[]).map(({ id, place, file, title, area }) => ({ id, place, file, ...(title ? { title: words(title, 40)! } : {}), ...(area ? { area } : {}) })) } : {}), ...(templates ? { templates } : {}), ...(skills ? { skills } : {}), ...(known.length ? { categories: known } : {}), ...(icon ? { icon } : {}), ...(tries.length ? { try: tries as Words[] } : {}), ...(agents.length ? { agents } : {}) };
+  return { name, ...(displayName ? { displayName } : {}), version: text("version"), ...(typeof raw.minAppVersion === "string" ? { minAppVersion: raw.minAppVersion } : {}), programs: Object.fromEntries(Object.entries(programs).map(([key, value]) => [key, { about: words(value.about, 400)!, find: value.find! }])), ...(web ? { web } : {}), description, secrets, ...(entries ? { entries } : {}), ...(uses.length ? { uses: uses as string[] } : {}), ...(pages.length ? { pages: (pages as Page[]).map(({ id, place, file, title, area }) => ({ id, place, file, ...(title ? { title: words(title, 40)! } : {}), ...(area ? { area } : {}) })) } : {}), ...(skills ? { skills } : {}), ...(known.length ? { categories: known } : {}), ...(icon ? { icon } : {}), ...(tries.length ? { try: tries as Words[] } : {}), ...(agents.length ? { agents } : {}) };
 }
 
 const AGENT_ID = /^[a-z][a-z0-9-]{0,29}$/;

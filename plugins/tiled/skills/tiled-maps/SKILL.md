@@ -5,7 +5,7 @@ description: Make or edit Tiled maps (.tmx) and tilesets, with collision and gam
 
 # Tiled maps
 
-The Tiled plugin runs Tiled for you; `omg tiled status` says which one it found. Its Phaser template (`omg new <folder> --template tiled/phaser`) already plays a map.
+The Tiled plugin runs Tiled for you; `omg tiled status` says which one it found.
 
 - Keep the editable `.tmx` in the project and treat the exported JSON as build output: `omg tiled export <map.tmx> [--to <folder>] [--name <name>]` embeds the tilesets, resolves types and properties, and checks the map is finite with its tileset images present.
 - Match the loader: orthogonal or isometric as the game draws it, the tile size of the tileset images, finite maps.

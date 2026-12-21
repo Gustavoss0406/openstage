@@ -22,14 +22,14 @@ import { UPLOADS } from "../core/server.ts";
 import { DAY_MS, exportProject, forgetUploads, startFrom } from "./archive.ts";
 import { copyExample, exampleDownloaded, examplesSourceAnswers, coverOf, DEFAULT_EXAMPLES_URL, exampleCatalog, settleExample } from "./examples.ts";
 import { changeSettings, chosenCover, chosenDesign, chosenIcon, chosenSymbol, chosenTitle, COVER_IMAGE, findProject, MAX_PROJECT_TITLE, normalizeProjectTitle, PROJECT_FILE, PROJECT_FILE_TEXT, projectFileText, projectRoot } from "./paths.ts";
-import { PLUGIN_NAME, wordsIn } from "../plugins/manifest.ts";
+import { PLUGIN_NAME } from "../plugins/manifest.ts";
 import { knownPluginNames } from "../chat/agents.ts";
 import { pluginSkill, scaffold } from "../plugins/scaffold.ts";
 import { PROJECT_SKILLS } from "../skills/library.ts";
 import { ProjectRegistry } from "./registry.ts";
 import { ensureWebBuild } from "./web.ts";
 import { buildGame, gameContents, writeZip } from "../share/pack.ts";
-import { allTemplates, builtInTemplates, copyLibrary, copyTemplate, DEFAULT_GITIGNORE, DEFAULT_TEMPLATE } from "./templates.ts";
+import { copyLibrary, DEFAULT_GITIGNORE, LIBRARIES } from "./libraries.ts";
 import { openProgram } from "../core/process.ts";
 
 export { changeSettings, findProject, PROJECT_FILE, PROJECT_FILE_TEXT, projectRoot, projectSetting } from "./paths.ts";
@@ -246,27 +246,22 @@ export function projectModule(): EngineModule {
         name: "project_new",
         command: ["new"],
         summary: "Make a new web game project to start from",
-        description: `Makes the folder with a small playable web game from a template (index.html, game.js, ${PROJECT_FILE}): a player moved with the arrow keys, WASD or by holding a finger on the screen, a score, and the window.__TIBUM_PLAYTEST__ hook \`omg play\` reads. Replace it with the real game. Templates: canvas (Canvas 2D, no library; the default), phaser (Phaser 4) and three (three.js), with the library copied into vendor/ so no network or build step is needed; plugins add theirs as <plugin>/<template>. \`omg templates\` lists them all. --from <zip or folder> starts from a game instead: an \`omg export\` ZIP, the old app's, any zipped game folder (one folder at the top is taken as the game) or a folder, copied without node_modules, .git, .env files or the running state of the computer it came from. --kind web, general or assets makes a project with no game yet, and notes for agents in AGENTS.md. The folder must not exist yet, or be empty.`,
+        description: `Makes the folder for a new project: a web game by default, empty until it is made, with ${PROJECT_FILE}, a .gitignore and notes for agents in AGENTS.md. --kind general, assets or plugin starts another kind. --example <id> starts from a finished example game (\`omg examples\` lists them). --from <zip or folder> starts from a game instead: an \`omg export\` ZIP, the old app's, any zipped game folder (one folder at the top is taken as the game) or a folder, copied without node_modules, .git, .env files or the running state of the computer it came from. The folder must not exist yet, or be empty.`,
         risk: "write",
         scope: "global",
         positional: ["folder"],
         input: Type.Object({
           folder: Type.Optional(Type.String({ minLength: 1, description: "The folder to make, relative to here, or ~/... (optional for --kind plugin, which defaults to <home>/plugin-projects)" })),
-          template: Type.Optional(Type.String({ minLength: 1, description: `What to start from; \`omg templates\` lists them. Default ${DEFAULT_TEMPLATE}` })),
           example: Type.Optional(Type.String({ minLength: 1, description: "Start from a finished example game instead (`omg examples` lists them); downloaded the first time" })),
           from: Type.Optional(Type.String({ minLength: 1, description: "Start from a game's .zip or folder instead, such as one `omg export` made" })),
-          kind: Type.Optional(Type.Union(Object.keys(STARTS).map((name) => Type.Literal(name)), { description: `What kind of project: ${Object.entries(STARTS).map(([name, start]) => `${name} (${start.summary})`).join(", ")}. By default, a template` })),
+          kind: Type.Optional(Type.Union(Object.keys(STARTS).map((name) => Type.Literal(name)), { description: `What kind of project: ${Object.entries(STARTS).map(([name, start]) => `${name} (${start.summary})`).join(", ")}. Default web` })),
           autoName: Type.Boolean({ default: false, description: `Pick the next free numbered folder (my-game-2) and seed ${PROJECT_FILE} with the default "${UNTITLED_PROJECT}" title` }),
         }),
         async run(input, context) {
-          if ([input.example, input.template, input.from, input.kind].filter(Boolean).length > 1) throw new EngineError("invalid_input", "Start from a template, an example, --from or --kind, only one.");
-          const start = input.kind ? STARTS[input.kind] : undefined;
+          if ([input.example, input.from, input.kind].filter(Boolean).length > 1) throw new EngineError("invalid_input", "Start from an example, --from or --kind, only one.");
+          const start = input.example || input.from ? undefined : STARTS[input.kind ?? "web"];
           const example = input.example ? exampleCatalog().examples.find((candidate) => candidate.id === input.example) : undefined;
           if (input.example && !example) throw new EngineError("invalid_input", `There is no example ${input.example}; there are ${exampleCatalog().examples.map((candidate) => candidate.id).join(", ")}.`, { next: "omg examples" });
-          const templates = await allTemplates(home);
-          const name = input.template ?? DEFAULT_TEMPLATE;
-          const template = templates.find((candidate) => candidate.name === name);
-          if (!template && !example && !start) throw new EngineError("invalid_input", `There is no template ${name}; there are ${templates.map((candidate) => candidate.name).join(", ")}.`, { next: "omg templates" });
           const defaultPluginFolder = start?.plugin ? path.join(home, "plugin-projects", "plugin") : undefined;
           const rawFolder = input.folder?.trim() || defaultPluginFolder;
           if (!rawFolder) throw new EngineError("invalid_input", "Name the folder to make: omg new <folder>");
@@ -338,7 +333,8 @@ export function projectModule(): EngineModule {
             await remember(await realpath(root), true);
             return { text: `Made ${shown} from the example ${example.name}: ${files.join(", ")}.\n${next}`, data: { root: await realpath(root), example: example.id, files } };
           }
-          if (start) {
+          {
+            if (!start) throw new EngineError("invalid_input", `There is no kind ${input.kind}.`);
             await mkdir(root, { recursive: true });
             await writeFile(path.join(root, PROJECT_FILE), start.plugin ? projectFileText({ plugin: PLUGIN_FOLDER }) : projectFileText(input.autoName ? { title: UNTITLED_PROJECT } : {}));
             await writeFile(path.join(root, ".gitignore"), DEFAULT_GITIGNORE);
@@ -367,27 +363,8 @@ export function projectModule(): EngineModule {
               const dev = catalog.get("plugin_dev");
               if (dev) await dev.run({ folder: path.join(realRoot, PLUGIN_FOLDER) }, { ...context, cwd: realRoot }).catch((cause: unknown) => log(`plugin dev ${realRoot}: ${cause instanceof Error ? cause.message : String(cause)}`));
             }
-            return { text: `Made ${shown}, ${start.summary}: ${files.join(", ")}.`, data: { root: realRoot, kind: input.kind, files } };
+            return { text: `Made ${shown}, ${start.summary}: ${files.join(", ")}.`, data: { root: realRoot, kind: input.kind ?? "web", files } };
           }
-          try {
-            await copyTemplate(template!, root);
-          } catch (cause) {
-            // Only what this made: the folder was empty or not there.
-            for (const entry of await readdir(root).catch(() => [] as string[])) if (entry !== ".DS_Store") await rm(path.join(root, entry), { recursive: true, force: true });
-            throw cause;
-          }
-          // Named after its folder: the title is what a shared game is called.
-          const page = path.join(root, "index.html");
-          const escaped = path.basename(root).replace(/[&<>]/g, (char) => `&#${char.charCodeAt(0)};`);
-          const html = await readFile(page, "utf8").catch(() => undefined);
-          if (html !== undefined) await writeFile(page, html.replace("<title>New game</title>", `<title>${escaped}</title>`));
-          await writeFile(path.join(root, PROJECT_FILE), projectFileText({ ...(template?.plugin ? { plugins: [template.plugin] } : {}), ...(input.autoName ? { title: UNTITLED_PROJECT } : {}) }));
-          const files = (await readdir(root)).filter((name) => name !== ".DS_Store").sort();
-          await remember(await realpath(root), true);
-          return {
-            text: `Made ${shown} from the ${wordsIn(template!.title)} template: ${files.join(", ")}.\n${next}`,
-            data: { root: await realpath(root), template: template!.name, files },
-          };
         },
       }),
     );
@@ -460,33 +437,15 @@ export function projectModule(): EngineModule {
         risk: "write",
         scope: "project",
         positional: ["library"],
-        input: Type.Object({ library: Type.Union(Object.keys(LIBRARY_IMPORTS).map((name) => Type.Literal(name)), { description: "phaser (2D) or three (3D)" }) }),
+        input: Type.Object({ library: Type.Union(Object.keys(LIBRARIES).map((name) => Type.Literal(name)), { description: "phaser (2D) or three (3D)" }) }),
         async run(input, context) {
           const root = await projectRoot(context.cwd ?? process.cwd());
-          const template = (await builtInTemplates()).find((candidate) => candidate.name === input.library);
-          if (!template) throw new EngineError("unavailable", `This installation came without ${input.library}.`);
-          const files = await copyLibrary(template, root);
+          const files = await copyLibrary(input.library, root);
           const imports = LIBRARY_IMPORTS[input.library]!;
           return {
             text: `Put ${input.library} in vendor/: ${files.join(", ")}.\nIn index.html, before the game's module:\n${imports.head}\nIn game.js: ${imports.use}`,
             data: { root, library: input.library, files },
           };
-        },
-      }),
-    );
-    catalog.register(
-      defineEntry({
-        name: "project_templates",
-        command: ["templates"],
-        summary: "List what `omg new` can start a project from",
-        description: "Each template's name (for `omg new <folder> --template <name>`), title and what it is: the engine's, each a small playable game with its library in the project, then installed plugins' (`<plugin>/<template>`).",
-        risk: "read",
-        scope: "global",
-        input: Type.Object({}),
-        async run() {
-          const templates = (await allTemplates(home)).map(({ name, title, description, plugin, icon }) => ({ name, title, description, ...(plugin ? { plugin } : {}), ...(icon ? { icon } : {}), default: name === DEFAULT_TEMPLATE }));
-          const width = Math.max(...templates.map((template) => template.name.length));
-          return { text: templates.map((template) => `${template.name.padEnd(width)}  ${wordsIn(template.title)}${template.default ? " (default)" : ""}  ${wordsIn(template.description)}`).join("\n"), data: { templates } };
         },
       }),
     );

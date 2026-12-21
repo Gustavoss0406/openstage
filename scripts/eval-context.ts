@@ -43,21 +43,21 @@ interface Step {
 }
 interface Case {
   id: string;
-  template?: "three" | "phaser";
+  kind?: "web";
   small?: boolean;
   steps: Step[];
 }
 
 const SURVIVAL_FPS = "Crie um jogo de sobrevivência em primeira pessoa com armas, inventário, crafting e zumbis.";
 const CASES: Case[] = [
-  { id: "A", template: "three", steps: [{ request: "Crie um FPS onde o jogador usa um fuzil de assalto contra inimigos em um armazém.", has: ["first-person-camera", "fps-viewmodel", "ranged-weapons", "enemy-ai"], lacks: ["platformer-2d", "vehicles", "third-person-camera"] }] },
-  { id: "B", template: "phaser", steps: [{ request: "Crie um jogo de plataforma 2D com pulo duplo, inimigos simples e moedas.", has: ["platformer-2d", "side-view-camera"], lacks: ["first-person-camera", "fps-viewmodel", "vehicles", "racing"] }] },
-  { id: "C", template: "three", steps: [{ request: "Crie um jogo em terceira pessoa onde o personagem corre pelas paredes, pula entre prédios e escala estruturas.", has: ["parkour", "third-person-camera", "character-controller-3d"], lacks: ["fps-viewmodel", "platformer-2d"] }] },
-  { id: "D", template: "three", steps: [{ request: "Crie um jogo onde o jogador precisa sobreviver em uma ilha, coletar recursos, construir abrigo e se proteger durante a noite.", has: ["survival-needs", "gathering-crafting", "base-building", "inventory"], lacks: ["fps-viewmodel", "racing"] }] },
-  { id: "E", template: "three", steps: [{ request: SURVIVAL_FPS, has: ["first-person-camera", "fps-viewmodel", "ranged-weapons", "inventory", "gathering-crafting", "survival-needs", "enemy-ai"], lacks: ["platformer-2d", "vehicles"] }] },
+  { id: "A", kind: "web", steps: [{ request: "Crie um FPS onde o jogador usa um fuzil de assalto contra inimigos em um armazém.", has: ["first-person-camera", "fps-viewmodel", "ranged-weapons", "enemy-ai"], lacks: ["platformer-2d", "vehicles", "third-person-camera"] }] },
+  { id: "B", kind: "web", steps: [{ request: "Crie um jogo de plataforma 2D com pulo duplo, inimigos simples e moedas.", has: ["platformer-2d", "side-view-camera"], lacks: ["first-person-camera", "fps-viewmodel", "vehicles", "racing"] }] },
+  { id: "C", kind: "web", steps: [{ request: "Crie um jogo em terceira pessoa onde o personagem corre pelas paredes, pula entre prédios e escala estruturas.", has: ["parkour", "third-person-camera", "character-controller-3d"], lacks: ["fps-viewmodel", "platformer-2d"] }] },
+  { id: "D", kind: "web", steps: [{ request: "Crie um jogo onde o jogador precisa sobreviver em uma ilha, coletar recursos, construir abrigo e se proteger durante a noite.", has: ["survival-needs", "gathering-crafting", "base-building", "inventory"], lacks: ["fps-viewmodel", "racing"] }] },
+  { id: "E", kind: "web", steps: [{ request: SURVIVAL_FPS, has: ["first-person-camera", "fps-viewmodel", "ranged-weapons", "inventory", "gathering-crafting", "survival-needs", "enemy-ai"], lacks: ["platformer-2d", "vehicles"] }] },
   {
     id: "F",
-    template: "three",
+    kind: "web",
     steps: [
       { request: "Crie um jogo simples de exploração em terceira pessoa numa floresta.", has: ["third-person-camera", "character-controller-3d"], lacks: ["ranged-weapons", "vehicles", "multiplayer-rooms"] },
       { request: "Agora adicione armas de fogo para o jogador se defender.", has: ["third-person-camera", "ranged-weapons", "damage-and-health"], lacks: ["vehicles", "multiplayer-rooms"] },
@@ -67,7 +67,7 @@ const CASES: Case[] = [
     ],
   },
   { id: "G", steps: [{ request: "Crie um jogo de aventura.", given: 4, lacks: ["fps-viewmodel", "vehicles", "racing", "rts-units"] }] },
-  { id: "H", template: "three", small: true, steps: [{ request: SURVIVAL_FPS, has: ["first-person-camera", "fps-viewmodel", "ranged-weapons", "inventory", "survival-needs", "enemy-ai"], lacks: ["platformer-2d", "vehicles"] }] },
+  { id: "H", kind: "web", small: true, steps: [{ request: SURVIVAL_FPS, has: ["first-person-camera", "fps-viewmodel", "ranged-weapons", "inventory", "survival-needs", "enemy-ai"], lacks: ["platformer-2d", "vehicles"] }] },
 ];
 
 interface Pick {
@@ -101,7 +101,7 @@ async function runCase(each: Case): Promise<{ lines: string[]; failures: number 
   const lines = [`### ${each.id} (${values.agent}${each.small ? `, ${values.small}` : `, ${values.model}`})`];
   let failures = 0;
   try {
-    const made = await omgIn(home, home, ["new", game, ...(each.template ? ["--template", each.template] : ["--kind", "general"])]);
+    const made = await omgIn(home, home, ["new", game, "--kind", each.kind ?? "general"]);
     if (made.code !== 0) throw new Error(`omg new: ${made.stderr || made.stdout}`);
     for (const [index, step] of each.steps.entries()) {
       const started = Date.now();

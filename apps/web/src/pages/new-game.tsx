@@ -192,18 +192,12 @@ export function useNewChatModel() {
 }
 
 /** Makes a project: plugin projects live in `<home>/plugin-projects`, games beside the others. */
-async function makeProject(start: { kind: Kind } | { template: string }, projects: Project[]): Promise<{ root: string; path: string }> {
-  const input = "kind" in start && start.kind === "plugin" ? { ...start, autoName: true } : { folder: suggestFolder(projects, await readProjectsFolder()), ...start, autoName: true };
+async function makeProject(start: { kind: Kind }, projects: Project[]): Promise<{ root: string; path: string }> {
+  const input = start.kind === "plugin" ? { ...start, autoName: true } : { folder: suggestFolder(projects, await readProjectsFolder()), ...start, autoName: true };
   const made = (await engine.run("project_new", input)).data as { root: string };
   await refreshProjects();
   const base = projectPath({ name: pathName(made.root) });
-  return { root: made.root, path: "kind" in start ? `${base}?kind=${start.kind}` : base };
-}
-
-/** Makes a project from a plugin's own template, asked for on the plugin's page, and opens it. */
-export async function startFromTemplate(template: string, projects: Project[]): Promise<void> {
-  const made = await makeProject({ template }, projects);
-  navigate(made.path);
+  return { root: made.root, path: `${base}?kind=${start.kind}` };
 }
 
 /**

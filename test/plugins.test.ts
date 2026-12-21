@@ -2,7 +2,7 @@
 // limits, and keys that only the engine puts into requests to the plugin's own hosts.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
@@ -240,29 +240,19 @@ describe("installing", () => {
     await expect(client().run("plugin_add", { source: broken }, { yes: true })).rejects.toMatchObject({ body: { message: expect.stringContaining('"pages": [{ "id": "panel", "place": "project", "file": "panel.html" }]') } });
   });
 
-  test("a plugin's templates show before it installs, list after, and start new projects without its links", async () => {
+  test("a plugin that still names templates installs, and its folder is not offered", async () => {
     await start();
     const folder = path.join(home, "kit");
     writePlugin(folder, { name: "kit", version: "1.0.0", description: "Starts", templates: "./starts" }, "export default [];");
     mkdirSync(path.join(folder, "starts/godot-2d"), { recursive: true });
-    writeFileSync(path.join(folder, "starts/godot-2d/template.json"), JSON.stringify({ title: "Godot 2D", description: { en: "A Godot project", "zh-CN": "一个 Godot 项目" } }));
-    writeFileSync(path.join(folder, "starts/godot-2d/project.godot"), "config_version=5\n");
-    linkIfAllowed(path.join(home, "plugins.json"), path.join(folder, "starts/godot-2d/elsewhere"));
-    mkdirSync(path.join(folder, "starts/no-manifest"));
+    writeFileSync(path.join(folder, "starts/godot-2d/template.json"), JSON.stringify({ title: "Godot 2D" }));
     const preview = (await client().run("plugin_add", { source: folder }).catch((cause: unknown) => cause)) as ConfirmRequired;
-    expect(preview.confirm.text).toContain("Templates: kit/godot-2d (omg new <folder> --template <name>)");
-    expect(preview.confirm.data).toMatchObject({ templates: [{ name: "kit/godot-2d", title: "Godot 2D" }] });
+    expect(preview.confirm.text).not.toContain("Templates");
+    expect(preview.confirm.data).not.toHaveProperty("templates");
     await client().run("plugin_add", { source: folder }, { yes: true });
-    expect((await client().run("plugin_list", {})).data).toMatchObject({ plugins: [{ name: "kit", templates: [{ name: "kit/godot-2d", title: "Godot 2D" }] }] });
-    const listed = (await client(home).run("project_templates", {})).data as { templates: { name: string; plugin?: string }[] };
-    expect(listed.templates.map((template) => template.name)).toEqual(["canvas", "phaser", "three", "kit/godot-2d"]);
-    const made = await client(home).run("project_new", { folder: "made", template: "kit/godot-2d" });
-    expect(made.data).toMatchObject({ template: "kit/godot-2d", files: [".gitignore", "project.godot", "tibum.json"] });
-    expect(JSON.parse(readFileSync(path.join(home, "made", "tibum.json"), "utf8"))).toEqual({ plugins: ["kit"] });
-    // One whose words don't read is said by the check, not dropped quietly.
-    mkdirSync(path.join(folder, "starts/zh-only"));
-    writeFileSync(path.join(folder, "starts/zh-only/template.json"), JSON.stringify({ title: "Only Chinese", description: { "zh-CN": "只有中文" } }));
-    await expect(client(home).run("plugin_check", { folder })).rejects.toThrow('starts/zh-only/template.json needs "title"');
+    expect((await client().run("plugin_list", {})).data).toMatchObject({ plugins: [{ name: "kit" }] });
+    expect((await client().run("plugin_list", {})).data).not.toMatchObject({ plugins: [{ templates: expect.anything() }] });
+    await client().run("plugin_check", { folder });
   });
 
   test("a plugin's Skills show before it installs, activate in projects that star or open it, and go with it", async () => {
@@ -1039,10 +1029,7 @@ describe("working on a plugin", () => {
     engine = await startEngine({ home, modules: [projectModule(), pluginsModule(), skillsModule()] });
     const src = path.join(home, "lab-plugin");
     mkdirSync(path.join(src, "skills", "lab-guide"), { recursive: true });
-    mkdirSync(path.join(src, "templates", "lab-game"), { recursive: true });
     writeFileSync(path.join(src, "skills", "lab-guide", "SKILL.md"), "---\nname: lab-guide\ndescription: Lab tips\n---\n# Lab Guide\nUse the lab tool.\n");
-    writeFileSync(path.join(src, "templates", "lab-game", "template.json"), JSON.stringify({ title: "Lab Game", description: "Lab game starter" }));
-    writeFileSync(path.join(src, "templates", "lab-game", "index.html"), "<h1>Lab</h1>");
     writeFileSync(
       path.join(src, "omg-plugin.json"),
       JSON.stringify({
@@ -1051,7 +1038,6 @@ describe("working on a plugin", () => {
         description: "Lab plugin",
         secrets: { token: { about: "Lab token", hosts: ["api.example.com"] } },
         skills: "skills",
-        templates: "templates",
         entries: "entries.mjs",
       }),
     );
@@ -1089,20 +1075,18 @@ describe("working on a plugin", () => {
     const cleared = (await client(home).run("plugin_logs", { name: "lab", clear: true })).data as { logs: unknown[]; errorCount: number };
     expect(cleared).toEqual({ name: "lab", logs: [], errorCount: 0 });
 
-    // Disabling unloads entries, templates, and skills while keeping files, keys, and store data.
+    // Disabling unloads entries and skills while keeping files, keys, and store data.
     await client(home).run("plugin_enable", { name: "lab", enabled: false }, { yes: true });
     const listedDisabled = await client(home).run("plugin_list", {});
     expect(listedDisabled.text).toContain("lab 0.1.0  (disabled)");
     const afterDisable = (listedDisabled.data as { plugins: { name: string; disabled?: boolean; entries: string[]; keys: Record<string, boolean> }[] }).plugins;
     expect(afterDisable.find((each) => each.name === "lab")).toMatchObject({ disabled: true, entries: [], keys: { token: true } });
     expect((await client(home).catalog()).entries.some((entry) => entry.name === "lab_fail")).toBe(false);
-    expect(((await client(home).run("project_templates", {})).data as { templates: { name: string }[] }).templates.some((tpl) => tpl.name === "lab/lab-game")).toBe(false);
     expect(((await client(home).run("skill_list", {})).data as { skills: { name: string }[] }).skills.some((skill) => skill.name === "lab-guide")).toBe(false);
 
-    // Re-enabling restores entries, templates, skills, and preserved data.
+    // Re-enabling restores entries, skills, and preserved data.
     await client(home).run("plugin_enable", { name: "lab", enabled: true }, { yes: true });
     expect((await client(home).catalog()).entries.some((entry) => entry.name === "lab_fail")).toBe(true);
-    expect(((await client(home).run("project_templates", {})).data as { templates: { name: string }[] }).templates.some((tpl) => tpl.name === "lab/lab-game")).toBe(true);
     expect(((await client(home).run("plugin_store", { plugin: "lab", key: "saved" })).data as { value: unknown }).value).toBe(42);
 
     // Removing with keepData preserves both keys and stored data when reinstalling from the same source,
@@ -1447,17 +1431,15 @@ describe("the Godot plugin", () => {
   });
   const calls = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []);
 
-  test("says it runs Godot, starts projects from its template, runs them and reports Godot's errors", async () => {
+  test("says it runs Godot, runs its projects and reports Godot's errors", async () => {
     engine = await startEngine({ home, modules: [projectModule(), pluginsModule(), previewModule()] });
     const preview = ((await client().run("plugin_add", { source: path.resolve("plugins/godot") }).catch((cause: unknown) => cause)) as ConfirmRequired).confirm;
     expect(preview.text).toContain("Runs: godot (Godot 4.3 or later, from godotengine.org), in the project's folder");
-    expect(preview.text).toContain("Templates: godot/2d");
     expect(preview.data).toMatchObject({ programs: ["godot"] });
     await client().run("plugin_add", { source: path.resolve("plugins/godot") }, { yes: true });
     const folder = path.join(home, "space");
-    await client(home).run("project_new", { folder, template: "godot/2d" });
-    expect(["project.godot", "main.gd", "main.tscn", "export_presets.cfg", "AGENTS.md", "tibum.json"].every((file) => existsSync(path.join(folder, file)))).toBe(true);
-    expect(existsSync(path.join(folder, "template.json"))).toBe(false);
+    await client(home).run("project_new", { folder });
+    cpSync(path.resolve("test/fixtures/godot-2d"), folder, { recursive: true });
 
     expect((await client(folder).run("godot_status", {})).text).toBe(`Godot 4.6.1.stable: ${programFile(path.join(home, "bin", "godot"))}\nWeb templates: Godot's own if it has them; the export downloads them otherwise.`);
     const ran = await client(folder).run("godot_run", { args: ["--level", "2"] });
@@ -1474,7 +1456,8 @@ describe("the Godot plugin", () => {
     engine = await startEngine({ home, modules: [projectModule(), pluginsModule(), previewModule()] });
     await client().run("plugin_add", { source: path.resolve("plugins/godot") }, { yes: true });
     const folder = path.join(home, "space");
-    await client(home).run("project_new", { folder, template: "godot/2d" });
+    await client(home).run("project_new", { folder });
+    cpSync(path.resolve("test/fixtures/godot-2d"), folder, { recursive: true });
     const exports = () => calls().filter((call) => call.includes("--export-release")).length;
 
     const served = (await client(folder).run("preview", {})).data as { url: string };
@@ -2117,12 +2100,14 @@ describe("the Tiled plugin", () => {
     delete process.env.FAKE_TILED_LOG;
   });
 
-  test("starts a Phaser game on a Tiled map, checks .tmj maps and exports .tmx ones with their tilesets", async () => {
+  test("checks .tmj maps and exports .tmx ones with their tilesets", async () => {
     engine = await startEngine({ home, modules: [projectModule(), pluginsModule()] });
     await client().run("plugin_add", { source: path.resolve("plugins/tiled") }, { yes: true });
     const folder = path.join(home, "level");
-    await client(home).run("project_new", { folder, template: "tiled/phaser" });
-    expect(["index.html", "game.js", "AGENTS.md", "maps/level.tmj", "maps/tiles.png", "vendor/phaser.js"].every((file) => existsSync(path.join(folder, file)))).toBe(true);
+    await client(home).run("project_new", { folder });
+    mkdirSync(path.join(folder, "maps"));
+    copyFileSync(path.resolve("test/fixtures/tiled-level.tmj"), path.join(folder, "maps/level.tmj"));
+    writeFileSync(path.join(folder, "maps/tiles.png"), "png");
     expect((await client(folder).run("tiled_export", { file: "maps/level.tmj" })).text).toBe("maps/level.tmj is ready for Phaser: 40×15 tiles of 32×32; layers: ground (tiles), objects (14 objects); tilesets: tiles.");
 
     writeFileSync(path.join(folder, "maps/cave.tmx"), "<map/>");
@@ -2164,13 +2149,13 @@ describe.skipIf(process.platform === "win32")("the Blender plugin", () => {
     for (const name of ["FAKE_BLENDER_LOG", "FAKE_BLENDER_EMPTY", "FAKE_BLENDER_HEAVY"]) delete process.env[name];
   });
 
-  test("starts a three.js game on a Blender model, exports .blend files to .glb and runs scripts, in Blender's own settings folder", async () => {
+  test("exports .blend files to .glb and runs scripts, in Blender's own settings folder", async () => {
     engine = await startEngine({ home, modules: [projectModule(), pluginsModule()] });
     await client().run("plugin_add", { source: path.resolve("plugins/blender") }, { yes: true });
     const folder = path.join(home, "robot");
-    await client(home).run("project_new", { folder, template: "blender/three" });
-    expect(["index.html", "game.js", "AGENTS.md", "models/hero.blend", "models/hero.glb", "vendor/three.module.js", "vendor/addons/loaders/GLTFLoader.js", "vendor/addons/utils/SkeletonUtils.js"].every((file) => existsSync(path.join(folder, file)))).toBe(true);
-    expect(existsSync(path.join(folder, "make-hero.py"))).toBe(false);
+    await client(home).run("project_new", { folder });
+    mkdirSync(path.join(folder, "models"));
+    writeFileSync(path.join(folder, "models/hero.blend"), "blend");
     expect((await client(folder).run("blender_status", {})).text).toBe(`Blender 5.0.1 (hash a3db93c5b259 built 2025-12-16 01:51:40): ${programFile(path.join(bin, "blender"))}`);
 
     const exported = await client(folder).run("blender_export", { file: "models/hero.blend" });

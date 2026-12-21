@@ -1359,9 +1359,8 @@ agent's first turn ended.
   did; AGENTS.md tells the agent so. What it needed from a template was only
   the library: `omg project library phaser|three` puts that in `vendor/` alone.
 - The app no longer offers samples: the "Start with" row, the plugins'
-  template cards and Home's examples are gone. `omg new`, `--template` and
-  `--example` still make them for who asks by name, and a plugin's own page
-  still starts its template.
+  template cards and Home's examples are gone. `--example` still starts one
+  for who asks by name; templates are gone altogether (next decision).
 - While the first version is made, the Game tab shows a small world that
   builds itself (`building-world.ts`). What moves it is the chat's own steps
   (`building-progress.ts`): planning, art, code, testing. Within a stage it
@@ -1374,6 +1373,29 @@ agent's first turn ended.
   (present while running, past once done), and the first line it last said.
   No "almost there" or timed message, since nothing knows how far it is.
   A small pixel robot carries each block, on frames swapped like a GIF's.
+
+
+## OpenStage has no templates (2026-12-21)
+
+The starter templates are removed: the engine's (canvas, phaser, three), the
+plugins' (`blender/three`, `godot/2d`, `tiled/phaser`), `omg templates`,
+`omg new --template`, the manifest's `templates` field and the Plugins page's
+template rows. A game is made for what the person asks, so a sample to change
+only got in the way (the decision above), and keeping them meant keeping their
+art, tests and docs for something the app no longer offered.
+
+- `omg new` makes a `--kind web` project unless asked for another kind, an
+  example or `--from`.
+- The libraries stay: `packages/engine/src/project/libraries.ts` lists
+  Phaser's and three.js's files, which `omg project library`, the scene editor
+  and character previews use, and the package carries them under
+  `libraries/`. The scene runtime `tibum-scene.js` lives beside
+  `scene/module.ts`.
+- A plugin's manifest may still name `templates`: unknown fields are ignored,
+  so older plugins load; the folder is just not offered. The `templates`
+  category is gone the same way.
+- The Blender robot (`hero.glb`) stays as a test fixture in `test/fixtures/`
+  for the screenshots and previews that need a model.
 
 ## The cloud is private and says so; Publish makes a game public (2026-12-20)
 

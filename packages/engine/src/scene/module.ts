@@ -12,12 +12,12 @@ import { EngineError } from "../core/errors.ts";
 import type { EngineModule } from "../core/module.ts";
 import { keyedLock, parseStored, refuseUnreadable, writeStoredAsync } from "../core/stored.ts";
 import { projectRoot } from "../project/paths.ts";
-import { TEMPLATES } from "../project/templates.ts";
 import { gameContents } from "../share/pack.ts";
 
 export const RUNTIME = "tibum-scene.js";
 export const SCENE_FILE = "scene.json";
-const RUNTIME_SOURCE = path.join(TEMPLATES, "three", RUNTIME);
+/** Beside this module; in the package, beside the bundle (scripts/package.ts copies it there). */
+const RUNTIME_SOURCE = path.join(import.meta.dirname, RUNTIME);
 const MAX_PATH = 500;
 const MAX_NODES = 5000;
 const MAX_OBJECTS = 500;

@@ -21,7 +21,7 @@ import { projectRoot } from "../project/module.ts";
 import { ensurePlayable } from "../project/web.ts";
 import { listPlaytests, MAX_PLAYERS, parseSteps, play, PLAYERS_HELP, type PlayReport, STEP_HELP } from "./play.ts";
 import { BRIDGE, BRIDGE_PATH, BRIDGE_TAG, EDITOR_THREE_PATH, SCENE_EDITOR_PATH } from "./bridge.ts";
-import { libraryFile } from "../project/templates.ts";
+import { libraryFile } from "../project/libraries.ts";
 
 /** What the scene editor imports, by the path it asks for under EDITOR_THREE_PATH: the engine's own three.js. */
 const EDITOR_THREE: Record<string, string> = {

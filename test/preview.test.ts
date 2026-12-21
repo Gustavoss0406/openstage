@@ -16,7 +16,7 @@ import { projectArchiveFiles } from "../packages/engine/src/project/archive.ts";
 import { chosenDesign } from "../packages/engine/src/project/paths.ts";
 import { ProjectRegistry } from "../packages/engine/src/project/registry.ts";
 import { gitChanges, gitDiff } from "../packages/engine/src/project/git.ts";
-import { fakeExamples, linkIfAllowed } from "./fakes.ts";
+import { addGame, fakeExamples, linkIfAllowed } from "./fakes.ts";
 
 let home: string;
 let game: string;
@@ -391,9 +391,11 @@ describe("projects", () => {
     expect(readFileSync(path.join(home, "projects.json"), "utf8")).toBe('{"version":2,"projects":{}}');
   });
 
-  test("new makes a game that plays, and won't write over files", async () => {
+  test("new makes an empty web game, which plays once a game is in it, and won't write over files", async () => {
     const made = await client(home).run("project_new", { folder: "my game" });
-    expect(made.text).toBe('Made my game from the Canvas 2D template: .gitignore, game.js, index.html, tibum.json.\nNext: cd "my game" && omg play');
+    expect(made.text).toBe("Made my game, a web game, empty until it is made: .gitignore, AGENTS.md, tibum.json.");
+    expect(made.data).toMatchObject({ kind: "web", files: [".gitignore", "AGENTS.md", "tibum.json"] });
+    addGame(path.join(home, "my game"));
     const result = await client(path.join(home, "my game")).run("play", { step: ["hold right 400"], settle: 300 });
     const data = result.data as { title: string; errors: string[]; failedRequests: string[]; state: { score: number; player: { x: number } } };
     expect(data).toMatchObject({ title: "my game", errors: [], failedRequests: [], state: { score: expect.any(Number) } });
@@ -467,12 +469,13 @@ describe("projects", () => {
   test("files and assets: the game's, and generated media apart", async () => {
     const root = path.join(home, "stocked");
     await client(home).run("project_new", { folder: "stocked" });
+    addGame(path.join(home, "stocked"));
     for (const file of ["assets/hero.png", "sounds/jump.ogg", "node_modules/x/index.js", ".godot/imported/hero.ctex", ".tmp/qa/1.png", ".tibum/media/generated/slime.png", ".tibum/playtest/run/1.png"]) {
       mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
       writeFileSync(path.join(root, file), "x");
     }
     const files = (await client(path.join(root, "assets")).run("project_files", {})).data as { files: { path: string }[]; truncated: boolean };
-    expect(files.files.map((file) => file.path).sort()).toEqual([".gitignore", "assets/hero.png", "game.js", "index.html", "sounds/jump.ogg", "tibum.json"]);
+    expect(files.files.map((file) => file.path).sort()).toEqual([".gitignore", "AGENTS.md", "assets/hero.png", "game.js", "index.html", "sounds/jump.ogg", "tibum.json"]);
     const assets = await client(root).run("project_assets", {});
     expect((assets.data as { assets: { path: string; kind: string; inGame: boolean }[] }).assets.map(({ path, kind, inGame }) => ({ path, kind, inGame }))).toEqual([
       expect.objectContaining({ inGame: true }),
@@ -551,6 +554,7 @@ describe("projects", () => {
   test("project_cover, project_icon, and file_rename emit project.changed and canvas.changed and sync settings", async () => {
     const root = path.join(home, "synced");
     await client(home).run("project_new", { folder: "synced" });
+    addGame(path.join(home, "synced"));
     mkdirSync(path.join(root, "art"), { recursive: true });
     mkdirSync(path.join(root, "docs"), { recursive: true });
     writeFileSync(path.join(root, "art", "cover.png"), "png");
@@ -606,6 +610,7 @@ describe("projects", () => {
   test("file_write serializes concurrent base checks, file_new --free avoids EEXIST races, git stays inside project, and registry/rename stay race-free", async () => {
     const root = path.join(home, "hardened");
     await client(home).run("project_new", { folder: "hardened" });
+    addGame(path.join(home, "hardened"));
 
     // Concurrent file_write with the same base: exactly one succeeds and one conflicts.
     writeFileSync(path.join(root, "doc.md"), "v0");

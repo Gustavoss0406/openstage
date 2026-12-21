@@ -9,6 +9,7 @@ import { EngineCallError, EngineClient } from "../packages/client/src/index.ts";
 import { chatModule, pluginsModule, previewModule, projectModule, providersModule, searchModule, startEngine, type RunningEngine } from "../packages/engine/src/index.ts";
 import { Devices, formatHost, Lan } from "../packages/engine/src/lan/module.ts";
 import { createServer } from "node:http";
+import { addGame } from "./fakes.ts";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148";
 let home: string;
@@ -109,6 +110,7 @@ describe("pairing", () => {
     const { cookie } = await pair();
     const game = path.join(home, "game");
     await local(home).run("project_new", { folder: "game" });
+    addGame(path.join(home, "game"));
     const preview = (await local(game).run("preview", {})).data as { url: string; lanUrl: string };
     expect(preview.lanUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
     expect(preview.lanUrl).not.toBe(preview.url);

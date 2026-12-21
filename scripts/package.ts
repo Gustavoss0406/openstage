@@ -7,7 +7,7 @@
 //     lib/omg/node               the Node that runs the engine (this one, or OMG_PACKAGE_NODE)
 //     lib/omg/engine/main.mjs    the engine, bundled by Bun
 //     lib/omg/engine/defaults.json  settings' defaults, from OMG_DEFAULT_AUTH_URL, _AUTH_KEY, _CLOUD_URL
-//     lib/omg/engine/templates/  what `omg new` copies, with the libraries each template lists already in it
+//     lib/omg/engine/libraries/  the game libraries `omg project library` copies (Phaser, three.js), by package path
 //     lib/omg/engine/examples/   the example games' catalog and covers (their files are downloaded when used)
 //     lib/omg/engine/plugins/    the plugins that come with OpenStage, installed by name (`omg plugin add fal`);
 //                                not those plugins/market.json names, which the plugin index has
@@ -36,6 +36,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { ENGINE_VERSION } from "../packages/engine/src/core/version.ts";
 import { marketPlugins } from "../packages/engine/src/plugins/bundled.ts";
+import { LIBRARIES } from "../packages/engine/src/project/libraries.ts";
 import { verifyMinisignFile } from "../packages/engine/src/update/minisign.ts";
 import { macBundleVersion, signMac } from "./sign.ts";
 
@@ -90,19 +91,17 @@ copyFileSync(path.join(repo, `crates/omg/target/release/omg${exe}`), path.join(r
 const node = process.env.OMG_PACKAGE_NODE || process.execPath;
 copyFileSync(node, path.join(root, `lib/omg/node${exe}`));
 chmodSync(path.join(root, `lib/omg/node${exe}`), 0o755);
-cpSync(path.join(repo, "packages/engine/src/project/templates"), path.join(engine, "templates"), { recursive: true });
 // The scene editor the preview serves (preview/module.ts reads it beside itself, which in the package is the bundle).
 copyFileSync(path.join(repo, "packages/engine/src/preview/scene-editor.js"), path.join(engine, "scene-editor.js"));
 copyFileSync(path.join(repo, "packages/engine/src/params/tibum-params.js"), path.join(engine, "tibum-params.js"));
+// The scene runtime `omg scene setup` puts in games (scene/module.ts reads it beside itself).
+copyFileSync(path.join(repo, "packages/engine/src/scene/tibum-scene.js"), path.join(engine, "tibum-scene.js"));
 cpSync(path.join(repo, "packages/engine/src/project/examples"), path.join(engine, "examples"), { recursive: true });
 const released = new Set(marketPlugins(path.join(repo, "plugins")));
 cpSync(path.join(repo, "plugins"), path.join(engine, "plugins"), { recursive: true, filter: (from) => !released.has(path.relative(path.join(repo, "plugins"), from).split(path.sep)[0]!) });
-for (const template of readdirSync(path.join(engine, "templates"))) {
-  const manifest = JSON.parse(readFileSync(path.join(engine, "templates", template, "template.json"), "utf8")) as { vendor?: Record<string, string> };
-  for (const [target, spec] of Object.entries(manifest.vendor ?? {})) {
-    mkdirSync(path.dirname(path.join(engine, "templates", template, target)), { recursive: true });
-    copyFileSync(realpathSync(path.join(repo, "packages/engine/node_modules", spec)), path.join(engine, "templates", template, target));
-  }
+for (const spec of new Set(Object.values(LIBRARIES).flatMap((files) => Object.values(files)))) {
+  mkdirSync(path.dirname(path.join(engine, "libraries", spec)), { recursive: true });
+  copyFileSync(realpathSync(path.join(repo, "packages/engine/node_modules", spec)), path.join(engine, "libraries", spec));
 }
 cpSync(path.join(repo, "apps/web/dist"), path.join(engine, "web"), { recursive: true });
 cpSync(realpathSync(path.join(repo, "packages/engine/node_modules/playwright-core")), path.join(engine, "node_modules/playwright-core"), { recursive: true, dereference: true });

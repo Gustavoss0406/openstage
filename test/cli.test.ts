@@ -16,7 +16,7 @@ import { ENDPOINT_FILE, type Catalog, type Endpoint, type PluginEventData } from
 import { EngineClient } from "../packages/client/src/index.ts";
 import { body, humanoid, NAMES } from "./humanoid.ts";
 import { localOf, Matrix4, readAccessor, readGlb, Vector3, writeGlb } from "../packages/engine/src/character/glb.ts";
-import { FAKE_USER, fakeCloud, fakeExamples, fakeProxy, fakeSkillsMarket, fakeSupabase, fakeVisionSource, noPluginAgents, pause, programFile, writeProgram } from "./fakes.ts";
+import { addGame, FAKE_USER, fakeCloud, fakeExamples, fakeProxy, fakeSkillsMarket, fakeSupabase, fakeVisionSource, noPluginAgents, pause, programFile, writeProgram } from "./fakes.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const binary = path.join(root, `crates/omg/target/debug/omg${process.platform === "win32" ? ".exe" : ""}`);
@@ -504,8 +504,9 @@ describe("with the engine", () => {
   });
 
   test("omg new makes a project; image cutout, project assets and playtests work in it", async () => {
-    expect(omg("new", "my-game")).toMatchObject({ code: 0, stdout: expect.stringContaining("Next: cd my-game && omg play") });
+    expect(omg("new", "my-game")).toMatchObject({ code: 0, stdout: expect.stringContaining("Made my-game, a web game, empty until it is made") });
     const game = path.join(home, "my-game");
+    addGame(game);
     const data = new Uint8Array(16 * 16 * 4);
     for (let pixel = 0; pixel < 256; pixel++) data.set(pixel % 16 > 3 && pixel % 16 < 12 && pixel > 64 && pixel < 192 ? [0, 0, 255, 255] : [255, 0, 255, 255], pixel * 4);
     await writePicture(path.join(game, "ship.png"), { width: 16, height: 16, data });
@@ -567,6 +568,7 @@ describe("with the engine", () => {
   test("omg multiplayer setup makes rooms the preview serves on this computer; omg multiplayer test exits 1 on a failure", async () => {
     expect(omg("new", "duel").code).toBe(0);
     const duel = path.join(home, "duel");
+    addGame(duel);
     const inDuel = (...args: string[]) => run({ home, cwd: duel }, args);
     expect(inDuel("multiplayer", "setup", "custom")).toMatchObject({ code: 2, stderr: expect.stringContaining("Write server/rules.js first") });
     expect(inDuel("multiplayer", "setup", "arena", "--players", "3")).toMatchObject({ code: 0, stdout: expect.stringContaining("Set up realtime rooms for 3 players (invite or public): the arena rules run on the game service.") });
@@ -595,24 +597,29 @@ describe("with the engine", () => {
     expect(inDuel("multiplayer", "test")).toMatchObject({ code: 1, stderr: expect.stringContaining("server/rules.test.js: 1 passed, 1 failed.\nok - fine\nFAILED - broken: no") });
   });
 
-  test("omg templates lists the starts; omg new --template copies one with its library; each plays with no errors; omg scene places a game's nodes", async () => {
-    expect(omg("templates").stdout).toMatch(/^canvas +Canvas 2D \(default\) .+\nphaser +Phaser .+\nthree +Three\.js .+$/);
-    const made = omg("new", "phaser-game", "--template", "phaser", "--json");
+  test("omg new makes an empty web game; omg project library puts a library in vendor/; games made with them play with no errors; omg scene places a game's nodes", async () => {
+    expect(omg("templates")).toMatchObject({ code: 2 });
+    expect(omg("new", "nothing", "--template", "canvas")).toMatchObject({ code: 2 });
+    const made = omg("new", "phaser-game", "--json");
     expect(made.code).toBe(0);
-    expect(JSON.parse(made.stdout).result.data).toMatchObject({ template: "phaser", files: [".gitignore", "game.js", "index.html", "tibum.json", "vendor"] });
+    expect(JSON.parse(made.stdout).result.data).toMatchObject({ kind: "web", files: [".gitignore", "AGENTS.md", "tibum.json"] });
+    const library = run({ home, cwd: path.join(home, "phaser-game") }, ["project", "library", "phaser"]);
+    expect(library).toMatchObject({ code: 0, stdout: expect.stringContaining("Put phaser in vendor/: vendor/phaser.js.") });
     expect(readFileSync(path.join(home, "phaser-game/vendor/phaser.js"), "utf8")).toContain("Phaser");
-    expect(readFileSync(path.join(home, "phaser-game/index.html"), "utf8")).toContain("<title>phaser-game</title>");
-    expect(existsSync(path.join(home, "phaser-game/template.json"))).toBe(false);
-    // Each template is a game as made: it plays with no errors.
-    expect(omg("new", "field", "--template", "canvas").code).toBe(0);
-    expect(omg("new", "robot", "--template", "three").code).toBe(0);
+    // Games as an agent makes them, with each library: they play with no errors.
+    addGame(path.join(home, "phaser-game"), "phaser");
+    expect(omg("new", "field").code).toBe(0);
+    addGame(path.join(home, "field"));
+    expect(omg("new", "robot").code).toBe(0);
+    addGame(path.join(home, "robot"), "three");
     for (const folder of ["field", "phaser-game", "robot"]) {
       const played = run({ home, cwd: path.join(home, folder) }, ["play", "--settle", "500", "--step", "hold ArrowRight 600"]);
       expect(played, folder).toMatchObject({ code: 0, stdout: expect.stringContaining("No errors.") });
       expect(played.stdout, folder).not.toContain("Failed loads");
     }
-    // A three.js game starts editable in the scene editor; another game gets the runtime from omg scene setup.
-    expect(omg("new", "orbit", "--template", "three").code).toBe(0);
+    // A three.js game with the scene runtime is editable in the scene editor.
+    expect(omg("new", "orbit").code).toBe(0);
+    addGame(path.join(home, "orbit"), "three");
     const inOrbit = (...args: string[]) => run({ home, cwd: path.join(home, "orbit") }, args);
     expect(readFileSync(path.join(home, "orbit/index.html"), "utf8")).toContain('<script src="tibum-scene.js"></script>');
     expect(inOrbit("scene", "list")).toMatchObject({ code: 0, stdout: "No placements yet." });
@@ -629,7 +636,7 @@ describe("with the engine", () => {
     // A model put in without code: copied into the game once, loaded by the runtime with the game's three.js, placed,
     // playing its clip; one taken out leaves its file. (One already in the game is used again, as Guard shows.)
     mkdirSync(path.join(home, "orbit/.tibum/media"), { recursive: true });
-    copyFileSync(path.join(root, "plugins/blender/templates/three/models/hero.glb"), path.join(home, "orbit/.tibum/media/hero.glb"));
+    copyFileSync(path.join(root, "test/fixtures/hero.glb"), path.join(home, "orbit/.tibum/media/hero.glb"));
     expect(inOrbit("scene", "add", ".tibum/media/hero.glb", "--position", "1,0,-1", "--clip", "Walk")).toMatchObject({ code: 0, stdout: "Added hero (models/hero.glb, copied into the game) to the scene." });
     expect(inOrbit("scene", "add", ".tibum/media/hero.glb", "--name", "Guard").stdout).toBe("Added Guard (models/hero.glb) to the scene.");
     expect(inOrbit("scene", "add", "models/hero.glb", "--name", "Guard")).toMatchObject({ code: 2, stderr: expect.stringContaining("already has an object named Guard") });
@@ -903,7 +910,7 @@ describe("with the engine", () => {
     expect(readFileSync(path.join(home, "run/engine.log"), "utf8")).not.toContain("ExperimentalWarning");
     omg("stop", "--no-start");
     await expect(fetch(new URL("healthz", served.cloud.serverUrl))).rejects.toThrow();
-    expect(omg("new", "nothing", "--template", "unity")).toMatchObject({ code: 2, stderr: expect.stringContaining("There is no template unity; there are canvas, phaser, three.") });
+    expect(omg("new", "nothing", "--template", "unity")).toMatchObject({ code: 2, stderr: expect.stringContaining("Unknown flag --template for omg new") });
     expect(existsSync(path.join(home, "nothing"))).toBe(false);
     // Home's kinds: no game yet, with notes for the agents.
     expect(omg("new", "sketches", "--kind", "assets")).toMatchObject({ code: 0, stdout: "Made sketches, assets made on the canvas, without a game: .gitignore, AGENTS.md, tibum.json." });
@@ -924,12 +931,13 @@ describe("with the engine", () => {
     expect(readdirSync(start).sort()).toEqual([".gitignore", ".tibum", "AGENTS.md", "tibum.json", "vendor"].filter((name) => name !== ".tibum" || existsSync(path.join(start, name))));
     expect(existsSync(path.join(start, "vendor/addons/loaders/GLTFLoader.js"))).toBe(true);
     expect(run({ home, cwd: start }, ["project", "library", "unity"]).code).toBe(2);
-    expect(omg("new", "both", "--kind", "general", "--template", "phaser")).toMatchObject({ code: 2, stderr: expect.stringContaining("only one") });
+    expect(omg("new", "both", "--kind", "general", "--example", "anything")).toMatchObject({ code: 2, stderr: expect.stringContaining("only one") });
   }, 60_000);
 
   test("omg export packs a project; omg new --from starts one from that zip, a zipped folder, a folder or a page's upload", async () => {
     expect(omg("new", "packed").code).toBe(0);
     const game = path.join(home, "packed");
+    addGame(game);
     const put = (file: string, text = "x") => {
       mkdirSync(path.dirname(path.join(game, file)), { recursive: true });
       writeFileSync(path.join(game, file), text);
@@ -939,9 +947,9 @@ describe("with the engine", () => {
     for (const file of ["node_modules/lib/index.js", ".git/HEAD", ".tmp/cache.txt", ".env", ".env.local", ".tibum/jobs/j1.json", ".tibum/playtest/1/shot.png", ".tibum/share.json", "assets/.DS_Store"]) put(file);
     const exported = run({ home, cwd: game }, ["export", "--json"]);
     expect(exported.code).toBe(0);
-    expect(JSON.parse(exported.stdout).result).toMatchObject({ text: expect.stringContaining("The chats aren't in it (--chats adds them)."), data: { file: path.join(home, "packed.zip"), files: 8 } });
+    expect(JSON.parse(exported.stdout).result).toMatchObject({ text: expect.stringContaining("The chats aren't in it (--chats adds them)."), data: { file: path.join(home, "packed.zip"), files: 9 } });
     const zipped = async (name: string) => (await unzip(readFileSync(path.join(home, name)), mkdtempSync(path.join(home, "unzipped-")), { maxFiles: 100, maxBytes: 10_000_000 })).sort();
-    const shared = [".env.example", ".gitignore", "game.js", "index.html"];
+    const shared = [".env.example", ".gitignore", "AGENTS.md", "game.js", "index.html"];
     expect(await zipped("packed.zip")).toEqual([...shared, ".tibum/assets.json", ".tibum/canvas/index.json", ".tibum/media/generated/hero.png", "tibum.json"].sort());
     expect(run({ home, cwd: game }, ["export"])).toMatchObject({ code: 1, stderr: expect.stringContaining("packed.zip is already there; give another name.") });
     expect(run({ home, cwd: game }, ["export", "../with-chats.zip", "--chats"]).code).toBe(0);
@@ -949,10 +957,10 @@ describe("with the engine", () => {
     // The game alone, in a folder of the project's name: starting from it keeps the game's own folders where they were.
     expect(run({ home, cwd: game }, ["export", "../game-only.zip", "--game-only"]).code).toBe(0);
     expect(await zipped("game-only.zip")).toEqual(shared.map((file) => `packed/${file}`));
-    expect(omg("new", "game-copy", "--from", "game-only.zip")).toMatchObject({ code: 0, stdout: expect.stringContaining("4 files, and tibum.json.") });
+    expect(omg("new", "game-copy", "--from", "game-only.zip")).toMatchObject({ code: 0, stdout: expect.stringContaining("5 files, and tibum.json.") });
     expect(run({ home, cwd: game }, ["export", "../both.zip", "--chats", "--game-only"])).toMatchObject({ code: 2, stderr: expect.stringContaining("give one of --chats and --game-only") });
 
-    expect(omg("new", "moved", "--from", "with-chats.zip")).toMatchObject({ code: 0, stdout: "Made moved from with-chats.zip: 9 files.\nNext: cd moved && omg play" });
+    expect(omg("new", "moved", "--from", "with-chats.zip")).toMatchObject({ code: 0, stdout: "Made moved from with-chats.zip: 10 files.\nNext: cd moved && omg play" });
     expect(readFileSync(path.join(home, "moved/.tibum/chats/c1.jsonl"), "utf8")).toBe("x");
     expect(omg("project", "list").stdout).toContain(path.join(home, "moved"));
 
@@ -969,7 +977,7 @@ describe("with the engine", () => {
     writeFileSync(path.join(home, "not.zip"), "hello");
     expect(omg("new", "broken", "--from", "not.zip")).toMatchObject({ code: 2, stderr: expect.stringContaining("not.zip isn't a ZIP.") });
     expect(existsSync(path.join(home, "broken"))).toBe(false);
-    expect(omg("new", "both", "--from", "not.zip", "--template", "phaser")).toMatchObject({ code: 2, stderr: expect.stringContaining("Start from a template, an example, --from or --kind, only one.") });
+    expect(omg("new", "both", "--from", "not.zip", "--kind", "assets")).toMatchObject({ code: 2, stderr: expect.stringContaining("Start from an example, --from or --kind, only one.") });
 
     // The new-project dialog uploads a dropped ZIP, then starts from it; the upload is gone afterwards.
     const endpoint = JSON.parse(readFileSync(path.join(home, "run/endpoint.json"), "utf8")) as { url: string; token: string };
@@ -999,22 +1007,10 @@ describe("with the engine", () => {
     expect((await fetch(`${endpoint.url}/v1/project-export?${new URLSearchParams({ root })}`)).status).toBe(401);
   });
 
-  test("a plugin's template starts a project: omg plugin add, omg templates, omg new --template", () => {
-    const kit = path.join(home, "kit");
-    mkdirSync(path.join(kit, "starts/tiny"), { recursive: true });
-    writeFileSync(path.join(kit, "omg-plugin.json"), JSON.stringify({ name: "kit", version: "1.0.0", description: "Starts", templates: "starts" }));
-    writeFileSync(path.join(kit, "starts/tiny/template.json"), JSON.stringify({ title: "Tiny", description: "One page" }));
-    writeFileSync(path.join(kit, "starts/tiny/index.html"), "<title>New game</title>");
-    expect(omg("plugin", "add", kit, "--yes").code).toBe(0);
-    expect(omg("templates").stdout).toMatch(/\nkit\/tiny +Tiny {2}One page$/);
-    expect(omg("new", "tiny-game", "--template", "kit/tiny")).toMatchObject({ code: 0, stdout: expect.stringContaining("Made tiny-game from the Tiny template: .gitignore, index.html, tibum.json.") });
-    expect(readFileSync(path.join(home, "tiny-game/index.html"), "utf8")).toBe("<title>tiny-game</title>");
-    expect(omg("plugin", "remove", "kit", "--yes").code).toBe(0);
-  });
-
   test("omg project rename keeps the project on the list and stops its preview; omg project forget only takes it off", () => {
     expect(omg("new", "first-name").code).toBe(0);
     const before = path.join(home, "first-name");
+    addGame(before);
     const inGame = (...args: string[]) => run({ home, cwd: before }, args);
     expect(inGame("preview").code).toBe(0);
     expect(omg("new", "taken").code).toBe(0);
@@ -1042,6 +1038,7 @@ describe("with the engine", () => {
   test("omg project cover, icon and models are kept in tibum.json, keeping the rest; --auto and --clear take them out", () => {
     expect(omg("new", "covered").code).toBe(0);
     const root = path.join(home, "covered");
+    addGame(root);
     const inGame = (...args: string[]) => run({ home, cwd: root }, args);
     const projectFile = path.join(root, "tibum.json");
     writeFileSync(projectFile, `${JSON.stringify({ type: "general", title: "Kept" }, null, 2)}\n`);
@@ -1360,7 +1357,7 @@ describe("with the engine", () => {
     rmSync(crate, { recursive: true });
   });
 
-  test("a plugin that runs a program: Godot's template, headless runs, and omg play on its web export", () => {
+  test("a plugin that runs a program: Godot's headless runs, and omg play on its web export", () => {
     // Its own engine, whose PATH has a fake godot first.
     const godotHome = path.join(home, "godot-home");
     const bin = path.join(godotHome, "bin");
@@ -1369,7 +1366,8 @@ describe("with the engine", () => {
     const godot = (...args: string[]) => run({ home: godotHome, env: { PATH: `${bin}${path.delimiter}${process.env.PATH}` } }, args);
     try {
       expect(godot("plugin", "add", path.join(root, "plugins/godot"), "--yes").code).toBe(0);
-      expect(godot("new", "space", "--template", "godot/2d").stdout).toContain("Made space from the Godot 2D template:");
+      expect(godot("new", "space").code).toBe(0);
+      cpSync(path.join(root, "test/fixtures/godot-2d"), path.join(godotHome, "space"), { recursive: true });
       const inGame = (...args: string[]) => run({ home: godotHome, cwd: path.join(godotHome, "space"), env: { PATH: `${bin}${path.delimiter}${process.env.PATH}` } }, args);
       expect(inGame("godot", "run", "--frames", "10")).toMatchObject({ code: 0, stdout: expect.stringMatching(/^Ran 10 frames with no errors \(exit 0\)\./) });
       const played = inGame("play", "--settle", "100");
@@ -1539,6 +1537,7 @@ describe("with the engine", () => {
     try {
       expect(there(revealHome, "new", "shown").code).toBe(0);
       const game = path.join(revealHome, "shown");
+      addGame(game);
       expect(there(game, "project", "reveal", "game.js")).toMatchObject({ code: 0, stdout: "Showed game.js." });
       for (let wait = 0; !existsSync(told) && wait < 50; wait++) pause(100);
       expect(readFileSync(told, "utf8").trim()).toBe(process.platform === "darwin" ? `-R ${path.join(game, "game.js")}` : process.platform === "win32" ? `/select,${path.join(game, "game.js")}` : game);
@@ -1564,6 +1563,7 @@ describe("with the engine", () => {
     try {
       expect(there(filesHome, "new", "edits").code).toBe(0);
       const game = path.join(filesHome, "edits");
+      addGame(game);
       expect(there(game, "file", "new", "src/enemy.js")).toMatchObject({ code: 0, stdout: "Made src/enemy.js." });
       expect(readFileSync(path.join(game, "src/enemy.js"), "utf8")).toBe("");
       expect(there(game, "file", "new", "levels", "--folder")).toMatchObject({ code: 0, stdout: "Made levels/." });
@@ -1634,6 +1634,7 @@ describe("with the engine", () => {
     try {
       expect(there(gitHome, "new", "versioned").code).toBe(0);
       const game = path.join(gitHome, "versioned");
+      addGame(game);
       expect(there(game, "file", "changes")).toMatchObject({ code: 0, stdout: "This project isn't a Git repository." });
       gitIn(game, "init", "-q");
       // Before a first commit, every file is new.
@@ -1776,13 +1777,12 @@ describe("with the engine", () => {
     const there = (cwd: string, ...args: string[]) => run({ home: tiledHome, cwd }, args);
     try {
       expect(there(tiledHome, "plugin", "add", path.join(root, "plugins/tiled"), "--yes")).toMatchObject({ code: 0, stdout: expect.stringContaining("Installed tiled 0.1.0: 3 entries") });
-      expect(there(tiledHome, "new", "level", "--template", "tiled/phaser").stdout).toContain("Made level from the Phaser + Tiled template:");
+      expect(there(tiledHome, "new", "level").code).toBe(0);
       const game = path.join(tiledHome, "level");
+      mkdirSync(path.join(game, "maps"));
+      copyFileSync(path.join(root, "test/fixtures/tiled-level.tmj"), path.join(game, "maps/level.tmj"));
+      writeFileSync(path.join(game, "maps/tiles.png"), "png");
       expect(there(game, "tiled", "export", "maps/level.tmj")).toMatchObject({ code: 0, stdout: expect.stringContaining("maps/level.tmj is ready for Phaser: 40×15 tiles of 32×32") });
-      const played = JSON.parse(there(game, "play", "--json", "--settle", "500").stdout);
-      expect(played.result.data).toMatchObject({ state: { coins: 13, score: 0, onGround: true }, errors: [] });
-      // The map's level, read by the game itself, can be played through to its farthest coin.
-      expect(played.result.text).toContain("Level: beatable");
     } finally {
       run({ home: tiledHome }, ["stop", "--no-start"]);
     }
@@ -2104,7 +2104,7 @@ describe("with the engine", () => {
     const game = path.join(home, "model-game");
     mkdirSync(path.join(game, "incoming"), { recursive: true });
     writeFileSync(path.join(game, "tibum.json"), "{}\n");
-    copyFileSync(path.join(root, "plugins/blender/templates/three/models/hero.glb"), path.join(game, "incoming/dog.glb"));
+    copyFileSync(path.join(root, "test/fixtures/hero.glb"), path.join(game, "incoming/dog.glb"));
     const shown = () => run({ home, cwd: game }, ["chat", "show"]).stdout;
     const checks = () => shown().split("\n").filter((line) => line.includes("OpenStage's check of the game"));
     const settled = async (count: number) => {
@@ -2499,7 +2499,7 @@ describe("with the engine", () => {
 
   test("omg assets finds models, materials, HDRIs, sounds, fonts and icons in open libraries and brings them in, credited", async () => {
     // Sketchfab's knight keeps its first material in glTF's old specular-glossiness form, as many there do.
-    const old = readGlb(readFileSync(path.join(root, "plugins/blender/templates/three/models/hero.glb")), "hero.glb");
+    const old = readGlb(readFileSync(path.join(root, "test/fixtures/hero.glb")), "hero.glb");
     (old.json.materials as object[])[0] = { name: "Armour", extensions: { KHR_materials_pbrSpecularGlossiness: { diffuseFactor: [0.8, 0.1, 0.1, 1], glossinessFactor: 0.25 } } };
     old.json.extensionsUsed = [...((old.json.extensionsUsed as string[] | undefined) ?? []), "KHR_materials_pbrSpecularGlossiness"];
     const oldKnight = writeGlb(old);
@@ -2507,7 +2507,7 @@ describe("with the engine", () => {
     // Sketchfab's search, a model and its download (behind the person's token); Openverse's sounds; Polyfork's search
     // and a model; Fab's search and a listing; ambientCG's search and a material's zip; Fontsource's fonts; Iconify's
     // icons and their sets.
-    const hero = readFileSync(path.join(root, "plugins/blender/templates/three/models/hero.glb"));
+    const hero = readFileSync(path.join(root, "test/fixtures/hero.glb"));
     const grassFolder = mkdtempSync(path.join(home, "grass-"));
     const grassMaps = ["Grass005_1K-JPG_Color.jpg", "Grass005_1K-JPG_NormalGL.jpg", "Grass005_1K-JPG_NormalDX.jpg"];
     for (const file of grassMaps) writeFileSync(path.join(grassFolder, file), file);
@@ -2818,21 +2818,6 @@ describe("with the engine", () => {
     expect(run({ home, cwd: game }, ["project", "title", "--clear"]).stdout).toContain("showing folder name to-name");
     expect(JSON.parse(readFileSync(path.join(game, "tibum.json"), "utf8")).title).toBeUndefined();
   });
-
-  test("the Blender plugin's template plays its model without Blender", () => {
-    const blenderHome = path.join(home, "blender-home");
-    mkdirSync(blenderHome);
-    const there = (cwd: string, ...args: string[]) => run({ home: blenderHome, cwd }, args);
-    try {
-      expect(there(blenderHome, "plugin", "add", path.join(root, "plugins/blender"), "--yes")).toMatchObject({ code: 0, stdout: expect.stringContaining("Installed blender 0.1.0: 4 entries") });
-      expect(there(blenderHome, "new", "robot", "--template", "blender/three").stdout).toContain("Made robot from the Three.js + Blender template:");
-      const played = JSON.parse(there(path.join(blenderHome, "robot"), "play", "--json", "--settle", "800", "--step", "hold ArrowLeft 300").stdout);
-      expect(played.result.data).toMatchObject({ state: { loaded: true, animations: ["Idle", "Walk"] }, errors: [] });
-      expect(played.result.data.state.player.x).toBeLessThan(0);
-    } finally {
-      run({ home: blenderHome }, ["stop", "--no-start"]);
-    }
-  }, 60_000);
 
   test("a plugin finds every installed version of an editor and runs the one it picks, in a folder of the project it names: omg <plugin> <entry>", () => {
     const toolsHome = path.join(home, "tools-home");
@@ -3625,10 +3610,9 @@ describe("installed as `bun run package` lays it out", () => {
     execFileSync("bun", ["build", path.join(root, "packages/engine/src/main.ts"), "--target=node", "--format=esm", "--external", "playwright-core", "--outfile", path.join(engine, "main.mjs")], { stdio: "ignore" });
     symlinkSync(realpathSync(path.join(root, "packages/engine/node_modules/playwright-core")), path.join(engine, "node_modules/playwright-core"), "junction");
     writeFileSync(path.join(engine, "defaults.json"), JSON.stringify({ "cloud.url": "https://cloud.example.test", "projects.folder": "/ignored" }));
-    // The built-in templates with their libraries in them, and no node_modules to take Phaser from.
-    cpSync(path.join(root, "packages/engine/src/project/templates"), path.join(engine, "templates"), { recursive: true });
-    mkdirSync(path.join(engine, "templates/phaser/vendor"), { recursive: true });
-    copyFileSync(path.join(root, "packages/engine/node_modules/phaser/dist/phaser.esm.min.js"), path.join(engine, "templates/phaser/vendor/phaser.js"));
+    // Phaser where the package carries it, and no node_modules to take it (or three.js) from.
+    mkdirSync(path.join(engine, "libraries/phaser/dist"), { recursive: true });
+    copyFileSync(path.join(root, "packages/engine/node_modules/phaser/dist/phaser.esm.min.js"), path.join(engine, "libraries/phaser/dist/phaser.esm.min.js"));
     // As install.sh lays it out, bin/omg linked from elsewhere; install.ps1 puts bin itself on the PATH.
     const windows = process.platform === "win32";
     const exe = windows ? ".exe" : "";
@@ -3661,15 +3645,16 @@ describe("installed as `bun run package` lays it out", () => {
       expect(omgThere("config", "unset", "cloud.url").stdout).toBe("cloud.url back to its default, https://cloud.example.test");
       expect(omgThere("update", "--check").stdout).toBe("omg 9.9.9 is available (this is 0.1.0). `omg update` installs it.");
       expect(omgThere("status").stdout).toContain("omg 9.9.9 is available: omg update");
-      // A plugin's template takes the Phaser a built-in template carries.
-      expect(omgThere("plugin", "add", path.join(root, "plugins/tiled"), "--yes").code).toBe(0);
-      expect(omgThere("new", "level", "--template", "tiled/phaser").code).toBe(0);
-      expect(readFileSync(path.join(home, "level/vendor/phaser.js"))).toEqual(readFileSync(path.join(engine, "templates/phaser/vendor/phaser.js")));
-      // A template whose library this installation lacks makes nothing, rather than a game that can't start.
-      const missing = omgThere("new", "space", "--template", "three");
-      expect(missing.code).not.toBe(0);
-      expect(missing.stderr).toContain("The three template needs three/build/three.module.js, which this installation doesn't have.");
-      expect(existsSync(path.join(home, "space"))).toBe(false);
+      // omg project library takes the Phaser the package carries.
+      expect(omgThere("new", "level").code).toBe(0);
+      const inLevel = (...args: string[]) => spawnSync(omgFile, args, { cwd: path.join(home, "level"), encoding: "utf8", env: { ...process.env, OMG_HOME: own.home, NO_COLOR: "1", OMG_LAN_ADDRESS: "127.0.0.1", ...own.env }, timeout: 30_000 });
+      expect(inLevel("project", "library", "phaser").status).toBe(0);
+      expect(readFileSync(path.join(home, "level/vendor/phaser.js"))).toEqual(readFileSync(path.join(engine, "libraries/phaser/dist/phaser.esm.min.js")));
+      // A library this installation lacks puts nothing in, rather than half of it.
+      const missing = inLevel("project", "library", "three");
+      expect(missing.status).not.toBe(0);
+      expect(missing.stderr).toContain("This installation came without three (three/build/three.module.js).");
+      expect(existsSync(path.join(home, "level/vendor/three.module.js"))).toBe(false);
       // One made for a newer OpenStage than this package doesn't install, and says what to run.
       const later = path.join(home, "later");
       mkdirSync(later);

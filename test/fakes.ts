@@ -3,12 +3,14 @@
 // scripts/web-flows.ts. On 127.0.0.1, random ports; close them when done.
 import { execFileSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { agentSetting } from "../packages/engine/src/chat/acp.ts";
 import { writeZip } from "../packages/engine/src/share/pack.ts";
 import { TAR } from "../packages/engine/src/core/process.ts";
+import { LIBRARIES } from "../packages/engine/src/project/libraries.ts";
+import { RUNTIME } from "../packages/engine/src/scene/module.ts";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -28,6 +30,24 @@ export function noPluginAgents(missing: string, keep: string[] = []): Record<str
  * Makes a symbolic link, and says whether it could: Windows refuses one (EPERM) without Developer Mode or an
  * administrator, so a check that needs it is skipped there (GitHub's Windows runner can make them).
  */
+/**
+ * Puts a small playable game into the project at `root`, as an agent would make one: canvas (Canvas 2D: a player moved
+ * with the arrow keys, WASD or a finger, a score and the window.__TIBUM_PLAYTEST__ hook), phaser or three, the last two
+ * with their library in vendor/ and three with the scene runtime. OpenStage has no templates; tests that need a game
+ * to play, check, export or share start from these.
+ */
+export function addGame(root: string, kind: "canvas" | "phaser" | "three" = "canvas"): void {
+  const repo = path.resolve(import.meta.dirname, "..");
+  cpSync(path.join(repo, "test/fixtures/games", kind), root, { recursive: true });
+  const page = path.join(root, "index.html");
+  writeFileSync(page, readFileSync(page, "utf8").replace("<title>New game</title>", `<title>${path.basename(root).replace(/[&<>]/g, (char) => `&#${char.charCodeAt(0)};`)}</title>`));
+  for (const [target, spec] of Object.entries(LIBRARIES[kind] ?? {})) {
+    mkdirSync(path.dirname(path.join(root, target)), { recursive: true });
+    copyFileSync(path.join(repo, "packages/engine/node_modules", spec), path.join(root, target));
+  }
+  if (kind === "three") copyFileSync(path.join(repo, "packages/engine/src/scene", RUNTIME), path.join(root, RUNTIME));
+}
+
 export function linkIfAllowed(target: string, link: string): boolean {
   try {
     symlinkSync(target, link);

@@ -5,7 +5,7 @@ description: Make or change 3D models in Blender with Python, keep the editable 
 
 # Blender assets
 
-The Blender plugin runs Blender for you; `omg blender status` says which one it found. Its three.js template (`omg new <folder> --template blender/three`) already loads a model and plays its animations.
+The Blender plugin runs Blender for you; `omg blender status` says which one it found.
 
 - Keep the editable `.blend` in the project and treat the `.glb` as build output: change the `.blend`, then export again.
 - Make or change models with a Python script: `omg blender script <script.py> [--file <model.blend>] [--arg <value>]`. Name objects, meshes, materials and actions explicitly, find shader nodes by type rather than by their (translated) label, and save at the end with `bpy.ops.wm.save_as_mainfile(filepath=...)`.

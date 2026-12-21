@@ -185,10 +185,10 @@ ${JSON.stringify(sampleManifest, null, 2)}
 - \`name\`: lowercase \`a-z0-9-\` slug (first word of its CLI commands). \`version\`, optional \`minAppVersion\` (e.g. \`"0.1.0"\`).
 - \`displayName\`, \`description\` (one sentence), \`try\` (up to 3 example chat prompts), page \`title\`, secret/program \`about\`: English string or \`{ "en": "...", "zh-CN": "..." }\`.
 - \`icon\`: \`"assets/icon.svg"\` — self-contained SVG \`viewBox="0 0 24 24"\` (< 4 KB) on a filled rounded tile \`<rect x="2" y="2" width="20" height="20" rx="5" fill="..."/>\` using a distinct brand/accent fill (avoid near-black fills that disappear on dark surfaces) and a high-contrast geometric mark (no external URLs or \`<text>\`).
-- \`categories\`: array from \`engine, gateway, art, 3d, audio, video, design, story, templates, testing, publishing, online, workflow, integration, agent, theme, learning\`.
+- \`categories\`: array from \`engine, gateway, art, 3d, audio, video, design, story, testing, publishing, online, workflow, integration, agent, theme, learning\`.
 - \`secrets\`: \`{ "apiKey": { "about": "Where to get it", "hosts": ["api.example.com"] } }\` (configured in the Plugin panel or \`omg plugin config <name> apiKey <value>\`; substituted into \`{{secret:apiKey}}\` by \`host.fetch\` only on matching \`hosts\`).
 - \`uses\`: catalog entries called via \`host.call\` or \`omg.call\` (e.g. \`["canvas_gen"]\`; \`ai_answer\` and \`chat_*\` ask once for AI permission).
-- \`programs\`: \`{ "godot": { "about": "...", "find": ["godot"] } }\`. \`skills\`: \`"skills"\` (\`skills/<id>/SKILL.md\` with \`name\` & \`description\` frontmatter). \`templates\`: \`"templates"\` (\`templates/<id>/template.json\` with \`title\`).
+- \`programs\`: \`{ "godot": { "about": "...", "find": ["godot"] } }\`. \`skills\`: \`"skills"\` (\`skills/<id>/SKILL.md\` with \`name\` & \`description\` frontmatter).
 
 ## Entries (\`entries.mjs\`)
 

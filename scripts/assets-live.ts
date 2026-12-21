@@ -11,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { addGame } from "../test/fakes.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const binary = path.join(root, `crates/omg/target/debug/omg${process.platform === "win32" ? ".exe" : ""}`);
@@ -44,7 +45,8 @@ type Found = { id: string; source: string; name: string; license: string; bytes?
 const sizeOf = (card: string) => card.match(/: ([\d.]+) × ([\d.]+) × ([\d.]+) m/)?.slice(1).map(Number);
 
 try {
-  omg(["new", "quest", "--template", "three"]);
+  omg(["new", "quest"]);
+  addGame(path.join(work, "quest"), "three");
   const placed: string[] = [];
 
   step("Poly Haven: search finds a boulder", () => {

@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { EngineError } from "../core/errors.ts";
 import { closeBrowser, launchBrowser } from "../preview/browser.ts";
-import { libraryFile } from "../project/templates.ts";
+import { libraryFile } from "../project/libraries.ts";
 
 const ORIGIN = "http://three.tibum";
 

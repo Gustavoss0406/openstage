@@ -13,6 +13,5 @@
     }
   },
   "web": { "when": "project.godot", "build": "export", "folder": ".tibum/build/web" },
-  "templates": "./templates",
   "entries": "./entries.mjs"
 }

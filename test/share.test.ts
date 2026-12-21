@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { ConfirmRequired, EngineClient } from "../packages/client/src/index.ts";
-import { fakeAuth, fakeCloud, FAKE_USER, type FakeCloud, linkIfAllowed } from "./fakes.ts";
+import { addGame, fakeAuth, fakeCloud, FAKE_USER, type FakeCloud, linkIfAllowed } from "./fakes.ts";
 import { buildGame, gameContents, previewModule, projectModule, shareModule, startEngine, writePicture, writeZip, type RunningEngine } from "../packages/engine/src/index.ts";
 import { gameService, PRODUCTION_CLOUD, sharedManifest } from "../packages/engine/src/share/sdk.ts";
 
@@ -168,6 +168,7 @@ describe("omg share publish", () => {
 
   test("previews what would go, without building or the network; then shares it in the community and remembers the game", async () => {
     await client(home).run("project_new", { folder: "game" });
+    addGame(path.join(home, "game"));
     write(".tibum/media/generated/boss.png", "x");
     write("assets/ship.png", "x");
     const preview = await client(path.join(game, "assets")).run("share", {}).catch((cause: unknown) => cause);
@@ -208,6 +209,7 @@ describe("omg share publish", () => {
 
   test("a share takes a title and description, keeps them, and changes its page's name", async () => {
     await client(home).run("project_new", { folder: "game" });
+    addGame(path.join(home, "game"));
     const first = await client().run("share", { title: "  Meteor Run ", description: "Dodge the rocks." }, { yes: true });
     expect(first.text).toBe(`Shared "Meteor Run" in OpenStage's community: https://tibum.example/g/game-1`);
     expect(cloud.games.get("game-1")).toMatchObject({ title: "Meteor Run", description: "Dodge the rocks." });
@@ -236,6 +238,7 @@ describe("omg share publish", () => {
 
   test("the cover goes where the cloud looks for it, drawn as WebP", async () => {
     await client(home).run("project_new", { folder: "game" });
+    addGame(path.join(home, "game"));
     mkdirSync(path.join(game, "assets"));
     await writePicture(path.join(game, "assets/cover.png"), { width: 2000, height: 1000, data: new Uint8Array(2000 * 1000 * 4).fill(200) });
     write("tibum.json", JSON.stringify({ type: "general", cover: "assets/cover.png" }));
@@ -272,6 +275,7 @@ describe("omg share publish", () => {
 
   test("omg sdk setup adds the game SDK; sharing names the game and its service in the uploaded manifest only", async () => {
     await client(home).run("project_new", { folder: "game" });
+    addGame(path.join(home, "game"));
     const setup = await client().run("sdk_setup", {});
     expect(setup.data).toMatchObject({ client: "tibum/client.js", guide: "tibum/AGENT_GUIDE.md", manifest: "manifest.json", madeManifest: true });
     expect(readFileSync(path.join(game, "tibum/client.js"), "utf8")).toContain("@tibum/game-sdk");
@@ -309,6 +313,7 @@ describe("omg share publish", () => {
     await engine!.close();
     engine = await startEngine({ home, modules: [projectModule(), shareModule({ fetch: fetcher })] });
     await client(home).run("project_new", { folder: "game" });
+    addGame(path.join(home, "game"));
     await client().run("multiplayer_setup", { rules: "gomoku" });
     const local = readFileSync(path.join(game, "manifest.json"), "utf8");
     // Without a game service for this cloud, nothing goes up.
@@ -390,6 +395,7 @@ describe("omg share publish", () => {
       await engine!.close();
       engine = await startEngine({ home, modules: [projectModule(), shareModule({ fetch: fetcher })] });
       await client(home).run("project_new", { folder: "game" });
+      addGame(path.join(home, "game"));
       await client().run("multiplayer_setup", { rules: "gomoku" });
       process.env.OMG_GAMES_URL = "https://games.example.test";
       try {
@@ -527,6 +533,7 @@ describe("omg multiplayer", () => {
   beforeEach(async () => {
     engine = await startEngine({ home, modules: [projectModule(), shareModule(), previewModule()] });
     await client(home).run("project_new", { folder: "game" });
+    addGame(path.join(home, "game"));
   });
   const client = (cwd = game) => new EngineClient({ url: engine!.url, token: engine!.token, cwd });
   const manifest = () => JSON.parse(readFileSync(path.join(game, "manifest.json"), "utf8")) as { multiplayer: Record<string, unknown> };

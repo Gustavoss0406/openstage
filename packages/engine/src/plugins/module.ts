@@ -12,7 +12,6 @@ import { type CallContext, defineEntry, requireLocal, type Entry } from "../core
 import { EngineError } from "../core/errors.ts";
 import type { Check, EngineModule } from "../core/module.ts";
 import { changeSettings, chosenPlugin, findProject, PROJECT_FILE, projectPlugins, projectPluginsFrom, projectRoot } from "../project/paths.ts";
-import { pluginTemplates, templatesOf } from "../project/templates.ts";
 import { PROJECT_SKILLS, skillsOf } from "../skills/library.ts";
 import { PROVIDERS, providerKeys, sharedProvider } from "../providers/module.ts";
 import { Secret } from "../core/secrets.ts";
@@ -85,12 +84,12 @@ interface Loaded {
  */
 const comesInstalled = (manifest: Manifest) => Boolean(manifest.agents?.length) || PROVIDERS.some((provider) => provider.plugin?.name === manifest.name);
 
-const TOOL_CATEGORIES = new Set(["engine", "art", "3d", "audio", "video", "design", "story", "templates", "testing", "publishing", "online", "workflow", "integration", "theme", "learning"]);
+const TOOL_CATEGORIES = new Set(["engine", "art", "3d", "audio", "video", "design", "story", "testing", "publishing", "online", "workflow", "integration", "theme", "learning"]);
 
 /** Whether a plugin is a project tool, panel, or engine (rather than a global coding agent or AI model service). */
 function isProjectTool(manifest: Manifest | undefined, provides: readonly string[] = []): boolean {
   if (!manifest) return true;
-  if (manifest.pages?.some((page) => page.place === "project") || manifest.skills || manifest.templates || manifest.web) return true;
+  if (manifest.pages?.some((page) => page.place === "project") || manifest.skills || manifest.web) return true;
   const categories = manifest.categories ?? [];
   if (categories.includes("engine")) return true;
   if (manifest.agents?.length || categories.includes("agent")) return false;
@@ -618,7 +617,7 @@ export function pluginsModule(): EngineModule {
     const checkFolder = async (root: string, context: CallContext) => {
       const examples: ExampleRun[] = [];
       const manifest = await readManifest(root);
-      const { problems, files, bytes, templates, skills } = await folderProblems(root, manifest);
+      const { problems, files, bytes, skills } = await folderProblems(root, manifest);
       const taken = nameTaken(manifest.name);
       if (taken) problems.unshift(taken);
       const missing = (file: string) => !existsSync(path.join(root, file));
@@ -713,7 +712,7 @@ export function pluginsModule(): EngineModule {
       }
       const own = entries.map((entry) => entry.descriptor.name);
       for (const wanted of manifest.uses ?? []) if (!own.includes(wanted) && !catalog.get(wanted)) problems.push(`"uses" lists ${wanted}, which this engine doesn't have`);
-      return { manifest, problems, examples, entries: own, files, bytes, templates, skills };
+      return { manifest, problems, examples, entries: own, files, bytes, skills };
     };
 
     /** A plugin's folder, checked: what `checkFolder` found, or an error listing every problem. */
@@ -855,12 +854,10 @@ export function pluginsModule(): EngineModule {
             const { manifest } = staged;
             await replaceable(manifest.name, staged.source);
             const earlier = (await readState()).plugins[manifest.name];
-            const templates = (await templatesOf(staged.root, manifest)).map(({ name, title }) => ({ name, title }));
             const skills = skillsOf(staged.root, manifest.skills);
             return {
               text: [
                 describe(manifest, staged.source, earlier),
-                ...(templates.length ? [`Templates: ${templates.map((template) => template.name).join(", ")} (omg new <folder> --template <name>)`] : []),
                 ...(skills.length ? [`Skills for projects using it: ${skills.join(", ")}`] : []),
               ].join("\n"),
               data: {
@@ -876,7 +873,6 @@ export function pluginsModule(): EngineModule {
                 uses: usesOf(manifest),
                 code: Boolean(manifest.entries),
                 ...(manifest.pages ? { pages: pagesOf(manifest) } : {}),
-                ...(templates.length ? { templates } : {}),
                 ...(skills.length ? { skills } : {}),
               },
             };
@@ -1087,13 +1083,13 @@ export function pluginsModule(): EngineModule {
         localOnly: true,
         summary: "Check a plugin's folder as installing would, and run its entries' examples",
         description:
-          "Checks omg-plugin.json, the files it names (entries module, pages, icon, templates, Skills), the entries the module exports, that what it \"uses\" is in this engine, and its size (at most 50 MB, hidden files and node_modules aside). Then each entry's \"examples\" are checked against its input, and those of entries that only read are run: in the project you're in for a project entry. Its code runs as an installed plugin's does, with the plugin's own keys if it is installed. Fails, listing every problem, when there are any. Installs nothing.",
+          "Checks omg-plugin.json, the files it names (entries module, pages, icon, Skills), the entries the module exports, that what it \"uses\" is in this engine, and its size (at most 50 MB, hidden files and node_modules aside). Then each entry's \"examples\" are checked against its input, and those of entries that only read are run: in the project you're in for a project entry. Its code runs as an installed plugin's does, with the plugin's own keys if it is installed. Fails, listing every problem, when there are any. Installs nothing.",
         risk: "read",
         scope: "global",
         positional: ["folder"],
         input: Type.Object({ folder: Type.String({ minLength: 1, description: "The plugin's folder, the one with omg-plugin.json" }) }),
         run: async (input, context) => {
-          const { root, manifest, examples, entries, files, bytes, tried, size, templates, skills } = await checked(input.folder, context);
+          const { root, manifest, examples, entries, files, bytes, tried, size, skills } = await checked(input.folder, context);
           const pages = manifest.pages?.length ?? 0;
           const notes: string[] = [];
           if (pages) {
@@ -1109,7 +1105,6 @@ export function pluginsModule(): EngineModule {
           const parts = [
             `${entries.length} entr${entries.length === 1 ? "y" : "ies"}`,
             `${pages} page${pages === 1 ? "" : "s"}`,
-            ...(templates ? [`${templates} template${templates === 1 ? "" : "s"}`] : []),
             ...(skills ? [`${skills} Skill${skills === 1 ? "" : "s"}`] : []),
             size,
           ];
@@ -1125,7 +1120,7 @@ export function pluginsModule(): EngineModule {
               ...notes.map((note) => `Note: ${note}`),
               `Next: omg plugin dev ${input.folder} to use it as you work on it.`,
             ].join("\n"),
-            data: { name: manifest.name, version: manifest.version, entries, examples, templates, skills, files: files.length, bytes, ...(notes.length ? { notes } : {}) },
+            data: { name: manifest.name, version: manifest.version, entries, examples, skills, files: files.length, bytes, ...(notes.length ? { notes } : {}) },
           };
         },
       }),
@@ -1237,7 +1232,6 @@ export function pluginsModule(): EngineModule {
           runnable(manifest);
           await replaceable(manifest.name, root);
           const earlier = (await readState()).plugins[manifest.name];
-          const templates = (await templatesOf(root, manifest)).map(({ name, title }) => ({ name, title }));
           const skills = skillsOf(root, manifest.skills);
           return {
             text: [describe(manifest, root, earlier), "Linked, not copied: saving a file in the folder loads the plugin again."].join("\n"),
@@ -1254,7 +1248,6 @@ export function pluginsModule(): EngineModule {
               uses: usesOf(manifest),
               code: Boolean(manifest.entries),
               ...(manifest.pages ? { pages: pagesOf(manifest) } : {}),
-              ...(templates.length ? { templates } : {}),
               ...(skills.length ? { skills } : {}),
             },
           };
@@ -1303,7 +1296,6 @@ export function pluginsModule(): EngineModule {
           const starredSet = new Set(starred);
           const state = await readState();
           const setKeys = readKeys();
-          const templates = await pluginTemplates(home);
           // A newer version that comes with this version of OpenStage (after `omg update`); GitHub releases aren't asked here.
           const bundled = await bundledPlugins();
           const shipped = new Map(bundled.map((plugin) => [plugin.manifest.name, plugin.manifest.version]));
@@ -1364,7 +1356,6 @@ export function pluginsModule(): EngineModule {
               entries: current?.entries ?? [],
               ...(provides.length ? { provides } : {}),
               ...agentsOf(manifest),
-              templates: templates.filter((template) => template.plugin === name).map(({ name, title }) => ({ name, title })),
               skills: installed.disabled ? [] : skillsOf(path.join(folder, name), manifest?.skills),
               keys: Object.fromEntries(secrets.map((key) => [key, Boolean(setKeys[name]?.[key])])),
               ...keyFacts(manifest),
@@ -1399,7 +1390,6 @@ export function pluginsModule(): EngineModule {
                 entries: [],
                 ...(made.length ? { provides: made } : {}),
                 ...agentsOf(manifest),
-                templates: (await templatesOf(shippedFolder, manifest)).map(({ name, title }) => ({ name, title })),
                 skills: skillsOf(shippedFolder, manifest.skills),
                 keys: Object.fromEntries(Object.keys(manifest.secrets).map((key) => [key, Boolean(setKeys[manifest.name]?.[key] || providerSet[sharedProvider(manifest.name, key)?.id ?? ""])])),
                 ...keyFacts(manifest),
@@ -1422,7 +1412,6 @@ export function pluginsModule(): EngineModule {
                   ...keyFacts(manifest),
                   uses: usesOf(manifest),
                   programs: Object.entries(manifest.programs).map(([program, about]) => ({ name: program, about: about.about, found: Boolean(programAt(manifest.name, program, about)) })),
-                  templates: (await templatesOf(folder, manifest)).map(({ name, title }) => ({ name, title })),
                   skills: skillsOf(folder, manifest.skills),
                   ...(manifest.pages ? { pages: pagesOf(manifest) } : {}),
                   ...(manifest.categories ? { categories: manifest.categories } : {}),
@@ -1454,7 +1443,7 @@ export function pluginsModule(): EngineModule {
           const lines = installedRows.map((plugin) => {
             const unset = unsetOf(plugin);
             return [
-              `${plugin.name} ${plugin.version}${plugin.disabled ? "  (disabled)" : ""}${plugin.starred ? "  ★" : ""}  ${plugin.entries.length} entr${plugin.entries.length === 1 ? "y" : "ies"}${plugin.templates.length ? `, ${plugin.templates.length} template${plugin.templates.length === 1 ? "" : "s"}` : ""}${plugin.skills.length ? `, ${plugin.skills.length} Skill${plugin.skills.length === 1 ? "" : "s"}` : ""}${plugin.pages?.length ? `, ${plugin.pages.length} page${plugin.pages.length === 1 ? "" : "s"}` : ""}${unset.length ? `  needs ${unset.join(", ")}` : ""}`,
+              `${plugin.name} ${plugin.version}${plugin.disabled ? "  (disabled)" : ""}${plugin.starred ? "  ★" : ""}  ${plugin.entries.length} entr${plugin.entries.length === 1 ? "y" : "ies"}${plugin.skills.length ? `, ${plugin.skills.length} Skill${plugin.skills.length === 1 ? "" : "s"}` : ""}${plugin.pages?.length ? `, ${plugin.pages.length} page${plugin.pages.length === 1 ? "" : "s"}` : ""}${unset.length ? `  needs ${unset.join(", ")}` : ""}`,
               ...(plugin.description ? [`  ${wordsIn(plugin.description)}`] : []),
               ...(plugin.dev ? [`  linked from ${plugin.source} (omg plugin dev)`] : []),
               ...(plugin.update ? [`  ${plugin.update} ${plugin.source.startsWith("market:") || !shipped.has(plugin.name) ? "is in the plugin index" : "comes with this OpenStage"}: omg plugin update ${plugin.name}`] : []),

@@ -13,7 +13,7 @@
 // address (by QR link and by typed code), plays through it, unpairs. The
 // listener is gone when the script ends.
 import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { assertWebBuilt } from "./web-built.ts";
@@ -220,7 +220,7 @@ try {
   await page.fill(".dock-area-left textarea[aria-label=Message]", "ponder");
   await page.keyboard.press("Enter");
   await page.locator(".game-building-world").waitFor();
-  cpSync(path.join(root, "packages/engine/src/project/templates/canvas"), path.join(work, "my-game-2"), { recursive: true });
+  writeFileSync(path.join(work, "my-game-2", "index.html"), "<!doctype html><title>my-game-2</title><canvas width=320 height=200 style=\"background:#2b6\"></canvas>");
   await page.locator(".game-building button:has-text('See it as it is')").waitFor();
   await page.reload();
   await page.locator(".game-building-world").waitFor();
@@ -2204,10 +2204,7 @@ try {
   // A plugin with a panel: it calls its own entry through the page, the entries it uses (asking before it spends), and nothing else.
   const notes = path.join(work, "notes-plugin");
   mkdirSync(path.join(notes, "ui"), { recursive: true });
-  writeFileSync(path.join(notes, "omg-plugin.json"), JSON.stringify({ name: "notes", version: "0.1.0", description: "A panel for the web flows", entries: "./entries.mjs", pages: [{ id: "panel", place: "project", title: "Notes", file: "./ui/panel.html" }, { id: "board", place: "sidebar", title: "Notes board", file: "./ui/board.html" }, { id: "options", place: "settings", title: "Notes", file: "./ui/options.html" }, { id: "today", place: "home", title: "Today's notes", file: "./ui/board.html" }], templates: "./starts", uses: ["test_echo", "test_slow", "ai_answer"], secrets: { token: { about: "A test token", hosts: ["example.com"] } } }));
-  mkdirSync(path.join(notes, "starts", "notebook"), { recursive: true });
-  writeFileSync(path.join(notes, "starts", "notebook", "template.json"), JSON.stringify({ title: "Notebook", description: "A page of notes to start from" }));
-  writeFileSync(path.join(notes, "starts", "notebook", "index.html"), "<title>New game</title><p>Notes</p>");
+  writeFileSync(path.join(notes, "omg-plugin.json"), JSON.stringify({ name: "notes", version: "0.1.0", description: "A panel for the web flows", entries: "./entries.mjs", pages: [{ id: "panel", place: "project", title: "Notes", file: "./ui/panel.html" }, { id: "board", place: "sidebar", title: "Notes board", file: "./ui/board.html" }, { id: "options", place: "settings", title: "Notes", file: "./ui/options.html" }, { id: "today", place: "home", title: "Today's notes", file: "./ui/board.html" }], uses: ["test_echo", "test_slow", "ai_answer"], secrets: { token: { about: "A test token", hosts: ["example.com"] } } }));
   writeFileSync(path.join(notes, "entries.mjs"), `export default [{ name: "say", summary: "Say hello from the project", risk: "read", scope: "project", run: async (_, host) => "Hello from " + host.project.split("/").pop() }, { name: "hello", summary: "Say hello anywhere", risk: "read", scope: "global", run: async () => "Hello from the notes plugin" }, { name: "wave", summary: "Wave, slowly", risk: "read", scope: "global", run: async (_, host) => { host.progress("Waving", 0.5); await new Promise((done) => setTimeout(done, 2500)); return "Waved from the notes plugin"; } }, { name: "dot", summary: "Draw a dot into the project", risk: "write", scope: "project", run: async (_, host) => { await host.write("notes/dot.png", Buffer.from("${PIXEL}", "base64")); return "Drew notes/dot.png"; } }];`);
   writeFileSync(
     path.join(notes, "ui", "panel.html"),
@@ -2310,7 +2307,6 @@ try {
   await page.click(".ui-dialog button:has-text('Continue')");
   await page.waitForSelector(".ui-dialog :text('example.com')");
   await page.waitForSelector(".ui-dialog :text('Its code runs on this computer')");
-  await page.waitForSelector(".ui-dialog dd:has-text('Notebook')");
   await page.waitForSelector(".ui-dialog dd:has-text('omg test slow')");
   await page.screenshot({ path: path.join(out, "plugin-add.png") });
   await page.click(".ui-dialog button:has-text('Install')");
@@ -2322,7 +2318,7 @@ try {
   if (!omg(["plugin", "config", "notes", "token"]).includes("token is set")) throw new Error("The key wasn't kept");
   if ((await page.content()).includes("secret-123")) throw new Error("The page shows the key");
   await page.click(".plugin-main [role=tab]:has-text('About')");
-  await page.waitForSelector(".plugin-store-adds :text('Notebook')");
+  await page.waitForSelector(".plugin-store-adds :text('say')");
   await page.screenshot({ path: path.join(out, "plugins.png") });
   // From the plugin index: its card beside those that come with Next; the dialog names its repository and what it
   // reaches, and installs the archive the index signed.
@@ -2346,7 +2342,7 @@ try {
   await page.keyboard.press("Escape");
   if (!pluginIndex.requests.some((request) => request.startsWith("/plugins/mirror/ada/tint/"))) throw new Error("ada/tint didn't come from the index's mirror");
   omg(["plugin", "remove", "tint", "--yes"]);
-  step("Plugins: Discover groups what comes with Next; Add shows a plugin's keys, the commands it uses and its templates first, installs, and takes its key, which the page doesn't show again");
+  step("Plugins: Discover groups what comes with Next; Add shows a plugin's keys, and the commands it uses first, installs, and takes its key, which the page doesn't show again");
   await page.goto(back);
   await openPanel(page, "Notes");
   const panel = page.frameLocator("iframe.plugin-panel");
