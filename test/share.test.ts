@@ -172,7 +172,7 @@ describe("omg share publish", () => {
     write("assets/ship.png", "x");
     const preview = await client(path.join(game, "assets")).run("share", {}).catch((cause: unknown) => cause);
     expect(preview).toBeInstanceOf(ConfirmRequired);
-    expect((preview as ConfirmRequired).confirm.text).toMatch(/^Shares "game" as Pat Example in OpenStage's community: anyone can find it and play it\.\nNo cover: choose a picture in the project's assets, or playtest once \(omg play\)\.\nRemixes: off\. People can play it, not take its files\.\n6 files, [\d.]+ KB, from the game's folder:\n {2}assets\/field\.png {2}[\d.]+ B\n {2}assets\/hero\.png {3}[\d.]+ B\n {2}assets\/ship\.png {3}1 B\n {2}assets\/tiles\.png {2}[\d.]+ B\n {2}game\.js {11}[\d.]+ KB\n {2}index\.html {8}[\d.]+ (KB|B)$/);
+    expect((preview as ConfirmRequired).confirm.text).toMatch(/^Shares "game" as Pat Example in OpenStage's community: anyone can find it and play it\.\nNo cover: choose a picture in the project's assets, or playtest once \(omg play\)\.\nRemixes: off\. People can play it, not take its files\.\n3 files, [\d.]+ KB, from the game's folder:\n {2}assets\/ship\.png {2}1 B\n {2}game\.js {10}[\d.]+ KB\n {2}index\.html {7}[\d.]+ (KB|B)$/);
     expect(cloud.seen).toEqual([]);
 
     const shared = await client().run("share", {}, { yes: true });
@@ -182,7 +182,7 @@ describe("omg share publish", () => {
     expect(cloud.seen.map((request) => `${request.method} ${request.path}`)).toEqual(["POST /v1/games", "POST /v1/games/game-1/deployments", "PUT /v1/games/game-1/listing"]);
     expect(cloud.games.get("game-1")!.listed).toBe(true);
     expect(cloud.seen[1]!.idempotencyKey).toMatch(/^deploy-game-1-[0-9a-f]{64}$/);
-    expect(zipNames(cloud.games.get("game-1")!.deployments[0]!)).toEqual(["assets/field.png", "assets/hero.png", "assets/ship.png", "assets/tiles.png", "game.js", "index.html"]);
+    expect(zipNames(cloud.games.get("game-1")!.deployments[0]!)).toEqual(["assets/ship.png", "game.js", "index.html"]);
     expect(JSON.parse(readFileSync(path.join(game, ".tibum", "share.json"), "utf8"))).toMatchObject({ gameId: "game-1", publisherId: "user-1", url: "https://tibum.example/g/game-1" });
     expect(JSON.stringify(shared)).not.toContain("access-1");
 
@@ -236,6 +236,7 @@ describe("omg share publish", () => {
 
   test("the cover goes where the cloud looks for it, drawn as WebP", async () => {
     await client(home).run("project_new", { folder: "game" });
+    mkdirSync(path.join(game, "assets"));
     await writePicture(path.join(game, "assets/cover.png"), { width: 2000, height: 1000, data: new Uint8Array(2000 * 1000 * 4).fill(200) });
     write("tibum.json", JSON.stringify({ type: "general", cover: "assets/cover.png" }));
     await expect(client().run("share", {})).rejects.toMatchObject({ confirm: { text: expect.stringContaining("\nCover: assets/cover.png\n"), data: { cover: "assets/cover.png" } } });

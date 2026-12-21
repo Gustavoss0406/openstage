@@ -393,7 +393,7 @@ describe("projects", () => {
 
   test("new makes a game that plays, and won't write over files", async () => {
     const made = await client(home).run("project_new", { folder: "my game" });
-    expect(made.text).toBe('Made my game from the Canvas 2D template: .gitignore, assets, game.js, index.html, tibum.json.\nNext: cd "my game" && omg play');
+    expect(made.text).toBe('Made my game from the Canvas 2D template: .gitignore, game.js, index.html, tibum.json.\nNext: cd "my game" && omg play');
     const result = await client(path.join(home, "my game")).run("play", { step: ["hold right 400"], settle: 300 });
     const data = result.data as { title: string; errors: string[]; failedRequests: string[]; state: { score: number; player: { x: number } } };
     expect(data).toMatchObject({ title: "my game", errors: [], failedRequests: [], state: { score: expect.any(Number) } });
@@ -472,14 +472,14 @@ describe("projects", () => {
       writeFileSync(path.join(root, file), "x");
     }
     const files = (await client(path.join(root, "assets")).run("project_files", {})).data as { files: { path: string }[]; truncated: boolean };
-    expect(files.files.map((file) => file.path).sort()).toEqual([".gitignore", "assets/field.png", "assets/hero.png", "assets/tiles.png", "game.js", "index.html", "sounds/jump.ogg", "tibum.json"]);
+    expect(files.files.map((file) => file.path).sort()).toEqual([".gitignore", "assets/hero.png", "game.js", "index.html", "sounds/jump.ogg", "tibum.json"]);
     const assets = await client(root).run("project_assets", {});
     expect((assets.data as { assets: { path: string; kind: string; inGame: boolean }[] }).assets.map(({ path, kind, inGame }) => ({ path, kind, inGame }))).toEqual([
-      // The template's three pictures, and the sound.
-      ...Array.from({ length: 4 }, () => expect.objectContaining({ inGame: true })),
+      expect.objectContaining({ inGame: true }),
+      expect.objectContaining({ inGame: true }),
       { path: ".tibum/media/generated/slime.png", kind: "image", inGame: false },
     ]);
-    expect(assets.text).toContain("In the game (4):");
+    expect(assets.text).toContain("In the game (2):");
     expect(assets.text).toContain("Generated (1):");
     // What the canvas knows of a file comes with it, and follows the file when it's renamed.
     mkdirSync(path.join(root, ".tibum/jobs"), { recursive: true });
