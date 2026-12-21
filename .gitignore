@@ -31,3 +31,11 @@ docs/DesignSpec/
 docs/TechSpec/
 
 apps/desktop/gen/
+graphify-out/
+
+# Personal tool folders: notes vaults, editor and agent workflow files, the Supabase CLI link.
+.obsidian/
+.vitest/
+supabase/.temp/
+docs/superpowers/
+CLAUDE.local.md
