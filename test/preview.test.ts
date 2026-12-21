@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { createServer, request as httpRequest } from "node:http";
 import os from "node:os";
@@ -7,7 +7,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { EngineClient } from "../packages/client/src/index.ts";
 import type { CanvasChangedEvent, EngineEvent, PreviewChangedEvent, ProjectChangedEvent } from "../packages/protocol/src/index.ts";
-import { findWebKit, previewModule, projectModule, startEngine, writeZip, type RunningEngine } from "../packages/engine/src/index.ts";
+import { findWebKit, previewModule, projectModule, startEngine, type RunningEngine } from "../packages/engine/src/index.ts";
 import { browserModule } from "../packages/engine/src/browser/module.ts";
 import { closeBrowser, launchBrowser, playwrightProxy } from "../packages/engine/src/preview/browser.ts";
 import { play } from "../packages/engine/src/preview/play.ts";
@@ -16,7 +16,7 @@ import { projectArchiveFiles } from "../packages/engine/src/project/archive.ts";
 import { chosenDesign } from "../packages/engine/src/project/paths.ts";
 import { ProjectRegistry } from "../packages/engine/src/project/registry.ts";
 import { gitChanges, gitDiff } from "../packages/engine/src/project/git.ts";
-import { addGame, fakeExamples, linkIfAllowed } from "./fakes.ts";
+import { addGame, linkIfAllowed } from "./fakes.ts";
 
 let home: string;
 let game: string;
@@ -279,80 +279,6 @@ describe("play", () => {
 });
 
 describe("projects", () => {
-  /** A zip of these files, as the examples download has them. */
-  async function zipOf(files: Record<string, string>): Promise<Buffer> {
-    const folder = mkdtempSync(path.join(home, "zip-"));
-    for (const [file, text] of Object.entries(files)) {
-      mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
-      writeFileSync(path.join(folder, file), text);
-    }
-    const out = path.join(home, `${path.basename(folder)}.zip`);
-    await writeZip(folder, Object.entries(files).map(([file, text]) => ({ path: file, bytes: Buffer.byteLength(text) })), out);
-    return readFileSync(out);
-  }
-
-  test("new --example downloads the example once, checks it and plays it; a built one plays its build and builds again after a change", async () => {
-    const commit = JSON.parse(readFileSync("packages/engine/src/project/examples/catalog.json", "utf8")).source.commit as string;
-    const examples = await fakeExamples(
-      commit,
-      {
-        "toy-lanes/files": await zipOf({ "index.html": "<title>Toy Lanes</title>", "game.js": "roads()" }),
-        "circuit-craftsman/files": await zipOf({
-          "package.json": JSON.stringify({ scripts: { build: "node build.mjs" } }),
-          "build.mjs": 'import { mkdirSync, writeFileSync } from "node:fs";\nmkdirSync("dist", { recursive: true });\nwriteFileSync("dist/index.html", "<h1>rebuilt</h1>");\n',
-          "index.html": '<script type="module" src="/src/main.ts"></script>',
-          "src/main.ts": "wires()",
-        }),
-        "circuit-craftsman/play": await zipOf({ "index.html": "<h1>built</h1>" }),
-        "ember-route/files": await zipOf({ "index.html": "<h1>ember</h1>" }),
-      },
-      "ember-route/files",
-    );
-    // A source that doesn't answer offers nothing to start yet, and says so.
-    process.env.OMG_EXAMPLES_URL = "http://127.0.0.1:9/examples/";
-    try {
-      const unreachable = await client(home).run("project_examples", {});
-      expect((unreachable.data as { examples: { available: boolean }[] }).examples.every((example) => !example.available)).toBe(true);
-      expect(unreachable.text).toContain("operation-ironhold    Operation Ironhold  (can't be downloaded now)  Clear ten hostiles");
-      expect(unreachable.text).toContain("The examples' source, http://127.0.0.1:9/examples/, doesn't answer, so only ones downloaded before can start (0 of 9).");
-      process.env.OMG_EXAMPLES_URL = examples.url;
-      expect((await client(home).run("project_examples", {})).text).toMatch(/^operation-ironhold +Operation Ironhold +Clear ten hostiles/);
-      const made = await client(home).run("project_new", { folder: "lanes", example: "toy-lanes" });
-      expect(made.text).toBe("Made lanes from the example Toy Lanes: game.js, index.html, tibum.json.\nNext: cd lanes && omg play");
-      expect(await (await fetch(new URL("game.js", (await client(path.join(home, "lanes")).run("preview", {})).text))).text()).toBe("roads()");
-      // The second one comes from what the first downloaded.
-      await client(home).run("project_new", { folder: "lanes-2", example: "toy-lanes" });
-      expect(examples.seen.filter((seen) => seen.endsWith(".zip"))).toHaveLength(1);
-      // Without its source, the one downloaded before is still offered; the others aren't.
-      process.env.OMG_EXAMPLES_URL = "http://127.0.0.1:9/examples/";
-      const offered = (await client(home).run("project_examples", {})).data as { examples: { id: string; available: boolean }[] };
-      expect(offered.examples.filter((example) => example.available).map((example) => example.id)).toEqual(["toy-lanes"]);
-      process.env.OMG_EXAMPLES_URL = examples.url;
-
-      // Not what the manifest promised: nothing is kept, and no folder is made.
-      await expect(client(home).run("project_new", { folder: "ember", example: "ember-route" })).rejects.toMatchObject({ body: { message: expect.stringContaining("doesn't match its SHA-256") } });
-      expect(existsSync(path.join(home, "ember"))).toBe(false);
-      expect(existsSync(path.join(home, "examples", commit, "ember-route"))).toBe(false);
-      await expect(client(home).run("project_new", { folder: "x", example: "nope" })).rejects.toMatchObject({ body: { code: "invalid_input", next: "omg examples" } });
-
-      // Static example_play skips the preview bridge.
-      const playedExample = (await client(home).run("example_play", { id: "circuit-craftsman" })).data as { url: string };
-      expect(await (await fetch(playedExample.url)).text()).toBe("<h1>built</h1>");
-      expect((await fetch(new URL("/__tibum/bridge.js", playedExample.url))).status).toBe(404);
-
-      // Built with Vite: plays its build at once (with the preview bridge), and builds again once a file changed.
-      const circuit = path.join(home, "circuit");
-      await client(home).run("project_new", { folder: circuit, example: "circuit-craftsman" });
-      expect(await (await fetch((await client(circuit).run("preview", {})).text)).text()).toBe('<script src="/__tibum/bridge.js"></script><h1>built</h1>');
-      const later = new Date(Date.now() + 5000);
-      utimesSync(path.join(circuit, "src/main.ts"), later, later);
-      expect(await (await fetch((await client(circuit).run("preview", {})).text)).text()).toBe('<script src="/__tibum/bridge.js"></script><h1>rebuilt</h1>');
-    } finally {
-      delete process.env.OMG_EXAMPLES_URL;
-      await examples.close();
-    }
-  }, 60_000);
-
   test("init marks a folder once; a folder inside a project is already one", async () => {
     const plain = path.join(home, "plain");
     mkdirSync(path.join(plain, "inner"), { recursive: true });

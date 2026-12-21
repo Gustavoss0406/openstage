@@ -8,7 +8,6 @@
 //     lib/omg/engine/main.mjs    the engine, bundled by Bun
 //     lib/omg/engine/defaults.json  settings' defaults, from OMG_DEFAULT_AUTH_URL, _AUTH_KEY, _CLOUD_URL
 //     lib/omg/engine/libraries/  the game libraries `omg project library` copies (Phaser, three.js), by package path
-//     lib/omg/engine/examples/   the example games' catalog and covers (their files are downloaded when used)
 //     lib/omg/engine/plugins/    the plugins that come with OpenStage, installed by name (`omg plugin add fal`);
 //                                not those plugins/market.json names, which the plugin index has
 //     lib/omg/engine/web/        the web UI
@@ -96,7 +95,6 @@ copyFileSync(path.join(repo, "packages/engine/src/preview/scene-editor.js"), pat
 copyFileSync(path.join(repo, "packages/engine/src/params/tibum-params.js"), path.join(engine, "tibum-params.js"));
 // The scene runtime `omg scene setup` puts in games (scene/module.ts reads it beside itself).
 copyFileSync(path.join(repo, "packages/engine/src/scene/tibum-scene.js"), path.join(engine, "tibum-scene.js"));
-cpSync(path.join(repo, "packages/engine/src/project/examples"), path.join(engine, "examples"), { recursive: true });
 const released = new Set(marketPlugins(path.join(repo, "plugins")));
 cpSync(path.join(repo, "plugins"), path.join(engine, "plugins"), { recursive: true, filter: (from) => !released.has(path.relative(path.join(repo, "plugins"), from).split(path.sep)[0]!) });
 for (const spec of new Set(Object.values(LIBRARIES).flatMap((files) => Object.values(files)))) {

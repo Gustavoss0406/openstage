@@ -52,7 +52,7 @@ Key additions built on this foundation:
 
 - **Icons**: `icon` in the manifest (SVG/PNG/WebP) used across panel tabs, the `+` panel menu, and the Plugins page, falling back to an initial monogram.
 - **Bundled Skills**: Skills shipped inside a plugin become active for project chats while installed. Because Claude Code, Codex, and Pi all consume Skills as `/` commands, Skills are the portable way to extend agent workflows—whereas hooks and subagents differ incompatibly across vendors and are hard to sandbox.
-- **Starting a project**: OpenStage has no templates; a new web game starts empty, and example games live in the examples repository.
+- **Starting a project**: OpenStage has no templates or example games; a new web game starts empty.
 - **Distribution**: a signed GitHub-backed index with Release tarballs and a mirror for mainland China; Discover reads the index rather than listing only bundled plugins.
 - **Plugin builder**: built on engine entries (`omg plugin new`, `check`, `dev`, `publish`) usable from both CLI and agents, paired with a plugin-project workspace (chat on the left, live entry runner generated from input schemas, panel preview, and publishing on the right).
 

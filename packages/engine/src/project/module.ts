@@ -4,7 +4,7 @@
 import { checkCompliance, complianceText } from "./compliance.ts";
 import { createReadStream, existsSync } from "node:fs";
 import { pipeline } from "node:stream/promises";
-import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { PROJECT_SYMBOLS, PROJECT_TONES, projectSymbol, type ProjectChangedEvent, type ProjectRenamedEvent, UNTITLED_PROJECT } from "@omg/protocol";
@@ -20,7 +20,6 @@ import { fileEntries, insideProjectFile } from "./edit.ts";
 import { gitEntries } from "./git.ts";
 import { UPLOADS } from "../core/server.ts";
 import { DAY_MS, exportProject, forgetUploads, startFrom } from "./archive.ts";
-import { copyExample, exampleDownloaded, examplesSourceAnswers, coverOf, DEFAULT_EXAMPLES_URL, exampleCatalog, settleExample } from "./examples.ts";
 import { changeSettings, chosenCover, chosenDesign, chosenIcon, chosenSymbol, chosenTitle, COVER_IMAGE, findProject, MAX_PROJECT_TITLE, normalizeProjectTitle, PROJECT_FILE, PROJECT_FILE_TEXT, projectFileText, projectRoot } from "./paths.ts";
 import { PLUGIN_NAME } from "../plugins/manifest.ts";
 import { knownPluginNames } from "../chat/agents.ts";
@@ -97,7 +96,7 @@ async function renameFolder(from: string, to: string): Promise<void> {
 }
 
 export function projectModule(): EngineModule {
-  return ({ home, catalog, config, log, onCall, onRelease, route, releaseProject, projectMoved, publish }) => {
+  return ({ home, catalog, log, onCall, onRelease, route, releaseProject, projectMoved, publish }) => {
     const registry = ProjectRegistry.for(home);
     const watching = new ProjectWatch((data: ProjectChangedEvent) => publish("project.changed", data), log);
     onRelease((root) => {
@@ -109,18 +108,6 @@ export function projectModule(): EngineModule {
     sweepUploads();
     const uploadSweep = setInterval(sweepUploads, 6 * 60 * 60_000);
     uploadSweep.unref();
-    // GET /v1/example-cover?id=<example>: the covers the new-project dialog shows.
-    route("example-cover", async (url, response) => {
-      const cover = coverOf(url.searchParams.get("id") ?? "");
-      const bytes = cover ? await readFile(cover).catch(() => undefined) : undefined;
-      if (!bytes) {
-        response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-        response.end("No such example");
-        return;
-      }
-      response.writeHead(200, { "content-type": "image/webp", "cache-control": "max-age=86400" });
-      response.end(bytes);
-    });
     // GET /v1/files?root=<project>&path=<file>[&checkpoint=<id>&side=before|after]: files of known projects, for <img>
     // and the like; with checkpoint+side, the safe media object kept for a turn's diff; with for=plugin, as a plugin's
     // page reads them (no chat pictures or checkpoints).
@@ -246,22 +233,19 @@ export function projectModule(): EngineModule {
         name: "project_new",
         command: ["new"],
         summary: "Make a new web game project to start from",
-        description: `Makes the folder for a new project: a web game by default, empty until it is made, with ${PROJECT_FILE}, a .gitignore and notes for agents in AGENTS.md. --kind general, assets or plugin starts another kind. --example <id> starts from a finished example game (\`omg examples\` lists them). --from <zip or folder> starts from a game instead: an \`omg export\` ZIP, the old app's, any zipped game folder (one folder at the top is taken as the game) or a folder, copied without node_modules, .git, .env files or the running state of the computer it came from. The folder must not exist yet, or be empty.`,
+        description: `Makes the folder for a new project: a web game by default, empty until it is made, with ${PROJECT_FILE}, a .gitignore and notes for agents in AGENTS.md. --kind general, assets or plugin starts another kind. --from <zip or folder> starts from a game instead: an \`omg export\` ZIP, the old app's, any zipped game folder (one folder at the top is taken as the game) or a folder, copied without node_modules, .git, .env files or the running state of the computer it came from. The folder must not exist yet, or be empty.`,
         risk: "write",
         scope: "global",
         positional: ["folder"],
         input: Type.Object({
           folder: Type.Optional(Type.String({ minLength: 1, description: "The folder to make, relative to here, or ~/... (optional for --kind plugin, which defaults to <home>/plugin-projects)" })),
-          example: Type.Optional(Type.String({ minLength: 1, description: "Start from a finished example game instead (`omg examples` lists them); downloaded the first time" })),
           from: Type.Optional(Type.String({ minLength: 1, description: "Start from a game's .zip or folder instead, such as one `omg export` made" })),
           kind: Type.Optional(Type.Union(Object.keys(STARTS).map((name) => Type.Literal(name)), { description: `What kind of project: ${Object.entries(STARTS).map(([name, start]) => `${name} (${start.summary})`).join(", ")}. Default web` })),
           autoName: Type.Boolean({ default: false, description: `Pick the next free numbered folder (my-game-2) and seed ${PROJECT_FILE} with the default "${UNTITLED_PROJECT}" title` }),
         }),
         async run(input, context) {
-          if ([input.example, input.from, input.kind].filter(Boolean).length > 1) throw new EngineError("invalid_input", "Start from an example, --from or --kind, only one.");
-          const start = input.example || input.from ? undefined : STARTS[input.kind ?? "web"];
-          const example = input.example ? exampleCatalog().examples.find((candidate) => candidate.id === input.example) : undefined;
-          if (input.example && !example) throw new EngineError("invalid_input", `There is no example ${input.example}; there are ${exampleCatalog().examples.map((candidate) => candidate.id).join(", ")}.`, { next: "omg examples" });
+          if (input.from && input.kind) throw new EngineError("invalid_input", "Start from --from or --kind, only one.");
+          const start = input.from ? undefined : STARTS[input.kind ?? "web"];
           const defaultPluginFolder = start?.plugin ? path.join(home, "plugin-projects", "plugin") : undefined;
           const rawFolder = input.folder?.trim() || defaultPluginFolder;
           if (!rawFolder) throw new EngineError("invalid_input", "Name the folder to make: omg new <folder>");
@@ -317,21 +301,6 @@ export function projectModule(): EngineModule {
             await remember(await realpath(root), true);
             const notes = [`Made ${shown} from ${path.basename(source)}: ${copied.length} file${copied.length === 1 ? "" : "s"}${made ? `, and ${PROJECT_FILE}` : ""}.`, ...(playable ? [] : ["It has no index.html at the top, so there is nothing to play yet."]), next];
             return { text: notes.join("\n"), data: { root: await realpath(root), from: source, files: copied.length } };
-          }
-          if (example) {
-            try {
-              await copyExample(home, config.get("examples.url").value ?? DEFAULT_EXAMPLES_URL, example, root, context.progress);
-            } catch (cause) {
-              // Only what this made: the folder was empty or not there.
-              for (const entry of await readdir(root).catch(() => [] as string[])) if (entry !== ".DS_Store") await rm(path.join(root, entry), { recursive: true, force: true });
-              throw cause;
-            }
-            if (!(await stat(path.join(root, PROJECT_FILE)).catch(() => undefined))) await writeFile(path.join(root, PROJECT_FILE), projectFileText({ title: example.name }));
-            else if (example.name) await changeSettings(root, (settings) => { if (!settings.title) settings.title = example.name; }).catch(() => {});
-            await settleExample(example, root);
-            const files = (await readdir(root)).filter((name) => name !== ".DS_Store").sort();
-            await remember(await realpath(root), true);
-            return { text: `Made ${shown} from the example ${example.name}: ${files.join(", ")}.\n${next}`, data: { root: await realpath(root), example: example.id, files } };
           }
           {
             if (!start) throw new EngineError("invalid_input", `There is no kind ${input.kind}.`);
@@ -402,29 +371,6 @@ export function projectModule(): EngineModule {
           });
           const left = input.gameOnly ? " Only the game: no canvas, media records, chats or tibum.json." : input.chats ? "" : " The chats aren't in it (--chats adds them).";
           return { text: `Wrote ${out}: ${files} file${files === 1 ? "" : "s"}, ${size(bytes)}.${left} \`omg new <folder> --from ${path.basename(out)}\` starts a project from it.`, data: { root, file: out, files, bytes }, files: [out] };
-        },
-      }),
-    );
-    catalog.register(
-      defineEntry({
-        name: "project_examples",
-        command: ["examples"],
-        summary: "List the example games `omg new --example` can start from",
-        description: `Finished games from ${exampleCatalog().source.repository}: each one's name (for \`omg new <folder> --example <name>\`), title, what it is, and whether it can start here (\`available\`: downloaded before, or its source, the examples.url setting, answers). Their files are downloaded the first time one is used and checked against their SHA-256.`,
-        risk: "read",
-        scope: "global",
-        input: Type.Object({}),
-        async run() {
-          const catalogued = exampleCatalog().examples;
-          if (!catalogued.length) return { text: "This engine came without examples.", data: { examples: catalogued } };
-          // Only what can start is offered: a source that doesn't answer leaves the ones downloaded before.
-          const base = config.get("examples.url").value ?? DEFAULT_EXAMPLES_URL;
-          const answers = await examplesSourceAnswers(base);
-          const examples = await Promise.all(catalogued.map(async (example) => ({ ...example, available: answers || (await exampleDownloaded(home, example)) })));
-          const width = Math.max(...examples.map((example) => example.id.length));
-          const lines = examples.map((example) => `${example.id.padEnd(width)}  ${example.name}  ${example.available ? "" : "(can't be downloaded now)  "}${example.description}`);
-          if (!answers) lines.push(`\nThe examples' source, ${base}, doesn't answer, so only ones downloaded before can start (${examples.filter((example) => example.available).length} of ${examples.length}). Check the connection, or set another source: omg config set examples.url <url>.`);
-          return { text: lines.join("\n"), data: { examples, source: base, answers } };
         },
       }),
     );

@@ -16,7 +16,7 @@ import { ENDPOINT_FILE, type Catalog, type Endpoint, type PluginEventData } from
 import { EngineClient } from "../packages/client/src/index.ts";
 import { body, humanoid, NAMES } from "./humanoid.ts";
 import { localOf, Matrix4, readAccessor, readGlb, Vector3, writeGlb } from "../packages/engine/src/character/glb.ts";
-import { addGame, FAKE_USER, fakeCloud, fakeExamples, fakeProxy, fakeSkillsMarket, fakeSupabase, fakeVisionSource, noPluginAgents, pause, programFile, writeProgram } from "./fakes.ts";
+import { addGame, FAKE_USER, fakeCloud, fakeProxy, fakeSkillsMarket, fakeSupabase, fakeVisionSource, noPluginAgents, pause, programFile, writeProgram } from "./fakes.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const binary = path.join(root, `crates/omg/target/debug/omg${process.platform === "win32" ? ".exe" : ""}`);
@@ -95,32 +95,6 @@ describe("before the engine runs", () => {
     expect(readFileSync(path.join(agyUser, ".agents/skills/tibum/SKILL.md"), "utf8")).toBe(skill);
     expect(run({ home, env }, ["setup", "pi"]).stdout).toContain("Pi comes with OpenStage");
   });
-
-  test("examples: listed, and a project started from one plays", async () => {
-    const other = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-cli-examples-")));
-    const source = path.join(other, "source");
-    mkdirSync(source);
-    const page = '<title>Cloud Step Farm</title><script>window.__TIBUM_PLAYTEST__ = { crops: 5 };</script>';
-    writeFileSync(path.join(source, "index.html"), page);
-    await writeZip(source, [{ path: "index.html", bytes: Buffer.byteLength(page) }], path.join(other, "farm.zip"));
-    const commit = JSON.parse(readFileSync(path.join(root, "packages/engine/src/project/examples/catalog.json"), "utf8")).source.commit as string;
-    const examples = await fakeExamples(commit, { "cloud-step-farm/files": readFileSync(path.join(other, "farm.zip")) });
-    try {
-      const env = { OMG_EXAMPLES_URL: examples.url };
-      expect((await runAsync({ home: other, env }, ["examples"])).stdout).toContain("cloud-step-farm");
-      const examplePlayed = JSON.parse((await runAsync({ home: other, env }, ["example", "play", "cloud-step-farm", "--json"])).stdout);
-      expect(examplePlayed.result.data).toMatchObject({ id: "cloud-step-farm", name: "Cloud Step Farm", url: expect.stringMatching(/^http:\/\/localhost:\d+\/$/) });
-      expect(await (await fetch(examplePlayed.result.data.url)).text()).toBe(page);
-      expect(await runAsync({ home: other, env }, ["example", "play", "no-such-example"])).toMatchObject({ code: 1, stderr: expect.stringContaining("There is no example no-such-example") });
-      expect(await runAsync({ home: other, env }, ["new", "farm", "--example", "cloud-step-farm"])).toMatchObject({ code: 0, stdout: expect.stringContaining("Made farm from the example Cloud Step Farm: index.html, tibum.json.") });
-      const played = JSON.parse((await runAsync({ home: other, cwd: path.join(other, "farm"), env }, ["play", "--json"])).stdout);
-      expect(played.result.data).toMatchObject({ title: "Cloud Step Farm", state: { crops: 5 }, errors: [] });
-    } finally {
-      run({ home: other }, ["stop", "--no-start"]);
-      await examples.close();
-      rmSync(other, { recursive: true, force: true, maxRetries: 20 });
-    }
-  }, 60_000);
 
   test("omg share list lists the account's shared games; omg share site takes one's own address off the web and back; omg share remove --game takes one down from anywhere; omg community lists the community", async () => {
     const other = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-cli-shares-")));
@@ -931,7 +905,7 @@ describe("with the engine", () => {
     expect(readdirSync(start).sort()).toEqual([".gitignore", ".tibum", "AGENTS.md", "tibum.json", "vendor"].filter((name) => name !== ".tibum" || existsSync(path.join(start, name))));
     expect(existsSync(path.join(start, "vendor/addons/loaders/GLTFLoader.js"))).toBe(true);
     expect(run({ home, cwd: start }, ["project", "library", "unity"]).code).toBe(2);
-    expect(omg("new", "both", "--kind", "general", "--example", "anything")).toMatchObject({ code: 2, stderr: expect.stringContaining("only one") });
+    expect(omg("new", "both", "--kind", "general", "--example", "anything")).toMatchObject({ code: 2, stderr: expect.stringContaining("Unknown flag --example") });
   }, 60_000);
 
   test("omg export packs a project; omg new --from starts one from that zip, a zipped folder, a folder or a page's upload", async () => {
@@ -977,7 +951,7 @@ describe("with the engine", () => {
     writeFileSync(path.join(home, "not.zip"), "hello");
     expect(omg("new", "broken", "--from", "not.zip")).toMatchObject({ code: 2, stderr: expect.stringContaining("not.zip isn't a ZIP.") });
     expect(existsSync(path.join(home, "broken"))).toBe(false);
-    expect(omg("new", "both", "--from", "not.zip", "--kind", "assets")).toMatchObject({ code: 2, stderr: expect.stringContaining("Start from an example, --from or --kind, only one.") });
+    expect(omg("new", "both", "--from", "not.zip", "--kind", "assets")).toMatchObject({ code: 2, stderr: expect.stringContaining("Start from --from or --kind, only one.") });
 
     // The new-project dialog uploads a dropped ZIP, then starts from it; the upload is gone afterwards.
     const endpoint = JSON.parse(readFileSync(path.join(home, "run/endpoint.json"), "utf8")) as { url: string; token: string };

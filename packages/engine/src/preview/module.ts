@@ -8,7 +8,6 @@ import path from "node:path";
 import { Type } from "typebox";
 import type { PreviewChangedEvent } from "@omg/protocol";
 import { defineEntry } from "../core/entry.ts";
-import { EngineError } from "../core/errors.ts";
 import { serveFile } from "../core/files.ts";
 import { listenHttp } from "../core/listen.ts";
 import { formatHost, type LanAccess } from "../lan/module.ts";
@@ -16,7 +15,6 @@ import type { EngineModule } from "../core/module.ts";
 import { editedSince } from "../core/watch.ts";
 import { BROWSER_HELP, findBrowser } from "./browser.ts";
 import { hasSdk, LocalGameService, localGameId, previewManifest } from "./game-service.ts";
-import { DEFAULT_EXAMPLES_URL, exampleCatalog, exampleFolder } from "../project/examples.ts";
 import { projectRoot } from "../project/module.ts";
 import { ensurePlayable } from "../project/web.ts";
 import { listPlaytests, MAX_PLAYERS, parseSteps, play, PLAYERS_HELP, type PlayReport, STEP_HELP } from "./play.ts";
@@ -81,10 +79,8 @@ export class Previews {
   readonly #used = new Map<string, number>();
   /** What each project's preview serves, when not the project's folder. */
   readonly #served = new Map<string, string>();
-  /** Keys served without the preview bridge (static examples and plugin web builds such as Godot). */
+  /** Keys served without the preview bridge (plugin web builds such as Godot). */
   readonly #noBridge = new Set<string>();
-  /** Keys served as static read-only previews (example games): no bridge, no SDK manifest, no watcher. */
-  readonly #static = new Set<string>();
   readonly #onRequest: () => void;
   readonly #lan: LanAccess | undefined;
   /** Each previewed project's folder, watched so a page showing the game can reload it. */
@@ -150,19 +146,6 @@ export class Previews {
     return this.get(root)!;
   }
 
-  /** Serves a read-only static folder (such as an unpacked example game) on its own isolated port. */
-  async openStatic(key: string, folder: string): Promise<Preview> {
-    this.#touch(key);
-    const canonical = await realpath(folder).catch(() => folder);
-    this.#static.add(key);
-    this.#noBridge.add(key);
-    this.#served.set(key, canonical);
-    await this.#ensureServer(key);
-    await this.#openOnLan(key);
-    await this.#evictOverflow(key);
-    return this.get(key)!;
-  }
-
   get(root: string): Preview | undefined {
     const known = this.#servers.get(root);
     const lan = this.#lanServers.get(root);
@@ -184,7 +167,6 @@ export class Previews {
     this.#used.delete(root);
     this.#served.delete(root);
     this.#noBridge.delete(root);
-    this.#static.delete(root);
     const watching = this.#watchers.get(root);
     clearTimeout(watching?.timer);
     watching?.watcher.close();
@@ -233,8 +215,7 @@ export class Previews {
       }
       this.#touch(root);
       this.#onRequest();
-      // Web games (static or built via package.json) talk to the page showing them (bridge.ts); plugin builds and examples don't.
-      const isStatic = this.#static.has(root);
+      // Web games (static or built via package.json) talk to the page showing them (bridge.ts); plugin builds don't.
       const bridge = !this.#noBridge.has(root);
       const pathname = (request.url ?? "/").split("?")[0];
       if (bridge && pathname === BRIDGE_PATH) {
@@ -255,7 +236,7 @@ export class Previews {
         });
         return;
       }
-      const manifest = isStatic ? undefined : this.#manifest;
+      const manifest = this.#manifest;
       void serveFile(this.#served.get(root) ?? root, request.url ?? "/", response, {
         ...(bridge ? { inject: BRIDGE_TAG } : {}),
         ...(manifest ? { manifest: (text: string) => manifest(root, text) } : {}),
@@ -319,7 +300,7 @@ function stop({ server }: Listening): Promise<void> {
 }
 
 export function previewModule(): EngineModule {
-  return ({ home, catalog, config, activity, lan, publish, check, onRelease, log }) => {
+  return ({ home, catalog, activity, lan, publish, check, onRelease, log }) => {
     // omg doctor: headless playtests need a Chromium; the desktop shell and web UI still work without one.
     check(() => {
       const found = findBrowser();
@@ -350,30 +331,6 @@ export function previewModule(): EngineModule {
       await previews.close(root);
       return undefined;
     });
-    catalog.register(
-      defineEntry({
-        name: "example_play",
-        command: ["example", "play"],
-        summary: "Serve a finished example game to try before starting a project from it",
-        description: "Downloads the example's playable files the first time (verified by SHA-256) and serves them on a local address so you can play it without creating a project. `omg examples` lists the available ids.",
-        risk: "read",
-        scope: "global",
-        positional: ["id"],
-        input: Type.Object({
-          id: Type.String({ minLength: 1, description: "An example id from `omg examples`" }),
-        }),
-        async run(input, context) {
-          const example = exampleCatalog().examples.find((candidate) => candidate.id === input.id);
-          if (!example) throw new EngineError("not_found", `There is no example ${input.id}; there are ${exampleCatalog().examples.map((candidate) => candidate.id).join(", ")}.`, { next: "omg examples" });
-          const folder = await exampleFolder(home, config.get("examples.url").value ?? DEFAULT_EXAMPLES_URL, example.id, example.build ? "play" : "files", (message) => context.progress(message));
-          const preview = await previews.openStatic(`example:${example.id}`, folder);
-          return {
-            text: preview.url,
-            data: { id: example.id, name: example.name, description: example.description, url: preview.url, ...(preview.lanUrl ? { lanUrl: preview.lanUrl } : {}) },
-          };
-        },
-      }),
-    );
     catalog.register(
       defineEntry({
         name: "preview",

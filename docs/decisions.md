@@ -1359,8 +1359,8 @@ agent's first turn ended.
   did; AGENTS.md tells the agent so. What it needed from a template was only
   the library: `omg project library phaser|three` puts that in `vendor/` alone.
 - The app no longer offers samples: the "Start with" row, the plugins'
-  template cards and Home's examples are gone. `--example` still starts one
-  for who asks by name; templates are gone altogether (next decision).
+  template cards and Home's examples are gone; later, templates and
+  examples went altogether (next decisions).
 - While the first version is made, the Game tab shows a small world that
   builds itself (`building-world.ts`). What moves it is the chat's own steps
   (`building-progress.ts`): planning, art, code, testing. Within a stage it
