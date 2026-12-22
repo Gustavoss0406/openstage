@@ -62,6 +62,17 @@ function Stop-Running {
   $running | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 }
 
+# Windows, or an antivirus, may hold a stopped program's files a moment longer: tried again for up to 10 s.
+function Wait-Free([scriptblock]$change) {
+  for ($try = 1; ; $try++) {
+    try { & $change; return } catch {
+      if ($try -ge 40) { throw }
+      Start-Sleep -Milliseconds 250
+    }
+  }
+}
+function Remove-Folder($folder) { Wait-Free { if (Test-Path $folder) { Remove-Item -Recurse -Force $folder -ErrorAction Stop } } }
+
 # The user's own PATH (not the machine's), as stored, without expanding what it holds.
 function Get-UserPath { [Environment]::GetEnvironmentVariable("Path", "User") }
 function Set-UserPath($value) { [Environment]::SetEnvironmentVariable("Path", $value, "User") }
@@ -73,8 +84,8 @@ if ($Uninstall) {
   if (-not (Test-Path $Data) -and -not (Test-Path $Old)) { Write-Output "omg is not installed in $Data."; return }
   Stop-Running
   # The files first: when one can't go, the PATH and the shortcut still lead to what is left.
-  if (Test-Path $Old) { Remove-Item -Recurse -Force $Old }
-  if (Test-Path $Data) { Remove-Item -Recurse -Force $Data }
+  Remove-Folder $Old
+  Remove-Folder $Data
   if (-not $KeepPath -and (Test-OnPath $Bin)) { Set-UserPath ((((Get-UserPath) -split ";") | Where-Object { $_ -and $_ -ne $Bin }) -join ";") }
   # Only ours: one the old app put back points at the old app.
   if ((Get-ShortcutTarget) -eq (Join-Path $Bin "omg-desktop.exe")) { Remove-Item -Force $Shortcut }
@@ -125,8 +136,8 @@ try {
 
   Stop-Running
   New-Item -ItemType Directory -Force (Split-Path $Data) | Out-Null
-  if (Test-Path $Old) { Remove-Item -Recurse -Force $Old }
-  if (Test-Path $Data) { Rename-Item -LiteralPath $Data -NewName (Split-Path -Leaf $Old) }
+  Remove-Folder $Old
+  if (Test-Path $Data) { Wait-Free { Rename-Item -LiteralPath $Data -NewName (Split-Path -Leaf $Old) -ErrorAction Stop } }
   Move-Item (Join-Path $work $name) $Data
   if (Test-Path $Old) { Remove-Item -Recurse -Force $Old -ErrorAction SilentlyContinue }
   # `openstage` is `omg` by its other name.
