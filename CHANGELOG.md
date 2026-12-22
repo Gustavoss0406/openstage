@@ -4,6 +4,18 @@ User-visible changes are collected here when maintainers prepare a release.
 Older versions are documented in
 [GitHub Releases](https://github.com/WhiteTowerAI/ohmygame/releases).
 
+## [0.1.3] - 2026-12-22
+
+### Added
+
+- In the community, each model a game was made with shows its logo beside its name.
+
+### Fixed
+
+- OpenStage no longer stops, leaving "127.0.0.1 refused to connect", when the agent brings in or draws a 3D model. The installed app came without the three.js files those tools need, and the missing file ended the engine. Importing `.obj`, `.fbx`, `.dae`, `.stl`, `.ply` and `.3mf` models and making sprites from a model now work in the installed app.
+- Two messages sent almost together keep their order in a chat.
+- On Windows, uninstalling or updating with the app open waits for its files instead of failing, and paths in messages show `/` everywhere.
+
 ## [0.1.2] - 2026-12-22
 
 ### Changed

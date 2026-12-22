@@ -1,6 +1,6 @@
 {
   "productName": "OpenStage",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "identifier": "space.openstage.desktop",
   "build": { "frontendDist": "page" },
   "app": { "windows": [], "security": { "csp": null } },
