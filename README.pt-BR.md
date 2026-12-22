@@ -18,6 +18,19 @@
 
 <p><img src="docs/assets/demo.gif" alt="OpenStage: um pedido digitado no chat, o agente montando um jogo de plataforma 3D e o jogo rodando" width="100%" /></p>
 
+<p>Jogue agora, no navegador, dois jogos feitos com ele:</p>
+
+<table>
+  <tr>
+    <td width="50%"><a href="https://briga-de-beco.openstage.space"><img src="docs/assets/play-briga-de-beco.webp" alt="Briga de Beco: luta num beco" /></a></td>
+    <td width="50%"><a href="https://linha-de-mira.openstage.space"><img src="docs/assets/play-linha-de-mira.webp" alt="Linha de Mira: mira de rifle sobre um vale" /></a></td>
+  </tr>
+  <tr>
+    <td align="center"><b><a href="https://briga-de-beco.openstage.space">▶ Briga de Beco</a></b><br />briga de rua, feito com o <b>Big Pickle, um modelo grátis</b></td>
+    <td align="center"><b><a href="https://linha-de-mira.openstage.space">▶ Linha de Mira</a></b><br />missão de atirador, feito com o <b>Claude Sonnet</b></td>
+  </tr>
+</table>
+
 </div>
 
 Descreva um jogo no chat. O agente escreve o código, encontra os modelos 3D,

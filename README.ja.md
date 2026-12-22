@@ -18,6 +18,19 @@
 
 <p><a href="https://github.com/Gustavoss0406/openstage"><img src="docs/assets/screenshot.webp" alt="OpenStage：左側でエージェントとチャットし、右側でエージェントが作ったゲームが動いている" width="100%" /></a></p>
 
+<p>これで作った 2 本のゲームを、今すぐブラウザで遊べます（ポルトガル語）：</p>
+
+<table>
+  <tr>
+    <td width="50%"><a href="https://briga-de-beco.openstage.space"><img src="docs/assets/play-briga-de-beco.webp" alt="Briga de Beco: 路地での格闘" /></a></td>
+    <td width="50%"><a href="https://linha-de-mira.openstage.space"><img src="docs/assets/play-linha-de-mira.webp" alt="Linha de Mira: 谷越しにライフルで狙う" /></a></td>
+  </tr>
+  <tr>
+    <td align="center"><b><a href="https://briga-de-beco.openstage.space">▶ Briga de Beco</a></b><br />路地裏の格闘ゲーム。<b>無料モデル Big Pickle</b> で制作</td>
+    <td align="center"><b><a href="https://linha-de-mira.openstage.space">▶ Linha de Mira</a></b><br />スナイパーのミッション。<b>Claude Sonnet</b> で制作</td>
+  </tr>
+</table>
+
 </div>
 
 作りたいゲームを説明すると、エージェントが企画書を書き、アートを作り、コードを書き、実際にプレイして動作を確かめ、誰でも開けるリンクとして公開します。企画書、画像、動画、3D、音声はコードと並んで 1 つのキャンバスに置かれるので、5 つのアプリを行き来する必要はありません。

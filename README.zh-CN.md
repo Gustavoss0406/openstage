@@ -18,6 +18,19 @@
 
 <p><a href="https://github.com/Gustavoss0406/openstage"><img src="docs/assets/screenshot-zh.webp" alt="OpenStage：左侧和 Agent 对话，右侧运行它做好的游戏" width="100%" /></a></p>
 
+<p>现在就在浏览器里玩两个用它做的游戏（葡萄牙语）：</p>
+
+<table>
+  <tr>
+    <td width="50%"><a href="https://briga-de-beco.openstage.space"><img src="docs/assets/play-briga-de-beco.webp" alt="Briga de Beco: 小巷里的打斗" /></a></td>
+    <td width="50%"><a href="https://linha-de-mira.openstage.space"><img src="docs/assets/play-linha-de-mira.webp" alt="Linha de Mira: 越过山谷瞄准" /></a></td>
+  </tr>
+  <tr>
+    <td align="center"><b><a href="https://briga-de-beco.openstage.space">▶ Briga de Beco</a></b><br />街头格斗，用<b>免费模型 Big Pickle</b> 制作</td>
+    <td align="center"><b><a href="https://linha-de-mira.openstage.space">▶ Linha de Mira</a></b><br />狙击任务，用 <b>Claude Sonnet</b> 制作</td>
+  </tr>
+</table>
+
 </div>
 
 描述你想做的游戏，Agent 会写设计文档、做美术、写代码，亲自试玩确认能跑通，再发布成一个谁都能打开的链接。设计文档、图片、视频、3D 和音频都和代码放在同一块画布上，不用在五六个工具之间来回切换。

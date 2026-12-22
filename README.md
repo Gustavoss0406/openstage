@@ -18,6 +18,19 @@
 
 <p><img src="docs/assets/demo.gif" alt="OpenStage: a prompt typed in the chat, the agent building a 3D platformer, and the game running" width="100%" /></p>
 
+<p>Play two games made with it, right in your browser (their text is in Portuguese):</p>
+
+<table>
+  <tr>
+    <td width="50%"><a href="https://briga-de-beco.openstage.space"><img src="docs/assets/play-briga-de-beco.webp" alt="Briga de Beco: fighting in an alley" /></a></td>
+    <td width="50%"><a href="https://linha-de-mira.openstage.space"><img src="docs/assets/play-linha-de-mira.webp" alt="Linha de Mira: aiming a rifle across a valley" /></a></td>
+  </tr>
+  <tr>
+    <td align="center"><b><a href="https://briga-de-beco.openstage.space">▶ Briga de Beco</a></b><br />a street brawler, made with <b>Big Pickle, a free model</b></td>
+    <td align="center"><b><a href="https://linha-de-mira.openstage.space">▶ Linha de Mira</a></b><br />a sniper mission, made with <b>Claude Sonnet</b></td>
+  </tr>
+</table>
+
 </div>
 
 Describe a game in the chat. The agent writes the code, finds the 3D models,
