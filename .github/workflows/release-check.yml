@@ -1,0 +1,169 @@
+name: Release check
+
+# What a person gets from the release page, tried as they would: nothing is built here. On a fresh Windows and on
+# Apple silicon and Intel Macs, the published files are downloaded, checked against SHA256SUMS and installed the
+# ways the README says (the installer or the disk image, and `irm … | iex` or `curl … | sh`); then the desktop app
+# opens the engine's page, and `scripts/installed-shots.ts` runs `omg doctor`, makes a game, plays it and opens the
+# web UI. Runs when a release is published, and by hand for any tag (`latest` by default).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to check, or latest"
+        default: latest
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-check-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: true
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag || 'latest' }}
+  OMG_NO_UPDATE_CHECK: "1"
+  OMG_VISION_SOURCE: "off"
+  OMG_KEYCHAIN: file
+  OMG_LAN_ADDRESS: 127.0.0.1
+  OMG_NO_BROWSER: "1"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      # Only for the test scripts (installed-shots drives a browser through the engine's code): OpenStage itself
+      # comes from the release.
+      - run: bun run build:sdk
+      - run: bun install --frozen-lockfile
+      - name: Download the release
+        shell: bash
+        run: |
+          set -eu
+          if [ "$TAG" = latest ]; then base=https://github.com/${{ github.repository }}/releases/latest/download; else base=https://github.com/${{ github.repository }}/releases/download/$TAG; fi
+          echo "BASE=$base" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/release" && cd "$RUNNER_TEMP/release"
+          curl -fsSL -o SHA256SUMS "$base/SHA256SUMS"
+          setup=$(grep -o 'OpenStage-[^ ]*-win-x64-setup\.exe$' SHA256SUMS)
+          curl -fsSL -o "$setup" "$base/$setup"
+          grep " $setup\$" SHA256SUMS | sha256sum -c
+          echo "SETUP=$RUNNER_TEMP/release/$setup" >> "$GITHUB_ENV"
+          echo "VERSION=$(echo "$setup" | sed -E 's/OpenStage-(.*)-win-x64-setup\.exe/\1/')" >> "$GITHUB_ENV"
+      - name: The installer, as a double-click does (silently here)
+        shell: powershell
+        run: |
+          $dir = "$env:LOCALAPPDATA\OpenStage"
+          $p = Start-Process -FilePath $env:SETUP -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer exited $($p.ExitCode)" }
+          foreach ($rel in @("openstage-desktop.exe", "bin\omg.exe", "lib\omg\node.exe", "uninstall.exe")) { if (-not (Test-Path (Join-Path $dir $rel))) { throw "the installer left out $rel" } }
+          $out = & "$dir\bin\omg.exe" --version
+          if ($out -notmatch [regex]::Escape($env:VERSION)) { throw "omg --version gave $out, not $env:VERSION" }
+          "OMG=$dir\bin\omg.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "DESKTOP=$dir\openstage-desktop.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: The desktop app opens the engine's page
+        shell: bash
+        run: node scripts/release-desktop.ts "$DESKTOP" "$RUNNER_TEMP/home-desktop"
+      - name: Use it as a person would
+        shell: bash
+        run: OMG_HOME="$RUNNER_TEMP/home-setup" node scripts/installed-shots.ts "$OMG" "$RUNNER_TEMP/shots/setup"
+      - name: Uninstall
+        shell: powershell
+        run: |
+          $dir = "$env:LOCALAPPDATA\OpenStage"
+          & "$dir\bin\omg.exe" stop --no-start 2>$null
+          $u = Start-Process -FilePath "$dir\uninstall.exe" -ArgumentList "/S" -Wait -PassThru
+          if ($u.ExitCode -ne 0) { throw "uninstaller exited $($u.ExitCode)" }
+          $deadline = (Get-Date).AddSeconds(30)
+          while ((Get-Date) -lt $deadline -and (Test-Path $dir)) { Start-Sleep -Milliseconds 250 }
+          if (Test-Path $dir) { throw "the uninstaller left $dir" }
+      # The README's PowerShell line, word for word, in a session as a person has it.
+      - name: irm … | iex
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Continue"
+          $env:OMG_KEEP_PATH = "1"
+          if ($env:TAG -ne "latest") { $env:OMG_DOWNLOAD_URL = $env:BASE }
+          irm "$env:BASE/install.ps1" | iex
+          $omg = "$env:LOCALAPPDATA\omg\bin\omg.exe"
+          if (-not (Test-Path $omg)) { throw "install.ps1 installed no omg.exe" }
+          $out = & $omg --version
+          if ($out -notmatch [regex]::Escape($env:VERSION)) { throw "omg --version gave $out, not $env:VERSION" }
+          $env:OMG_HOME = "$env:RUNNER_TEMP\home-iex"
+          node scripts/installed-shots.ts $omg "$env:RUNNER_TEMP\shots\iex"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: release-check-windows
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, arch: arm64 }
+          - { os: macos-15-intel, arch: x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: bun run build:sdk
+      - run: bun install --frozen-lockfile
+      - name: Download the disk image
+        run: |
+          set -eu
+          if [ "$TAG" = latest ]; then base=https://github.com/${{ github.repository }}/releases/latest/download; else base=https://github.com/${{ github.repository }}/releases/download/$TAG; fi
+          echo "BASE=$base" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/release" && cd "$RUNNER_TEMP/release"
+          curl -fsSL -o SHA256SUMS "$base/SHA256SUMS"
+          dmg=$(grep -o 'OpenStage-[^ ]*-${{ matrix.arch }}\.dmg$' SHA256SUMS)
+          curl -fsSL -o "$dmg" "$base/$dmg"
+          grep " $dmg\$" SHA256SUMS | shasum -a 256 -c
+          echo "DMG=$RUNNER_TEMP/release/$dmg" >> "$GITHUB_ENV"
+          echo "VERSION=$(echo "$dmg" | sed -E 's/OpenStage-(.*)-${{ matrix.arch }}\.dmg/\1/')" >> "$GITHUB_ENV"
+      - name: Drag OpenStage to Applications
+        run: |
+          set -eu
+          image="$RUNNER_TEMP/image" && mkdir -p "$image"
+          hdiutil attach "$DMG" -readonly -nobrowse -mountpoint "$image"
+          test "$(readlink "$image/Applications")" = /Applications
+          app="$RUNNER_TEMP/Applications/OpenStage.app" && mkdir -p "$RUNNER_TEMP/Applications"
+          ditto "$image/OpenStage.app" "$app"
+          hdiutil detach "$image"
+          codesign --verify --deep --strict "$app"
+          file "$app/Contents/MacOS/openstage-desktop" "$app/Contents/MacOS/omg" "$app/Contents/MacOS/node" | tee /dev/stderr | grep -c "${{ matrix.arch == 'arm64' && 'arm64' || 'x86_64' }}" | grep -qx 3
+          "$app/Contents/MacOS/omg" --version | grep -F "$VERSION"
+          echo "APP=$app" >> "$GITHUB_ENV"
+      - name: The desktop app opens the engine's page
+        run: node scripts/release-desktop.ts "$APP/Contents/MacOS/openstage-desktop" "$RUNNER_TEMP/home-desktop"
+      - name: Use it as a person would
+        run: OMG_HOME="$RUNNER_TEMP/home-app" node scripts/installed-shots.ts "$APP/Contents/MacOS/omg" "$RUNNER_TEMP/shots/app"
+      # The README's terminal line, word for word.
+      - name: curl … | sh
+        run: |
+          set -eu
+          if [ "$TAG" != latest ]; then export OMG_DOWNLOAD_URL="$BASE"; fi
+          export OMG_APPS_DIR="$RUNNER_TEMP/sh-apps"
+          curl -fsSL "$BASE/install.sh" | sh
+          "$HOME/.local/bin/omg" --version | grep -F "$VERSION"
+          OMG_HOME="$RUNNER_TEMP/home-sh" node scripts/installed-shots.ts "$HOME/.local/bin/omg" "$RUNNER_TEMP/shots/sh"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: release-check-${{ matrix.os }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
