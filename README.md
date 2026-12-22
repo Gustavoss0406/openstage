@@ -46,9 +46,16 @@ curl -fsSL https://github.com/Gustavoss0406/openstage/releases/latest/download/i
 On Windows, in PowerShell:
 `irm https://github.com/Gustavoss0406/openstage/releases/latest/download/install.ps1 | iex`.
 
-The Mac and Windows builds aren't code-signed yet. On a Mac, right-click
-OpenStage and choose **Open** the first time; on Windows, SmartScreen may warn
-on the first install. More on the first run: [first run](docs/foundation.md).
+The Mac and Windows builds aren't code-signed yet, so the first open takes one
+more step:
+
+- **Mac:** drag OpenStage to Applications and open it. When macOS says it can't
+  check it, open **System Settings → Privacy & Security**, scroll down and click
+  **Open Anyway**. Or, in Terminal:
+  `xattr -dr com.apple.quarantine /Applications/OpenStage.app`
+- **Windows:** if SmartScreen warns, click **More info → Run anyway**.
+
+More on the first run: [first run](docs/foundation.md).
 
 ## Features
 

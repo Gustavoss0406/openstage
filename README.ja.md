@@ -32,7 +32,7 @@
 | macOS（Apple シリコンと Intel） | [OpenStage for Mac](https://github.com/Gustavoss0406/openstage/releases/latest)         |
 | Windows（x64）                 | [OpenStage for Windows](https://github.com/Gustavoss0406/openstage/releases/latest) |
 
-過去のビルドとリリースノートは [Releases](https://github.com/Gustavoss0406/openstage/releases) にあります。Windows 版はまだコード署名されていないため、初回インストール時に SmartScreen の警告が出ることがあります。
+過去のビルドとリリースノートは [Releases](https://github.com/Gustavoss0406/openstage/releases) にあります。Mac 版と Windows 版はまだコード署名されていません。Windows で SmartScreen の警告が出たら「詳細情報 → 実行」を選びます。Mac で初回に「確認できません」と出たら、「システム設定 → プライバシーとセキュリティ」の下部で「このまま開く」をクリックするか、ターミナルで `xattr -dr com.apple.quarantine /Applications/OpenStage.app` を実行します。
 
 macOS では DMG を開き、OpenStage を「アプリケーション」または書き込み可能な APFS 外付けドライブにドラッグします（ターミナルで使うには **OpenStage → omg コマンドをインストール…** を選びます）。Linux や macOS のターミナルからインストールすることもできます（macOS では `~/Applications` にアプリが入り、Linux では `omg open` でブラウザに OpenStage を開きます）：
 

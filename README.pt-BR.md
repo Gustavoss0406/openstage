@@ -47,10 +47,17 @@ curl -fsSL https://github.com/Gustavoss0406/openstage/releases/latest/download/i
 No Windows, no PowerShell:
 `irm https://github.com/Gustavoss0406/openstage/releases/latest/download/install.ps1 | iex`.
 
-Os apps de Mac e Windows ainda não têm assinatura de código. No Mac, clique
-com o botão direito no OpenStage e escolha **Abrir** na primeira vez; no
-Windows, o SmartScreen pode avisar na primeira instalação. Mais sobre o
-primeiro uso: [first run](docs/foundation.md).
+Os apps de Mac e Windows ainda não têm assinatura de código, então a primeira
+abertura tem um passo a mais:
+
+- **Mac:** arraste o OpenStage para Aplicativos e abra. Quando o macOS disser
+  que não consegue verificá-lo, abra **Ajustes do Sistema → Privacidade e
+  Segurança**, role até o fim e clique em **Abrir Mesmo Assim**. Ou, no
+  Terminal: `xattr -dr com.apple.quarantine /Applications/OpenStage.app`
+- **Windows:** se o SmartScreen avisar, clique em **Mais informações →
+  Executar assim mesmo**.
+
+Mais sobre o primeiro uso: [first run](docs/foundation.md).
 
 ## O que ele faz
 

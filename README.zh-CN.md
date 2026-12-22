@@ -32,7 +32,7 @@
 | macOS（Apple 芯片和 Intel） | [下载 Mac 版](https://github.com/Gustavoss0406/openstage/releases/latest)         |
 | Windows（x64）            | [下载 Windows 版](https://github.com/Gustavoss0406/openstage/releases/latest) |
 
-历史版本和更新说明见 [Releases](https://github.com/Gustavoss0406/openstage/releases)。Windows 版暂未做代码签名，首次安装时可能会弹出 SmartScreen 警告。
+历史版本和更新说明见 [Releases](https://github.com/Gustavoss0406/openstage/releases)。Mac 和 Windows 版暂未做代码签名：Windows 首次安装若弹出 SmartScreen 警告，点「更多信息 → 仍要运行」；Mac 首次打开若提示无法验证，到「系统设置 → 隐私与安全性」底部点「仍要打开」，或在终端运行 `xattr -dr com.apple.quarantine /Applications/OpenStage.app`。
 
 Mac 用户可直接打开 DMG 将 OpenStage 拖进「应用程序」或可写 APFS 外置盘（在菜单选择 **OpenStage → 安装 omg 命令…** 即可在终端使用 `omg` 和 `openstage`）。Linux 用户或习惯终端安装的 Mac 用户也可以运行（Mac 上同样会把应用装进 `~/Applications`；Linux 上用 `omg open` 在浏览器里打开 OpenStage）：
 
