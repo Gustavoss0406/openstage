@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { formatTargetPath, pathName, pathParent, previewErrorFile, projectFile, slugOf, within } from "../apps/web/src/paths.ts";
 import { buildProgress, doingOf } from "../apps/web/src/building-progress.ts";
 import { isComposing } from "../apps/web/src/keys.ts";
+import { modelMark } from "../apps/web/src/providers/model-maker.ts";
 import { zipFiles } from "../apps/web/src/zip.ts";
 import { EngineClient } from "../packages/client/src/index.ts";
 import { saveCheckpoint, snapshot } from "../packages/engine/src/chat/checkpoints.ts";
@@ -441,4 +442,9 @@ describe("web UI", () => {
       await browser.close();
     }
   });
+});
+
+test("a model shows its maker's logo wherever it ran, and its agent's when nobody's name is in it", () => {
+  const marks = [["claude", "sonnet"], ["opencode", "opencode/deepseek-v4.1-flash-free"], ["pi", "openrouter/qwen/qwen3-coder"], ["codex", "gpt-5.5-codex"], ["pi", "openai/o3"], ["opencode", "opencode/big-pickle"], ["claude", undefined]] as const;
+  expect(marks.map(([agent, model]) => modelMark(agent, model))).toEqual(["claude", "deepseek", "qwen", "openai", "openai", "opencode", "claude"]);
 });

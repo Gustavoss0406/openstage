@@ -8160,7 +8160,10 @@ a:not(:where(.markdown-content, .assistant-message, .user-message, .skill-markdo
 }
 
 .community-built-badge {
-  overflow: hidden;
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
   max-width: 100%;
   padding: 1px 7px;
   border: 1px solid var(--color-border);
@@ -8170,8 +8173,12 @@ a:not(:where(.markdown-content, .assistant-message, .user-message, .skill-markdo
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 18px;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.community-built-badge > span:last-child:not(.provider-mark) {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .community-built-badge.is-more {

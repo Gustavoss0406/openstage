@@ -23,6 +23,8 @@ import { openSignIn, useUser } from "./account.tsx";
 import { GameLoader } from "./community-loader.tsx";
 import { RemixDialog } from "./remix.tsx";
 import { licenseName } from "./share.tsx";
+import { ProviderMark } from "./model-picker.tsx";
+import { modelMark } from "../providers/model-maker.ts";
 
 const LazyPublishDialog = lazy(() => import("./share.tsx").then((mod) => ({ default: mod.PublishDialog })));
 const LazyQr = lazy(() => import("./share.tsx").then((mod) => ({ default: mod.Qr })));
@@ -61,7 +63,7 @@ interface Game {
   builtWith?: { agent: string; model?: string; label: string }[];
 }
 
-/** What it was made with, a badge each; `most`: how many before "+N". */
+/** What it was made with, a badge each with the model's logo; `most`: how many before "+N". */
 function BuiltWith({ game, most }: { game: Game; most?: number }) {
   const all = game.builtWith ?? [];
   if (!all.length) return null;
@@ -71,7 +73,8 @@ function BuiltWith({ game, most }: { game: Game; most?: number }) {
       {most ? null : <span className="community-built-label">{t("community.builtWithLabel")}</span>}
       {shown.map((each) => (
         <span key={each.label} className="community-built-badge" title={each.label}>
-          {each.label}
+          <ProviderMark provider={modelMark(each.agent, each.model)} name={each.label} size={12} />
+          <span>{each.label}</span>
         </span>
       ))}
       {all.length > shown.length ? <span className="community-built-badge is-more">+{all.length - shown.length}</span> : null}
