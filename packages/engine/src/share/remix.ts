@@ -24,8 +24,8 @@ const PRIVATE = [".tibum/chats/", ".tibum/remix.json"];
 /** What a remixed project can't take over from the copy it came from. */
 const NOT_TAKEN = [".tibum/share.json", ".tibum/sync"];
 const HISTORY_CHARS = 30_000;
-/** The largest project files a remix takes (the cloud's game-sources bucket keeps up to 50 MB a file). */
-export const MAX_SOURCE_BYTES = 50 * 1024 * 1024;
+/** The largest project files a remix takes, as the cloud does. */
+export const MAX_SOURCE_BYTES = 500 * 1024 * 1024;
 
 export const LICENSE_NAMES: Record<License, string> = {
   "all-rights-reserved": "all rights reserved (others may remix it here, with credit, but not reuse it elsewhere)",
@@ -101,7 +101,7 @@ export async function makeRemix(start: RemixStart, folder: string, cloud: string
   await mkdir(path.dirname(folder), { recursive: true });
   const staging = await mkdtemp(`${folder}-remixing-`);
   try {
-    await unzip(bytes, staging, { maxFiles: 20_000, maxBytes: 8 * MAX_SOURCE_BYTES });
+    await unzip(bytes, staging, { maxFiles: 20_000, maxBytes: 2 * MAX_SOURCE_BYTES });
     for (const each of NOT_TAKEN) await rm(path.join(staging, each), { recursive: true, force: true });
     const game = start.game;
     const origin: Origin = {

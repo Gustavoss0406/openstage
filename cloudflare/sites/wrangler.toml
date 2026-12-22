@@ -20,3 +20,5 @@ DOMAIN = "openstage.space"
 SUPABASE_URL = "https://kigwrbknoocoewzerpbf.supabase.co"
 # COMMUNITY_URL = "https://…"  (where to send visitors who find no game; none until the main site exists)
 # SUPABASE_KEY is the project's publishable key: set with `npx wrangler secret put SUPABASE_KEY`.
+# UPLOAD_SECRET signs upload tickets, the same value as the cloud function's: `npx wrangler secret put UPLOAD_SECRET`
+# here, `supabase secrets set UPLOAD_SECRET=…` there.

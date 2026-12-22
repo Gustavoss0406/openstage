@@ -1173,9 +1173,9 @@ wildcard, but routes do, and a proxied wildcard DNS record makes every name reac
 the first-level wildcard. The apex and `www` stay free for a site of their own. The files live in the existing
 private R2 bucket under `sites/<game id>/<version id>/`, with no public address. The Worker reads only the folder of
 the version the database names (`game_site`, a public security-definer function that tells nothing else), so a path
-can't reach another game's files. It writes nothing: the Free plan gives a Worker 10 ms of CPU, too little to unzip a
-game. The cloud function, which already reads the zip, puts each version there with an R2 token scoped to the bucket,
-`index.html` last so a half-written version is never served, and removes the version before. A game's `name` becomes
+can't reach another game's files. The Free plan gives a Worker 10 ms of CPU, too little to unzip a
+game, so the files come as they are (see "Published games go straight to R2"), and the cloud function removes the
+version before the last. A game's `name` becomes
 its subdomain, made from its title at the first publish (`ninja-run`, `ninja-run-2`…), and an old name redirects.
 Files keep one address across versions, so browsers revalidate (the version id is in the ETag) instead of keeping
 them; which version a name serves is cached for 30 s at the edge, so an update or `omg share site --no-online` shows
@@ -1561,3 +1561,44 @@ agent's install command may differ on Windows (`"windows"` in a plugin's
 needs a Unix shell, so Windows gets its npm package, and the Antigravity CLI
 its own `install.ps1`. The release check (`.github/workflows/release-check.yml`)
 installs each published release on Windows and both Macs the README's ways.
+
+## Published games go straight to R2 (2026-12-22)
+
+Games with models from the open libraries often pass 50 MB, and none of those
+could be published: the cloud function read the whole zip into memory and kept
+it in Supabase's storage, which takes 50 MB a file on the free plan (the app
+said 100 MB). Now the engine sends the game's files one by one to the private
+R2 bucket, and the cloud never handles their bytes. `POST …/versions` takes the
+list of files (path, bytes, SHA-256), whose digest names the version, and gives
+a ticket; `POST …/versions/<id>/publish` checks in R2 that every file is there,
+whole and with nothing beside it, and only then makes the version current. So a
+broken upload never shows, and publishing again picks it up.
+
+- **The sites Worker takes the uploads** (`upload.openstage.space`), rather than
+  R2 links signed for each file: one HMAC ticket covers a version of thousands
+  of files, for two hours, and writes under that version's folder alone. The
+  function and the Worker share `UPLOAD_SECRET` and one file
+  (`supabase/functions/_shared/upload-ticket.ts`). Cloudflare takes 100 MB a
+  request, so larger files go in 50 MB parts. The Worker only streams, which
+  fits the free plan's 10 ms of CPU.
+- **The community plays them at `play.openstage.space/<game>/<version>/`.** All
+  games share that host, so its answers carry a CSP `sandbox` without
+  `allow-same-origin`: each game runs in an origin of its own, as the zips do.
+- **Limits**: 500 MB and 10,000 files a game, and 500 MB of project files for a
+  remix, kept as a zip in R2 too. The bucket holds a game's current version and
+  the one before.
+- **OpenStage 0.1.1 and older** still send a zip of up to 50 MB, and games
+  published as one still play from it. A cloud of one's own now needs R2 and the
+  Worker to publish; without them it answers that publishing is off.
+- Deploy in this order: the migration, `UPLOAD_SECRET` in both places, the
+  Worker, the function, then a release of the engine.
+
+A game over 20 MB also goes out lighter, on publishing and in the exported web
+build (`share/shrink.ts`); the project's files never change, and `--original`
+turns it off. Textures inside `.glb` models become WebP of at most 2048 pixels,
+when the game's loader reads them, and large pictures become WebP at their own
+size. Transparent pictures stay, because the canvas loses the colour under full
+transparency and shows dark edges, and so do grey ones, which are often heights.
+Three models from Sketchfab went from 40 to 36 MB, 27 to 17 and 13 to 7:
+where the weight is geometry, little changes. Compressing geometry (meshopt,
+Draco) needs a decoder set up in the game's own code, so it isn't done here.

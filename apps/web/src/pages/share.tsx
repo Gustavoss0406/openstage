@@ -60,7 +60,7 @@ export interface PublishedGameUpdate {
   playUrl?: string;
 }
 
-const MAX_SHARE_BYTES = 100 * 1024 * 1024;
+const MAX_SHARE_BYTES = 500 * 1024 * 1024;
 const message = (cause: unknown) => (cause as { body?: { message?: string } }).body?.message ?? (cause instanceof Error ? cause.message : String(cause));
 const code = (cause: unknown) => (cause as { body?: { code?: string } }).body?.code;
 const isReservedError = (cause: unknown) => code(cause) === "invalid_input" && /reserved/i.test(message(cause));
@@ -328,7 +328,7 @@ function RemixChoice({ remix, license, remixedFrom, disabled, onRemix, onLicense
   );
 }
 
-/** How big the game is as it publishes, with a 100 MB meter and collapsible largest files & folders breakdown. */
+/** How big the game is as it publishes, with a 500 MB meter and collapsible largest files & folders breakdown. */
 function PublishContentsReport({ preview }: { preview: Preview }) {
   const { largest, folders } = useMemo(() => {
     const files = Array.isArray(preview.files) ? preview.files : [];

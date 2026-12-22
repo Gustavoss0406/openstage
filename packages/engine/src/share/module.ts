@@ -19,11 +19,12 @@ import { ProjectRegistry } from "../project/registry.ts";
 import { ensureWebBuild, webBuildOf } from "../project/web.ts";
 import { Cloud, CloudError, LICENSES, type CloudComment, type CloudGame, type CloudProfile, type CommunityGame, type License, type MyGame, type RemixPolicy } from "./cloud.ts";
 import { COVER_PATH, coverWebp, shareCover } from "./cover.ts";
-import { buildGame, formatBytes, gameContents, MAX_SHARE_BYTES, writeZip, type GameContents } from "./pack.ts";
+import { buildGame, formatBytes, gameContents, MAX_SHARE_BYTES, uploadFiles, writeZip, type GameContents } from "./pack.ts";
 import { multiplayerSetup, multiplayerTest } from "./multiplayer.ts";
 import { gameSdkSetup, gameService, localMultiplayer, registerDeployment, sharedManifest } from "./sdk.ts";
 import { relativePath } from "../core/relative.ts";
 import { playableUrl, playRoute, PLAY_ROUTE } from "./play.ts";
+import { ORIGINAL_HELP, shrinkGame } from "./shrink.ts";
 import { LICENSE_NAMES, makeRemix, MAX_SOURCE_BYTES, readOrigin, remixSource, type Origin } from "./remix.ts";
 import { projectSteps } from "../chat/continuity.ts";
 import { builtLabel, builtWith } from "./built.ts";
@@ -56,6 +57,8 @@ interface About {
   license?: License;
   /** What changed in this version, for the community and remixers. */
   notes?: string;
+  /** Pictures and textures go as they are, however heavy. */
+  original?: boolean;
 }
 
 /** What a share takes for remixes: asked for, else as last shared, else off and all rights reserved. */
@@ -113,12 +116,13 @@ export function describeContents(contents: GameContents, root: string): string {
 const who = (user: { name?: string; email?: string; id: string }) => user.name ?? user.email ?? user.id;
 
 /** A share's title and description as asked: a title is trimmed (blank is none), a description too. */
-const aboutOf = (input: { title?: string; description?: string; remix?: "on" | "off"; license?: License; notes?: string }): About => ({
+const aboutOf = (input: { title?: string; description?: string; remix?: "on" | "off"; license?: License; notes?: string; original?: boolean }): About => ({
   ...(input.title?.trim() ? { title: input.title.trim() } : {}),
   ...(input.description !== undefined ? { description: input.description.trim() } : {}),
   ...(input.remix ? { remix: input.remix === "on" ? "remix" : "off" } : {}),
   ...(input.license ? { license: input.license } : {}),
   ...(input.notes?.trim() ? { notes: input.notes.trim() } : {}),
+  ...(input.original ? { original: true } : {}),
 });
 
 /** What a share says about remixes: who may, under what, and what goes with it. */
@@ -181,7 +185,7 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
       };
     };
 
-    /** Builds, packs and uploads the game as a new version, making the game first if needed, and lists it. */
+    /** Builds and uploads the game as a new version, making the game first if needed, and lists it. */
     const upload = async (cwd: string | undefined, context: CallContext, about: About = {}) => {
       const root = await projectRoot(cwd ?? process.cwd());
       const { url: cloudUrl, user } = cloud.ready();
@@ -214,12 +218,11 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
             return cloud.createGame(title, about.description ?? "", context.signal);
           }
         };
-        // A game with the SDK's manifest names itself in it, so the game is made before it is packed.
+        // A game with the SDK's manifest names itself in it, so the game is made before its files are listed.
         const sdk = contents.files.some((entry) => entry.path === "manifest.json");
         if (!game && sdk) made = (game = await make()).id;
-        context.progress("Packing");
-        const file = path.join(temporary, "game.zip");
-        const replaced: Record<string, Buffer> = {};
+        context.progress("Checking the files");
+        const replaced = about.original ? {} : await shrinkGame(contents.folder, contents.files, { signal: context.signal, progress: context.progress });
         if (sdk) {
           // Rooms set up on this computer go online with the game, registered as its publisher.
           const register = async (local: MultiplayerManifestConfig, gamesUrl: string) => {
@@ -233,7 +236,8 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
         const cover = coverFile ? await coverWebp(coverFile, context.signal) : undefined;
         const files = cover ? [...contents.files.filter((entry) => entry.path !== COVER_PATH), { path: COVER_PATH, bytes: cover.length }] : contents.files;
         if (cover) replaced[COVER_PATH] = cover;
-        const zip = { file, ...(await writeZip(contents.folder, files, file, undefined, replaced)) };
+        const listed = await uploadFiles(contents.folder, files, replaced);
+        const bytes = listed.reduce((total, entry) => total + entry.bytes, 0);
         // For remixes, the project's own files too, with how the game was made.
         let source: { file: string; bytes: number; sha256: string; files: number } | undefined;
         if (chosen.remix === "remix") {
@@ -245,8 +249,14 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
           source = { file: sourceFile, files: taken.files.length, ...(await writeZip(root, taken.files, sourceFile, MAX_SOURCE_BYTES, taken.replaced, "remixing")) };
         }
         if (!game) made = (game = await make()).id;
-        context.progress(`Uploading ${formatBytes(zip.bytes + (source?.bytes ?? 0))}`);
-        const { game: deployed, deployment } = await cloud.deploy(game.id, zip, context.signal, { ...(source ? { source } : {}), ...(about.notes ? { notes: about.notes } : {}), builtWith: builtWith(root) });
+        context.progress(`Uploading ${formatBytes(bytes + (source?.bytes ?? 0))}`);
+        const { game: deployed, deployment } = await cloud.publish(game.id, listed, {
+          ...(source ? { source } : {}),
+          ...(about.notes ? { notes: about.notes } : {}),
+          builtWith: builtWith(root),
+          ...(context.signal ? { signal: context.signal } : {}),
+          progress: (sent, total) => context.progress(`Uploading ${formatBytes(sent)} of ${formatBytes(total)}`),
+        });
         let shared = deployed;
         // Update live title, description, remixes or license only after the new version uploads, keeping the rest as it is.
         const remixChanged = (deployed.remixPolicy ?? "off") !== chosen.remix || (deployed.license ?? "all-rights-reserved") !== chosen.license;
@@ -270,7 +280,7 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
         const name = shared.name ?? game.name;
         const state: Shared = { version: 1, cloud: cloudUrl, publisherId: user.id, gameId: shared.id, title: shared.title, description, ...(name ? { name } : {}), url: link, sharedAt: deployment.publishedAt, ...chosen };
         await save(root, state);
-        return { root, state, again, deployment, playUrl: playableUrl(home, config, shared.playUrl), files: contents.files.length, bytes: zip.bytes, cover: !!cover, source, origin, lineageLost, remixedFrom: shared.remixedFrom };
+        return { root, state, again, deployment, playUrl: playableUrl(home, config, shared.playUrl), files: contents.files.length, bytes, cover: !!cover, source, origin, lineageLost, remixedFrom: shared.remixedFrom };
       } catch (cause) {
         // A game made for this upload that never got listed goes again: the next try starts clean, and nothing stays unlisted.
         if (made) await cloud.deleteGame(made).catch(() => {});
@@ -397,6 +407,7 @@ export function shareModule(options: { fetch?: typeof fetch } = {}): EngineModul
           description: Type.Optional(Type.String({ maxLength: 2000, description: "What the community shows under the title; one shared before keeps its own" })),
           ...remixInput,
           notes: Type.Optional(Type.String({ maxLength: 2000, description: "What changed in this version, shown with it" })),
+          original: Type.Optional(Type.Boolean({ description: ORIGINAL_HELP })),
         }),
         preview: (input, context) => preview(context.cwd, aboutOf(input)),
         async run(input, context) {

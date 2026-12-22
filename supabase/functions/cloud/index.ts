@@ -4,14 +4,19 @@
 // decides what each person may read and write; this function holds no service key. Project sync doesn't come here:
 // the engine talks to Postgres and Storage directly (see the migrations).
 //
-// Published versions are kept as their zip in the public `games` bucket, with the cover the zip carries. Supabase
-// serves no web pages from its own domain, so `playUrl` is the zip (`bundleUrl` too): OpenStage plays it locally.
-// A version that can be remixed also carries the project's files, in the private `game-sources` bucket; remixing
-// gives a short-lived link to them (`POST /v1/community/games/:id/remix`). See the remix migration.
+// A version is published in two calls (docs/decisions.md, "Published games go straight to R2"): `versions` takes the
+// list of its files and gives a ticket to upload them to R2 through the sites Worker, `versions/:id/publish` checks
+// they are all there and makes it the current one. The files never pass through here, so their size isn't bound by
+// this function's memory or Supabase's storage. `playUrl` is the Worker's address for them.
+// OpenStage 0.1.1 and older send a zip of up to 50 MB (`deployments`), kept in the public `games` bucket; Supabase
+// serves no web pages from its own domain, so there `playUrl` is the zip and OpenStage plays it locally.
+// A version that can be remixed also carries the project's files, private; remixing gives a short-lived link to them
+// (`POST /v1/community/games/:id/remix`). See the remix migration.
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { unzipSync } from "npm:fflate@0.8.2";
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@5.9.6";
 import { AwsClient } from "npm:aws4fetch@1.0.20";
+import { signTicket } from "../_shared/upload-ticket.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 /**
@@ -56,8 +61,15 @@ async function caller(token: string): Promise<string | undefined> {
 const COVER_PATH = "__tibum/cover.webp";
 const COMMENT_PAGE = 20;
 const NAME = /^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/;
-const RESERVED_NAMES = new Set(["admin", "play", "games", "api", "community", "openstage", "official", "www", "docs", "app", "status", "mail"]);
+const RESERVED_NAMES = new Set(["admin", "play", "games", "api", "community", "openstage", "official", "www", "docs", "app", "status", "mail", "upload"]);
+/** The zip OpenStage 0.1.1 and older send. */
 const MAX_ARTIFACT_BYTES = 50 * 1024 * 1024;
+/** A version's files, and its project's files for remixes, in R2. */
+const MAX_GAME_BYTES = 500 * 1024 * 1024;
+const MAX_GAME_FILES = 10_000;
+const MAX_COVER_BYTES = 5 * 1024 * 1024;
+/** How long a publisher has to upload a version. */
+const UPLOAD_SECONDS = 2 * 60 * 60;
 const LICENSES = new Set(["all-rights-reserved", "CC-BY-4.0", "CC-BY-SA-4.0", "CC-BY-NC-4.0", "CC0-1.0", "MIT"]);
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** How long a remixer's link to a version's files works. */
@@ -91,6 +103,8 @@ const R2 = (() => {
 })();
 /** Files put in R2 at once. */
 const R2_AT_ONCE = 8;
+/** What upload tickets are signed with; the sites Worker holds the same. */
+const UPLOAD_SECRET = Deno.env.get("UPLOAD_SECRET");
 
 Deno.serve(async (request) => {
   try {
@@ -162,13 +176,12 @@ async function route(request: Request): Promise<Response> {
       if (started.refused === "not_remixable") throw new Refusal(403, "not_remixable", "Its creator doesn't let others remix this game.");
       if (started.refused === "no_source") throw new Refusal(409, "no_source", "This version was published without its project's files, so it can't be remixed. Its creator can publish it again with remixes on.");
       const game = await one(db.from("games").select("*").eq("id", part[3]).single());
-      const link = await db.storage.from("game-sources").createSignedUrl(`${game.id}/${started.deploymentId}.zip`, SOURCE_LINK_SECONDS);
-      if (link.error || !link.data) throw new Refusal(502, "storage_failed", "The game's files aren't in the cloud. Try again later.");
+      const sourceUrl = await sourceLink(db, game.id, started.deploymentId);
       const [shown] = await communityGames(db, [game], me, false);
       return json(200, {
         game: shown,
         deploymentId: started.deploymentId,
-        sourceUrl: link.data.signedUrl,
+        sourceUrl,
         sourceSha256: started.sourceSha256,
         sourceBytes: Number(started.sourceBytes),
       });
@@ -288,7 +301,7 @@ async function route(request: Request): Promise<Response> {
     const sources = await db.storage.from("game-sources").list(game.id, { limit: 1000 });
     if (sources.data?.length) await db.storage.from("game-sources").remove(sources.data.map((file) => `${game.id}/${file.name}`));
     await one(db.from("games").delete().eq("id", game.id));
-    await dropSite(`sites/${game.id}/`);
+    await Promise.all([dropSite(`sites/${game.id}/`), dropSite(`sources/${game.id}/`)]);
     return json(204);
   }
   if (sub === "name" && method === "PUT") {
@@ -318,6 +331,45 @@ async function route(request: Request): Promise<Response> {
     await one(db.from("games").update({ listed: status === "listed" }).eq("id", game.id));
     return json(200, { status });
   }
+  if (sub === "versions" && method === "POST") {
+    if (!R2 || !UPLOAD_SECRET) throw new Refusal(503, "unavailable", "Publishing is off on this cloud.");
+    const about = await body<VersionFiles>(request);
+    const listing = await listingOf(about.files);
+    const source = sourceOf(about.source);
+    if (!part[4]) {
+      // The same files again are the same version.
+      let version = await one(db.from("game_deployments").select("*").eq("game_id", game.id).eq("artifact_sha256", listing.sha256).maybeSingle());
+      if (!version)
+        version = await one(db.from("game_deployments").insert({ game_id: game.id, publisher_id: user, artifact_sha256: listing.sha256, artifact_bytes: listing.bytes, files_in_r2: true }).select("*").single());
+      const ticket = await signTicket({ game: game.id, version: version.id, expires: Math.floor(Date.now() / 1000) + UPLOAD_SECONDS }, UPLOAD_SECRET);
+      return json(201, { versionId: version.id, uploadUrl: `https://upload.${SITES_DOMAIN}`, ticket });
+    }
+    if (part[5] !== "publish" || !ID.test(part[4])) throw new Refusal(404, "not_found", "No route");
+    const version = await one(db.from("game_deployments").select("*").eq("id", part[4]).eq("game_id", game.id).eq("files_in_r2", true).maybeSingle());
+    if (!version) throw new Refusal(404, "not_found", "No such version");
+    if (version.artifact_sha256 !== listing.sha256) throw new Refusal(400, "validation_failed", "These aren't the files the version was made for.");
+    const folder = `sites/${game.id}/${version.id}/`;
+    const there = await listR2(folder);
+    const missing = listing.files.filter((file) => there.get(folder + file.path) !== file.bytes);
+    if (missing.length || there.size !== listing.files.length)
+      throw new Refusal(409, "incomplete", missing.length ? `${missing.length} of the game's files didn't arrive whole, such as ${missing[0]!.path}. Publish again.` : "The upload holds files the game doesn't have.");
+    if (source && (await listR2(`sources/${game.id}/${version.id}.zip`)).get(`sources/${game.id}/${version.id}.zip`) !== source.bytes)
+      throw new Refusal(409, "incomplete", "The project's files for remixes didn't arrive whole. Publish again.");
+    // The cover goes where the community's cards read it.
+    const coverBytes = there.get(folder + COVER_PATH);
+    if (coverBytes && coverBytes <= MAX_COVER_BYTES) {
+      const cover = await R2.client.fetch(r2Url(folder + COVER_PATH));
+      const kept = cover.ok ? await db.storage.from("games").upload(`${game.id}/covers/${version.id}.webp`, new Uint8Array(await cover.arrayBuffer()), { contentType: "image/webp", upsert: true }) : { error: { message: `R2 answered ${cover.status}` } };
+      // The game is published without it; the log says why.
+      if (kept.error) console.warn(`cloud: cover not kept for ${game.id}/${version.id}: ${kept.error.message}`);
+    }
+    const notes = String(about.notes ?? "").trim().slice(0, 2000);
+    const built = builtWithOf(about.builtWith);
+    const changes = { ...(source ? { source_sha256: source.sha256, source_bytes: source.bytes } : {}), ...(notes ? { notes } : {}), ...(built ? { built_with: built } : {}) };
+    if (Object.keys(changes).length) await one(db.from("game_deployments").update(changes).eq("id", version.id).select("id").single());
+    return json(201, await makeCurrent(db, game, version));
+  }
+  // compat: since 0.1.2, remove from 0.3.0 and 2027-06-30. OpenStage 0.1.1 and older send the game as a zip.
   if (sub === "deployments" && method === "POST") {
     const form = await request.formData().catch(() => undefined);
     const metadata = JSON.parse(String(form?.get("metadata") ?? "{}")) as { artifactSha256?: string; artifactBytes?: number; sourceSha256?: string; sourceBytes?: number; notes?: string; builtWith?: unknown };
@@ -376,20 +428,71 @@ async function route(request: Request): Promise<Response> {
     if (built && JSON.stringify(built) !== JSON.stringify(deployment.built_with ?? null)) {
       deployment = await one(db.from("game_deployments").update({ built_with: built }).eq("id", deployment.id).select("*").single());
     }
-    // Its own address: the files go online before the version becomes the current one, and a game gets a name from
-    // its title the first time.
+    // Its own address: the files go online before the version becomes the current one.
     await keepSite(game.id, deployment.id, zip);
-    const name = game.name ?? (R2 ? await freeName(db, String(game.title), game.id) : undefined);
-    const updated = await one(db.from("games").update({ current_deployment_id: deployment.id, ...(name && !game.name ? { name } : {}) }).eq("id", game.id).select("*").single());
-    // The version before stays a while, for visitors whose address still names it (the Worker keeps that 30 s);
-    // older ones go.
-    await dropOldSites(game.id, [deployment.id, game.current_deployment_id]);
-    return json(201, { game: await shownGame(db, updated), deployment: { id: deployment.id, gameId: game.id, publishedAt: deployment.published_at } });
+    return json(201, await makeCurrent(db, game, deployment));
   }
   throw new Refusal(404, "not_found", "No route");
 }
 
 // ── Helpers ──
+
+interface VersionFiles {
+  files?: unknown;
+  source?: unknown;
+  notes?: string;
+  builtWith?: unknown;
+}
+
+const SHA256 = /^[0-9a-f]{64}$/;
+
+/** A version's files as its publisher lists them, checked, with the digest that names the version. */
+async function listingOf(value: unknown): Promise<{ files: { path: string; bytes: number }[]; bytes: number; sha256: string }> {
+  if (!Array.isArray(value) || !value.length) throw new Refusal(400, "validation_failed", "files lists the game's files");
+  if (value.length > MAX_GAME_FILES) throw new Refusal(413, "too_large", `A shared game has at most ${MAX_GAME_FILES} files.`);
+  const files = value.map((each) => {
+    const { path, bytes, sha256 } = (each ?? {}) as { path?: unknown; bytes?: unknown; sha256?: unknown };
+    const good = typeof path === "string" && path.length <= 800 && !/[\0\\]/.test(path) && path.split("/").every((name) => name && name !== "." && name !== "..");
+    if (!good || !Number.isSafeInteger(bytes) || (bytes as number) < 0 || !SHA256.test(String(sha256))) throw new Refusal(400, "validation_failed", "Each file has a path in the game, its bytes and its sha256");
+    return { path: path as string, bytes: bytes as number, sha256: String(sha256) };
+  });
+  files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  if (new Set(files.map((file) => file.path)).size !== files.length) throw new Refusal(400, "validation_failed", "A file is listed twice");
+  if (!files.some((file) => file.path === "index.html" && file.bytes)) throw new Refusal(400, "validation_failed", "The game needs an index.html at its top.");
+  const bytes = files.reduce((total, file) => total + file.bytes, 0);
+  if (bytes > MAX_GAME_BYTES) throw new Refusal(413, "too_large", `A shared game is at most ${MAX_GAME_BYTES / 1024 / 1024} MB.`);
+  return { files, bytes, sha256: await sha256Of(new TextEncoder().encode(JSON.stringify(files.map((file) => [file.path, file.bytes, file.sha256])))) };
+}
+
+function sourceOf(value: unknown): { bytes: number; sha256: string } | undefined {
+  if (value === undefined || value === null) return undefined;
+  const { bytes, sha256 } = value as { bytes?: unknown; sha256?: unknown };
+  if (!Number.isSafeInteger(bytes) || (bytes as number) <= 0 || !SHA256.test(String(sha256))) throw new Refusal(400, "validation_failed", "source has its bytes and its sha256");
+  if ((bytes as number) > MAX_GAME_BYTES) throw new Refusal(413, "too_large", `A project's files are at most ${MAX_GAME_BYTES / 1024 / 1024} MB to remix.`);
+  return { bytes: bytes as number, sha256: String(sha256) };
+}
+
+/** Makes a version, whose files are in place, the one the game is at; a game gets a name from its title the first time. */
+async function makeCurrent(db: SupabaseClient, game: Row, version: Row) {
+  const name = game.name ?? (R2 ? await freeName(db, String(game.title), game.id) : undefined);
+  const updated = await one(db.from("games").update({ current_deployment_id: version.id, ...(name && !game.name ? { name } : {}) }).eq("id", game.id).select("*").single());
+  // The version before stays a while, for visitors whose address still names it (the Worker keeps that 30 s);
+  // older ones go.
+  await dropOldSites(game.id, [version.id, game.current_deployment_id]);
+  return { game: await shownGame(db, updated), deployment: { id: version.id, gameId: game.id, publishedAt: version.published_at } };
+}
+
+/** A short-lived link to a version's project files. */
+async function sourceLink(db: SupabaseClient, gameId: string, versionId: string): Promise<string> {
+  const version = await one(db.from("game_deployments").select("files_in_r2").eq("id", versionId).single());
+  if (version.files_in_r2 && R2) {
+    const signed = await R2.client.sign(`${r2Url(`sources/${gameId}/${versionId}.zip`)}?X-Amz-Expires=${SOURCE_LINK_SECONDS}`, { method: "GET", aws: { signQuery: true } });
+    return signed.url;
+  }
+  const link = await db.storage.from("game-sources").createSignedUrl(`${gameId}/${versionId}.zip`, SOURCE_LINK_SECONDS);
+  if (link.error || !link.data) throw new Refusal(502, "storage_failed", "The game's files aren't in the cloud. Try again later.");
+  return link.data.signedUrl;
+}
 
 async function sha256Of(bytes: Uint8Array): Promise<string> {
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -462,17 +565,19 @@ function builtWithOf(value: unknown): { agent: string; model?: string }[] | null
   return pairs.length ? pairs.slice(0, 8) : null;
 }
 
-/** The bare game, the zip OpenStage plays: Supabase serves no pages from its domain. */
-function play(game: Row) {
+/** The bare game: its files at the sites Worker, or the zip OpenStage plays for a version published as one. */
+function play(game: Row, inR2: boolean) {
   if (!game.current_deployment_id) return { playUrl: "" };
-  const bundleUrl = publicUrl(`${game.id}/${game.current_deployment_id}.zip`);
+  const zip = publicUrl(`${game.id}/${game.current_deployment_id}.zip`);
+  const bare = inR2 ? { playUrl: `https://play.${SITES_DOMAIN}/${game.id}/${game.current_deployment_id}/` } : { playUrl: zip, bundleUrl: zip };
   // Its own address, while it is online there.
   const site = R2 && game.name && !game.site_offline ? { pageUrl: `https://${game.name}.${SITES_DOMAIN}` } : {};
-  return { playUrl: bundleUrl, bundleUrl, deploymentId: game.current_deployment_id, ...site, ...(R2 ? { siteOnline: !game.site_offline } : {}) };
+  return { ...bare, deploymentId: game.current_deployment_id, ...site, ...(R2 ? { siteOnline: !game.site_offline } : {}) };
 }
 
 async function shownGame(db: SupabaseClient, game: Row) {
-  return { id: game.id, publisherId: game.publisher_id, title: game.title, description: game.description, name: game.name ?? game.id, ...play(game), currentDeploymentId: game.current_deployment_id, ...remixOf(game) };
+  const version = game.current_deployment_id ? await one(db.from("game_deployments").select("files_in_r2").eq("id", game.current_deployment_id).maybeSingle()) : null;
+  return { id: game.id, publisherId: game.publisher_id, title: game.title, description: game.description, name: game.name ?? game.id, ...play(game, !!version?.files_in_r2), currentDeploymentId: game.current_deployment_id, ...remixOf(game) };
 }
 
 /** What a game says about remixing: whether others may, under which license, and where it came from. */
@@ -488,11 +593,12 @@ function remixOf(game: Row) {
 async function communityGames(db: SupabaseClient, games: Row[], me: string | undefined, metrics: boolean) {
   const ids = games.map((game) => game.id);
   const authors = await profiles(db, games.map((game) => game.publisher_id));
-  const deployments = ids.length ? await many(db.from("game_deployments").select("id, published_at, source_sha256, notes, built_with").in("id", games.map((game) => game.current_deployment_id).filter(Boolean))) : [];
+  const deployments = ids.length ? await many(db.from("game_deployments").select("id, published_at, source_sha256, notes, built_with, files_in_r2").in("id", games.map((game) => game.current_deployment_id).filter(Boolean))) : [];
   const published = new Map(deployments.map((row) => [row.id, row.published_at]));
   const withSource = new Set(deployments.filter((row) => row.source_sha256).map((row) => row.id));
   const notes = new Map(deployments.filter((row) => row.notes).map((row) => [row.id, row.notes as string]));
   const built = new Map(deployments.filter((row) => Array.isArray(row.built_with) && row.built_with.length).map((row) => [row.id, row.built_with]));
+  const inR2 = new Set(deployments.filter((row) => row.files_in_r2).map((row) => row.id));
   const remixes = new Map<string, { remixes: number; started: number }>();
   if (ids.length) for (const row of await many(db.rpc("game_remix_counts", { p_games: ids }))) remixes.set(row.game_id, { remixes: Number(row.remixes), started: Number(row.started) });
   const covers = new Set<string>();
@@ -517,7 +623,7 @@ async function communityGames(db: SupabaseClient, games: Row[], me: string | und
     title: game.title,
     description: game.description,
     ...(game.name ? { name: game.name } : {}),
-    ...play(game),
+    ...play(game, inR2.has(game.current_deployment_id)),
     ...(covers.has(game.id) ? { coverUrl: publicUrl(`${game.id}/covers/${game.current_deployment_id}.webp`) } : {}),
     publishedAt: published.get(game.current_deployment_id) ?? game.updated_at,
     ...(game.first_listed_at ? { firstListedAt: game.first_listed_at } : {}),
@@ -545,7 +651,7 @@ async function keepSite(gameId: string, deploymentId: string, zip: Uint8Array): 
   for (let at = 0; at < rest.length; at += R2_AT_ONCE) {
     await Promise.all(
       rest.slice(at, at + R2_AT_ONCE).map(async ([path, bytes]) => {
-        const put = await R2.client.fetch(`${R2.base}/${folder}${path.split("/").map(encodeURIComponent).join("/")}`, { method: "PUT", body: bytes });
+        const put = await R2.client.fetch(r2Url(folder + path), { method: "PUT", body: bytes });
         if (!put.ok) throw new Refusal(502, "storage_failed", `Couldn't put the game's files online (${put.status}).`);
       }),
     );
@@ -556,9 +662,31 @@ async function keepSite(gameId: string, deploymentId: string, zip: Uint8Array): 
   if (!put.ok) throw new Refusal(502, "storage_failed", `Couldn't put the game's files online (${put.status}).`);
 }
 
-/** Removes a game's versions in R2 other than `keep`. */
+const r2Url = (key: string) => `${R2!.base}/${key.split("/").map(encodeURIComponent).join("/")}`;
+
+const fromXml = (text: string) => text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code))).replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16))).replace(/&amp;/g, "&");
+
+/** What R2 holds under a prefix: each key and its size. */
+async function listR2(prefix: string): Promise<Map<string, number>> {
+  const found = new Map<string, number>();
+  let after = "";
+  for (;;) {
+    const listed = await R2!.client.fetch(`${R2!.base}?list-type=2&max-keys=1000&prefix=${encodeURIComponent(prefix)}${after ? `&start-after=${encodeURIComponent(after)}` : ""}`);
+    if (!listed.ok) throw new Refusal(502, "storage_failed", `Couldn't look at the game's files (${listed.status}).`);
+    const text = await listed.text();
+    for (const [, entry] of text.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+      after = fromXml(/<Key>([^<]*)<\/Key>/.exec(entry!)?.[1] ?? "");
+      found.set(after, Number(/<Size>(\d+)<\/Size>/.exec(entry!)?.[1] ?? -1));
+    }
+    if (!/<IsTruncated>true<\/IsTruncated>/.test(text)) return found;
+  }
+}
+
+/** Removes a game's versions in R2 other than `keep`, with their project files. */
 async function dropOldSites(gameId: string, keep: (string | null)[]): Promise<void> {
   if (!R2) return;
+  const sources = await listR2(`sources/${gameId}/`).catch(() => new Map<string, number>());
+  for (const key of sources.keys()) if (!keep.some((id) => id && key.endsWith(`/${id}.zip`))) await R2.client.fetch(r2Url(key), { method: "DELETE" });
   const listed = await R2.client.fetch(`${R2.base}?list-type=2&delimiter=/&prefix=${encodeURIComponent(`sites/${gameId}/`)}`);
   if (!listed.ok) return console.warn(`cloud: couldn't list ${gameId}'s versions in R2 (${listed.status})`);
   const folders = [...(await listed.text()).matchAll(/<CommonPrefixes>\s*<Prefix>(sites\/[^<]+\/[^<]+\/)<\/Prefix>/g)].map((match) => match[1]!);
@@ -568,14 +696,8 @@ async function dropOldSites(gameId: string, keep: (string | null)[]): Promise<vo
 /** Removes what R2 holds under a prefix: a game's old version, or all of a deleted game. */
 async function dropSite(prefix: string): Promise<void> {
   if (!R2) return;
-  for (let round = 0; round < 50; round++) {
-    const listed = await R2.client.fetch(`${R2.base}?list-type=2&max-keys=1000&prefix=${encodeURIComponent(prefix)}`);
-    if (!listed.ok) return console.warn(`cloud: couldn't list ${prefix} in R2 (${listed.status})`);
-    const keys = [...(await listed.text()).matchAll(/<Key>([^<]+)<\/Key>/g)].map((match) => match[1]!.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'"));
-    if (!keys.length) return;
-    for (let at = 0; at < keys.length; at += R2_AT_ONCE)
-      await Promise.all(keys.slice(at, at + R2_AT_ONCE).map((key) => R2.client.fetch(`${R2.base}/${key.split("/").map(encodeURIComponent).join("/")}`, { method: "DELETE" })));
-  }
+  const keys = [...(await listR2(prefix).catch((cause) => (console.warn(`cloud: ${prefix} stays in R2: ${cause.message}`), new Map<string, number>()))).keys()];
+  for (let at = 0; at < keys.length; at += R2_AT_ONCE) await Promise.all(keys.slice(at, at + R2_AT_ONCE).map((key) => R2.client.fetch(r2Url(key), { method: "DELETE" })));
 }
 
 /** A name for a game's address from its title, free and allowed: "Ninja Run!" → ninja-run, then ninja-run-2… */

@@ -1,13 +1,16 @@
 // Packing a game to share: which files go, building first, the zip itself, and `omg share publish --dry-run`.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { ConfirmRequired, EngineClient } from "../packages/client/src/index.ts";
 import { addGame, fakeAuth, fakeCloud, FAKE_USER, type FakeCloud, linkIfAllowed } from "./fakes.ts";
 import { buildGame, gameContents, previewModule, projectModule, shareModule, startEngine, writePicture, writeZip, type RunningEngine } from "../packages/engine/src/index.ts";
+import { readAccessor, readGlb, writeGlb } from "../packages/engine/src/character/glb.ts";
+import { encodePng } from "../packages/engine/src/image/cutout.ts";
+import { shrinkGame } from "../packages/engine/src/share/shrink.ts";
 import { gameService, sharedManifest } from "../packages/engine/src/share/sdk.ts";
 
 let home: string;
@@ -137,6 +140,62 @@ describe("the zip", () => {
   });
 });
 
+describe("a heavy game's lighter copy", () => {
+  /** A picture the browser draws: noisy, so its PNG is heavy, in colour unless grey, see-through at a corner if asked. */
+  const picture = (size: number, about: { grey?: boolean; clear?: boolean } = {}) => {
+    const pixels = Buffer.alloc(size * size * 4);
+    for (let at = 0; at < size * size; at++) {
+      const noise = (at * 2654435761) >>> 27;
+      const level = ((at % size) * 200) / size + noise;
+      pixels.set(about.grey ? [level, level, level, 255] : [level, 255 - level, noise * 4, 255], at * 4);
+    }
+    if (about.clear) pixels[3] = 0;
+    return encodePng({ width: size, height: size, data: pixels });
+  };
+  const model = (png: Buffer) => {
+    const positions = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer);
+    return Buffer.from(writeGlb({
+      json: {
+        asset: { version: "2.0" },
+        images: [{ bufferView: 0, mimeType: "image/png" }],
+        textures: [{ source: 0 }],
+        accessors: [{ bufferView: 1, componentType: 5126, count: 3, type: "VEC3" }],
+        bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: png.length }, { buffer: 0, byteOffset: Math.ceil(png.length / 4) * 4, byteLength: 36 }],
+      },
+      bin: Buffer.concat([png, Buffer.alloc(Math.ceil(png.length / 4) * 4 - png.length), positions]),
+    }));
+  };
+
+  test("textures and large pictures become WebP; transparent and grey ones, light games and the project's files stay", async () => {
+    write("index.html", '<script type="module" src="game.js"></script>');
+    write("game.js", 'import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";');
+    const png = picture(2100);
+    write("models/ship.glb", model(png));
+    write("sky.png", png);
+    write("ghost.png", picture(800, { clear: true }));
+    write("height.png", picture(800, { grey: true }));
+    const light = (await gameContents(game)).files;
+    expect(await shrinkGame(game, light.map((file) => ({ ...file, bytes: 1 })))).toEqual({});
+    write("music.mp3", Buffer.alloc(21 * 1024 * 1024));
+    const { files } = await gameContents(game);
+    const smaller = await shrinkGame(game, files);
+    expect(Object.keys(smaller).sort()).toEqual(["models/ship.glb", "sky.png"]);
+    expect(smaller["sky.png"]!.toString("latin1", 8, 12)).toBe("WEBP");
+    const { json, bin } = readGlb(smaller["models/ship.glb"]!, "ship.glb");
+    expect(json).toMatchObject({ images: [{ mimeType: "image/webp" }], textures: [{ extensions: { EXT_texture_webp: { source: 0 } } }], extensionsUsed: ["EXT_texture_webp"], extensionsRequired: ["EXT_texture_webp"] });
+    expect(json.textures).not.toMatchObject([{ source: 0 }]);
+    // WebP's extended header (each side less one, in 3 bytes): 2048 pixels, from 2100. The geometry is where its view says, unchanged.
+    const texture = Buffer.from(bin.subarray(json.bufferViews![0]!.byteOffset, json.bufferViews![0]!.byteLength));
+    expect([texture.toString("latin1", 12, 16), texture.readUIntLE(24, 3) + 1, texture.readUIntLE(27, 3) + 1]).toEqual(["VP8X", 2048, 2048]);
+    expect([...readAccessor({ json, bin }, 0)]).toEqual([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+    expect(smaller["models/ship.glb"]!.length).toBeLessThan(png.length / 2);
+    expect(readFileSync(path.join(game, "sky.png")).equals(png)).toBe(true);
+    // A loader that may not read WebP: the model goes as it is.
+    write("game.js", "loadModel('models/ship.glb')");
+    expect(Object.keys(await shrinkGame(game, files))).toEqual(["sky.png"]);
+  });
+});
+
 describe("omg share publish", () => {
   let cloud: FakeCloud;
   const previous = { cloud: process.env.OMG_CLOUD_URL, auth: process.env.OMG_AUTH_URL, key: process.env.OMG_AUTH_KEY };
@@ -160,6 +219,7 @@ describe("omg share publish", () => {
   });
 
   const client = (cwd = game) => new EngineClient({ url: engine!.url, token: engine!.token, cwd });
+  const requests = () => cloud.seen.map((request) => `${request.method} ${request.path.replace(/versions\/[0-9a-f-]{36}/, "versions/:version")}`);
   const zipNames = (zip: Buffer) => {
     const file = path.join(home, "check.zip");
     writeFileSync(file, zip);
@@ -180,9 +240,8 @@ describe("omg share publish", () => {
     expect(shared.text).toBe(`Shared "game" in OpenStage's community: https://tibum.example/g/game-1`);
     expect(shared.links).toEqual(["https://tibum.example/g/game-1"]);
     // As OpenStage's Publish: the first upload is listed; there are no unlisted shares.
-    expect(cloud.seen.map((request) => `${request.method} ${request.path}`)).toEqual(["POST /v1/games", "POST /v1/games/game-1/deployments", "PUT /v1/games/game-1/listing"]);
+    expect(requests()).toEqual(["POST /v1/games", "POST /v1/games/game-1/versions", "POST /v1/games/game-1/versions/:version/publish", "PUT /v1/games/game-1/listing"]);
     expect(cloud.games.get("game-1")!.listed).toBe(true);
-    expect(cloud.seen[1]!.idempotencyKey).toMatch(/^deploy-game-1-[0-9a-f]{64}$/);
     expect(zipNames(cloud.games.get("game-1")!.deployments[0]!)).toEqual(["assets/ship.png", "game.js", "index.html"]);
     expect(JSON.parse(readFileSync(path.join(game, ".tibum", "share.json"), "utf8"))).toMatchObject({ gameId: "game-1", publisherId: "user-1", url: "https://tibum.example/g/game-1" });
     expect(JSON.stringify(shared)).not.toContain("access-1");
@@ -205,6 +264,33 @@ describe("omg share publish", () => {
     expect(cloud.games.get("game-1")!.listed).toBe(true);
     expect(cloud.games.size).toBe(1);
     expect(zipNames(cloud.games.get("game-1")!.deployments[1]!)).toContain("assets/meteor.png");
+  });
+
+  test("a game with a file larger than one request goes up in parts, and an upload that breaks off is tried again", async () => {
+    await client(home).run("project_new", { folder: "game" });
+    addGame(path.join(home, "game"));
+    const city = Buffer.alloc(51 * 1024 * 1024, "city");
+    write("assets/city.glb", city);
+    let refused = 0;
+    const flaky: typeof fetch = async (input, init) => {
+      const { pathname } = new URL(input instanceof Request ? input.url : String(input));
+      if (pathname.endsWith("/index.html") && refused++ === 0) return Response.json({ error: { message: "busy" } }, { status: 503 });
+      if (pathname.endsWith("/game.js") && refused++ === 1) throw new TypeError("fetch failed");
+      return fetch(input, init);
+    };
+    await engine!.close();
+    engine = await startEngine({ home, modules: [projectModule(), shareModule({ fetch: flaky })] });
+    await client().run("share", {}, { yes: true });
+    expect(refused).toBeGreaterThan(1);
+    expect(cloud.bucket.multipart).toEqual([expect.stringMatching(/\/assets\/city\.glb$/)]);
+    const kept = [...cloud.bucket.files].find(([key]) => key.endsWith("/assets/city.glb"))![1];
+    expect(kept.equals(city)).toBe(true);
+
+    // More than the cloud takes: said before anything goes up. A sparse file holds the size without the bytes.
+    truncateSync(path.join(game, "assets/city.glb"), 501 * 1024 * 1024);
+    const before = cloud.seen.length;
+    await expect(client().run("share", {}, { yes: true })).rejects.toMatchObject({ body: { code: "invalid_input", message: expect.stringMatching(/more than the 500 MB sharing takes/) } });
+    expect(cloud.seen.slice(before).some((request) => request.path.includes("/versions"))).toBe(false);
   });
 
   test("a share takes a title and description, keeps them, and changes its page's name", async () => {
@@ -287,7 +373,7 @@ describe("omg share publish", () => {
     } finally {
       delete process.env.OMG_GAMES_URL;
     }
-    expect(cloud.seen.map((request) => `${request.method} ${request.path}`)).toEqual(["POST /v1/games", "POST /v1/games/game-1/deployments", "PUT /v1/games/game-1/listing"]);
+    expect(requests()).toEqual(["POST /v1/games", "POST /v1/games/game-1/versions", "POST /v1/games/game-1/versions/:version/publish", "PUT /v1/games/game-1/listing"]);
     const zip = path.join(home, "sdk.zip");
     writeFileSync(zip, cloud.games.get("game-1")!.deployments[0]!);
     expect(JSON.parse(zipRead(zip, "manifest.json").toString("utf8"))).toEqual({ name: "Moon", cloud: { serverUrl: "https://games.example.test/", gameId: "game-1" } });
@@ -372,7 +458,7 @@ describe("omg share publish", () => {
           const gameId = url.pathname.split("/")[3]!;
           return Response.json({ enabled: true, protocolVersion: 1, authPolicy: "guest-or-account", serverUrl: "https://games.example.test", gameId, deploymentId: "d-gomoku-2", ...body }, { status: 201 });
         }
-        if (url.pathname.endsWith("/deployments") && init?.method === "POST") {
+        if (url.pathname.endsWith("/versions") && init?.method === "POST") {
           if (failDeploy) return Response.json({ error: { message: "upload broke" } }, { status: 500 });
           seenAuth.push(`deploy:${bearer}`);
           if (rejectFirstDeploy401) {
@@ -383,7 +469,7 @@ describe("omg share publish", () => {
           headers.set("authorization", "Bearer access-1");
           return fetch(input, { ...init, headers });
         }
-        if (url.origin === cloud.url && bearer.startsWith("Bearer ")) {
+        if (url.origin === cloud.url && !url.pathname.startsWith("/upload/") && bearer.startsWith("Bearer ")) {
           const headers = new Headers(init?.headers);
           headers.set("authorization", "Bearer access-1");
           return fetch(input, { ...init, headers });
@@ -483,7 +569,7 @@ describe("omg share publish", () => {
     write("tibum.json", "{}");
     cloud.refuseListing = "This title isn't allowed.";
     await expect(client().run("share", {}, { yes: true })).rejects.toMatchObject({ body: { message: expect.stringContaining("This title isn't allowed.") } });
-    expect(cloud.seen.map((request) => `${request.method} ${request.path}`)).toEqual(["POST /v1/games", "POST /v1/games/game-1/deployments", "PUT /v1/games/game-1/listing", "DELETE /v1/games/game-1"]);
+    expect(requests()).toEqual(["POST /v1/games", "POST /v1/games/game-1/versions", "POST /v1/games/game-1/versions/:version/publish", "PUT /v1/games/game-1/listing", "DELETE /v1/games/game-1"]);
     expect(cloud.games.size).toBe(0);
     expect(existsSync(path.join(game, ".tibum", "share.json"))).toBe(false);
     delete cloud.refuseListing;

@@ -2,12 +2,14 @@
 // and the cloud's publish v1 API (tibum-cloud apps/api). Used by the tests and by
 // scripts/web-flows.ts. On 127.0.0.1, random ports; close them when done.
 import { execFileSync } from "node:child_process";
-import { createHash, generateKeyPairSync, sign } from "node:crypto";
+import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { agentSetting } from "../packages/engine/src/chat/acp.ts";
 import { writeZip } from "../packages/engine/src/share/pack.ts";
+import sites, { type SiteBucket } from "../cloudflare/sites/src/worker.ts";
+import { signTicket } from "../supabase/functions/_shared/upload-ticket.ts";
 import { TAR } from "../packages/engine/src/core/process.ts";
 import { LIBRARIES } from "../packages/engine/src/project/libraries.ts";
 import { RUNTIME } from "../packages/engine/src/scene/module.ts";
@@ -253,7 +255,7 @@ export interface FakeGame {
   name?: string;
   /** Names it had, which still lead to it. */
   oldNames?: string[];
-  /** Each uploaded zip, oldest first. */
+  /** Each published version's files, as a zip, oldest first. */
   deployments: Buffer[];
   /** Its own address taken off the web (`PUT /v1/games/:id/site`). */
   siteOffline?: boolean;
@@ -295,17 +297,70 @@ export interface FakeCloud {
   /** Comments on the others' games, newest first, by game; pages of `commentPage` (20 as the cloud's). FAKE_USER's are theirs to delete. */
   comments: Map<string, { id: string; body: string; createdAt: string; author: { id: string; displayName: string } }[]>;
   commentPage: number;
+  /** What the sites Worker holds: `sites/<game>/<version>/<path>` and `sources/<game>/<version>.zip`. */
+  bucket: ReturnType<typeof memoryBucket>;
   /** Set: listing is refused with this message, as the cloud may refuse a game. */
   refuseListing?: string;
   close(): Promise<void>;
 }
 
+/** An R2 bucket in memory: the keys read are recorded, ranges honoured, digests checked, large files put in parts. */
+export function memoryBucket(files: Record<string, string | Buffer> = {}): SiteBucket & { asked: string[]; files: Map<string, Buffer>; multipart: string[] } {
+  const kept = new Map(Object.entries(files).map(([key, content]) => [key, Buffer.from(content)]));
+  const pending = new Map<string, Map<number, Buffer>>();
+  const read = async (value: ReadableStream | ArrayBuffer | string) => Buffer.from(await new Response(value).arrayBuffer());
+  const asked: string[] = [];
+  const multipart: string[] = [];
+  return {
+    asked,
+    files: kept,
+    multipart,
+    async get(key, options) {
+      asked.push(key);
+      const bytes = kept.get(key);
+      if (!bytes) return null;
+      const match = /bytes=(\d+)-(\d*)/.exec(options?.range?.get("range") ?? "");
+      const offset = match ? Number(match[1]) : 0;
+      const end = match?.[2] ? Number(match[2]) + 1 : bytes.length;
+      return { body: new Response(new Uint8Array(bytes.subarray(offset, end))).body, etag: `e${bytes.length}`, size: bytes.length, ...(match ? { range: { offset, length: end - offset } } : {}) };
+    },
+    async put(key, value, options) {
+      const bytes = await read(value);
+      if (options?.sha256 && createHash("sha256").update(bytes).digest("hex") !== options.sha256) throw new Error("The SHA-256 checksum you specified did not match what we received.");
+      kept.set(key, bytes);
+    },
+    async createMultipartUpload(key) {
+      multipart.push(key);
+      pending.set(`upload ${multipart.length}`, new Map());
+      return { uploadId: `upload ${multipart.length}` };
+    },
+    resumeMultipartUpload(key, uploadId) {
+      const parts = pending.get(uploadId);
+      if (!parts) throw new Error("The specified multipart upload does not exist.");
+      return {
+        async uploadPart(partNumber, value) {
+          parts.set(partNumber, await read(value));
+          return { partNumber, etag: `part-${partNumber}` };
+        },
+        async complete(named) {
+          kept.set(key, Buffer.concat(named.map((part) => parts.get(part.partNumber)!)));
+          pending.delete(uploadId);
+        },
+      };
+    },
+  };
+}
+
 /**
- * The cloud's publish v1 API for FAKE_USER, signed in with any token fakeAuth gave out: games, deployments (checked
- * against their metadata, as the cloud does), listing (refused before a first deployment) and deleting.
+ * The cloud's publish v1 API for FAKE_USER, signed in with any token fakeAuth gave out: games, versions (their files
+ * taken by the real sites Worker, and checked against the list before one is published, as the cloud does), listing
+ * (refused before a first version) and deleting. Each published version is kept as a zip of its files.
  */
 export async function fakeCloud(): Promise<FakeCloud> {
   let made = 0;
+  const bucket = memoryBucket();
+  const versions = new Map<string, string>();
+  const uuid = (game: string) => `00000000-0000-4000-8000-${game.replace(/\D/g, "").padStart(12, "0")}`;
   // Another person's listed game, as the community gives it; with a sign-in, whether FAKE_USER likes it.
   const other = (game: FakeCloud["others"][number], index: number, metrics: boolean, signedIn: boolean) => ({
     id: game.id,
@@ -350,10 +405,22 @@ export async function fakeCloud(): Promise<FakeCloud> {
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://cloud");
     const received = await body(request);
+    const json = reply(response);
+    // The sites Worker's upload address: real UUIDs there, game-<n> here.
+    if (url.pathname.startsWith("/upload/")) {
+      const answer = await sites.fetch(
+        new Request(`https://upload.openstage.space${url.pathname.slice("/upload".length).replace(/game-\d+/, uuid)}${url.search}`, {
+          method: request.method!,
+          headers: Object.fromEntries(Object.entries(request.headers).filter(([name]) => ["authorization", "x-content-sha256"].includes(name))) as Record<string, string>,
+          ...(received.length ? { body: new Uint8Array(received) } : {}),
+        }),
+        { SITES: bucket, SUPABASE_URL: "", SUPABASE_KEY: "", DOMAIN: "openstage.space", UPLOAD_SECRET: "fake" },
+      );
+      return json(answer.status, await answer.json());
+    }
     // `seen` is the publish API's.
     if (url.pathname !== "/api/profile")
       fake.seen.push({ method: request.method!, path: url.pathname, ...(request.headers["idempotency-key"] ? { idempotencyKey: String(request.headers["idempotency-key"]) } : {}), ...(request.headers.authorization ? { signedIn: true } : {}) });
-    const json = reply(response);
     // The community: anyone may look. FAKE_USER's listed games, newest first, then the others.
     if (request.method === "GET" && url.pathname === "/v1/community/games") {
       const mine = [...fake.games.values()]
@@ -567,21 +634,29 @@ export async function fakeCloud(): Promise<FakeCloud> {
       game.listed = (JSON.parse(received.toString()) as { status: string }).status === "listed";
       return json(200, { status: game.listed ? "listed" : "unlisted" });
     }
-    if (request.method === "POST" && sub === "deployments") {
-      const form = await new Response(received, { headers: { "content-type": String(request.headers["content-type"]) } }).formData();
-      const metadata = JSON.parse(String(form.get("metadata"))) as { artifactSha256: string; artifactBytes: number; sourceSha256?: string; sourceBytes?: number; notes?: string; builtWith?: { agent: string; model?: string }[] };
-      const artifact = form.get("artifact") as File;
-      const zip = Buffer.from(await artifact.arrayBuffer());
-      if (artifact.type !== "application/zip" || createHash("sha256").update(zip).digest("hex") !== metadata.artifactSha256 || zip.length !== metadata.artifactBytes)
-        return json(400, { error: { code: "validation_failed", message: "Artifact digest or byte length does not match metadata" } });
-      const sent = form.get("source") as File | null;
-      const source = sent ? Buffer.from(await sent.arrayBuffer()) : undefined;
-      if (source && (createHash("sha256").update(source).digest("hex") !== metadata.sourceSha256 || source.length !== metadata.sourceBytes))
-        return json(400, { error: { code: "validation_failed", message: "Source digest or byte length does not match metadata" } });
+    if (request.method === "POST" && sub === "versions") {
+      const [version, action] = url.pathname.split("/").slice(5);
+      const about = JSON.parse(received.toString()) as { files: { path: string; bytes: number; sha256: string }[]; source?: { bytes: number; sha256: string }; notes?: string; builtWith?: { agent: string; model?: string }[] };
+      const listing = JSON.stringify(about.files);
+      if (!version) {
+        const versionId = randomUUID();
+        versions.set(versionId, listing);
+        return json(201, { versionId, uploadUrl: `${fake.url}/upload`, ticket: await signTicket({ game: uuid(game.id), version: versionId, expires: Date.now() / 1000 + 60 }, "fake") });
+      }
+      if (action !== "publish" || versions.get(version) !== listing) return json(400, { error: { code: "validation_failed", message: "These aren't the files the version was made for." } });
+      const folder = `sites/${uuid(game.id)}/${version}/`;
+      const missing = about.files.filter((file) => bucket.files.get(folder + file.path)?.length !== file.bytes);
+      if (missing.length) return json(409, { error: { code: "incomplete", message: `${missing.length} of the game's files didn't arrive whole, such as ${missing[0]!.path}. Publish again.` } });
+      const source = about.source && bucket.files.get(`sources/${uuid(game.id)}/${version}.zip`);
+      if (source?.length !== about.source?.bytes) return json(409, { error: { code: "incomplete", message: "The project's files for remixes didn't arrive whole. Publish again." } });
+      const temporary = mkdtempSync(path.join(os.tmpdir(), "omg-fake-cloud-"));
+      const zip = path.join(temporary, "game.zip");
+      await writeZip(temporary, about.files, zip, undefined, Object.fromEntries(about.files.map((file) => [file.path, bucket.files.get(folder + file.path)!])));
       game.sources = [...(game.sources ?? []), source];
-      game.notes = [...(game.notes ?? []), metadata.notes ?? ""];
-      game.builtWith = [...(game.builtWith ?? []), metadata.builtWith];
-      game.deployments.push(zip);
+      game.notes = [...(game.notes ?? []), about.notes ?? ""];
+      game.builtWith = [...(game.builtWith ?? []), about.builtWith];
+      game.deployments.push(readFileSync(zip));
+      rmSync(temporary, { recursive: true });
       game.updatedAt = new Date(Date.now() + game.deployments.length).toISOString();
       return json(201, { game: shown(game), deployment: { id: `deployment-${game.deployments.length}`, gameId: game.id, publishedAt: new Date().toISOString() } });
     }
@@ -596,6 +671,7 @@ export async function fakeCloud(): Promise<FakeCloud> {
     liked: new Set(),
     comments: new Map(),
     commentPage: 20,
+    bucket,
     close: closing(server),
   };
   return fake;

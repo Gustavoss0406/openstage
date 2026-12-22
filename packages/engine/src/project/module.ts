@@ -28,6 +28,7 @@ import { PROJECT_SKILLS } from "../skills/library.ts";
 import { ProjectRegistry } from "./registry.ts";
 import { ensureWebBuild } from "./web.ts";
 import { buildGame, gameContents, writeZip } from "../share/pack.ts";
+import { ORIGINAL_HELP, shrinkGame } from "../share/shrink.ts";
 import { copyLibrary, DEFAULT_GITIGNORE, LIBRARIES } from "./libraries.ts";
 import { openProgram } from "../core/process.ts";
 
@@ -147,7 +148,7 @@ export function projectModule(): EngineModule {
       });
     });
     /** The game's files as `omg share publish` sends them (built first when it builds), packed at `out`: a web build to host anywhere. */
-    const exportWeb = async (root: string, out: string, context: CallContext) => {
+    const exportWeb = async (root: string, out: string, context: CallContext, original = false) => {
       const web = await ensureWebBuild(home, catalog, root, context);
       let contents = await gameContents(root, web);
       if (contents.build && !web) {
@@ -156,7 +157,7 @@ export function projectModule(): EngineModule {
         contents = await gameContents(root);
       }
       if (contents.source === "unbuilt") throw new EngineError("failed", `${contents.build} finished without an index.html in dist/, build/ or out/.`);
-      const { bytes } = await writeZip(contents.folder, contents.files, out, Number.MAX_SAFE_INTEGER, {}, "exporting");
+      const { bytes } = await writeZip(contents.folder, contents.files, out, Number.MAX_SAFE_INTEGER, original ? {} : await shrinkGame(contents.folder, contents.files, { signal: context.signal, progress: context.progress }), "exporting");
       return { files: contents.files.length, bytes };
     };
     // GET /v1/project-export?root=<project>[&chats=1|&game=1]: the project as `omg export` packs it, for the page to download. Packed in
@@ -349,6 +350,7 @@ export function projectModule(): EngineModule {
         input: Type.Object({
           file: Type.Optional(Type.String({ minLength: 1, description: "The .zip to write; <project>.zip (with --web, <project>-web.zip) next to the project by default" })),
           web: Type.Boolean({ default: false, description: "Only the game as it goes online with `omg share publish` (its build, for a game that builds), to host on any web server" }),
+          original: Type.Optional(Type.Boolean({ description: `With --web: ${ORIGINAL_HELP}` })),
           chats: Type.Boolean({ default: false, description: "Also the project's chats: for moving it to another computer of your own, not for giving it to someone" }),
           gameOnly: Type.Boolean({ default: false, description: "Only the game's own files, without the canvas, media records, chats or tibum.json" }),
         }),
@@ -358,7 +360,7 @@ export function projectModule(): EngineModule {
           const out = path.resolve(context.cwd ?? process.cwd(), named.toLowerCase().endsWith(".zip") ? named : `${named}.zip`);
           context.progress(`Packing ${path.basename(root)}`);
           if (input.web) {
-            const { files, bytes } = await exportWeb(root, out, context).catch((cause: NodeJS.ErrnoException) => {
+            const { files, bytes } = await exportWeb(root, out, context, input.original).catch((cause: NodeJS.ErrnoException) => {
               if (cause.code === "EEXIST") throw new EngineError("conflict", `${out} is already there; give another name.`);
               throw cause;
             });

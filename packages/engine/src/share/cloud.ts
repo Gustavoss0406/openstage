@@ -4,6 +4,7 @@
 import type { BuiltWith } from "./built.ts";
 import { randomUUID } from "node:crypto";
 import { openAsBlob } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fetchWithTokenRetry, type AccountAccess } from "../account/module.ts";
 import type { Config } from "../core/config.ts";
 import { EngineError } from "../core/errors.ts";
@@ -115,6 +116,18 @@ export interface RemixStart {
 }
 
 const UPLOAD_TIMEOUT_MS = 10 * 60_000;
+const UPLOAD_TRIES = 4;
+const UPLOADS_AT_ONCE = 6;
+/** The cloud takes at most 100 MB in one request: a larger file goes in parts of this. */
+const UPLOAD_PART_BYTES = 50 * 1024 * 1024;
+
+/** A file of a version: `from` a path on this computer, or the bytes themselves. */
+export interface UploadFile {
+  path: string;
+  bytes: number;
+  sha256: string;
+  from: string | Buffer;
+}
 
 export class Cloud {
   readonly #config: Config;
@@ -224,29 +237,83 @@ export class Cloud {
   }
 
   /**
-   * Uploads a zip as the game's new version; the same zip again is answered with the same deployment. `source`: the
-   * project's files, kept apart from the build for remixes. `notes`: what changed in it.
+   * Publishes the game's files as its new version; the same files again are the same version. They go straight to the
+   * cloud's file store with the ticket it gives for this version, and it then checks that all are there. `source`: the
+   * project's files as a zip, kept apart from the game for remixes. `notes`: what changed in it.
    */
-  deploy(
+  async publish(
     gameId: string,
-    zip: { file: string; bytes: number; sha256: string },
-    signal?: AbortSignal,
-    extra: { source?: { file: string; bytes: number; sha256: string }; notes?: string; builtWith?: BuiltWith[] } = {},
+    files: UploadFile[],
+    options: { source?: { file: string; bytes: number; sha256: string }; notes?: string; builtWith?: BuiltWith[]; signal?: AbortSignal; progress?: (sent: number, total: number) => void } = {},
   ): Promise<{ game: CloudGame; deployment: CloudDeployment }> {
-    const metadata = JSON.stringify({ artifactSha256: zip.sha256, artifactBytes: zip.bytes, ...(extra.source ? { sourceSha256: extra.source.sha256, sourceBytes: extra.source.bytes } : {}), ...(extra.notes ? { notes: extra.notes } : {}), ...(extra.builtWith?.length ? { builtWith: extra.builtWith } : {}) });
-    return this.#request<{ game: CloudGame; deployment: CloudDeployment }>(`/v1/games/${encodeURIComponent(gameId)}/deployments`, {
+    const { source, signal } = options;
+    const versions = `/v1/games/${encodeURIComponent(gameId)}/versions`;
+    const about = { files: files.map(({ path, bytes, sha256 }) => ({ path, bytes, sha256 })), ...(source ? { source: { bytes: source.bytes, sha256: source.sha256 } } : {}) };
+    const { versionId, uploadUrl, ticket } = await this.#request<{ versionId: string; uploadUrl: string; ticket: string }>(versions, { method: "POST", json: about, signal });
+    const total = files.reduce((sum, file) => sum + file.bytes, source?.bytes ?? 0);
+    let sent = 0;
+    const waiting = [
+      ...files.map((file) => ({ at: `site/${gameId}/${versionId}/${file.path.split("/").map(encodeURIComponent).join("/")}`, from: file.from, sha256: file.sha256 })),
+      ...(source ? [{ at: `source/${gameId}/${versionId}`, from: source.file, sha256: source.sha256 }] : []),
+    ];
+    // One that fails stops the others.
+    const stop = new AbortController();
+    const until = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
+    const send = async () => {
+      for (let next = waiting.shift(); next; next = waiting.shift())
+        await this.#upload(`${uploadUrl}/${next.at}`, ticket, next, until, (bytes) => options.progress?.((sent += bytes), total));
+    };
+    try {
+      await Promise.all(Array.from({ length: UPLOADS_AT_ONCE }, () => send().catch((cause: unknown) => {
+        stop.abort();
+        throw cause;
+      })));
+    } catch (cause) {
+      if (signal?.aborted) throw new EngineError("cancelled", "Cancelled.");
+      throw cause;
+    }
+    return this.#request(`${versions}/${versionId}/publish`, {
       method: "POST",
-      body: async () => {
-        const form = new FormData();
-        form.set("metadata", metadata);
-        form.set("artifact", await openAsBlob(zip.file, { type: "application/zip" }), "game.zip");
-        if (extra.source) form.set("source", await openAsBlob(extra.source.file, { type: "application/zip" }), "source.zip");
-        return form;
-      },
-      idempotencyKey: `deploy-${gameId}-${zip.sha256}${extra.source ? `-${extra.source.sha256}` : ""}`,
+      json: { ...about, ...(options.notes ? { notes: options.notes } : {}), ...(options.builtWith?.length ? { builtWith: options.builtWith } : {}) },
       signal,
-      timeoutMs: UPLOAD_TIMEOUT_MS,
+      timeoutMs: 3 * 60_000,
     });
+  }
+
+  /** Puts one file at `url`: whole, or in parts when it is larger than a request may be. */
+  async #upload(url: string, ticket: string, file: { from: string | Buffer; sha256: string }, signal: AbortSignal, sent: (bytes: number) => void): Promise<void> {
+    const body = typeof file.from === "string" ? await openAsBlob(file.from) : new Blob([new Uint8Array(file.from)]);
+    const ask = async <T>(method: string, query: string, content?: Blob | string, headers: Record<string, string> = {}): Promise<T> => {
+      for (let attempt = 1; ; attempt++) {
+        let failure: CloudError | EngineError;
+        try {
+          const timeout = AbortSignal.timeout(UPLOAD_TIMEOUT_MS);
+          const response = await this.#fetch(`${url}${query}`, { method, headers: { authorization: `Bearer ${ticket}`, ...headers }, ...(content !== undefined ? { body: content } : {}), signal: AbortSignal.any([signal, timeout]) });
+          const answer = (await response.json().catch(() => undefined)) as (T & { error?: { message?: string } }) | undefined;
+          if (response.ok) return answer as T;
+          failure = new CloudError(response.status, answer?.error?.message ?? `The cloud's file store answered ${response.status}.`);
+          if (response.status < 500 && response.status !== 429) throw failure;
+        } catch (cause) {
+          if (signal.aborted || cause instanceof CloudError) throw cause;
+          failure = new EngineError("unavailable", `The upload broke off (${cause instanceof Error ? cause.message : String(cause)}). Publish again.`, { retryable: true });
+        }
+        if (attempt === UPLOAD_TRIES) throw failure;
+        await sleep(attempt * 1000, undefined, { signal });
+      }
+    };
+    if (body.size <= UPLOAD_PART_BYTES) {
+      await ask("PUT", "", body, { "x-content-sha256": file.sha256 });
+      return sent(body.size);
+    }
+    const { uploadId } = await ask<{ uploadId: string }>("POST", "?uploads");
+    const upload = encodeURIComponent(uploadId);
+    const parts: { partNumber: number; etag: string }[] = [];
+    for (let at = 0; at < body.size; at += UPLOAD_PART_BYTES) {
+      const part = body.slice(at, at + UPLOAD_PART_BYTES);
+      parts.push(await ask("PUT", `?uploadId=${upload}&partNumber=${parts.length + 1}`, part));
+      sent(part.size);
+    }
+    await ask("POST", `?uploadId=${upload}`, JSON.stringify({ parts }));
   }
 
   /** Puts the game's own address on the web or takes it off; the game stays published either way. */
@@ -263,21 +330,19 @@ export class Cloud {
   }
 
   /** `anonymous`: the cloud answers without a sign-in, so one is sent only when there is one. */
-  async #request<T>(pathname: string, options: { method?: string; json?: unknown; body?: FormData | (() => Promise<FormData>); idempotencyKey?: string; signal?: AbortSignal | undefined; timeoutMs?: number; anonymous?: boolean } = {}): Promise<T> {
+  async #request<T>(pathname: string, options: { method?: string; json?: unknown; idempotencyKey?: string; signal?: AbortSignal | undefined; timeoutMs?: number; anonymous?: boolean } = {}): Promise<T> {
     const url = options.anonymous ? this.url() : this.ready().url;
     const authenticated = !options.anonymous || Boolean(this.#account.user());
-    const retry = !options.body || typeof options.body === "function";
     const send = async (token?: string) => {
       const headers: Record<string, string> = {};
       if (token) headers.authorization = `Bearer ${token}`;
       if (options.json !== undefined) headers["content-type"] = "application/json";
       if (options.idempotencyKey) headers["idempotency-key"] = options.idempotencyKey;
-      const body = options.json !== undefined ? JSON.stringify(options.json) : typeof options.body === "function" ? await options.body() : options.body;
       const timeout = AbortSignal.timeout(options.timeoutMs ?? 60_000);
       return this.#fetch(`${url}${pathname}`, {
         method: options.method ?? "GET",
         headers,
-        ...(body !== undefined ? { body } : {}),
+        ...(options.json !== undefined ? { body: JSON.stringify(options.json) } : {}),
         signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
       });
     };
@@ -294,7 +359,7 @@ export class Cloud {
               inFetch = false;
               return res;
             },
-            { signal: options.signal, retry },
+            { signal: options.signal },
           );
         } catch (cause) {
           if (options.signal?.aborted || (cause instanceof EngineError && cause.code === "cancelled") || inFetch) throw cause;
@@ -305,7 +370,7 @@ export class Cloud {
           response = await send();
         }
       } else {
-        response = authenticated ? await fetchWithTokenRetry(this.#account, send, { signal: options.signal, retry }) : await send();
+        response = authenticated ? await fetchWithTokenRetry(this.#account, send, { signal: options.signal }) : await send();
       }
     } catch (cause) {
       if (cause instanceof EngineError) throw cause;

@@ -1,7 +1,7 @@
 // What a shared game is made of, by OpenStage's rules: a static game shares its
 // folder; a game with package.json shares what its build script puts in
-// dist/, build/ or out/. Never tools, history or OpenStage's own files. Packed
-// as a zip, as the cloud's deployments take it.
+// dist/, build/ or out/. Never tools, history or OpenStage's own files. Sharing
+// uploads the files as they are; exports and remixes take them as a zip.
 import { spawnProgram } from "../core/process.ts";
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync } from "node:fs";
@@ -12,11 +12,12 @@ import { crc32, deflateRaw } from "node:zlib";
 import { EngineError } from "../core/errors.ts";
 import { MEDIA_FOLDER } from "../project/contents.ts";
 import { chosenDesign, PROJECT_FILE } from "../project/paths.ts";
+import type { UploadFile } from "./cloud.ts";
 
 const deflateRawAsync = promisify(deflateRaw);
 
-/** The cloud takes deployments up to this size. */
-export const MAX_SHARE_BYTES = 100 * 1024 * 1024;
+/** The cloud takes a version's files up to this size together. */
+export const MAX_SHARE_BYTES = 500 * 1024 * 1024;
 const BUILD_FOLDERS = ["dist", "build", "out"];
 
 export interface PackFile {
@@ -254,6 +255,24 @@ export async function writeZip(folder: string, files: PackFile[], out: string, m
   }
   await handle.close();
   return { bytes: offset, sha256: hash.digest("hex") };
+}
+
+/** `files` from `folder` as they upload, `replaced` ones with other contents: each one's real size and digest. */
+export async function uploadFiles(folder: string, files: PackFile[], replaced: Record<string, Buffer> = {}): Promise<UploadFile[]> {
+  const listed: UploadFile[] = [];
+  for (const { path: name } of files) {
+    const from = replaced[name] ?? path.join(folder, ...name.split("/"));
+    const hash = createHash("sha256");
+    let bytes = 0;
+    for await (const chunk of typeof from === "string" ? createReadStream(from) : [from]) {
+      hash.update(chunk as Buffer);
+      bytes += (chunk as Buffer).length;
+    }
+    listed.push({ path: name, bytes, sha256: hash.digest("hex"), from });
+  }
+  const total = listed.reduce((sum, file) => sum + file.bytes, 0);
+  if (total > MAX_SHARE_BYTES) throw new EngineError("invalid_input", `The game is ${formatBytes(total)}, more than the ${MAX_SHARE_BYTES / 1024 / 1024} MB sharing takes.`);
+  return listed;
 }
 
 async function readWhole(file: string): Promise<Buffer> {

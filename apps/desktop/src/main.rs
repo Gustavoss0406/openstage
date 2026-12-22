@@ -672,8 +672,10 @@ async fn community_window(webview: tauri::Webview, url: String, title: String, c
     if !community_game(&address) {
         return Err("Only a game in OpenStage's community opens in a window of its own.".to_owned());
     }
-    let host = address.host_str().unwrap_or_default();
-    let label = format!("play-{}", host.split('.').next().unwrap_or_default().chars().filter(|each| each.is_ascii_alphanumeric() || *each == '-').collect::<String>());
+    // One window a game: named by its host (ninja.openstage.space) or, where all share one, by its path too
+    // (play.openstage.space/<game>/<version>/).
+    let name = format!("{}{}", address.host_str().unwrap_or_default().split('.').next().unwrap_or_default(), address.path());
+    let label = format!("play-{}", name.chars().filter(|each| each.is_ascii_alphanumeric() || *each == '-').collect::<String>());
     let app = webview.app_handle().clone();
     if let Some(window) = app.get_webview_window(&label) {
         return if close {

@@ -1,5 +1,6 @@
-// Playing community games from OpenStage's own cloud. Its storage keeps each published version as a zip and serves no
-// pages (Supabase serves HTML as text), so the engine plays it: `/community-play/<game>/<version>/…` downloads the
+// Playing community games published as a zip, by OpenStage 0.1.1 and older; newer ones have their own address at the
+// cloud (docs/decisions.md, "Published games go straight to R2"). The cloud's storage serves no pages (Supabase serves
+// HTML as text), so the engine plays the zip: `/community-play/<game>/<version>/…` downloads the
 // public zip once into the home's cache, unpacks it and serves its files. Only that cloud's public `games` bucket is
 // read, by ids alone. The game runs sandboxed in an origin of its own (no `allow-same-origin`), so it can't reach the
 // engine's API or the person's session.
