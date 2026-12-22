@@ -3,7 +3,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
-    testTimeout: 20_000,
+    // Starting programs, as most of these do, takes Windows several times as long.
+    testTimeout: process.platform === "win32" ? 60_000 : 20_000,
     globalSetup: ["test/leftovers.ts"],
     // No provider's key or address from the environment these tests run in.
     setupFiles: ["test/hermetic.ts"],

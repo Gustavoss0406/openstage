@@ -2793,7 +2793,7 @@ export default [
 
     // 4. Editing a page file under plugin dev does NOT kill the running managed process.
     writeFileSync(path.join(dir, "pages/panel.html"), "<!doctype html><p>v2</p>");
-    await new Promise((resolve) => setTimeout(resolve, 450));
+    await new Promise((resolve) => setTimeout(resolve, process.platform === "win32" ? 3000 : 450));
     expect(alive(replaced.info.pid)).toBe(true);
 
     // 5. Project-scoped processes run independently in Project A and Project B (same id "dev"), and forgetting Project A stops only Project A's process.
