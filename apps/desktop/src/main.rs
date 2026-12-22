@@ -1160,6 +1160,7 @@ fn language() -> Lang {
     *LANGUAGE.get_or_init(detect_language)
 }
 
+#[cfg(target_os = "macos")]
 fn chinese() -> bool {
     language() == Lang::Zh
 }

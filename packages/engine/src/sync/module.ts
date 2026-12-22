@@ -19,6 +19,7 @@ import type { AccountAccess } from "../account/module.ts";
 import type { Config } from "../core/config.ts";
 import { defineEntry, type Entry } from "../core/entry.ts";
 import { EngineError } from "../core/errors.ts";
+import { relativePath } from "../core/relative.ts";
 import { writeAtomicAsync } from "../core/stored.ts";
 import { chosenTitle, projectRoot } from "../project/paths.ts";
 import { ProjectRegistry } from "../project/registry.ts";
@@ -251,7 +252,7 @@ export class Sync {
       await mkdir(path.dirname(path.join(root, folder, each)), { recursive: true });
       await writeAtomicAsync(path.join(root, folder, each), bytes);
     }
-    return folder;
+    return relativePath(root, path.join(root, folder));
   }
 
   /** Forgets the link here (and, when asked, the cloud copy with all its revisions); no file here changes. */

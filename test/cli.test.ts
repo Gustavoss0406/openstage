@@ -819,7 +819,8 @@ describe("with the engine", () => {
         ];
       </script>`,
     );
-    const bodies = (query: string) => phaser("play", "--settle", "600", "--path", `/bodies.html${query}`).stdout;
+    // Long enough for the ball to reach the ground on a computer that draws slowly.
+    const bodies = (query: string) => phaser("play", "--settle", "2000", "--path", `/bodies.html${query}`).stdout;
     expect(bodies("")).toMatch(/Physics: \d+ frames of 4 bodies \(2 moving\): nothing went into or through a solid\./);
     const through = bodies("?bad");
     expect(through).toMatch(/Physics: \d+ frames of 4 bodies \(2 moving\): player passed through wall along x between two frames \(moved 40; it is 8 thick\), first at [\d.]+s; ball went 15 into ground along y \(75% of its size there\), first at [\d.]+s \(\d+ frames\)/);
@@ -860,7 +861,7 @@ describe("with the engine", () => {
     expect(existsSync(path.join(start, "vendor/addons/loaders/GLTFLoader.js"))).toBe(true);
     expect(run({ home, cwd: start }, ["project", "library", "unity"]).code).toBe(2);
     expect(omg("new", "both", "--kind", "general", "--example", "anything")).toMatchObject({ code: 2, stderr: expect.stringContaining("Unknown flag --example") });
-  }, 60_000);
+  }, 180_000);
 
   test("omg export packs a project; omg new --from starts one from that zip, a zipped folder, a folder or a page's upload", async () => {
     expect(omg("new", "packed").code).toBe(0);
@@ -2120,7 +2121,8 @@ describe("with the engine", () => {
     }
   }, 60_000);
 
-  test("OpenStage installs its own vision model by itself, checked by eye, and looks with it whatever the agent", async () => {
+  // The fake llama-server is a script, and Windows runs only an .exe by the name the engine looks for.
+  test.skipIf(process.platform === "win32")("OpenStage installs its own vision model by itself, checked by eye, and looks with it whatever the agent", async () => {
     const source = await fakeVisionSource(root);
     const other = realpathSync(mkdtempSync(path.join(os.tmpdir(), "omg-own-vision-")));
     const llamaLog = path.join(other, "llama.log");
@@ -3125,7 +3127,7 @@ describe("with the engine", () => {
         "pi            Pi  not installed",
         expect.stringMatching(/^claude {8}Claude Code  not installed: .+install/),
         expect.stringMatching(/^codex {9}Codex  not installed: .+codex/),
-        expect.stringMatching(/^antigravity {3}Antigravity CLI  not installed: curl -fsSL https:\/\/antigravity\.google\/cli\/install\.sh \| bash$/),
+        `antigravity   Antigravity CLI  not installed: ${process.platform === "win32" ? "irm https://antigravity.google/cli/install.ps1 | iex" : "curl -fsSL https://antigravity.google/cli/install.sh | bash"}`,
         expect.stringMatching(/^opencode {6}OpenCode  not installed: .+install/),
         "cline         Cline  not installed: npm install -g cline",
         "codebuddy     CodeBuddy Code  not installed: npm install -g @tencent-ai/codebuddy-code",

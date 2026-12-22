@@ -9,6 +9,7 @@ import { type ChatCheckProblem, type ChatCommand, type ChatLaterEvent, type Chat
 import { type Static, Type } from "typebox";
 import { defineEntry } from "../core/entry.ts";
 import { EngineError } from "../core/errors.ts";
+import { relativePath } from "../core/relative.ts";
 import { refreshUserPath } from "../core/process.ts";
 import type { EngineModule } from "../core/module.ts";
 import { projectRoot } from "../project/module.ts";
@@ -382,7 +383,7 @@ export function chatModule(options: ChatOptions): EngineModule {
             }
         }
         const shot = report.screenshots.at(-1);
-        const screenshot = shot ? path.relative(chat.project, path.resolve(chat.project, shot)) : undefined;
+        const screenshot = shot ? relativePath(chat.project, path.resolve(chat.project, shot)) : undefined;
         // Whether the game is finished, by the plan's own list: only when this work is on the plan, so a small change to
         // a game with lines long open isn't taken for a request to finish it. A new game made to a spec has to have one.
         const listed = openLines(await readFile(path.join(chat.project, PLAN_FILE), "utf8").catch(() => undefined));
@@ -768,7 +769,7 @@ export function chatModule(options: ChatOptions): EngineModule {
           const found = chats.find(root, input.chat);
           const choice = await seerFor(chats, visionSettings(), found?.meta.agent ?? chats.defaultAgent, found?.meta.model ?? undefined, call.signal);
           call.progress(choice.seer ? `${choice.seer.title} looks at ${input.model}` : `Drawing ${input.model}`);
-          const name = path.relative(root, path.resolve(root, input.model));
+          const name = relativePath(root, path.resolve(root, input.model));
           const seen = await inspectModel({ chats, choice, look, project: root, model: name, ...(input.expect ? { expect: input.expect } : {}), ...(found ? { chat: found.meta.id } : {}), call: { ...call, cwd: root } });
           const measures = `Measures:\n${seen.facts.map((line) => `- ${line}`).join("\n")}`;
           const picture = `The picture: ${seen.picture}.`;
@@ -821,7 +822,7 @@ export function chatModule(options: ChatOptions): EngineModule {
               return file;
             }),
           );
-          const picture = path.relative(root, sheet);
+          const picture = relativePath(root, sheet);
           const listed = shown.map(({ found }, index) => `${index + 1}. ${found.id}  ${found.name} (${found.license}${found.triangles ? `, ${found.triangles.toLocaleString("en")} triangles` : ""}${found.set ? `, kit ${found.set}` : ""})`);
           const skipped = left.length ? [`Not compared: ${left.join("; ")}.`] : [];
           try {
@@ -890,7 +891,7 @@ export function chatModule(options: ChatOptions): EngineModule {
           const intent = await projectIntent(root, found?.meta.id);
           const report = await askSeer(chats, choice.seer, inspectionRequest({ ...intent, criteria: contextCriteria(context.home, root), ...(input.expect ? { expect: input.expect } : {}), frames: labels, telemetry, earlier: [] }), frames, call.signal);
           if (!report) throw new EngineError("failed", `${choice.seer.title} looked but gave no report OpenStage could read.`);
-          return { text: describeInspection(report, choice.seer.title), data: { by: choice.seer.title, frames: frames.map((file) => path.relative(root, file)), ...report } };
+          return { text: describeInspection(report, choice.seer.title), data: { by: choice.seer.title, frames: frames.map((file) => relativePath(root, file)), ...report } };
         },
       }),
       defineEntry({
