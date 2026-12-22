@@ -77,8 +77,8 @@ jobs:
       - name: Uninstall
         shell: powershell
         run: |
+          # installed-shots stopped the engine it started.
           $dir = "$env:LOCALAPPDATA\OpenStage"
-          & "$dir\bin\omg.exe" stop --no-start 2>$null
           $u = Start-Process -FilePath "$dir\uninstall.exe" -ArgumentList "/S" -Wait -PassThru
           if ($u.ExitCode -ne 0) { throw "uninstaller exited $($u.ExitCode)" }
           $deadline = (Get-Date).AddSeconds(30)
