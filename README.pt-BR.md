@@ -36,7 +36,7 @@
 Descreva um jogo no chat. O agente escreve o código, encontra os modelos 3D,
 joga para conferir se funciona e publica num link que qualquer pessoa abre.
 Ele roda no agente de programação que você já usa, ou em modelos gratuitos: o
-jogo acima saiu de um único pedido, feito pelo OpenCode num modelo gratuito.
+jogo da animação saiu de um único pedido, feito pelo OpenCode num modelo gratuito.
 
 > [!NOTE]
 > O OpenStage está em beta. Espere arestas e conte o que quebrar.

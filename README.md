@@ -36,7 +36,7 @@
 Describe a game in the chat. The agent writes the code, finds the 3D models,
 plays the game to check it works, and publishes it to a link anyone can open.
 It runs on the coding agent you already use, or on free models: the game
-above was made from one prompt by OpenCode on a free model.
+in the animation was made from one prompt by OpenCode on a free model.
 
 > [!NOTE]
 > OpenStage is in beta. Expect rough edges, and tell us what breaks.
