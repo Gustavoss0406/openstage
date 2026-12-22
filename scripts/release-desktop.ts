@@ -15,7 +15,7 @@ mkdirSync(home, { recursive: true });
 // The omg it ships with: beside it in OpenStage.app, in bin\ beside it on Windows.
 const omg = process.platform === "win32" ? path.join(path.dirname(desktop), "bin", "omg.exe") : path.join(path.dirname(desktop), "omg");
 if (!existsSync(omg)) throw new Error(`No omg beside the desktop app: ${omg}`);
-const env = { ...process.env, OMG_HOME: home, OMG_DESKTOP_SMOKE: "1", PATH: process.platform === "win32" ? `${process.env.SystemRoot}\\System32;${process.env.SystemRoot}` : "/usr/bin:/bin:/usr/sbin:/sbin" };
+const env: NodeJS.ProcessEnv = { ...process.env, OMG_HOME: home, OMG_DESKTOP_SMOKE: "1", PATH: process.platform === "win32" ? `${process.env.SystemRoot}\\System32;${process.env.SystemRoot}` : "/usr/bin:/bin:/usr/sbin:/sbin" };
 delete env.OMG_BIN;
 try {
   const shell = spawnSync(desktop, [], { env, encoding: "utf8", timeout: 120_000 });
