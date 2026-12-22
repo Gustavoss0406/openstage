@@ -457,6 +457,13 @@ export function chatModule(options: ChatOptions): EngineModule {
       return [{ name: "Agents", status: "ok", detail: `${here.join(", ")}${missing.length ? ` (not installed: ${absent}; one is enough)` : ""}`, code: missing.length ? "agents.some" : "agents.all", values }];
     });
     const project = (cwd: string | undefined) => projectRoot(cwd ?? process.cwd());
+    // Messages take their places in a chat in the order they arrive, so the disk mustn't answer a later one first.
+    let arriving: Promise<unknown> = Promise.resolve();
+    const inOrder = (cwd: string | undefined): Promise<string> => {
+      const root = arriving.then(() => project(cwd));
+      arriving = root.catch(() => {});
+      return root;
+    };
     const authOf = async (name: string): Promise<AgentAuth | undefined> => {
       if (!chats.installed(name)) return undefined;
       if (chats.drivers[name]?.providerKeys) {
@@ -1117,7 +1124,7 @@ export function chatModule(options: ChatOptions): EngineModule {
           speed: Type.Optional(Type.String({ pattern: "^[a-zA-Z0-9_-]{1,32}$", description: "Speed tier for the model: one of its `speeds` (see `omg chat models`, e.g. `priority`, `ultrafast`, `fast`), `standard` for normal speed, or `default` for the agent's own; kept until the model changes" })),
         }),
         async run(input, call) {
-          const root = await project(call.cwd);
+          const root = await inOrder(call.cwd);
           const found = input.chat === undefined && input.agent !== undefined ? undefined : chats.find(root, input.chat);
           const named = input.agent ?? found?.meta.agent ?? chats.defaultAgent;
           // Another agent for this chat: its models and levels are its own, from where the chat left it if it had it.
