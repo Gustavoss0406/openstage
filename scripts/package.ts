@@ -35,7 +35,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { ENGINE_VERSION } from "../packages/engine/src/core/version.ts";
 import { marketPlugins } from "../packages/engine/src/plugins/bundled.ts";
-import { LIBRARIES } from "../packages/engine/src/project/libraries.ts";
+import { carriedFiles } from "../packages/engine/src/project/libraries.ts";
 import { verifyMinisignFile } from "../packages/engine/src/update/minisign.ts";
 import { macBundleVersion, signMac } from "./sign.ts";
 
@@ -97,7 +97,7 @@ copyFileSync(path.join(repo, "packages/engine/src/params/tibum-params.js"), path
 copyFileSync(path.join(repo, "packages/engine/src/scene/tibum-scene.js"), path.join(engine, "tibum-scene.js"));
 const released = new Set(marketPlugins(path.join(repo, "plugins")));
 cpSync(path.join(repo, "plugins"), path.join(engine, "plugins"), { recursive: true, filter: (from) => !released.has(path.relative(path.join(repo, "plugins"), from).split(path.sep)[0]!) });
-for (const spec of new Set(Object.values(LIBRARIES).flatMap((files) => Object.values(files)))) {
+for (const spec of carriedFiles((spec) => readFileSync(path.join(repo, "packages/engine/node_modules", spec), "utf8"))) {
   mkdirSync(path.dirname(path.join(engine, "libraries", spec)), { recursive: true });
   copyFileSync(realpathSync(path.join(repo, "packages/engine/node_modules", spec)), path.join(engine, "libraries", spec));
 }

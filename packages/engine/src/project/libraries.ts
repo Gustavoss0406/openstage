@@ -19,6 +19,37 @@ export const LIBRARIES: Record<string, Record<string, string>> = {
   },
 };
 
+/** What OpenStage's own pages (model tools, sprites, the scene editor) load of three.js as "three/addons/…". */
+export const PAGE_ADDONS = [
+  "controls/OrbitControls.js",
+  "controls/TransformControls.js",
+  "environments/RoomEnvironment.js",
+  "exporters/GLTFExporter.js",
+  "loaders/3MFLoader.js",
+  "loaders/ColladaLoader.js",
+  "loaders/FBXLoader.js",
+  "loaders/GLTFLoader.js",
+  "loaders/MTLLoader.js",
+  "loaders/OBJLoader.js",
+  "loaders/PLYLoader.js",
+  "loaders/STLLoader.js",
+  "loaders/TGALoader.js",
+];
+
+/** Every package file a packaged engine carries: the libraries, and the pages' addons with all they import in turn. `read`: a package file's text. */
+export function carriedFiles(read: (spec: string) => string): string[] {
+  const carried = new Set(Object.values(LIBRARIES).flatMap((files) => Object.values(files)));
+  const follow = (spec: string) => {
+    carried.add(spec);
+    for (const [, from] of read(spec).matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g)) {
+      const next = path.posix.join(path.posix.dirname(spec), from!);
+      if (!carried.has(next)) follow(next);
+    }
+  };
+  for (const addon of PAGE_ADDONS) follow(`three/examples/jsm/${addon}`);
+  return [...carried].sort();
+}
+
 /** Where a packaged engine carries the library files. */
 const CARRIED = path.join(import.meta.dirname, "libraries");
 

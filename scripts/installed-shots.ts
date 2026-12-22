@@ -29,6 +29,12 @@ try {
   omg(["doctor"]);
   omg(["new", "first-game"]);
   omg(["play", "--settle", "300"], path.join(games, "first-game"));
+  // A 3D model brought in and looked at: these run three.js files the package has to carry, in the engine's browser.
+  writeFileSync(path.join(games, "first-game/crate.obj"), "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n");
+  omg(["model", "import", "crate.obj"], path.join(games, "first-game"));
+  omg(["model", "look", ".tibum/media/crate.glb"], path.join(games, "first-game"));
+  // The engine that did it is still running.
+  omg(["status", "--no-start"]);
   mkdirSync(out, { recursive: true });
   const browser = await launchBrowser();
   try {

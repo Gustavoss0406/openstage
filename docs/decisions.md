@@ -1602,3 +1602,16 @@ transparency and shows dark edges, and so do grey ones, which are often heights.
 Three models from Sketchfab went from 40 to 36 MB, 27 to 17 and 13 to 7:
 where the weight is geometry, little changes. Compressing geometry (meshopt,
 Draco) needs a decoder set up in the game's own code, so it isn't done here.
+
+## The package carries what OpenStage's own three.js pages load (2026-12-22)
+
+Model tools and sprites run three.js in the headless browser, loading addons by
+name. From source they come from `node_modules`; a package carried only the
+files `omg project library` copies, so in the installed app every import of a
+model asked for a file that wasn't there. The error was thrown in a Playwright
+route, whose promise nobody waits for, and an unhandled rejection ends the
+engine: people saw their page lose its connection. Now `PAGE_ADDONS` names the
+addons, packaging follows their imports, and a test compares the list with what
+the engine's source imports. What fails in the route reaches the call instead.
+The release check imports and draws a model with each published release, because
+only the installed app could show this.
