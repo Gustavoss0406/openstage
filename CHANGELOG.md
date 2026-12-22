@@ -4,6 +4,14 @@ User-visible changes are collected here when maintainers prepare a release.
 Older versions are documented in
 [GitHub Releases](https://github.com/WhiteTowerAI/ohmygame/releases).
 
+## [0.1.1] - 2026-12-21
+
+### Fixed
+
+- A new install no longer points at signing in to OpenStage for models the account doesn't give: the first screen, the chat, `omg doctor` and Pi name OpenCode with its free models, a local model or a provider's key, and the main button opens OpenCode's page in Settings → Agents, which now shows how to install an agent that isn't on the computer.
+- On Windows, OpenCode's and the Antigravity CLI's install commands are ones that run there (`npm install -g opencode-ai`, Antigravity's `install.ps1`) instead of `curl … | bash`.
+- The README explains the first open on macOS 15 (Privacy & Security → Open Anyway) and on Windows (SmartScreen → Run anyway).
+
 ## [0.0.0-beta.5.14] - 2026-12-04
 
 ### Added
