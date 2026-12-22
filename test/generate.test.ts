@@ -456,7 +456,7 @@ describe("Codex Image", () => {
       await engine!.close();
       engine = await startEngine({ home, modules: [projectModule(), generateModule({})] });
       await expect(client().run("gen_image", { prompt: "a ship" })).rejects.toMatchObject({
-        body: { message: "Nothing here makes images yet. Sign in to OpenStage (`omg account login`) for its models, connect an image provider in Settings → Providers (`omg provider key <provider> <key>`), or install Codex (`npm install -g @openai/codex`) to draw with your Codex sign-in.", next: "omg account login" },
+        body: { message: "Nothing here makes images yet. Connect an image provider in Settings → Providers (`omg provider key <provider> <key>`), or install Codex (`npm install -g @openai/codex`) to draw with your Codex sign-in.", next: "omg provider key <provider> <key>" },
       });
     } finally {
       delete process.env.OMG_CODEX;

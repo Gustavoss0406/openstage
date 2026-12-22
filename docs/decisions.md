@@ -1546,3 +1546,18 @@ restarted, and an email sent without the engine's address fell back to the
 project's site URL, `http://127.0.0.1`. The app asks for the code anyway; the
 link, the engine's callback route and its PKCE exchange are gone, and the
 templates in `supabase/templates/` show the code alone.
+
+## A new install points at OpenCode, not at signing in (2026-12-21)
+
+With the paid relay gone (see "No paid model relay"), the texts that still said
+"sign in to OpenStage to use its models" sent a person who had just installed
+OpenStage to an account that gives no models, and the first screen's main
+button did the same. Those texts and `omg doctor`'s fix now name what works with
+nothing paid: OpenCode with its free models (its install command, shown on its page in
+Settings → Agents, where the main button goes), a local
+model, or a provider's key. An
+agent's install command may differ on Windows (`"windows"` in a plugin's
+`install`), because a `curl … | bash` can't run there: OpenCode's install script
+needs a Unix shell, so Windows gets its npm package, and the Antigravity CLI
+its own `install.ps1`. The release check (`.github/workflows/release-check.yml`)
+installs each published release on Windows and both Macs the README's ways.

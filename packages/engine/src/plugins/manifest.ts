@@ -79,7 +79,11 @@ export interface AgentSpec {
   /** For "acp": the program (a name looked up on the PATH and where installers put it) and its arguments for ACP over stdio. */
   command?: string;
   args?: string[];
-  /** How a person gets it: the official install command, the page that explains it, and how to sign in after. */
+  /**
+   * How a person gets it: the official install command, the page that explains it, and how to sign in after. A
+   * manifest may give `windows` too, the command for Windows when `command` (often `curl … | bash`) can't run there;
+   * the parsed manifest keeps only the one for this computer, as `command`.
+   */
   install?: { command: string; url: string; signIn: string };
 }
 
@@ -281,7 +285,7 @@ export function readAgents(value: unknown): AgentSpec[] {
   const seen = new Set<string>();
   return value.map((raw, index) => {
     const at = `${MANIFEST} "agents"[${index}]`;
-    const spec = raw as Partial<AgentSpec> | null;
+    const spec = raw as (Partial<AgentSpec> & { install?: AgentSpec["install"] & { windows?: unknown } }) | null;
     if (!spec || typeof spec !== "object") throw bad(`${at} must be { "id", "title", "driver", ... }`);
     if (typeof spec.id !== "string" || !AGENT_ID.test(spec.id) || seen.has(spec.id)) throw bad(`${at} needs an "id" of its own: lowercase words joined by "-", such as "opencode"`);
     seen.add(spec.id);
@@ -292,9 +296,11 @@ export function readAgents(value: unknown): AgentSpec[] {
     const args = spec.args ?? [];
     if (!Array.isArray(args) || args.length > 10 || !args.every((arg) => typeof arg === "string" && arg.length <= 100)) throw bad(`${at} "args" must list up to 10 arguments`);
     const install = spec.install;
-    if (install !== undefined && (typeof install !== "object" || ![install.command, install.signIn].every((text) => typeof text === "string" && text.trim() && text.length <= 200) || typeof install.url !== "string" || !install.url.startsWith("https://")))
-      throw bad(`${at} "install" needs "command" (the official install command), "url" (an https page that explains it) and "signIn" (how to sign in after)`);
-    return { id: spec.id, title: spec.title.trim(), driver: spec.driver!, ...(acp ? { command: spec.command!, args: args as string[] } : {}), ...(install ? { install: { command: install.command.trim(), url: install.url, signIn: install.signIn.trim() } } : {}) };
+    const command = (text: unknown) => typeof text === "string" && text.trim() && text.length <= 200;
+    if (install !== undefined && (typeof install !== "object" || ![install.command, install.signIn].every(command) || (install.windows !== undefined && !command(install.windows)) || typeof install.url !== "string" || !install.url.startsWith("https://")))
+      throw bad(`${at} "install" needs "command" (the official install command), "url" (an https page that explains it) and "signIn" (how to sign in after), and may give "windows" (the command on Windows)`);
+    const installCommand = install ? (process.platform === "win32" && typeof install.windows === "string" ? install.windows : install.command).trim() : "";
+    return { id: spec.id, title: spec.title.trim(), driver: spec.driver!, ...(acp ? { command: spec.command!, args: args as string[] } : {}), ...(install ? { install: { command: installCommand, url: install.url, signIn: install.signIn.trim() } } : {}) };
   });
 }
 

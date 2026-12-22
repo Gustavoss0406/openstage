@@ -429,20 +429,23 @@ export function chatModule(options: ChatOptions): EngineModule {
       const agents = await Promise.all(Object.entries(chats.drivers).map(async ([id, driver]) => ({ id, driver, here: driver.installed?.() ?? true, signedIn: (await chats.auth(id))?.signedIn })));
       const here = agents.filter((agent) => agent.here).map((agent) => agent.driver.title);
       const missing = agents.filter((agent) => !agent.here);
-      // Signed out ones run only OpenStage's models; said with how to sign in.
+      // Signed out ones can't answer; said with how to sign in.
       const out = agents.filter((agent) => agent.here && agent.signedIn === false);
       const signIn = out.map((agent) => ({ label: agent.driver.title, command: agent.driver.install?.signIn ?? agent.id }));
+      // What costs nothing: OpenCode and its free models, when it isn't here yet.
+      const free = missing.find((agent) => agent.id === "opencode")?.driver.install;
+      const getFree = free ? [{ label: "OpenCode", command: free.command }] : [];
       if (!here.length)
         return [{ name: "Agents", status: "fail", detail: "none is on this computer, so chats can't start", commands: missing.flatMap((agent) => (agent.driver.install ? [{ label: agent.driver.title, command: agent.driver.install.command }] : [])), code: "agents.none" }];
       // Pi alone, with no key for a language model: there, but no chat can start.
       const keyless = agents.filter((agent) => agent.here && agent.driver.providerKeys);
       const noKey = keyless.length > 0 && !piHasKey(context.home);
       if (keyless.length === here.length && noKey)
-        return [{ name: "Agents", status: "fail", detail: `only ${here.join(", ")} is here, and it has no language model yet, so chats can't start`, fix: "Sign in to OpenStage to use its models, or add a key in Settings → Providers.", commands: [{ command: "omg account login" }, { command: "omg provider key <provider> <key>" }], code: "agents.noKey", values: { found: here.join(", ") } }];
+        return [{ name: "Agents", status: "fail", detail: `only ${here.join(", ")} is here, and it has no language model yet, so chats can't start`, fix: "Install OpenCode for its free models, run a local model (Ollama, LM Studio), or add a key in Settings → Providers.", commands: [...getFree, { command: "omg provider key <provider> <key>" }], code: "agents.noKey", values: { found: here.join(", ") } }];
       // Every one either signed out or (Pi) without a key: no chat starts with the agent's own models.
       if (out.length && out.length + keyless.length === here.length && (noKey || !keyless.length)) {
         const names = out.map((agent) => agent.driver.title).join(", ");
-        return [{ name: "Agents", status: "fail", detail: `${names} ${out.length > 1 ? "aren't" : "isn't"} signed in${keyless.length ? `, and ${keyless.map((agent) => agent.driver.title).join(", ")} has no language model yet` : ""}, so chats can't start`, fix: `Sign in to ${names} in a terminal, or sign in to OpenStage to use its models.`, commands: [...signIn, { command: "omg account login" }], code: "agents.signedOut", values: { found: here.join(", "), signedOut: names } }];
+        return [{ name: "Agents", status: "fail", detail: `${names} ${out.length > 1 ? "aren't" : "isn't"} signed in${keyless.length ? `, and ${keyless.map((agent) => agent.driver.title).join(", ")} has no language model yet` : ""}, so chats can't start`, fix: `Sign in to ${names} in a terminal, or install OpenCode for its free models.`, commands: [...signIn, ...getFree], code: "agents.signedOut", values: { found: here.join(", "), signedOut: names } }];
       }
       if (out.length) {
         const names = out.map((agent) => agent.driver.title).join(", ");
@@ -462,7 +465,7 @@ export function chatModule(options: ChatOptions): EngineModule {
     };
     /**
      * What an installed agent still needs before its own models answer: signing in to its program (Claude Code,
-     * Codex), or a key for a language model (Pi). OpenStage's models need neither.
+     * Codex), or a key for a language model (Pi).
      */
     const needsOf = async (name: string, auth?: AgentAuth): Promise<"signIn" | "key" | undefined> => {
       if (!chats.installed(name)) return undefined;
@@ -584,7 +587,7 @@ export function chatModule(options: ChatOptions): EngineModule {
           const chosen = chats.defaultAgent;
           const agents = found.map((agent) => ({ ...agent, default: agent.name === chosen }));
           const width = Math.max(0, ...agents.map((agent) => agent.name.length));
-          const needed = (agent: (typeof agents)[number]) => (agent.needs === "signIn" ? `  not signed in${agent.install ? `: ${agent.install.signIn}` : ""}` : agent.needs === "key" ? "  no language model yet: omg account login, or omg provider key <provider> <key>" : "");
+          const needed = (agent: (typeof agents)[number]) => (agent.needs === "signIn" ? `  not signed in${agent.install ? `: ${agent.install.signIn}` : ""}` : agent.needs === "key" ? "  no language model yet: omg provider key <provider> <key>, or install OpenCode for its free models" : "");
           const text = agents
             .map((agent) => `${agent.name.padEnd(width)}  ${agent.title}${agent.installed ? `${agent.version ? `  ${agent.version}` : ""}${agent.default ? "  (new chats)" : ""}${needed(agent)}` : `  not installed${agent.install ? `: ${agent.install.command}` : ""}`}`)
             .join("\n");

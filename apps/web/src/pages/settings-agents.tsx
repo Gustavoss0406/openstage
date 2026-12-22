@@ -393,6 +393,17 @@ function AgentPage({ agent, agents, limits, state }: { agent: AgentRow; agents: 
           </Row>
         </Group>
       ) : null}
+      {!agent.installed && agent.install ? (
+        <Group title={t("settings.agentInstall")}>
+          <Row title={t("settings.agentInstallTitle")} description={t("settings.agentInstallHint")}>
+            <Button size="sm" onClick={() => void state.load()}>{t("settings.checkAgain")}</Button>
+          </Row>
+          <div className="settings-agent-command">
+            <CopyCommand command={agent.install.command} />
+          </div>
+          <Row title={<a href={agent.install.url} target="_blank" rel="noreferrer">{t("chat.installGuide")}</a>} />
+        </Group>
+      ) : null}
       {agent.needs === "signIn" && signIn ? (
         <Group title={t("settings.agentSignIn")}>
           <Row title={t("settings.agentSignedOutTitle")} description={inShell() ? t("settings.agentSignInShell") : t("settings.agentSignInCopy")}>

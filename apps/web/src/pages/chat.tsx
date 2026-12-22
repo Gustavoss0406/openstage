@@ -12,7 +12,6 @@ import { type FileDiff } from "../diff-view.tsx";
 import { t, type Words, wordsIn } from "../i18n.ts";
 import { ArrowDown, DangerCircle, ExternalLink, MessageCircle, MessageSquarePlus } from "../icons.ts";
 import { CopyCommand } from "./parts.tsx";
-import { openSignIn } from "./account.tsx";
 import { Alert, Button, Empty, IconButton, Loading } from "../ui/index.ts";
 import { scrollMotion } from "../ui/motion.ts";
 import type { CanvasFocus } from "./canvas.tsx";
@@ -841,7 +840,7 @@ export function ChatInput({ state, autoFocus, focus, picks, asks }: { state: Cha
 }
 
 /**
- * Above the composer while the chat's agent can't answer yet: Pi without a language model (sign in or add a key), or
+ * Above the composer while the chat's agent can't answer yet: Pi without a language model (OpenCode, or a key), or
  * Claude Code or Codex signed out (their own command, run in a terminal). What was typed stays until it can go.
  */
 function AgentSetup({ agent, needs, onCheck }: { agent: Agent; needs: "signIn" | "key"; onCheck: () => void }) {
@@ -852,8 +851,8 @@ function AgentSetup({ agent, needs, onCheck }: { agent: Agent; needs: "signIn" |
           title={t("projects.keyMissing")}
           action={
             <>
-              <Button size="sm" variant="primary" onClick={openSignIn}>
-                {t("sidebar.signIn")}
+              <Button size="sm" variant="primary" onClick={() => navigate("/settings/agents/opencode")}>
+                {t("projects.keyMissingFree")}
               </Button>
               <Button size="sm" onClick={() => navigate("/settings/providers")}>
                 {t("projects.keyMissingAdd")}

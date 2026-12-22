@@ -332,7 +332,7 @@ export const CLAUDE_INSTALL: AgentInstall = {
 };
 
 /** A turn Claude Code ended because it isn't signed in, said as what to do here. */
-export const CLAUDE_SIGNED_OUT = "Claude Code isn't signed in. Run `claude auth login` in a terminal and send again, or choose another agent or one of OpenStage's models.";
+export const CLAUDE_SIGNED_OUT = "Claude Code isn't signed in. Run `claude auth login` in a terminal and send again, or choose another agent.";
 
 export function claudeDriver(options: ClaudeOptions = {}): AgentDriver {
   return {

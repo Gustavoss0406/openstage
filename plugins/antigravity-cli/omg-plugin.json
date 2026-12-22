@@ -19,6 +19,7 @@
       ],
       "install": {
         "command": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+        "windows": "irm https://antigravity.google/cli/install.ps1 | iex",
         "url": "https://antigravity.google/docs/cli/install",
         "signIn": "agy acp --login"
       }

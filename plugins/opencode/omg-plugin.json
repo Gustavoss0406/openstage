@@ -18,6 +18,7 @@
       ],
       "install": {
         "command": "curl -fsSL https://opencode.ai/install | bash",
+        "windows": "npm install -g opencode-ai",
         "url": "https://opencode.ai/docs/",
         "signIn": "opencode auth login"
       }

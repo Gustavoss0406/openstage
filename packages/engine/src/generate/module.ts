@@ -104,9 +104,9 @@ export function nodeModel(name: string): { provider: string; id: string } {
 const CODEX_IMAGE = "codex/codex-image";
 /**
  * The order models are listed in, whose first is the default when none is set: what costs nothing extra (Codex
- * Image), then OpenStage's account, then the person's own keys in the order their plugins came.
+ * Image), then the person's own keys in the order their plugins came.
  */
-const rank = (model: Model) => (model.name === CODEX_IMAGE ? 0 : model.name.startsWith("tibum/") ? 1 : 2);
+const rank = (model: Model) => (model.name === CODEX_IMAGE ? 0 : 1);
 
 /** A default set for `media`: the project's (`"gen"` in tibum.json) over this computer's (gen.<media>). */
 interface Chosen {
@@ -161,14 +161,11 @@ function choose(catalog: EntryCatalog, ours: Model[], media: GenMedia, model: st
     throw new EngineError("not_found", `No ${media} model ${asked}${model ? "" : ` (set as ${set!.from})`}.${names.length ? ` Models: ${names.join(", ")}.` : ""}`, { next: `omg models ${media}` });
   }
   if (ours[0]) return pick(ours[0]);
-  // Signed in to OpenStage, there are pictures and 3D from the account.
-  const signIn =
+  const how =
     media === "image"
-      ? ` Sign in to OpenStage (\`omg account login\`) for its models, connect an image provider in Settings → Providers (\`omg provider key <provider> <key>\`), or install Codex (\`${CODEX_INSTALL.command}\`) to draw with your Codex sign-in.`
-      : media === "3d"
-        ? " Sign in to OpenStage (`omg account login`) for its models, or connect a 3D provider in Settings → Providers (`omg provider key <provider> <key>`)."
-        : ` Connect a provider that makes ${media} in Settings → Providers (\`omg provider key <provider> <key>\`).`;
-  throw new EngineError("unavailable", `Nothing here makes ${media === "3d" ? "3D models" : media === "image" ? "images" : media} yet.${signIn}`, { next: media === "image" || media === "3d" ? "omg account login" : "omg provider key <provider> <key>" });
+      ? ` Connect an image provider in Settings → Providers (\`omg provider key <provider> <key>\`), or install Codex (\`${CODEX_INSTALL.command}\`) to draw with your Codex sign-in.`
+      : ` Connect a provider that makes ${media === "3d" ? "3D models" : media} in Settings → Providers (\`omg provider key <provider> <key>\`).`;
+  throw new EngineError("unavailable", `Nothing here makes ${media === "3d" ? "3D models" : media === "image" ? "images" : media} yet.${how}`, { next: "omg provider key <provider> <key>" });
 }
 
 const input = (media: GenMedia) =>
@@ -589,7 +586,7 @@ export function generateModule(options: GenerateOptions = {}): EngineModule {
         command: ["models"],
         summary: "List the models `omg gen` can use, and which one it uses by default",
         description:
-          "Models come from plugins that provide them, your OpenStage account when you are signed in (pictures on its credits, 3D on its free daily quota) and Codex Image while Codex is installed (gen.codex-image off hides it). Use a name with `omg gen <media> --model <name>`, or make it the default: `omg project models <media> <name>` for this project, `omg config set gen.<media> <name>` for this computer. With neither, the first listed is the default.",
+          "Models come from plugins that provide them and Codex Image while Codex is installed (gen.codex-image off hides it). Use a name with `omg gen <media> --model <name>`, or make it the default: `omg project models <media> <name>` for this project, `omg config set gen.<media> <name>` for this computer. With neither, the first listed is the default.",
         risk: "read",
         scope: "global",
         positional: ["media"],

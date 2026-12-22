@@ -8,7 +8,6 @@ import { ago, engine, isProjectWorking, onNewEvents, type Project, projectClient
 import { language, t } from "../i18n.ts";
 import { Archive, Check, Download, FilePlus, FolderOpen, Import, LayoutGrid, List, MoreHorizontal, Plus, Search, Spinner, Trash2, X } from "../icons.ts";
 import { follow, PageFrame, PageHeader, ProjectCover, projectPath, refreshProjects, useProjectsState } from "../shell.tsx";
-import { openSignIn } from "./account.tsx";
 import { useProjectMenu } from "./project-menu.tsx";
 import { ProjectSyncTag } from "./sync.tsx";
 import { Alert, Button, Checkbox, ContextMenu, Dialog, DropdownMenu, Empty, Field, IconButton, Input, Loading, SearchInput, SegmentedControl, Select, Tooltip, useToast } from "../ui/index.ts";
@@ -1051,8 +1050,8 @@ export function Missing({ checks }: { checks: DoctorCheck[] | undefined }) {
             </Button>
           ) : (
             <>
-              <Button size="sm" variant="primary" onClick={openSignIn}>
-                {t("sidebar.signIn")}
+              <Button size="sm" variant="primary" onClick={() => navigate("/settings/agents/opencode")}>
+                {t("projects.keyMissingFree")}
               </Button>
               <Button size="sm" onClick={() => navigate("/settings/providers")}>
                 {t("projects.keyMissingAdd")}

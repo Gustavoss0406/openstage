@@ -3180,9 +3180,9 @@ describe("with the engine", () => {
         );
       expect(signedOut("doctor").stdout.split("\n").slice(1, 5)).toEqual([
         "✗ Agents: Claude Code isn't signed in, so chats can't start",
-        "  Sign in to Claude Code in a terminal, or sign in to OpenStage to use its models.",
+        "  Sign in to Claude Code in a terminal, or install OpenCode for its free models.",
         "  Claude Code: claude auth login",
-        "  omg account login",
+        `  OpenCode: ${process.platform === "win32" ? "npm install -g opencode-ai" : "curl -fsSL https://opencode.ai/install | bash"}`,
       ]);
       expect(signedOut("chat", "agents").stdout.split("\n").find((line) => line.startsWith("claude"))).toBe("claude        Claude Code  2.9.0 (Claude Code)  (new chats)  not signed in: claude auth login");
     } finally {

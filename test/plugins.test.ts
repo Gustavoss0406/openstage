@@ -20,6 +20,7 @@ import { ManagedProcesses } from "../packages/engine/src/plugins/processes.ts";
 import { environment } from "../packages/engine/src/plugins/programs.ts";
 import { packPlugin } from "../packages/engine/src/plugins/publish.ts";
 import { readIndex } from "../packages/engine/src/plugins/market.ts";
+import { readAgents } from "../packages/engine/src/plugins/manifest.ts";
 import { McpServers } from "../packages/engine/src/plugins/mcp.ts";
 import { GitHubAccount } from "../packages/engine/src/github/account.ts";
 import { defineEntry, type EngineModule, githubModule, pluginsModule, previewModule, projectModule, providersModule, skillsModule, startEngine, Type, type RunningEngine } from "../packages/engine/src/index.ts";
@@ -184,12 +185,16 @@ describe("installing", () => {
       ["unknown", [{ ...agent, driver: "rpc" }], '"driver"'],
       ["twice", [agent, agent], '"id"'],
       ["insecure", [{ ...agent, install: { ...agent.install, url: "http://example.com" } }], '"install"'],
+      ["blank-windows", [{ ...agent, install: { ...agent.install, windows: " " } }], '"install"'],
     ] as const) {
       writePlugin(path.join(home, name), { ...manifest, name, agents });
       await expect(client().run("plugin_add", { source: path.join(home, name) }, { yes: true })).rejects.toMatchObject({ body: { code: "invalid_input", message: expect.stringContaining(says) } });
     }
     writePlugin(path.join(home, "gem"), { ...manifest, name: "gem", agents: [agent] });
     await client().run("plugin_add", { source: path.join(home, "gem") }, { yes: true });
+    // A `curl … | bash` can't run on Windows: there the manifest's "windows" command is the one people see.
+    const [both] = readAgents([{ ...agent, install: { ...agent.install, command: "curl -fsSL https://example.com/install | bash", windows: "irm https://example.com/install.ps1 | iex" } }]);
+    expect(both!.install).toEqual({ command: process.platform === "win32" ? "irm https://example.com/install.ps1 | iex" : "curl -fsSL https://example.com/install | bash", url: "https://example.com", signIn: "gem login" });
   });
 
   test("a plugin's icon comes with the list as a data: URL, and must be an image in its folder", async () => {

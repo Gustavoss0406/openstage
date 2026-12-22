@@ -41,7 +41,7 @@ function skillText(): string {
 
 /** How long `omg` waits before it hands back a job id. Pi's shell has no time limit of its own. */
 const COMMAND_WAIT_S = 540;
-const NO_MODEL = "Pi has no model to use yet: sign in to OpenStage to use its models (omg account login), or add a key for a language model provider in Settings → Providers (omg provider key), then send the message again.";
+const NO_MODEL = "Pi has no model to use yet: add a key for a language model provider or a local model (Ollama, LM Studio) in Settings → Providers (omg provider key), or install OpenCode for its free models (Settings → Agents → OpenCode), then send the message again.";
 
 export interface PiOptions {
   /** The program and its first arguments; by default the Pi that comes with Next, as `piCommand()` finds it. */
