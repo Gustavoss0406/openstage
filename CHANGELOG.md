@@ -4,6 +4,18 @@ User-visible changes are collected here when maintainers prepare a release.
 Older versions are documented in
 [GitHub Releases](https://github.com/WhiteTowerAI/ohmygame/releases).
 
+## [0.1.2] - 2026-12-22
+
+### Changed
+
+- Games up to 500 MB can be published, up from 50 MB: their files go straight to the cloud's file store, large ones in parts, and an upload that breaks off is tried again.
+- A game over 20 MB is published and exported with lighter copies of its model textures and large pictures. The project's files never change; `--original` keeps them as they are.
+- Publish's menu says what each choice does in a line under its name.
+
+### Fixed
+
+- Two community games can each be open in a window of their own.
+
 ## [0.1.1] - 2026-12-21
 
 ### Fixed
