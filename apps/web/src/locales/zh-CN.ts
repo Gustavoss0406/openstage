@@ -2147,7 +2147,8 @@ const zhCN: typeof en = {
     more: "还有 {{count}} 个",
   },
   share: {
-    toCommunity: "发布到 OpenStage 社区",
+    toCommunity: "发布到社区",
+    toCommunityHint: "在 OpenStage 上，谁都能打开链接玩",
     signInFirst: "登录后才能发布",
     exportWeb: "导出网页包",
     exportWebHint: "放到任何网站上都能玩的 ZIP",

@@ -105,7 +105,7 @@ export function Share({ client, root, openAtFirst = false }: { client: EngineCli
       <DropdownMenu
         placement="bottom-end"
         items={[
-          { label: t("share.toCommunity"), icon: <UsersGroupRounded size="sm" />, ...(user ? {} : { description: t("share.signInFirst") }), onSelect: () => setOpen(true) },
+          { label: t("share.toCommunity"), icon: <UsersGroupRounded size="sm" />, description: user ? t("share.toCommunityHint") : t("share.signInFirst"), onSelect: () => setOpen(true) },
           "separator",
           { label: t("share.exportWeb"), icon: <Upload size="sm" />, description: t("share.exportWebHint"), onSelect: exportWeb },
         ]}

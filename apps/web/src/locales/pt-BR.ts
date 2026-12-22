@@ -2147,7 +2147,8 @@ const ptBR: typeof en = {
     more: "e mais {{count}}",
   },
   share: {
-    toCommunity: "Publicar na comunidade do OpenStage",
+    toCommunity: "Publicar na comunidade",
+    toCommunityHint: "Um link que qualquer um joga, no OpenStage",
     signInFirst: "Entre para publicar",
     exportWeb: "Exportar build web",
     exportWebHint: "Um ZIP para colocar em qualquer site",

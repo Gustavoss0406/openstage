@@ -2146,7 +2146,8 @@ export default {
     more: "and {{count}} more",
   },
   share: {
-    toCommunity: "Publish to the OpenStage community",
+    toCommunity: "Publish to the community",
+    toCommunityHint: "A link anyone can play, on OpenStage",
     signInFirst: "Sign in to publish",
     exportWeb: "Export web build",
     exportWebHint: "A ZIP to put on any website",
