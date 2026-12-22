@@ -6,7 +6,7 @@
 // WebKit keeps an unbundled program's data in ~/Library/{Caches,WebKit}/openstage-desktop, WebView2 in
 // %LOCALAPPDATA%\app.tibum.desktop; folders this run made there are deleted afterwards.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -66,7 +66,7 @@ try {
   if (spawnSync(omgBinary, ["status", "--no-start"], { env }).status !== 0) throw new Error("The engine the shell started isn't running.");
   step(`  started the engine and loaded ${page.replace(/#.*/, "#…")}`);
   // Reporting the appearance once must not trigger extra page loads and send it again.
-  if (appearances.length !== 1 || appearances[0] !== "system") throw new Error(`Expected one "system" appearance notification, got ${JSON.stringify(appearances)}`);
+  if (appearances.length !== 1 || appearances[0] !== "dark") throw new Error(`Expected one "dark" (the default) appearance notification, got ${JSON.stringify(appearances)}`);
   step("  the page told the shell its appearance once");
 
   const missing = firstPage({ OMG_BIN: path.join(temp, "no-omg") }).page;
@@ -76,7 +76,12 @@ try {
     firstPage({ OMG_BIN: omgBinary, OMG_DESKTOP_SMOKE_TRAY: "1" });
     step("  the native game view hides and restores with the window");
   }
-  if (values.shot) await shot(values.shot);
+  if (values.shot) {
+    // As someone who follows the system's appearance has it, so the picture shows the one Windows is set to.
+    spawnSync(omgBinary, ["stop", "--no-start"], { env });
+    writeFileSync(path.join(env.OMG_HOME, "ui.json"), `${JSON.stringify({ version: 1, values: { "omg.choicesMoved": "1", "omg.onboarding": "done", "omg.appearance": "system" } })}\n`);
+    await shot(values.shot);
+  }
 } finally {
   spawnSync(omgBinary, ["stop", "--no-start"], { env });
   rmSync(temp, { recursive: true, force: true });
