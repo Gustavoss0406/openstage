@@ -4,6 +4,13 @@ User-visible changes are collected here when maintainers prepare a release.
 Older versions are documented in
 [GitHub Releases](https://github.com/WhiteTowerAI/ohmygame/releases).
 
+## [0.1.4] - 2026-12-24
+
+### Fixed
+
+- Reducing a heavy 3D model no longer freezes OpenStage for every open game: a car of 1,400 parts takes a third of a second instead of 12.
+- An agent no longer asks to run `omg` outside a sandbox when OpenStage is only busy: `omg` waits for it, and says so if it takes too long.
+
 ## [0.1.3] - 2026-12-22
 
 ### Added
