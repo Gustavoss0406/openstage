@@ -1,12 +1,13 @@
 // Models an agent adapts (docs/decisions.md, "Agents adapt the models they find"): any model's card (its parts,
 // materials and size) and changes by part name, so a model found in a library is made the person's own: paint,
 // finish, remove, rename, resize, turn.
+import { setImmediate as breathe } from "node:timers/promises";
 import { MeshoptSimplifier } from "meshoptimizer/simplifier";
 import { Type } from "typebox";
 import { defineEntry } from "../core/entry.ts";
 import { EngineError } from "../core/errors.ts";
 import { writeAtomicAsync } from "../core/stored.ts";
-import { addAccessor, compactGlb, type Glb, type Gltf, Matrix4, Quaternion, readAccessor, sceneBounds, Vector3, writeGlb } from "./glb.ts";
+import { addAccessors, compactGlb, type Glb, type Gltf, Matrix4, Quaternion, readAccessor, sceneBounds, Vector3, writeGlb } from "./glb.ts";
 
 const FINISHES = { matte: { roughness: 0.9, metalness: 0 }, satin: { roughness: 0.55, metalness: 0 }, glossy: { roughness: 0.2, metalness: 0 }, metal: { roughness: 0.35, metalness: 0.65 } } as const;
 type Finish = keyof typeof FINISHES;
@@ -113,6 +114,7 @@ export const trianglesOf = (glb: Glb) => describeModel(glb).parts.reduce((sum, p
  * its shape least (meshoptimizer), keeping its seams, so textures, skins and morphs still fit. The vertices stay.
  * A mesh made of many small cards (leaves, grass, hair) loses them whole instead of getting simpler: one that would
  * lose a fifth of its surface is left as it was, and named.
+ * The engine answers everyone else between meshes: a detailed car takes seconds.
  */
 export async function simplify(glb: Glb, target: number): Promise<{ from: number; to: number; kept: string[] }> {
   const { json } = glb;
@@ -123,6 +125,7 @@ export async function simplify(glb: Glb, target: number): Promise<{ from: number
   await MeshoptSimplifier.ready;
   const share = target / from;
   const kept: string[] = [];
+  const reduced: { primitive: { indices?: number }; indices: Uint16Array | Uint32Array }[] = [];
   const area = (positions: Float32Array, indices: Uint32Array) => {
     let sum = 0;
     const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
@@ -141,14 +144,17 @@ export async function simplify(glb: Glb, target: number): Promise<{ from: number
       const indices = primitive.indices !== undefined ? Uint32Array.from(readAccessor(glb, primitive.indices)) : Uint32Array.from({ length: positions.length / 3 }, (_, at) => at);
       const goal = Math.max(3, Math.floor((indices.length * share) / 3) * 3);
       if (goal >= indices.length) continue;
+      await breathe();
       // The error allowed is a share of the mesh's size: far enough to reach the budget, short of turning it to mush.
       const [fewer] = MeshoptSimplifier.simplify(indices, positions, 3, goal, 0.08);
       if (!fewer.length || area(positions, fewer) < 0.8 * area(positions, indices)) {
         kept.push((mesh as { name?: string }).name ?? `mesh ${index}`);
         continue;
       }
-      primitive.indices = addAccessor(glb, positions.length / 3 <= 65536 ? Uint16Array.from(fewer) : fewer, "SCALAR");
+      reduced.push({ primitive, indices: positions.length / 3 <= 65536 ? Uint16Array.from(fewer) : fewer });
     }
+  const added = addAccessors(glb, reduced.map(({ indices }) => indices), "SCALAR");
+  for (const [index, { primitive }] of reduced.entries()) primitive.indices = added[index]!;
   compactGlb(glb);
   return { from, to: trianglesOf(glb), kept: [...new Set(kept)] };
 }

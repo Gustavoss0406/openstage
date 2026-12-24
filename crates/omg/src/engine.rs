@@ -54,9 +54,25 @@ fn read_endpoint(home: &Path) -> Option<Endpoint> {
     serde_json::from_str::<Endpoint>(&text).ok().filter(|endpoint| endpoint.protocol_version == PROTOCOL_VERSION)
 }
 
-pub fn healthy(endpoint: &Endpoint) -> bool {
+#[derive(PartialEq)]
+enum Health {
+    Up,
+    /// Something listens there but didn't answer in time: an engine in the middle of heavy work.
+    Busy,
+    Unreachable,
+}
+
+fn health(endpoint: &Endpoint) -> Health {
     let agent = ureq::AgentBuilder::new().timeout(Duration::from_millis(800)).build();
-    agent.get(&format!("{}/v1/health", endpoint.url)).call().map(|response| response.status() == 200).unwrap_or(false)
+    match agent.get(&format!("{}/v1/health", endpoint.url)).call() {
+        Ok(response) if response.status() == 200 => Health::Up,
+        Err(ureq::Error::Transport(cause)) if cause.kind() == ureq::ErrorKind::Io => Health::Busy,
+        _ => Health::Unreachable,
+    }
+}
+
+fn healthy(endpoint: &Endpoint) -> bool {
+    health(endpoint) == Health::Up
 }
 
 /// The running engine's endpoint, starting the engine first when `start` is set.
@@ -65,17 +81,28 @@ pub fn connect(home: &Path, start: bool) -> Result<Endpoint, CliError> {
 }
 
 fn connect_with(home: &Path, start: bool, timeout: Duration, mut start_engine: impl FnMut() -> Result<Child, CliError>) -> Result<Endpoint, CliError> {
-    if let Some(endpoint) = read_endpoint(home) {
-        if healthy(&endpoint) {
-            return Ok(endpoint);
+    let in_chat = env::var_os("OMG_CHAT").is_some_and(|chat| !chat.is_empty());
+    let deadline = Instant::now() + timeout;
+    while let Some(endpoint) = read_endpoint(home) {
+        match health(&endpoint) {
+            Health::Up => return Ok(endpoint),
+            // Starting one waits for a busy engine by itself, below; nothing else may start one here.
+            Health::Busy if !start || in_chat => {
+                if Instant::now() >= deadline {
+                    let message = format!("OpenStage is busy: it didn't answer for {} seconds.", timeout.as_secs());
+                    return Err(CliError::new(Exit::Unavailable, message).next("the same command again in a moment"));
+                }
+                std::thread::sleep(Duration::from_millis(40));
+            }
+            _ => break,
         }
     }
     if !start {
         return Err(CliError::new(Exit::Unavailable, "The engine is not running.").next("omg status"));
     }
-    // In a chat the engine that runs it is up: not reaching it means the agent's sandbox blocks it, and an engine
+    // In a chat the engine that runs it is up: being refused means the agent's sandbox blocks it, and an engine
     // started in there would be a stray one.
-    if env::var_os("OMG_CHAT").is_some_and(|chat| !chat.is_empty()) {
+    if in_chat {
         return Err(CliError::new(Exit::Unavailable, "OpenStage can't be reached from this sandbox.").next("the tibum MCP tools in this chat"));
     }
     let mut child = Some(start_engine()?);
@@ -362,6 +389,32 @@ mod tests {
         let err = result.unwrap_err();
         assert!(started.elapsed() < Duration::from_secs(2), "stalled for {:?}", started.elapsed());
         assert!(err.message.contains("exited before starting (code 1)"), "unexpected error: {}", err.message);
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn connect_waits_for_a_busy_engine_instead_of_calling_it_unreachable() {
+        let home = temp_home("busy");
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let endpoint = format!(r#"{{"protocolVersion":{PROTOCOL_VERSION},"url":"http://127.0.0.1:{port}","token":"tok","pid":1,"startedAt":"2026-01-01T00:00:00Z"}}"#);
+        fs::write(home.join(ENDPOINT_FILE), endpoint).unwrap();
+        let connect = |timeout| connect_with(&home, false, timeout, || panic!("started an engine"));
+
+        // Connections wait in the listener's queue, unanswered, as while the engine computes.
+        let err = connect(Duration::from_secs(1)).unwrap_err();
+        assert!(err.message.contains("busy"), "unexpected error: {}", err.message);
+
+        let server = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(1500));
+            for stream in listener.incoming().take(4) {
+                let mut stream = stream.unwrap();
+                let _ = stream.read(&mut [0u8; 512]);
+                let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+            }
+        });
+        assert!(connect(Duration::from_secs(10)).is_ok());
+        drop(server);
         let _ = fs::remove_dir_all(&home);
     }
 

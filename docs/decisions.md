@@ -864,6 +864,16 @@ instead of getting simpler. A mesh that would lose a fifth of its surface is
 left as it was, and the command names it. Vertices stay: only the triangles
 are fewer, so a file shrinks little; textures are most of its bytes anyway.
 
+Reducing works mesh by mesh and lets the engine answer in between, and the
+new triangles join the file once at the end. Copying the file for each mesh
+took 12 seconds for a car of 1,400 parts, and every open game waited.
+
+`omg` tells a busy engine from one it can't reach. A refused connection in a
+chat is the agent's sandbox; a connection nobody answers is an engine at
+work, and `omg` waits up to 15 seconds for it. It used to blame the sandbox
+for both, and agents asked people for permission to leave a sandbox that
+wasn't there.
+
 ## A level is proved beatable, not played through
 
 An agent's Mario-like level had pillars its own jump could not clear; it

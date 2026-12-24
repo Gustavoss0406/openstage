@@ -128,14 +128,31 @@ export function readAccessor({ json, bin }: Glb, index: number): Float32Array {
   return out;
 }
 
+type Numbers = Float32Array | Uint16Array | Uint32Array;
+const aligned = (length: number) => length + ((4 - (length % 4)) % 4);
+
 /** Appends numbers as a new accessor (with min and max, which glTF asks of animation times and positions). */
-export function addAccessor(glb: Glb, data: Float32Array | Uint16Array | Uint32Array, type: "SCALAR" | "VEC3" | "VEC4" | "MAT4"): number {
+export const addAccessor = (glb: Glb, data: Numbers, type: "SCALAR" | "VEC3" | "VEC4" | "MAT4"): number => addAccessors(glb, [data], type)[0]!;
+
+/** `addAccessor` for many at once: the model's bytes are copied once, not once for each. */
+export function addAccessors(glb: Glb, all: Numbers[], type: "SCALAR" | "VEC3" | "VEC4" | "MAT4"): number[] {
+  const before = glb.bin;
+  let end = before.byteLength;
+  const starts = all.map((data) => {
+    const start = aligned(end);
+    end = start + data.byteLength;
+    return start;
+  });
+  glb.bin = new Uint8Array(end);
+  glb.bin.set(before);
+  return all.map((data, index) => {
+    glb.bin.set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), starts[index]);
+    return describeAccessor(glb, data, type, starts[index]!);
+  });
+}
+
+function describeAccessor(glb: Glb, data: Numbers, type: "SCALAR" | "VEC3" | "VEC4" | "MAT4", start: number): number {
   const size = SIZES[type]!;
-  const start = glb.bin.byteLength + ((4 - (glb.bin.byteLength % 4)) % 4);
-  const bin = new Uint8Array(start + data.byteLength);
-  bin.set(glb.bin);
-  bin.set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), start);
-  glb.bin = bin;
   const json = glb.json;
   json.bufferViews ??= [];
   json.accessors ??= [];
