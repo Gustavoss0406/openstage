@@ -835,7 +835,7 @@ writeFileSync("dist/index.html", "<h1>single</h1>");
       // Video-only recording (no AudioContext taps yet) records cleanly without attaching a suspended mixer track.
       await page.evaluate(`dispatchEvent(new CustomEvent("omg-host", { detail: { tibum: "record", action: "start" } }))`);
       await page.waitForFunction(`window.__messages.some((m) => m.type === "record-started")`);
-      await page.waitForTimeout(300);
+      await page.waitForFunction(`window.__messages.some((m) => m.type === "record-data")`);
       await page.evaluate(`dispatchEvent(new CustomEvent("omg-host", { detail: { tibum: "record", action: "stop" } }))`);
       await page.waitForFunction(`window.__messages.some((m) => m.type === "record-stopped")`);
       const videoOnly = await page.evaluate<{ type: string; size: number }[]>(`window.__messages`);
@@ -847,7 +847,7 @@ writeFileSync("dist/index.html", "<h1>single</h1>");
       await page.evaluate(`dispatchEvent(new CustomEvent("omg-host", { detail: { tibum: "record", action: "start" } }))`);
       await page.waitForFunction(`window.__messages.some((m) => m.type === "record-started")`);
       await page.evaluate(`window.startLateAudio()`);
-      await page.waitForTimeout(300);
+      await page.waitForFunction(`window.__messages.some((m) => m.type === "record-data")`);
       await page.evaluate(`dispatchEvent(new CustomEvent("omg-host", { detail: { tibum: "record", action: "stop" } }))`);
       await page.waitForFunction(`window.__messages.some((m) => m.type === "record-stopped")`);
       const messages = await page.evaluate<{ type: string; size: number }[]>(`window.__messages`);
