@@ -46,6 +46,8 @@ function removeStaging(dir: string): void {
 const IDLE_MS = 10 * 60_000;
 /** How long `stop()` waits for cooperative cancellation before forcing the hung agent process closed. */
 const STOP_FORCE_MS = 5_000;
+/** How long closing waits for agents started only to be asked something (`#aside`). */
+const ASIDE_MS = 5_000;
 /** How long a turn waits for the Skills market's index, when none is saved, to look up open needs. */
 const MARKET_MS = 4_000;
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -233,6 +235,8 @@ export class Chats {
   /** When each agent's windows were last reported (a turn or asking), and when its program was last asked. */
   readonly #limitsAt = new Map<string, number>();
   readonly #limitsAsked = new Map<string, { at: number; asking: Promise<void> }>();
+  /** Agents started outside a chat, to list or say something: closing waits for them too. */
+  readonly #asides = new Set<Promise<unknown>>();
   readonly #unwatch: () => void;
   readonly #awake: KeepAwake;
   /** File history being cleared, by project: a turn's snapshot waits for it. */
@@ -350,7 +354,7 @@ export class Chats {
     const known = this.#auth.get(agent);
     // Signed out is asked again sooner: the person may be signing in in a terminal now.
     if (known && Date.now() - known.at < (known.value?.signedIn === false ? 5_000 : 60_000)) return known.value;
-    const value = await driver.auth().catch(() => undefined);
+    const value = await this.#aside(driver.auth()).catch(() => undefined);
     this.#auth.set(agent, { at: Date.now(), value });
     return value;
   }
@@ -696,7 +700,7 @@ export class Chats {
     const asked = this.#limitsAsked.get(agent);
     if (driver.limits && (!asked || Date.now() - asked.at > LIMITS_TTL_MS)) {
       const startedAt = Date.now();
-      const asking = driver.limits({ cwd: this.#context.home, env: { OMG_HOME: this.#context.home, ...agentPath() } }).then(
+      const asking = this.#aside(driver.limits({ cwd: this.#context.home, env: { OMG_HOME: this.#context.home, ...agentPath() } })).then(
         (limits) => {
           if ((this.#limitsAt.get(agent) ?? 0) > startedAt) return;
           this.#reportLimits(agent, limits, true);
@@ -723,7 +727,7 @@ export class Chats {
     const driver = this.#driver(agent);
     let known = this.#models.get(agent);
     if (!known || Date.now() - known.at >= MODELS_TTL_MS) {
-      const models = driver.models({ cwd: this.#context.home, env: { OMG_HOME: this.#context.home, ...agentPath() } });
+      const models = this.#aside(driver.models({ cwd: this.#context.home, env: { OMG_HOME: this.#context.home, ...agentPath() } }));
       known = { at: Date.now(), models };
       this.#models.set(agent, known);
       // A failure is asked again next time.
@@ -753,9 +757,8 @@ export class Chats {
       if (now - cached.at >= COMMANDS_TTL_MS) this.#commands.delete(cachedKey);
     }
     const staging = stagingFolder(this.#context.home, `list-${agent}-${randomBytes(4).toString("hex")}`);
-    const commands = driver
-      .commands({ cwd: project, env: { OMG_HOME: this.#context.home, ...agentPath() }, skills: { folders: sessionSkills(this.#context.home, project), staging } })
-      .finally(() => removeStaging(staging));
+    const listing = driver.commands({ cwd: project, env: { OMG_HOME: this.#context.home, ...agentPath() }, skills: { folders: sessionSkills(this.#context.home, project), staging } });
+    const commands = this.#aside(listing.finally(() => removeStaging(staging)));
     this.#commands.set(at, { at: now, commands });
     commands.catch(() => {
       if (this.#commands.get(at)?.commands === commands) this.#commands.delete(at);
@@ -1684,7 +1687,18 @@ export class Chats {
   async close(): Promise<void> {
     this.#unwatch();
     this.#awake.set(false);
+    let late: ReturnType<typeof setTimeout> | undefined;
+    const asides = Promise.race([Promise.allSettled(this.#asides), new Promise((resolve) => (late = setTimeout(resolve, ASIDE_MS)))]);
     await Promise.allSettled([...this.#chats.values()].map((chat) => this.#closeAgent(chat)));
+    await asides;
+    clearTimeout(late);
+  }
+
+  #aside<T>(asked: Promise<T>): Promise<T> {
+    this.#asides.add(asked);
+    const done = () => this.#asides.delete(asked);
+    asked.then(done, done);
+    return asked;
   }
 
   /** Non-empty when a chat in `project` is actively running and blocks folder rename/forget. */

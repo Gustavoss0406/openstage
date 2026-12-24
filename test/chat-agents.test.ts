@@ -1431,6 +1431,14 @@ describe("ACP agent", () => {
     expect(brief.indexOf("## This game is a remix")).toBeLessThan(brief.indexOf("## The game spec"));
   });
 
+  test("closing waits for an agent that was only asked for its models, so none outlives the engine", async () => {
+    const asked = client.run("chat_models", { agent: "fake" }).catch(() => undefined);
+    await vi.waitFor(() => expect(requests("session/new").length).toBe(1), { timeout: 10_000 });
+    await engine.close();
+    expect(requests("session/delete").length).toBe(1);
+    await asked;
+  });
+
   test("only confirms an unchanged default model reactively when the server rejects the first prompt for lacking one", async () => {
     // Compliant ACP servers get zero set_config_option RPCs when the model is unchanged.
     await client.run("chat_start", { agent: "fake" });
